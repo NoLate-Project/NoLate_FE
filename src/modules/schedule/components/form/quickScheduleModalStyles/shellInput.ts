@@ -119,13 +119,13 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         letterSpacing: -0.2,
     },
         headerDescription: {
-        marginTop: 4,
-        fontSize: 12,
-        lineHeight: 17,
+        marginTop: 6,
+        fontSize: 13,
+        lineHeight: 19,
         fontWeight: "500",
     },
         modeSelector: {
-        height: 44,
+        height: 52,
         borderRadius: 13,
         borderWidth: 1,
         alignSelf: "stretch",
@@ -163,7 +163,12 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         fontWeight: "700",
     },
         textModeContent: {
-        marginBottom: 16,
+        marginBottom: 4,
+    },
+        textSampleButtonLabelPlain: {
+        paddingHorizontal: 0,
+        borderWidth: 0,
+        fontSize: 13,
     },
         sectionHeader: {
         marginBottom: 9,

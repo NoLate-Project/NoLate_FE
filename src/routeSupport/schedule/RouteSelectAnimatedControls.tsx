@@ -52,7 +52,8 @@ export function showLocationSettingsAlert(title: string, message: string, prefer
     ]);
 }
 
-export type TransitRouteFilter = "ALL" | "SUBWAY" | "BUS" | "MIXED";
+export type { TransitRouteFilter } from "../../modules/schedule/routePlanner/params";
+import type { TransitRouteFilter } from "../../modules/schedule/routePlanner/params";
 export type RouteSelectTransitLeg = NonNullable<RouteAlternativeOption["transitLegs"]>[number];
 export type RouteMetricChip = {
     key: string;
@@ -65,6 +66,7 @@ export type RouteDropdownSummaryItem = {
     color?: string;
     title: string;
     subtitle?: string;
+    legIndex?: number;
 };
 export type PlaceListIconName = React.ComponentProps<typeof Ionicons>["name"];
 export type PlaceIconSource = {
@@ -106,6 +108,7 @@ export const TRANSIT_FILTER_ITEMS: Array<{ key: TransitRouteFilter; label: strin
     { key: "BUS", label: "버스" },
     { key: "SUBWAY", label: "지하철" },
     { key: "MIXED", label: "버스+지하철" },
+    { key: "TRAIN", label: "기차" },
 ];
 export const FAVORITE_CATEGORY_COLORS = [
     "#4B9DFF",

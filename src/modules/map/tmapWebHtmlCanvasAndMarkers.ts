@@ -1,46 +1,29 @@
 import type { TmapWebHtmlContext } from './tmapWebHtmlContext';
+import { ROUTE_WALK_GLYPH_URI } from '../../ui/routeWalkGlyphAsset';
+
+// Outline glyphs from the bundled Ionicons font (MIT). The WebView renders them without loading a font.
+const transportGlyphPaths = {
+  "bus": "M99 414Q104 416 255.5 416Q407 416 413 414Q424 411 433.5 401.5Q443 392 446 380Q448 373 448 208Q448 70 447.5 52Q447 34 442 26Q439 20 436 16L432 12V1Q432 -16 425 -23Q416 -33 388 -32Q372 -32 368 -30Q354 -23 352 -6L351 0H256H161L160 -6Q158 -23 144 -30Q140 -32 124 -32Q96 -33 87 -23Q80 -16 80 1V12L76 16Q73 20 70 26Q65 34 64.5 52Q64 70 64 208Q64 373 66 380Q69 392 78 402Q88 411 99 414ZM406 383Q403 384 256 384Q138 384 121.5 383.5Q105 383 101 380Q96 376 96 368Q96 362 101 357Q104 353 119.5 352.5Q135 352 256 352Q405 352 406 353Q412 356 414 361Q418 368 414 375Q411 380 406 383ZM240 240V320H174Q109 320 105.5 318.5Q102 317 99 314L97 310V242Q96 173 97 171Q98 165 105 162Q107 160 174 160H240ZM406 319Q403 320 338 320H272V240V160H338Q405 160 406 161Q412 164 414 169Q416 171 416 239.5Q416 308 414 311Q411 316 406 319ZM406 127Q403 128 256 128Q109 128 105.5 126.5Q102 125 99 122L97 118V82Q96 45 97 43Q98 37 105 33Q108 32 255 32Q402 32 405 33Q411 34 414 41Q416 43 416 79.5Q416 116 414 119Q411 124 406 127ZM135 111Q146 114 157 109Q168 104 173 93Q180 78 171 63Q163 50 148 48.5Q133 47 122 58Q110 69 113 85Q114 95 121 102Q127 108 135 111ZM358 110Q358 110 358 110Q371 115 383 108Q392 103 396 95Q404 80 397 66Q392 56 382 51Q369 45 355.5 51Q342 57 337 71Q334 83 340 94.5Q346 106 358 110Z",
+  "subway": "M199 431Q203 432 255.5 432Q308 432 312 431Q321 429 328 421L333 416H343Q363 416 379 407Q406 392 414 361L416 354V227Q416 99 416 94Q411 62 333 36Q272 16 256 16Q247 16 208 27Q123 51 104 77Q98 85 96 93Q96 99 96 220.5Q96 342 96.5 350.5Q97 359 99 365Q110 401 146 413Q153 415 166 415L180 416L184 421Q191 428 199 431ZM305 396 303 400H256H209L207 396Q205 386 196 385Q193 384 179 384Q165 384 160 383Q149 381 140 372Q131 363 129 352Q128 347 128 222V98L130 95Q137 86 170 73.5Q203 61 244 51L256 48L268 51Q309 61 342 73.5Q375 86 382 95L384 98V222Q384 347 383 352Q381 363 372 372Q363 381 352 383Q347 384 333 384Q319 384 316 385Q307 386 305 396ZM166 351Q169 351 257 351H345L349 349Q360 344 365 334L367 328V288V248L365 242Q357 227 340 224Q335 224 256 224Q177 224 172 224Q154 227 147 243L145 248V288V328L147 333Q149 338 152 341Q158 348 166 351ZM336 288V320H256H176V288V256H256H336ZM248 207Q278 211 299 191Q311 180 316 168Q325 142 313.5 117Q302 92 276 83Q269 81 256 81Q243 81 236 83Q225 87 215 95Q196 110 192.5 134.5Q189 159 202 179Q219 204 248 207ZM270 173Q264 175 257 175.5Q250 176 247 175Q234 170 227 157Q225 153 225 144Q225 135 227 131Q232 121 241.5 116Q251 111 261 113Q278 116 285 131Q287 135 287 144Q287 153 285 157Q280 168 270 173ZM167 29Q167 29 167 29Q171 32 177 31Q187 31 190 23Q195 13 187 4Q187 4 183 0H256H329L325 4Q317 13 322 23Q325 31 335 31Q341 32 345 29.5Q349 27 373 2Q400 -25 400 -32Q400 -43 390 -47Q384 -49 378 -47Q375 -45 368 -39Q368 -39 361 -32H256H151L144 -39Q137 -45 134 -47Q128 -49 122 -47Q112 -43 112 -32Q112 -25 139 2Q163 27 167 29Z",
+};
 
 /** TMAP WebView 문서의 CanvasAndMarkers 영역을 생성합니다. */
 export function buildTmapWebHtmlCanvasAndMarkers(
   _context: TmapWebHtmlContext,
 ): string {
-  return `      // Lucide의 단순한 24px 선형을 마커 크기에 맞춰 배치한다.
-      // 작은 지도 아이콘에서도 창문·바퀴·보행 형태가 뭉개지지 않는 형태만 사용한다.
-      function markerLucideGlyph(style, centerX, centerY, renderedSize, color) {
+  return `      var transportGlyphPaths = ${JSON.stringify(transportGlyphPaths)};
+      var routeWalkGlyphUri = ${JSON.stringify(ROUTE_WALK_GLYPH_URI)};
+      function markerTransportGlyph(style, centerX, centerY, renderedSize, color) {
         var size = Math.max(10, Number(renderedSize) || 14);
-        var scale = size / 24;
-        var x = centerX - (size / 2);
-        var y = centerY - (size / 2);
-        var stroke = color || "#FFFFFF";
-        var paths = "";
-        if (style === "bus") {
-          paths =
-            '<path d="M4 6 2 7" />' +
-            '<path d="M10 6h4" />' +
-            '<path d="m22 7-2-1" />' +
-            '<rect width="16" height="16" x="4" y="3" rx="2" />' +
-            '<path d="M4 11h16" />' +
-            '<path d="M8 15h.01" />' +
-            '<path d="M16 15h.01" />' +
-            '<path d="M6 19v2" />' +
-            '<path d="M18 21v-2" />';
-        } else if (style === "subway") {
-          paths =
-            '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" />' +
-            '<path d="m9 15-1-1" />' +
-            '<path d="m15 15 1-1" />' +
-            '<path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" />' +
-            '<path d="m8 19-2 3" />' +
-            '<path d="m16 19 2 3" />';
-        } else if (style === "walk") {
-          paths =
-            '<circle cx="12" cy="5" r="1" />' +
-            '<path d="m9 20 3-6 3 6" />' +
-            '<path d="m6 8 6 2 6-2" />' +
-            '<path d="M12 10v4" />';
+        if (style === "walk") {
+          return '<image x="' + (centerX - size / 2) + '" y="' + (centerY - size / 2) +
+            '" width="' + size + '" height="' + size + '" href="' + routeWalkGlyphUri + '" />';
         }
-        if (!paths) return "";
-        return '<g transform="translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') scale(' + scale.toFixed(4) + ')" fill="none" stroke="' + stroke + '" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">' + paths + '</g>';
+        var path = transportGlyphPaths[style];
+        if (typeof path !== "string") return "";
+        var scale = size / 512;
+        return '<path transform="translate(' + centerX + ' ' + centerY + ') scale(' + scale + ' ' + (-scale) +
+          ') translate(-256 -192)" fill="' + (color || "#FFFFFF") + '" d="' + path + '" />';
       }
 
       // 출발/도착처럼 "지도 포인트 자체"를 강조할 때 쓰는 핀 렌더러.
@@ -163,7 +146,7 @@ export function buildTmapWebHtmlCanvasAndMarkers(
           ? "rgba(255,255,255,0.72)"
           : (cfg.specialStyle ? colorWithAlpha(cfg.accent, 0.46) : cfg.borderColor);
         var badgeGlyphScale = cfg.style === "walk" ? 0.70 : 0.66;
-        var iconMarkup = markerLucideGlyph(cfg.style, iconCenterX, centerY, cfg.markerSize * badgeGlyphScale, "#FFFFFF");
+        var iconMarkup = markerTransportGlyph(cfg.style, iconCenterX, centerY, cfg.markerSize * badgeGlyphScale, "#FFFFFF");
         if (!iconMarkup && glyph) {
           iconMarkup = '<text x="' + iconCenterX + '" y="' + (centerY + 3.5) + '" text-anchor="middle" font-size="10" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" fill="#FFFFFF">' + glyph + '</text>';
         }
@@ -196,32 +179,30 @@ export function buildTmapWebHtmlCanvasAndMarkers(
         var variant = item && item.badgeVariant ? String(item.badgeVariant) : "route";
         var isContext = variant === "context";
         var isStop = variant === "stop";
-        var widthLimit = isContext ? 158 : (isStop ? 168 : 88);
+        var mode = item && item.markerStyle;
+        var hasModeIcon = variant === "route" && (mode === "bus" || mode === "subway");
+        var widthLimit = isContext ? 158 : (isStop ? 168 : 108);
         var widthFloor = isContext ? 92 : (isStop ? 54 : 40);
         var estimatedWidth = Math.max(
           estimateBadgeTextWidth(label),
           subLabel ? estimateBadgeTextWidth(subLabel) : 0
         );
-        var labelWidth = Math.max(widthFloor, Math.min(widthLimit, estimatedWidth + (isContext ? 28 : 18)));
+        var labelWidth = Math.max(widthFloor, Math.min(widthLimit, estimatedWidth + (isContext ? 28 : 18) + (hasModeIcon ? 16 : 0)));
         // 핵심 노드의 바깥 링과 라벨 사이에 여백을 둬서 한 덩어리처럼 뭉쳐 보이지 않게 한다.
-        var gap = isContext ? 12 : 11;
+        var gap = isContext ? 10 : 7;
         var width = labelWidth + gap;
         var height = isContext ? 44 : (isStop ? 28 : 30);
         var centerY = height / 2;
         var boxX = side === "left" ? 0 : gap;
         var anchorX = side === "left" ? width : 0;
         var boxEdgeX = side === "left" ? labelWidth : gap;
-        var textX = isContext || isStop ? boxX + 13 : boxX + (labelWidth / 2);
+        var textX = hasModeIcon ? boxX + 24 : isContext || isStop ? boxX + 13 : boxX + (labelWidth / 2);
         var boxY = isContext ? 2.5 : (isStop ? 2.5 : 3.5);
         var boxHeight = isContext ? 39 : (isStop ? 23 : 23);
-        var cardFill = isContext || isStop
-          ? (isDarkTheme ? "rgba(17,24,39,0.97)" : "rgba(255,255,255,0.98)")
-          : accent;
-        var primaryColor = isContext || isStop
-          ? (isDarkTheme ? "#F9FAFB" : "#111827")
-          : "#FFFFFF";
+        var cardFill = isDarkTheme ? "#1C1C1C" : "#FFFFFF";
+        var primaryColor = isDarkTheme ? "#F9FAFB" : "#111827";
         var secondaryColor = isDarkTheme ? "#CBD5E1" : "#4B5563";
-        var textAnchor = isContext || isStop ? "start" : "middle";
+        var textAnchor = isContext || isStop || hasModeIcon ? "start" : "middle";
         var textMarkup = isContext
           ? (
               '<text x="' + textX + '" y="17" text-anchor="start" font-size="11.2" font-family="-apple-system, BlinkMacSystemFont, Apple SD Gothic Neo, sans-serif" font-weight="750" fill="' + primaryColor + '">' + escapeXml(label) + '</text>' +
@@ -232,8 +213,9 @@ export function buildTmapWebHtmlCanvasAndMarkers(
           '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
             '<defs><filter id="routeLabelShadow" x="-25%" y="-35%" width="150%" height="180%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#0F172A" flood-opacity="0.20" /></filter></defs>' +
             '<line x1="' + anchorX + '" y1="' + centerY + '" x2="' + boxEdgeX + '" y2="' + centerY + '" stroke="' + accent + '" stroke-width="1.6" stroke-linecap="round" />' +
-            '<rect filter="url(#routeLabelShadow)" x="' + (boxX + 0.5) + '" y="' + boxY + '" width="' + (labelWidth - 1) + '" height="' + boxHeight + '" rx="6" fill="' + cardFill + '" stroke="' + (isContext || isStop ? colorWithAlpha(accent, 0.72) : "rgba(255,255,255,0.58)") + '" stroke-width="' + (isContext ? 1.1 : 0.8) + '" />' +
+            '<rect filter="url(#routeLabelShadow)" x="' + (boxX + 0.5) + '" y="' + boxY + '" width="' + (labelWidth - 1) + '" height="' + boxHeight + '" rx="6" fill="' + cardFill + '" stroke="' + colorWithAlpha(accent, 0.8) + '" stroke-width="' + (isContext ? 1.1 : 0.8) + '" />' +
             (isContext ? '<rect x="' + (boxX + 1.5) + '" y="4.5" width="4" height="35" rx="2" fill="' + accent + '" />' : '') +
+            (hasModeIcon ? markerTransportGlyph(mode, boxX + 14, centerY, 13, primaryColor) : '') +
             textMarkup +
           '</svg>';
         return {
@@ -246,6 +228,14 @@ export function buildTmapWebHtmlCanvasAndMarkers(
       }
 
       function markerDotIcon(item) {
+        // The web fallback is north-up and has rotation gestures disabled.
+        var course = item && item.courseDegrees;
+        if (typeof course === "number" && isFinite(course) && course >= 0 && course < 360) {
+          var heading = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+            '<circle cx="20" cy="20" r="18" fill="white" stroke="#1066EF" stroke-width="2.5"/>' +
+            '<path d="M20 9L28.5 27L20 23.5L11.5 27Z" fill="#1066EF" stroke="#1066EF" stroke-linejoin="round" transform="rotate(' + course + ' 20 20)"/></svg>';
+          return { uri: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(heading), width: 40, height: 40 };
+        }
         var bg = item && item.tintColor ? String(item.tintColor) : "#1D72FF";
         var borderColor = item && item.badgeBorderColor ? String(item.badgeBorderColor) : "rgba(255,255,255,0.95)";
         var rawSize = Number(item && item.dotSize);
@@ -293,8 +283,8 @@ export function buildTmapWebHtmlCanvasAndMarkers(
           };
         }
         var glyphStyle = style === "bus" || style === "walk" ? style : "subway";
-        var glyphScale = glyphStyle === "walk" ? 0.68 : 0.64;
-        var glyph = markerLucideGlyph(glyphStyle, center, center, size * glyphScale, "#FFFFFF");
+        var glyphScale = glyphStyle === "walk" ? 0.58 : 0.64;
+        var glyph = markerTransportGlyph(glyphStyle, center, center, size * glyphScale, "#FFFFFF");
         var svg = '' +
           '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
             '<defs><filter id="stationNodeShadow" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="0.9" stdDeviation="1.1" flood-color="#0F172A" flood-opacity="0.22" /></filter></defs>' +

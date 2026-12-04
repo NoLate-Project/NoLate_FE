@@ -48,10 +48,7 @@ export function CalendarConsentChecklist({
       >
         <ConsentCheck checked={allAccepted} />
         <View style={styles.consentCopy}>
-          <Text style={styles.consentAllTitle}>필수 항목에 모두 동의해요</Text>
-          <Text style={styles.consentDescription}>
-            원본은 바꾸지 않고, 선택한 일정만 NoLate로 가져와요.
-          </Text>
+          <Text style={styles.consentAllTitle}>필수 항목 모두 동의</Text>
         </View>
       </Pressable>
 
@@ -96,7 +93,6 @@ export function CalendarConsentChecklist({
                   accessibilityLabel={`${item.title} 상세 ${
                     expanded ? '접기' : '보기'
                   }`}
-                  hitSlop={8}
                   onPress={() => onToggleDetail(item.id)}
                   style={({ pressed }) => [
                     styles.consentChevron,
@@ -104,7 +100,8 @@ export function CalendarConsentChecklist({
                   ]}
                 >
                   <Ionicons
-                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    accessible={false}
+                    name={expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
                     size={17}
                     color={colors.textSecondary}
                   />
@@ -222,17 +219,4 @@ function curationProgressValue(step: OnboardingStep): number {
     case 'complete':
       return 6;
   }
-}
-
-/** 캘린더 가져오기 소개 문구 한 건을 아이콘, 제목, 설명이 있는 행으로 렌더링합니다. */
-export function IntroPoint({ label }: { label: string }) {
-  const { colors, mode } = useTheme();
-  const styles = createCalendarImportStyles(colors, mode);
-
-  return (
-    <View style={styles.introPoint}>
-      <Ionicons name="checkmark-circle" size={18} color={BRAND_BLUE} />
-      <Text style={styles.introPointText}>{label}</Text>
-    </View>
-  );
 }

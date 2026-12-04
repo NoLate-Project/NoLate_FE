@@ -132,6 +132,7 @@ private final class LiquidGlassIconButtonModel: ObservableObject {
   @Published var disabled: Bool
   @Published var colorScheme: String
   @Published var animatesContentChanges: Bool
+  @Published var clearSurface: Bool
 
   let handlePress: () -> Void
 
@@ -145,6 +146,7 @@ private final class LiquidGlassIconButtonModel: ObservableObject {
     disabled: Bool,
     colorScheme: String,
     animatesContentChanges: Bool = true,
+    clearSurface: Bool = false,
     handlePress: @escaping () -> Void
   ) {
     self.symbolName = symbolName
@@ -156,6 +158,7 @@ private final class LiquidGlassIconButtonModel: ObservableObject {
     self.disabled = disabled
     self.colorScheme = colorScheme
     self.animatesContentChanges = animatesContentChanges
+    self.clearSurface = clearSurface
     self.handlePress = handlePress
   }
 }
@@ -514,6 +517,10 @@ final class LiquidGlassIconButtonView: UIView {
     }
   }
 
+  @objc var clearSurface: Bool = false {
+    didSet { model.clearSurface = clearSurface }
+  }
+
   @objc var onPress: ((NSDictionary) -> Void)?
 
   private lazy var model = LiquidGlassIconButtonModel(
@@ -526,6 +533,7 @@ final class LiquidGlassIconButtonView: UIView {
     disabled: disabled,
     colorScheme: colorScheme as String,
     animatesContentChanges: animatesContentChanges,
+    clearSurface: clearSurface,
     handlePress: { [weak self] in
       self?.onPress?([:] as NSDictionary)
     }
@@ -660,12 +668,21 @@ private struct LiquidGlassIconButtonRootView: View {
 
   @ViewBuilder
   private var surface: some View {
-    SharedLiquidGlassPillSurface(
-      width: model.buttonWidth,
-      height: model.buttonHeight,
-      colorScheme: model.colorScheme,
-      disabled: model.disabled
-    )
+    if model.clearSurface {
+      ClearCalendarPillSurface(
+        width: model.buttonWidth,
+        height: model.buttonHeight,
+        colorScheme: model.colorScheme,
+        disabled: model.disabled
+      )
+    } else {
+      SharedLiquidGlassPillSurface(
+        width: model.buttonWidth,
+        height: model.buttonHeight,
+        colorScheme: model.colorScheme,
+        disabled: model.disabled
+      )
+    }
   }
 
   private var liquidHighlight: LinearGradient {
@@ -742,6 +759,35 @@ private struct LiquidGlassIconButtonRootView: View {
     default:
       return 22
     }
+  }
+}
+
+private struct ClearCalendarPillSurface: View {
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+  let width: CGFloat
+  let height: CGFloat
+  let colorScheme: String
+  let disabled: Bool
+
+  var body: some View {
+    let dark = colorScheme == "dark"
+    let shape = RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+    let fill = dark ? Color.white.opacity(0.045) : Color.black.opacity(0.025)
+
+    ZStack {
+      if reduceTransparency {
+        shape.fill(dark ? Color(white: 0.13) : Color(white: 0.96))
+      } else if #available(iOS 26.0, *) {
+        shape.fill(fill)
+          .glassEffect(.clear.interactive(!disabled), in: shape)
+      } else {
+        shape.fill(fill)
+      }
+      shape.strokeBorder(dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 0.5)
+    }
+    .frame(width: width, height: height)
+    .environment(\.colorScheme, dark ? .dark : .light)
   }
 }
 
@@ -996,18 +1042,13 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
   private let collapsedHeight: CGFloat = 44
   private let searchExpandedHeight: CGFloat = 52
   private let collapsedSlotWidth: CGFloat = 50
-  private let wideViewModeSlotWidth: CGFloat = 62
-  private var secondarySlotWidth: CGFloat {
-    model.showsViewModeButton && model.showsViewModeIcon
-      ? (collapsedWidth - wideViewModeSlotWidth) / 2 : collapsedSlotWidth
-  }
-  private let viewExpandedWidth: CGFloat = 251
+  private let secondarySlotWidth: CGFloat = 50
+  private let viewExpandedWidth: CGFloat = 190
   private let addExpandedWidth: CGFloat = 238
   private let addExpandedHeight: CGFloat = 212
   private let collapsedRadius: CGFloat = 22
   private let expandedRadius: CGFloat = 26
   private let calendarOptions: [ViewModeGlassOption] = [
-    ViewModeGlassOption(id: "stack", label: "스택형", subtitle: "날짜 칸 안에 일정"),
     ViewModeGlassOption(id: "detail", label: "상세형", subtitle: "월 달력과 선택한 날의 일정"),
     ViewModeGlassOption(id: "list", label: "목록형", subtitle: "날짜순 일정 목록"),
   ]
@@ -1094,7 +1135,14 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
         searchChromeOcclusionLayer
       }
 
-      if nativeSurface {
+      if phase == .collapsed {
+        ClearCalendarPillSurface(
+          width: surfaceWidth,
+          height: surfaceHeight,
+          colorScheme: model.colorScheme,
+          disabled: model.disabled
+        )
+      } else if nativeSurface {
         if #available(iOS 26.0, *) {
           nativeLiquidSurface
         } else {
@@ -1104,15 +1152,15 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
         fallbackLiquidSurface
       }
 
-      readabilityLayer
-        .opacity(readabilityOpacity)
-        .allowsHitTesting(false)
-
-      liquidRefractionLayer
-        .opacity(refractionOpacity)
-        .allowsHitTesting(false)
-
       if phase != .collapsed {
+        readabilityLayer
+          .opacity(readabilityOpacity)
+          .allowsHitTesting(false)
+
+        liquidRefractionLayer
+          .opacity(refractionOpacity)
+          .allowsHitTesting(false)
+
         let expandingSearch = activeAction == .search && phase == .expanding
         let acceptsInput = (phase == .expanded || expandingSearch) && !addHandoffSelectionPending
         expandedContent
@@ -1376,19 +1424,9 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
         Button {
           openMenu(.view)
         } label: {
-          HStack(spacing: 2) {
-            if model.showsViewModeIcon {
-              ViewModeGlyphMark(mode: model.selectedMode, color: collapsedGlyphColor, size: 12)
-            }
-            Text(selectedViewModeLabel)
-              .font(.system(size: 11, weight: .semibold))
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
-            CalendarOutlineIcon(symbol: "chevron.down", size: 9)
-              .accessibilityHidden(true)
-          }
-          .padding(.horizontal, 2)
-          .frame(width: model.showsViewModeIcon ? wideViewModeSlotWidth : collapsedSlotWidth, height: collapsedHeight)
+          ViewModeGlyphMark(mode: model.selectedMode, color: collapsedGlyphColor, size: 22)
+          .accessibilityHidden(true)
+          .frame(width: collapsedSlotWidth, height: collapsedHeight)
           .contentShape(Rectangle())
         }
         .buttonStyle(LiquidToolbarIconButtonStyle(disabled: model.disabled))
@@ -1478,7 +1516,7 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
 
   private var viewExpandedHeight: CGFloat {
     // Leave room around the rows as the glass surface morphs.
-    isTimelineVariant ? 106 : 180
+    isTimelineVariant ? 114 : 160
   }
 
   private var expandedPrimaryColor: Color {
@@ -1487,18 +1525,6 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
 
   private var expandedSecondaryColor: Color {
     isDarkMode ? Color.white.opacity(0.6) : Color.black.opacity(0.54)
-  }
-
-  private var expandedRowFill: Color {
-    isDarkMode ? Color.white.opacity(0.08) : Color.black.opacity(0.04)
-  }
-
-  private var expandedRowTint: Color {
-    isDarkMode ? Color.white.opacity(0.14) : Color.white.opacity(0.22)
-  }
-
-  private var expandedRowStroke: Color {
-    isDarkMode ? Color.white.opacity(0.16) : Color.black.opacity(0.055)
   }
 
   private var surfaceBaseFill: Color {
@@ -1584,13 +1610,8 @@ private struct LiquidCalendarMenuPrototypeRootView: View {
           ViewModeGlassRow(
             mode: option.id,
             label: option.label,
-            subtitle: option.subtitle,
             selected: selected,
-            foregroundColor: selected || option.subtitle != nil ? expandedPrimaryColor : expandedSecondaryColor,
-            secondaryColor: expandedSecondaryColor,
-            selectedFill: expandedRowFill,
-            selectedTint: expandedRowTint,
-            selectedStroke: expandedRowStroke
+            foregroundColor: expandedPrimaryColor
           )
         }
         .buttonStyle(.plain)
@@ -2274,7 +2295,7 @@ private struct ViewModeGlyphMark: View {
     case "day", "multi", "stack", "detail", "list": return mode
     case "week": return "day"
     case "compact": return "detail"
-    default: return "stack"
+    default: return "detail"
     }
   }
 
@@ -2292,75 +2313,31 @@ private struct ViewModeGlyphMark: View {
 private struct ViewModeGlassRow: View {
   let mode: String?
   let label: String
-  let subtitle: String?
   let selected: Bool
   let foregroundColor: Color
-  let secondaryColor: Color
-  let selectedFill: Color
-  let selectedTint: Color
-  let selectedStroke: Color
 
   var body: some View {
-    ZStack(alignment: .leading) {
-      selectedBackground
+    HStack(spacing: 12) {
+      if let mode {
+        ViewModeGlyphMark(mode: mode, color: foregroundColor, size: 22)
+          .frame(width: 26, height: 26)
+          .accessibilityHidden(true)
+      }
 
-      HStack(spacing: 12) {
-        if let mode {
-          ViewModeGlyphMark(mode: mode, color: foregroundColor)
-            .frame(width: 26, height: 26)
-            .frame(width: 32)
-        }
-
-        VStack(alignment: .leading, spacing: 2) {
-          Text(label)
-            .font(.system(size: 16, weight: selected ? .bold : .semibold))
-          if let subtitle {
-            Text(subtitle)
-              .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(secondaryColor)
-          }
-        }
+      Text(label)
+        .font(.system(size: 16, weight: .medium))
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
 
-        if subtitle != nil {
-          CalendarOutlineIcon(symbol: "checkmark", size: 15)
-            .foregroundStyle(Color.accentColor)
-            .opacity(selected ? 1 : 0)
-            .accessibilityHidden(true)
-        }
-      }
-      .foregroundStyle(foregroundColor)
-      .padding(.horizontal, 12)
+      CalendarOutlineIcon(symbol: "checkmark", size: 15)
+        .foregroundStyle(foregroundColor)
+        .opacity(selected ? 1 : 0)
+        .accessibilityHidden(true)
     }
-    .frame(height: subtitle == nil ? 40 : 48)
-    // Keep the transparent part of an unselected row inside the button label's hit area.
+    .foregroundStyle(foregroundColor)
+    .padding(.horizontal, 12)
+    .frame(height: 44)
     .contentShape(Rectangle())
-  }
-
-  @ViewBuilder
-  private var selectedBackground: some View {
-    if selected {
-      if #available(iOS 26.0, *) {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-          .fill(selectedFill)
-          .glassEffect(
-            .clear
-              .tint(selectedTint)
-              .interactive(false),
-            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-              .stroke(selectedStroke, lineWidth: 1)
-          )
-      } else {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-          .fill(selectedFill)
-      }
-    } else {
-      Color.clear
-    }
   }
 }
 
@@ -2368,4 +2345,80 @@ private struct ViewModeGlassOption: Identifiable {
   let id: String
   let label: String
   var subtitle: String? = nil
+}
+
+@objc(NoLateCalendarWeekBlurView)
+final class NoLateCalendarWeekBlurView: UIVisualEffectView {
+  private var blurAnimator: UIViewPropertyAnimator?
+  private let fadeView = UIView(frame: .zero)
+  private let fadeLayer = CAGradientLayer()
+
+  @objc var strength: NSNumber = 0 {
+    didSet { updateBlur() }
+  }
+
+  @objc var dark = false {
+    didSet {
+      guard dark != oldValue else { return }
+      resetBlur()
+      updateBlur()
+    }
+  }
+
+  override init(effect: UIVisualEffect?) {
+    super.init(effect: effect)
+    isUserInteractionEnabled = false
+    accessibilityElementsHidden = true
+    isHidden = true
+    fadeLayer.colors = [UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+    fadeView.layer.addSublayer(fadeLayer)
+    mask = fadeView
+  }
+
+  required init?(coder: NSCoder) {
+    nil
+  }
+
+  deinit {
+    blurAnimator?.stopAnimation(true)
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window == nil { resetBlur() } else { updateBlur() }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let fade = min(14 / max(bounds.height, 1), 0.5)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fadeView.frame = bounds
+    fadeLayer.frame = fadeView.bounds
+    fadeLayer.locations = [0, NSNumber(value: fade), NSNumber(value: 1 - fade), 1]
+    CATransaction.commit()
+  }
+
+  private func resetBlur() {
+    blurAnimator?.stopAnimation(true)
+    blurAnimator = nil
+    effect = nil
+    isHidden = true
+  }
+
+  private func updateBlur() {
+    guard window != nil else { return }
+    let progress = CGFloat(max(0, min(1, strength.doubleValue)))
+    isHidden = progress == 0
+    if blurAnimator == nil && progress > 0 {
+      let blur = UIBlurEffect(style: dark ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight)
+      let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in
+        self?.effect = blur
+      }
+      animator.startAnimation()
+      animator.pauseAnimation()
+      blurAnimator = animator
+    }
+    blurAnimator?.fractionComplete = progress
+  }
 }

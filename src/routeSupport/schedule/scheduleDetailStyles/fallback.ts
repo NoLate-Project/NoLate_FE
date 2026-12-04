@@ -75,12 +75,6 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         minWidth: 0,
         gap: 4,
     },
-        scheduleOnlyDate: {
-        fontSize: 16,
-        lineHeight: 22,
-        fontWeight: "900",
-        letterSpacing: 0,
-    },
         scheduleOnlyCategoryRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -131,6 +125,12 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         mapActionButtonText: {
         fontWeight: "900",
         letterSpacing: 0,
+    },
+        mapIconButton: {
+        width: 44,
+        minHeight: 44,
+        paddingHorizontal: 0,
+        paddingVertical: 0,
     },
         memoButton: {
         position: "absolute",

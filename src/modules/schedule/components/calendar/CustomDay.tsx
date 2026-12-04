@@ -4,8 +4,8 @@ import {
     View,
     Text,
     Pressable,
+    useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import Reanimated, {
     useAnimatedStyle,
     type SharedValue,
@@ -17,7 +17,7 @@ import {
 } from "../../calendarMetadata";
 import type { TravelMode } from "../../types";
 import ScheduleIcon, { SCHEDULE_TRAVEL_ICONS } from "../shared/ScheduleIcon";
-import { getCalendarTodayAccent } from "./calendarTodayAccent";
+import { getCalendarTodayAccent, getCalendarTodayBadge } from "./calendarTodayAccent";
 import { useCalendarYearDateTarget } from "./CalendarYearDateHandoff";
 import { getStackEventBackground, STACK_CALENDAR_GEOMETRY } from "./stackCalendarAppearance";
 import { CALENDAR_DAY_HEIGHTS, type CalendarViewMode } from "./viewMode";
@@ -78,18 +78,9 @@ type Props = {
     stackCellHeight?: number;
     stackPresentation?: StackDayPresentation;
     stackEventTop?: number;
+    tintStackSingleDay?: boolean;
     hideStackEventLabels?: boolean;
 };
-
-const DETAIL_EVENT_MARKER_LIMIT = 3;
-
-function travelIconName(mode: TravelMode): keyof typeof Ionicons.glyphMap {
-    if (mode === "TRANSIT") return "bus-outline";
-    if (mode === "CAR") return "car-outline";
-    if (mode === "WALK") return "walk-outline";
-    if (mode === "BIKE") return "bicycle-outline";
-    return "navigate-outline";
-}
 
 // 캘린더의 하루 셀을 선택 상태와 일정 마커에 맞춰 렌더링한다.
 function CustomDay({
@@ -108,9 +99,11 @@ function CustomDay({
     stackCellHeight,
     stackPresentation,
     stackEventTop,
+    tintStackSingleDay,
     hideStackEventLabels = false,
 }: Props) {
     const { colors, mode } = useTheme();
+    const { fontScale } = useWindowDimensions();
     const cellHeight = viewMode === "stack" ? stackCellHeight ?? CALENDAR_DAY_HEIGHTS.stack : CALENDAR_DAY_HEIGHTS[viewMode];
     const usesResponsiveDetailGeometry = viewMode === "detail"
         && (
@@ -161,9 +154,12 @@ function CustomDay({
         ? "rgba(235,235,245,0.52)"
         : "rgba(60,60,67,0.52)";
     const todayAccent = getCalendarTodayAccent(mode);
+    const todayBadge = fontScale <= 1.35
+        ? getCalendarTodayBadge(mode, Boolean(isSelected))
+        : { backgroundColor: todayAccent, textColor: "#ffffff" };
     const holidayAccent = mode === "dark" ? "#ff6961" : "#d92d20";
-    const selectedCircleColor = isToday ? todayAccent : colors.selectedDayBg;
-    const selectedTextColor = isToday ? "#ffffff" : colors.selectedDayText;
+    const selectedCircleColor = isToday ? todayBadge.backgroundColor : colors.selectedDayBg;
+    const selectedTextColor = isToday ? todayBadge.textColor : colors.selectedDayText;
     const showsFilledCircle = isToday || isSelected;
     const defaultTextColor = isDisabled
         ? colors.textPrimary
@@ -390,11 +386,6 @@ function CustomDay({
     const hasPeriods = !!(marking?.periods && marking.periods.length > 0);
     const hasDots = !!(marking?.dots && marking.dots.length > 0);
     const events = marking?.events ?? [];
-    const detailMarkerEvents = events.slice(0, DETAIL_EVENT_MARKER_LIMIT);
-    const detailOverflowCount = Math.max(
-        0,
-        events.length - DETAIL_EVENT_MARKER_LIMIT
-    );
     const fallbackStackPresentation: StackDayPresentation = {
         lanes: events.slice(0, 2).map((event, lane): StackEventPresentation => ({
             ...event,
@@ -426,6 +417,9 @@ function CustomDay({
         lunarText ?? undefined,
         hasHoliday ? `공휴일 ${holidayNames.join(", ")}` : undefined,
         events.length > 0 ? `${events.length}개의 일정` : "일정 없음",
+        ...(viewMode === "stack"
+            ? resolvedStackPresentation.lanes.map(event => event?.title)
+            : []),
     ].filter(Boolean).join(", ");
 
     return (
@@ -553,7 +547,8 @@ function CustomDay({
                                     backgroundColor: getStackEventBackground(
                                         event.color,
                                         event.connectsBefore || event.connectsAfter,
-                                        mode
+                                        mode,
+                                        tintStackSingleDay,
                                     ),
                                 },
                             ]}
@@ -607,36 +602,10 @@ function CustomDay({
                         animatedDetailMarkersStyle,
                     ]}
                 >
-                    {detailMarkerEvents.map((event) => (
-                        event.travelMode ? (
-                            <Ionicons
-                                accessible={false}
-                                key={event.id}
-                                name={travelIconName(event.travelMode)}
-                                size={8}
-                                color={event.color}
-                                style={styles.detailTravelMarker}
-                            />
-                        ) : (
-                            <View
-                                key={event.id}
-                                style={[styles.detailDot, { backgroundColor: event.color }]}
-                            />
-                        )
-                    ))}
-                    {detailOverflowCount > 0 ? (
-                        <Text
-                            accessible={false}
-                            testID="detail-event-overflow"
-                            numberOfLines={1}
-                            style={[
-                                styles.detailEventMore,
-                                { color: colors.textSecondary },
-                            ]}
-                        >
-                            +{detailOverflowCount}개
-                        </Text>
-                    ) : null}
+                    <View
+                        testID="detail-event-dot"
+                        style={[styles.detailDot, { backgroundColor: events[0].color }]}
+                    />
                 </Reanimated.View>
             )}
 

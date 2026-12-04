@@ -392,7 +392,7 @@ export function RouteSelectSearchScreen({
                                         { color: stackLocationActions ? routeUi.textSecondary : routeUi.textPrimary },
                                     ]}>
                                         {stackLocationActions
-                                            ? "주소 검색에 실패했습니다. 네트워크를 확인해 주세요."
+                                            ? "주소를 검색하지 못했어요. 인터넷 연결을 확인해 주세요."
                                             : "장소를 불러오지 못했어요"}
                                     </Text>
                                     <Pressable
@@ -417,7 +417,7 @@ export function RouteSelectSearchScreen({
                                         stackLocationActions ? styles.recentEmptyText : styles.placeSearchStatusTitle,
                                         { color: stackLocationActions ? routeUi.textSecondary : routeUi.textPrimary },
                                     ]}>
-                                        {stackLocationActions ? "검색 결과가 없습니다." : "검색 결과가 없어요"}
+                                        검색 결과가 없어요
                                     </Text>
                                     {!stackLocationActions && (
                                         <Text style={[styles.searchingText, { color: routeUi.textSecondary }]}>
@@ -797,7 +797,7 @@ export function RouteSelectSearchScreen({
                             ) : (
                                 <View style={styles.searchModeEmptyRow}>
                                     <Text style={[styles.recentEmptyText, { color: routeUi.textSecondary }]}>
-                                        최근 검색 내역이 없습니다.
+                                        최근 검색이 없어요.
                                     </Text>
                                 </View>
                             )}

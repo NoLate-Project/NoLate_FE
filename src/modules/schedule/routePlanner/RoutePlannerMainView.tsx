@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
@@ -7,6 +7,7 @@ import { RouteSelectScreenContent } from '../../../routeSupport/schedule/RouteSe
 import { useRouteSelectController } from '../../../routeSupport/schedule/useRouteSelectController';
 import { getScheduleAccessibilityVisibility } from '../accessibilityVisibility';
 import { shouldEnableRoutePlannerGesture } from '../routePlannerNavigation';
+import IntercityTimetableSheet from '../components/route/IntercityTimetableSheet';
 import styles from './styles';
 import { RoutePlannerBottomSheet } from './RoutePlannerBottomSheet';
 import { RoutePlannerMapCanvas } from './RoutePlannerMapCanvas';
@@ -41,6 +42,8 @@ function RoutePlannerPlaceSearch({
 export function RoutePlannerMainView({ controller }: Props) {
   const navigation = useNavigation();
   const { placeEditor, closePlaceEditor, confirmRoutePoints, shouldReturnToScheduleDetail } = controller;
+  const [trainBooking, setTrainBooking] = useState<RoutePlannerController['trainBookingOptions'][number]>();
+  const linkedTrain = trainBooking?.option.intercityJourney?.service;
   const editingPlaces = Boolean(placeEditor);
   const allowBackGesture = shouldEnableRoutePlannerGesture({ shouldReturnToScheduleDetail });
   useLayoutEffect(() => {
@@ -61,9 +64,24 @@ export function RoutePlannerMainView({ controller }: Props) {
       >
         <RoutePlannerMapCanvas controller={controller} />
         <RoutePlannerMapHeader controller={controller} />
-        <RoutePlannerBottomSheet controller={controller} />
+        <RoutePlannerBottomSheet controller={controller} onOpenTrainBooking={setTrainBooking} />
         <RoutePlannerModals controller={controller} />
       </View>
+      {trainBooking && <IntercityTimetableSheet
+        bookingMode
+        kind="TRAIN"
+        departureName={trainBooking.leg.startName}
+        arrivalName={trainBooking.leg.endName}
+        quickTrainRoute={trainBooking.leg}
+        date={linkedTrain ? new Date(linkedTrain.departureAt) : controller.trainBookingDate}
+        targetArrivalAt={controller.trainBookingDeadline}
+        initialBookingService={linkedTrain}
+        dark={controller.isDark}
+        onSelect={trainBooking.canConnect
+          ? (selection, isCurrent) => controller.applyTrainBooking(trainBooking, selection, isCurrent)
+          : undefined}
+        onClose={() => setTrainBooking(undefined)}
+      />}
       {placeEditor && (
         <Animated.View
           accessibilityViewIsModal

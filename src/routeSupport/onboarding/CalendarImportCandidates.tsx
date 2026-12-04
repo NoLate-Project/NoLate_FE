@@ -388,12 +388,14 @@ export function CategoryAssignmentRow({
 /** 캘린더 가져오기 결과의 성공·건너뜀·실패 수를 사용자에게 읽기 쉬운 요약으로 표시합니다. */
 export function ImportResultSummary({
   importedCount,
+  showImportedCount,
   alreadyImportedCount,
   preparedRouteCount,
   notificationReadyCount,
   failedImportCount,
 }: {
   importedCount: number;
+  showImportedCount: boolean;
   alreadyImportedCount: number;
   preparedRouteCount: number;
   notificationReadyCount: number;
@@ -409,7 +411,7 @@ export function ImportResultSummary({
     tone?: 'neutral' | 'failure';
   }> = [];
 
-  if (importedCount > 0) {
+  if (showImportedCount && importedCount > 0) {
     rows.push({
       label: '새로 가져온 일정',
       value: `${importedCount}개`,

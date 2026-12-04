@@ -1,6 +1,7 @@
 import {
     DAY_TIMELINE_CARD_VERTICAL_PADDING,
     DAY_TIMELINE_COMPACT_EVENT_HEIGHT,
+    DAY_TIMELINE_HOUR_HEIGHT,
     DAY_TIMELINE_META_LINE_HEIGHT,
     DAY_TIMELINE_MIN_EVENT_HEIGHT,
     DAY_TIMELINE_MIN_TRAVEL_EVENT_HEIGHT,
@@ -10,9 +11,12 @@ import {
     formatDayTimelineDeparture,
     formatDayTimelineTimeRange,
     getDayTimelineEventMetadata,
+    getCalendarDepartureLabel,
+    getSingleDayTimelineEntryOffset,
     getTimelineDisplayEntries,
 } from "../src/modules/schedule/dayTimelineLayout";
 import type { ScheduleItem } from "../src/modules/schedule/types";
+import observedDongjakDeparture from "./fixtures/eta-dongjak-protected-departure-20261130.json";
 
 function makeItem(
     id: string,
@@ -36,6 +40,19 @@ function makeItem(
 }
 
 describe("day timeline layout", () => {
+    test("일간 진입 시 종일 일정을 제외하고 첫 시간 일정 전 한 시간을 보여준다", () => {
+        const date = "2026-07-10";
+        const allDay = makeItem("all-day", `${date}T00:00:00`, "2026-07-11T00:00:00", { allDay: true });
+        const morning = makeItem("morning", `${date}T09:35:00`, `${date}T10:00:00`);
+        const evening = makeItem("evening", `${date}T18:00:00`, `${date}T19:00:00`);
+        const [first] = buildPositionedEvents([evening, allDay, morning], date);
+
+        expect(first.item.id).toBe("morning");
+        expect(getSingleDayTimelineEntryOffset(first, 250)).toBe(8 * DAY_TIMELINE_HOUR_HEIGHT - 10);
+        expect(getSingleDayTimelineEntryOffset(undefined, 250)).toBe(250);
+        expect(getSingleDayTimelineEntryOffset({ ...first, startMinute: 15 }, 250)).toBe(0);
+    });
+
     test("선택한 날짜와 겹치지 않는 일정은 타임라인에 배치하지 않는다", () => {
         const previousDay = makeItem(
             "previous",
@@ -193,6 +210,62 @@ describe("day timeline layout", () => {
         expect(getDayTimelineEventMetadata({ ...item, departAt: undefined }).departureAt).toBe(departure);
         expect(getDayTimelineEventMetadata({ ...item, route: { routeInfo: { ...routeInfo, totalDurationSeconds: 876 } } }).departureAt)
             .toBe("2026-11-15T13:25:00.000Z");
+    });
+
+    test.each(["CAR", "TRANSIT"] as const)("%s 달력은 서버가 갱신한 출발시각과 소요시간을 함께 표시한다", travelMode => {
+        const startAt = "2026-11-30T14:25:00+09:00";
+        const departure = "2026-11-30T04:47:00.000Z";
+        const savedDeparture = "2026-11-30T04:50:00.000Z";
+        const item = makeItem("363", startAt, startAt, {
+            travelMode, departAt: savedDeparture, travelMinutes: 35,
+        });
+        const summary = {
+            scheduleId: 363, targetArrivalAt: "2026-11-30T05:25:00.000Z",
+            recommendedDepartureAt: departure, travelMinutes: 37,
+        };
+
+        expect(getDayTimelineEventMetadata(item)).toMatchObject({ departureAt: savedDeparture, travelMinutes: 35 });
+        expect(getDayTimelineEventMetadata({ ...item, departureSummary: summary }))
+            .toMatchObject({ departureAt: departure, travelMinutes: 37 });
+        expect(getDayTimelineEventMetadata({ ...item, departureSummary: { ...summary, travelMinutes: null } }))
+            .toMatchObject({ departureAt: departure, travelMinutes: undefined });
+        expect(getDayTimelineEventMetadata({ ...item, departureSummary: { ...summary, targetArrivalAt: "2026-11-30T05:35:00.000Z" } }))
+            .toMatchObject({ departureAt: savedDeparture, travelMinutes: 35 });
+        expect(item.departAt).toBe(savedDeparture);
+    });
+
+    test("달력에는 본인이 확인한 출발을 표시하고 공유자의 출발은 본인 추천을 덮어쓰지 않는다", () => {
+        const start = "2026-12-04T00:45:00+09:00";
+        const plan = "2026-12-03T23:28:00+09:00";
+        const actual = "2026-12-03T23:04:18+09:00";
+        const now = Date.parse("2026-12-03T23:11:00+09:00");
+        const item = makeItem("563", start, start, { ownerMemberId: 496, departedAt: actual, departAt: plan });
+        const own = getCalendarDepartureLabel(item, plan, 496, true, now);
+        expect(own.departureLabel).toBe(`실제 출발 ${formatDayTimelineDeparture(actual)}`);
+        expect(own.recommendsDeparture).toBe(false);
+        expect(getCalendarDepartureLabel(item, plan, 498, true, now).departureLabel)
+            .toBe(`권장 출발 ${formatDayTimelineDeparture(plan)}`);
+        expect(getCalendarDepartureLabel({ ...item, myDepartedAt: actual }, plan, 498, true, now)).toEqual(own);
+        expect(getDayTimelineEventMetadata(item).departureAt).toBe(new Date(plan).toISOString());
+    });
+
+    test("실제 동작역 재조회가 보존한 13:00을 저장 경로의 12:59로 되돌리지 않는다", () => {
+        const target = "2026-11-30T04:38:00Z";
+        const schedule = makeItem("363", target, target, {
+            travelMode: "TRANSIT", departAt: observedDongjakDeparture.savedRouteEstimatedDepartureAt, travelMinutes: 39,
+        });
+        const before = getDayTimelineEventMetadata(schedule);
+        const after = getDayTimelineEventMetadata({
+            ...schedule,
+            departureSummary: {
+                scheduleId: observedDongjakDeparture.scheduleId,
+                targetArrivalAt: target,
+                recommendedDepartureAt: observedDongjakDeparture.recommendedDepartureAt,
+                travelMinutes: null,
+            },
+        });
+        expect(new Date(before.departureAt!).toISOString()).toBe("2026-11-30T03:59:00.000Z");
+        expect(after).toMatchObject({ departureAt: "2026-11-30T04:00:00Z", travelMinutes: undefined });
     });
 
     test.each([

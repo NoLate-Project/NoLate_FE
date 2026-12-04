@@ -2,7 +2,7 @@ import React from "react";
 
 import ScheduleMemoSheet from "../../modules/schedule/components/detail/ScheduleMemoSheet";
 import ShareInvitationSheet from "../../modules/schedule/components/share/ShareInvitationSheet";
-import { formatCompactScheduleRange } from "./scheduleDetailModel";
+import { getSharedScheduleFacts } from "../../modules/schedule/components/share/SharedScheduleSummary";
 import type { ScheduleDetailPresentation } from "./scheduleDetailPresentationModel";
 
 type ScheduleDetailAuxiliarySheetsProps = {
@@ -42,12 +42,7 @@ export function ScheduleDetailAuxiliarySheets({
         resourceType="schedule"
         resourceId={item.id}
         title={item.title}
-        subtitle={formatCompactScheduleRange(
-          item.startAt,
-          item.endAt,
-          item.hasEndTime !== false,
-          item.allDay === true,
-        )}
+        scheduleFacts={shareSheetVisible ? getSharedScheduleFacts(item) : undefined}
         onClose={() => setShareSheetVisible(false)}
       />
 

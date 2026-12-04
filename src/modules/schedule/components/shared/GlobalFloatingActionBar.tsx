@@ -120,6 +120,7 @@ export default function GlobalFloatingActionBar({
                         buttonHeight={FLOATING_ACTION_BAR_HEIGHT}
                         disabled={action.disabled}
                         colorScheme={mode}
+                        clearSurface
                         accessibilityLabel={action.accessibilityLabel}
                         accessibilityState={action.accessibilityState}
                         onPress={action.onPress}
@@ -136,16 +137,10 @@ export default function GlobalFloatingActionBar({
         return (
             <CalendarGlassSurface
                 interactive
-                clear
-                glow
-                variant="bottomBar"
-                tone="softGlass"
+                tone="clearPill"
                 style={[
                     styles.actionSurface,
                     singleIconOnly && styles.singleIconActionSurface,
-                    {
-                        borderColor: colors.border,
-                    },
                 ]}
             >
                 <View style={[
@@ -345,8 +340,6 @@ const styles = StyleSheet.create({
     actionSurface: {
         height: FLOATING_ACTION_BAR_HEIGHT,
         borderRadius: FLOATING_ACTION_BAR_HEIGHT / 2,
-        borderWidth: StyleSheet.hairlineWidth,
-        overflow: "hidden",
     },
     singleIconActionSurface: {
         width: FLOATING_ICON_ONLY_WIDTH,

@@ -2,7 +2,7 @@ import { AuthFormDraftsProvider } from "../src/modules/auth/AuthFormDrafts";
 import { useSystemReduceMotion } from "../src/modules/performance/useSystemReduceMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Redirect, Stack, useRouter, useSegments } from "expo-router";
-import { Alert, AppState, InteractionManager, StatusBar, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Alert, AppState, InteractionManager, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BrandedLoadingState } from "../src/ui/BrandedLoader";
@@ -58,6 +58,7 @@ import {
     createNoLateCustomAlarmRoute,
     type NoLateCustomAlarmNavigationTarget,
 } from "../src/modules/notification/customAlarmNavigation";
+import { departureGuidanceRoute } from "../src/modules/notification/customAlarmCapability";
 import { getAutomaticJourneySyncState, reconcileAutomaticJourneyCheckpoint, retryAutomaticJourneyStops } from '../src/modules/journey/automaticJourneyTrial';
 import { clearAutomaticJourneyArrivalHandoff, isAutomaticJourneyDevelopment } from '../src/modules/journey/automaticJourney';
 import { subscribeAuthInvalidation } from '../src/modules/auth/authStorage';
@@ -130,7 +131,14 @@ export default function RootLayout() {
     const navigateToPushTarget = useCallback((target: PushNavigationTarget) => {
         InteractionManager.runAfterInteractions(() => {
             if (target.kind === "scheduleDetail") {
-                router.push(createScheduleDetailRoute(target.scheduleId));
+                if (target.guidanceSession) {
+                    router.navigate({ pathname: "/schedule/[id]", params: { id: target.scheduleId,
+                        entrySource: "guidance-activity", guidanceSession: target.guidanceSession } });
+                    return;
+                }
+                const route = createScheduleDetailRoute(target.scheduleId);
+                router.push(target.departureAlarmTap
+                    ? { ...route, params: { ...route.params, departureAlarmTap: target.departureAlarmTap } } : route);
                 return;
             }
             router.push("/share/inbox");
@@ -146,6 +154,11 @@ export default function RootLayout() {
     }, [navigateToPushTarget, pendingPushNavigation]);
 
     const navigateToCustomAlarmTarget = useCallback((target: NoLateCustomAlarmNavigationTarget) => {
+        const guidanceRoute = departureGuidanceRoute(target);
+        if (guidanceRoute) {
+            router.push(guidanceRoute);
+            return;
+        }
         // A single reusable route owns alarm audio. `navigate` focuses/reuses it instead of
         // stacking multiple mounted alarm screens whose audio loops could overlap.
         router.navigate(createNoLateCustomAlarmRoute(target));
@@ -239,8 +252,8 @@ export default function RootLayout() {
 
             try {
                 const listener = await configurePushNavigation(
-                    (scheduleId) => {
-                        openOrDeferPushTarget({ kind: "scheduleDetail", scheduleId });
+                    (scheduleId, guidanceSession, departureAlarmTap) => {
+                        openOrDeferPushTarget({ kind: "scheduleDetail", scheduleId, guidanceSession, departureAlarmTap });
                     },
                     () => {
                         openOrDeferPushTarget({ kind: "shareInbox" });
@@ -341,6 +354,7 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
                     accessibilityLabel="NoLate를 준비하고 있어요"
                     title="NoLate를 준비하고 있어요"
                 />
+                <Text style={[styles.startupDataCredit, { color: colors.textSecondary }]}>철도 선로 © OpenStreetMap</Text>
             </View>
         );
     }
@@ -478,6 +492,12 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
 }
 
 const styles = StyleSheet.create({
+    startupDataCredit: {
+        position: "absolute",
+        bottom: 40,
+        alignSelf: "center",
+        fontSize: 12,
+    },
     gestureRoot: {
         flex: 1,
     },

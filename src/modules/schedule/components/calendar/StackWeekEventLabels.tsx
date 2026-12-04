@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import ScheduleIcon, { SCHEDULE_TRAVEL_ICONS } from "../shared/ScheduleIcon";
 import { useTheme } from "../../../theme/ThemeContext";
 import { STACK_CALENDAR_GEOMETRY } from "./stackCalendarAppearance";
@@ -75,6 +75,7 @@ export function createStackWeekLabelSegments(
 
 export default function StackWeekEventLabels({ days, layout, eventTop }: Props) {
     const { colors } = useTheme();
+    const { fontScale } = useWindowDimensions();
     const segments = createStackWeekLabelSegments(days, layout);
 
     return (
@@ -103,7 +104,7 @@ export default function StackWeekEventLabels({ days, layout, eventTop }: Props) 
                             },
                         ]}
                     >
-                        {segment.event.travelMode ? (
+                        {fontScale > 1.35 && segment.event.travelMode ? (
                             <ScheduleIcon
                                 name={SCHEDULE_TRAVEL_ICONS[segment.event.travelMode]}
                                 role="calendarMarker"

@@ -25,13 +25,16 @@ const status = (override: Partial<ScheduleDepartureStatus> = {}): ScheduleDepart
 
 describe('transit ETA trust presentation', () => {
   it.each([
-    ['TRANSIT_TRANSFER_TIMING_UNKNOWN', '환승 가능 여부 미확인 · 저장 경로 기준'],
-    ['TRANSIT_TRAIN_NOT_YET_OBSERVED', '미래 열차 실시간 미확인 · 시간표 예측 단계'],
-    ['TRANSIT_ARRIVAL_SOURCE_STALE', '차량 관측정보 오래됨 · 저장 경로 기준'],
-    ['TRANSIT_ARRIVAL_SOURCE_UNVERIFIED', '차량 관측시각 검증 불가 · 저장 경로 기준'],
-    ['TRANSIT_ARRIVAL_API_ERROR', '도착정보 API 오류 · 저장 경로 기준'],
-    ['TRANSIT_ARRIVAL_RATE_LIMITED', '도착정보 API 한도 초과 · 저장 경로 기준'],
-    ['TRANSIT_ARRIVAL_API_TIMEOUT', '도착정보 API 응답 지연 · 저장 경로 기준'],
+    ['TRANSIT_JOURNEY_PROVIDER_UNAVAILABLE', '저장한 경로의 최신 정보를 확인하지 못했어요'],
+    ['TRANSIT_SELECTED_ROUTE_NOT_FOUND', '저장한 경로를 다시 찾지 못했어요'],
+    ['TRANSIT_INTERCITY_TIMETABLE_UNAVAILABLE', '운행 시간표를 확인해 주세요'],
+    ['TRANSIT_TRANSFER_TIMING_UNKNOWN', '환승할 수 있을지 확인하지 못했어요 · 등록한 경로'],
+    ['TRANSIT_TRAIN_NOT_YET_OBSERVED', '열차의 실시간 도착 정보가 없어요'],
+    ['TRANSIT_ARRIVAL_SOURCE_STALE', '새 운행 정보가 아직 없어요 · 등록한 경로'],
+    ['TRANSIT_ARRIVAL_SOURCE_UNVERIFIED', '언제 확인한 운행 정보인지 알 수 없어요 · 등록한 경로'],
+    ['TRANSIT_ARRIVAL_API_ERROR', '도착 정보를 불러오지 못했어요 · 등록한 경로'],
+    ['TRANSIT_ARRIVAL_RATE_LIMITED', '지금은 도착 시간을 더 확인할 수 없어요 · 등록한 경로'],
+    ['TRANSIT_ARRIVAL_API_TIMEOUT', '도착 정보를 받는 데 시간이 걸려요 · 등록한 경로'],
   ])('separates %s without promoting it to accepted realtime', (code, warning) => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: status({ stale: true,
       failureReason: `${code}: safe diagnostic` }) })).toEqual({ departureLabel: '예상 출발', warning });
@@ -49,7 +52,7 @@ describe('transit ETA trust presentation', () => {
     status({ recommendedDepartureAt: null }),
   ])('does not present unknown or degraded timing as a verified recommendation', snapshot => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: snapshot }))
-      .toEqual({ departureLabel: '예상 출발', warning: '운행시각 미확인 · 저장 경로 기준' });
+      .toEqual({ departureLabel: '예상 출발' });
   });
   it('guides unsupported legacy transit routes back to route selection', () => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: status({
@@ -58,7 +61,7 @@ describe('transit ETA trust presentation', () => {
   });
   it('does not borrow current member ETA when inspecting another plan', () => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: status(), isInspectingTravelPlan: true }).warning)
-      .toBe('운행시각 미확인 · 저장 경로 기준');
+      .toBeUndefined();
   });
   it('preserves a confirmed late-arrival diagnostic instead of calling it unknown', () => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: status({ stale: true,
@@ -74,19 +77,19 @@ describe('transit ETA trust presentation', () => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'CAR' })).toEqual({ departureLabel: '권장 출발' });
   });
   it.each([
-    ['TRANSIT_ARRIVAL_UNAVAILABLE', '실시간 도착정보 없음 · 저장 경로 기준'],
-    ['TRANSIT_ARRIVAL_OUT_OF_HORIZON', '실시간 조회 범위 밖 · 저장 경로 기준'],
+    ['TRANSIT_ARRIVAL_UNAVAILABLE', '실시간 도착 정보가 없어요 · 등록한 경로'],
+    ['TRANSIT_ARRIVAL_OUT_OF_HORIZON', '아직 실시간 도착 정보를 볼 수 없어요 · 등록한 경로'],
   ])('exposes %s without promoting a rejected timetable result', (code, warning) => {
     const snapshot = status({ source: 'TIMETABLE_PROVIDER', stale: true, confidence: 'LOW',
       predictedArrivalAt: null, failureReason: code + ': safe diagnostic' });
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: snapshot }))
       .toEqual({ departureLabel: '예상 출발', warning });
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', status: snapshot,
-      isInspectingTravelPlan: true }).warning).toBe('운행시각 미확인 · 저장 경로 기준');
+      isInspectingTravelPlan: true }).warning).toBeUndefined();
   });
 });
 
   test('a selected public intercity timetable does not borrow an earlier live city ETA', () => {
     expect(getTransitEtaTrustPresentation({ travelMode: 'TRANSIT', intercityJourneySelected: true, status: status({ source: 'LIVE_PROVIDER' }) }))
-      .toEqual({ departureLabel: '연결 경로 예상 출발', warning: '선택 편 시간표 · 앞뒤 운행·예매 미확인' });
+      .toEqual({ departureLabel: '연결 경로 예상 출발', warning: '운행 시간표 · 앞뒤 이동 예상' });
   });

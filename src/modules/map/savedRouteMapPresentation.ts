@@ -2,6 +2,7 @@ import type { Place } from '../schedule/types';
 import { getRouteInfoFromRoute, type RouteInfo } from '../schedule/routeInfo';
 
 import type { TmapLatLng, TmapPathOverlay } from './TmapMapView';
+import { buildWalkingRouteMarkers, type WalkingMarkerPath } from './routeMarkerPresentation';
 
 import { applyTransitRouteThemeToOverlay } from './transitRoutePresentation';
 import { requiresSegmentedTransitPath } from './transitRouteGeometry';
@@ -16,6 +17,7 @@ import {
   toMapCoord,
   getSavedTransitLegCoords,
   getSavedTransitLegStationCoords,
+  isTrustedStoredWalkGeometrySource,
   type SavedRouteMapPresentation,
   type SavedRouteMapPresentationInput,
 } from './savedRouteMapGeometry';
@@ -177,6 +179,7 @@ export function buildSavedRouteMapPresentation({
           leg.kind === 'WALK' && guidanceWalkingPaths?.has(index) ? guidanceWalkingPaths.get(index)! : getSavedTransitLegCoords(leg)))
       : legacyTransitOverlays?.flatMap(overlay => overlay.coords) ?? getSavedRoutePathCoords(route, routeLegs);
   const storedOverlays = parseStoredPathOverlays(route);
+  const walkingMarkerPaths: WalkingMarkerPath[] = [];
   let pathOverlays: TmapPathOverlay[];
 
   if (routeOption?.mode === 'TRANSIT' && routeLegs.length) {
@@ -220,6 +223,10 @@ export function buildSavedRouteMapPresentation({
         }, mapZoom, leg, legIndex, focusedLegIndex)), id: `guidance-server-walk-${legIndex}`, coords: walking } : baseOverlay;
         if (!overlay) return [];
         adoptedBaseCoordsByLeg.set(legIndex, overlay.coords);
+        if (leg.kind === 'WALK' && (walking || isTrustedStoredWalkGeometrySource(leg.pathGeometrySource) ||
+            typeof storedOverlayIndex === 'number' && isTrustedStoredWalkGeometrySource(storedOverlays[storedOverlayIndex].geometrySource))) {
+          walkingMarkerPaths.push({ id: overlay.id, coords: overlay.coords, legIndex });
+        }
         return [overlay];
       },
     );
@@ -307,6 +314,10 @@ export function buildSavedRouteMapPresentation({
     mapZoom,
     selectedTransitStop,
   );
+  if (routeOption?.mode === 'WALK' && routeOption.source === 'api' && pathOverlays[0]) {
+    walkingMarkerPaths.push(pathOverlays[0]);
+  }
+  markers.push(...buildWalkingRouteMarkers(walkingMarkerPaths, markers, mapZoom));
   const fitCoords = getSavedRouteFitCoords(route, origin, destination, guidanceWalkingPaths);
 
   return {

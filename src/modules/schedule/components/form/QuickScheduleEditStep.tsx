@@ -16,8 +16,6 @@ import {
   EXPANDED_CARD_RADIUS,
   FIELD_LABEL,
   NOTIFICATION_OPTIONS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
   dateFromDraftTime,
   dateFromYmd,
   formatKoreanTime,
@@ -218,9 +216,6 @@ export function QuickScheduleEditStep({
             출발 알림을 받으려면 경로가 필요해요
           </Text>
           <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationRouteBody, { color: colors.textSecondary }]}>
-            경로를 설정하면 교통 상황에 맞춰 출발 시각을 알려드려요.
-          </Text>
-          <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationRouteBody, { color: colors.textSecondary }]}>
             경로 없이도 일정을 저장할 수 있어요.
           </Text>
         </ScrollView>
@@ -244,7 +239,7 @@ export function QuickScheduleEditStep({
           </Pressable>
           <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />
           <View testID="quick-notification-time-summary" style={[styles.notificationHero, { backgroundColor: selectedModeBackground, borderColor: previewDividerColor }]}>
-            <Text style={[styles.notificationRouteMetricLabel, { color: colors.textSecondary }]}>추천 출발</Text>
+            <Text style={[styles.notificationRouteMetricLabel, { color: colors.textSecondary }]}>권장 출발</Text>
             <Text
               lineBreakStrategyIOS="hangul-word"
               style={[styles.notificationDepartureTime, largeText && styles.notificationDepartureTimeLarge, { color: colors.textPrimary }]}
@@ -272,10 +267,10 @@ export function QuickScheduleEditStep({
             {notificationEnabled ? (
               <Animated.View entering={notificationOptionsEntry}>
                 <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationToggleBody, { color: colors.textSecondary }]}>
-                  교통 상황에 맞춰 출발 시각을 알려드려요.
+                  교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.
                 </Text>
                 <View style={[styles.notificationLeadSection, { borderTopColor: previewDividerColor }]}>
-                  <View style={[styles.notificationLeadHeading, largeText && styles.notificationLeadHeadingLarge]}><Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>교통 확인 시작</Text><Text style={[styles.notificationLeadCaption, { color: colors.textSecondary }]}>추천 출발 시각 기준</Text></View>
+                  <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>출발 몇 분 전에 교통 상황을 확인할까요?</Text>
                   <View accessibilityRole="radiogroup" accessibilityLabel="교통 확인 시작 시점" style={[styles.notificationOptions, largeText && styles.notificationOptionsLarge]}>
                     {NOTIFICATION_OPTIONS.map(option => {
                       const selected = editingValue === option.value;
@@ -303,7 +298,7 @@ export function QuickScheduleEditStep({
                       })}
                     </View>
                     {editingAlertMode === "ALARM" && (
-                      <View accessible accessibilityLabel="교통 상황이 바뀌면 푸시로 알려드려요" style={styles.notificationModeNote}><Ionicons accessible={false} name="notifications-outline" size={16} color={BLUE} /><Text style={[styles.notificationModeNoteText, { color: colors.textSecondary }]}>교통 상황이 바뀌면 푸시로 알려드려요.</Text></View>
+                      <View accessible accessibilityLabel="교통 상황이 바뀌면 푸시 알림을 보내요" style={styles.notificationModeNote}><Ionicons accessible={false} name="notifications-outline" size={16} color={BLUE} /><Text style={[styles.notificationModeNoteText, { color: colors.textSecondary }]}>교통 상황이 바뀌면 푸시 알림을 보내요.</Text></View>
                     )}
                     {(Platform.OS === "ios" || Platform.OS === "android") && (
                       <AlarmSoundSettings available={editingAlertMode === "ALARM"} flat />
@@ -341,6 +336,4 @@ export function QuickScheduleEditStep({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });

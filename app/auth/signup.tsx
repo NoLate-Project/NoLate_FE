@@ -164,7 +164,7 @@ export default function SignUp() {
                 await syncAuthentication().catch(() => false);
                 Alert.alert(
                     "가입은 완료됐어요",
-                    "자동 로그인만 완료하지 못했어요. 로그인 화면에서 방금 만든 계정으로 다시 로그인해 주세요.",
+                    "새로 만든 계정으로 로그인해 주세요.",
                     [
                         {
                             text: "로그인 화면으로",
@@ -210,7 +210,6 @@ export default function SignUp() {
     return (
         <AuthScreen
             title="계정을 만들어요"
-            subtitle="기본 정보와 비밀번호를 설정해 주세요."
             signupStep={1}
             backLabel="로그인으로 돌아가기"
             onBack={() => {

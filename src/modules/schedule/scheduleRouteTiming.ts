@@ -1,3 +1,4 @@
+import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import { isTransitRideKind } from "../map/transitModes";
 import { buildRouteInfoFromAlternative, getRouteInfoFromRoute, isRouteInfo, type RouteInfo } from "./routeInfo";
 import type { RouteAlternativeOption } from "../map/tmapApiCore";
@@ -74,6 +75,15 @@ export function isOdsayTimetableDepartureExpired(departureAt?: string): boolean 
     return !Number.isFinite(departure) || departure <= Date.now();
 }
 
+export function applySelectedRouteClocks(info: RouteInfo, timing: Pick<SelectedRouteTiming, "departureAt" | "arrivalAt">, target?: string): RouteInfo {
+    const appointment = parseValidDate(target);
+    const lateEstimateTargetAt = info.provider === "odsay" && info.timeBasis === "estimated" &&
+        info.providerTimeBasis === "route_estimate" && appointment &&
+        timing.departureAt < appointment && timing.arrivalAt > appointment
+        ? appointment.toISOString() : undefined;
+    return { ...info, departureTime: timing.departureAt.toISOString(), arrivalTime: timing.arrivalAt.toISOString(), lateEstimateTargetAt };
+}
+
 /** Saved metro/bus estimates are not booked services. An earlier valid estimate is safe to keep. */
 export function resolveSavedDepartureAt({ startAt, departAt, travelMinutes, travelMode, fixedService, routeInfo }: {
     startAt: string;
@@ -100,6 +110,14 @@ export function resolveSavedDepartureAt({ startAt, departAt, travelMinutes, trav
         ? savedOdsayEstimateSeconds(routeInfo, minutes)
         : undefined;
     const estimatedSeconds = exactSeconds ?? (minutes === undefined ? undefined : minutes * 60);
+    if (travelMode === "TRANSIT" && !fixedService && routeInfo?.provider === "odsay" &&
+        routeInfo.timeBasis === "estimated" && routeInfo.providerTimeBasis === "route_estimate" &&
+        parseValidDate(routeInfo.lateEstimateTargetAt)?.getTime() === start.getTime() &&
+        stored && stored < start && parseValidDate(routeInfo.departureTime)?.getTime() === stored.getTime() &&
+        estimatedSeconds !== undefined && routeInfo.totalDurationMinutes === minutes) {
+        const arrival = parseValidDate(routeInfo.arrivalTime);
+        if (arrival && arrival > start && arrival.getTime() - stored.getTime() === estimatedSeconds * 1000) return stored;
+    }
     const estimate = estimatedSeconds === undefined
         ? undefined
         : parseValidDate(new Date(start.getTime() - estimatedSeconds * 1000));
@@ -283,11 +301,12 @@ export function reconcileScheduleRouteTiming({
     nextArrivalAt: string | Date;
 }): ReconciledScheduleRouteTiming {
     const plannedArrival = parseValidDate(plannedArrivalAt);
-    const nextArrival = parseValidDate(nextArrivalAt);
+    const nextAppointment = parseValidDate(nextArrivalAt);
+    const nextArrival = nextAppointment && parseValidDate(arrivalDeadline(nextAppointment.toISOString(), routeArrivalLead(route)));
     if (
         !plannedArrival ||
         !nextArrival ||
-        plannedArrival.getTime() === nextArrival.getTime()
+        plannedArrival.getTime() === nextAppointment?.getTime()
     ) {
         return { departAt, route };
     }
@@ -322,6 +341,7 @@ export function reconcileScheduleRouteTiming({
 
     const nextRouteInfo: RouteInfo = {
         ...routeInfo,
+        lateEstimateTargetAt: undefined,
         departureTime: nextDepartureAt,
         arrivalTime: nextArrival.toISOString(),
         timeBasis: "estimated",
@@ -336,6 +356,7 @@ export function reconcileScheduleRouteTiming({
     }
 
     if (route && typeof route === "object" && !Array.isArray(route)) {
+        const selected = route as Partial<RouteAlternativeOption>;
         return {
             departAt: nextDepartureAt,
             route: {
@@ -348,7 +369,9 @@ export function reconcileScheduleRouteTiming({
                     providerTimeBasis: "route_estimate",
                     transitDepartureAt: undefined,
                     transitDepartureTimeSource: undefined,
-                    transitServiceState: undefined,
+                    // The saved provider route still exists. Its service at the new time is unconfirmed.
+                    transitServiceState: selected.provider === "odsay" && selected.source === "api" && selected.mode === "TRANSIT"
+                        ? "unknown" : undefined,
                 }),
                 routeInfo: nextRouteInfo,
             },

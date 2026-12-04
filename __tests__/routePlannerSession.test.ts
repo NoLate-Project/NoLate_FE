@@ -167,3 +167,20 @@ describe("route planner session", () => {
         expect(consumeScheduleRouteUpdatePayload(sessionId, item)).toBeUndefined();
     });
 });
+
+
+test.each(["CAR", "TRANSIT"] as const)("retains the appointment and applies arrival lead once for %s", travelMode => {
+    const id = "lead-" + travelMode;
+    const appointment = "2026-12-05T00:00:00.000Z";
+    const deadline = "2026-12-04T23:50:00.000Z";
+    setRoutePlannerInitial(id, { travelMode, targetArrivalAt: appointment, route: { arrivalLeadMinutes: 10 } });
+    const initial = getRoutePlannerInitial(id)!;
+    expect(initial.targetArrivalAt).toBe(deadline);
+    setRoutePlannerInitial(id, { travelMode, targetArrivalAt: initial.targetArrivalAt });
+    expect(getRoutePlannerInitial(id)?.targetArrivalAt).toBe(deadline);
+    setRoutePlannerResult(id, { travelMode, targetArrivalAt: deadline, route: { id: "selected" } });
+    expect(consumeRoutePlannerResult(id)).toMatchObject({ targetArrivalAt: appointment,
+        route: { id: "selected", arrivalLeadMinutes: 10, departureCheckMode: "once" } });
+    setRoutePlannerResult(id, { travelMode, targetArrivalAt: appointment, arrivalLeadMinutes: 0, route: initial.route });
+    expect(consumeRoutePlannerResult(id)?.route).toMatchObject({ arrivalLeadMinutes: 0 });
+});

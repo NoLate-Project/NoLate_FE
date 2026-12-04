@@ -1,9 +1,16 @@
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 
 import { useTheme } from "../../../theme/ThemeContext";
 import ThemeModeSwitch, { type OutlinedSelectionColors } from "../../../theme/ThemeModeSwitch";
+import { quickCalendarVisibility, setQuickCalendarVisibility } from "../../quickScheduleResume";
+import { CALENDAR_VIEW_OPTIONS, type CalendarViewMode, type CalendarViewModePreference } from "./viewMode";
+
+export type CalendarLayoutSetting = {
+    value: CalendarViewMode;
+    onChange: (value: CalendarViewModePreference) => void;
+};
 
 type Props = {
     firstDay: 0 | 1;
@@ -11,6 +18,7 @@ type Props = {
     largeText: boolean;
     reduceMotionEnabled: boolean;
     outlinedSelection?: OutlinedSelectionColors;
+    calendarLayout?: CalendarLayoutSetting;
 };
 
 const weekStarts = [
@@ -20,63 +28,154 @@ const weekStarts = [
 
 const settingsEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 
+function QuickCalendarLockSetting() {
+    const { colors } = useTheme();
+    const [visible, setVisible] = useState<boolean>();
+    const [updating, setUpdating] = useState(false);
+    const [error, setError] = useState<string>();
+
+    useEffect(() => {
+        let mounted = true;
+        const refresh = () => {
+            void quickCalendarVisibility().then(active => {
+                if (mounted) setVisible(active);
+            }).catch(() => undefined);
+        };
+        refresh();
+        const listener = AppState.addEventListener("change", state => {
+            if (state === "active") refresh();
+        });
+        return () => {
+            mounted = false;
+            listener.remove();
+        };
+    }, []);
+
+    if (visible === undefined) return null;
+
+    const toggle = async (enabled: boolean) => {
+        setError(undefined);
+        setUpdating(true);
+        try {
+            setVisible(await setQuickCalendarVisibility(enabled));
+        } catch (failure) {
+            const disabled = (failure as { code?: string } | undefined)?.code === "quick_calendar_disabled";
+            setError(disabled ? "iPhone 설정에서 실시간 현황을 허용해 주세요" : "달력을 표시할 수 없어요. 다시 시도해 주세요.");
+        } finally {
+            setUpdating(false);
+        }
+    };
+
+    const action = visible ? "끄기" : "켜기";
+
+    return (
+        <View style={[styles.lockRow, { borderTopColor: colors.border }]}>
+            <View style={styles.lockCopy}>
+                <Text style={[styles.label, { color: colors.textPrimary }]}>잠금 화면 달력</Text>
+                <Text accessibilityLiveRegion="polite" style={[styles.lockHint, { color: colors.textSecondary }]}>
+                    {error ?? "최대 8시간 표시"}
+                </Text>
+            </View>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`잠금 화면 달력 ${action}`}
+                accessibilityState={{ disabled: updating, busy: updating }}
+                disabled={updating}
+                onPress={() => void toggle(!visible)}
+                style={({ pressed }) => [
+                    styles.lockAction,
+                    { backgroundColor: visible ? colors.surface2 : colors.selectedDayBg },
+                    (pressed || updating) && styles.pressed,
+                ]}
+            >
+                <Text style={[styles.optionLabel, { color: visible ? colors.textPrimary : colors.selectedDayText }]}>
+                    {action}
+                </Text>
+            </Pressable>
+        </View>
+    );
+}
+
 export default function CalendarViewSettings({
     firstDay,
     onChangeFirstDay,
     largeText,
     reduceMotionEnabled,
     outlinedSelection,
+    calendarLayout,
 }: Props) {
     const { colors } = useTheme();
+    const sections = [
+        ...(calendarLayout ? [{
+            label: "캘린더 보기",
+            options: CALENDAR_VIEW_OPTIONS.map(option => ({
+                label: option.label,
+                accessibilityLabel: option.label,
+                selected: option.value === calendarLayout.value,
+                onPress: () => calendarLayout.onChange(option.value),
+            })),
+        }] : []),
+        {
+            label: "주 시작 요일",
+            options: weekStarts.map(option => ({
+                label: option.label,
+                accessibilityLabel: `한 주의 시작 ${option.label}`,
+                selected: option.value === firstDay,
+                onPress: () => onChangeFirstDay(option.value),
+            })),
+        },
+    ];
 
     return (
         <ScrollView contentContainerStyle={styles.content}>
             <Animated.View entering={reduceMotionEnabled ? undefined : settingsEntry} style={styles.sections}>
-                <View style={styles.section}>
-                    <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.label, { color: colors.textPrimary }]}>
-                        주 시작 요일
-                    </Text>
-                    <View accessibilityRole="radiogroup" style={[
-                        styles.segment,
-                        outlinedSelection ? styles.outlinedSegment : { backgroundColor: colors.surface2, borderColor: colors.border },
-                    ]}>
-                        {weekStarts.map((option) => {
-                            const selected = option.value === firstDay;
-                            const labelColor = outlinedSelection
-                                ? selected ? outlinedSelection.color : colors.textPrimary
-                                : selected ? colors.selectedDayText : colors.textSecondary;
-                            return (
-                                <Pressable
-                                    key={option.value}
-                                    accessibilityRole="radio"
-                                    accessibilityState={{ selected }}
-                                    accessibilityLabel={`한 주의 시작 ${option.label}`}
-                                    onPress={() => onChangeFirstDay(option.value)}
-                                    style={({ pressed }) => [
-                                        styles.option,
-                                        outlinedSelection
-                                            ? [styles.outlinedOption, {
-                                                backgroundColor: selected ? outlinedSelection.backgroundColor : colors.surface2,
-                                                borderColor: selected ? outlinedSelection.borderColor : colors.border,
-                                            }]
-                                            : selected && { backgroundColor: colors.selectedDayBg },
-                                        pressed && styles.pressed,
-                                    ]}
-                                >
-                                    <Text maxFontSizeMultiplier={2} style={[styles.optionLabel, { color: labelColor }]}>
-                                        {option.label}
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
+                {sections.map(section => (
+                    <View key={section.label} style={styles.section}>
+                        <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.label, { color: colors.textPrimary }]}>
+                            {section.label}
+                        </Text>
+                        <View accessibilityRole="radiogroup" accessibilityLabel={section.label} style={[
+                            styles.segment,
+                            outlinedSelection ? styles.outlinedSegment : { backgroundColor: colors.surface2, borderColor: colors.border },
+                        ]}>
+                            {section.options.map(({ label, accessibilityLabel, selected, onPress }) => {
+                                const labelColor = outlinedSelection
+                                    ? selected ? outlinedSelection.color : colors.textPrimary
+                                    : selected ? colors.selectedDayText : colors.textSecondary;
+                                return (
+                                    <Pressable
+                                        key={label}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected }}
+                                        accessibilityLabel={accessibilityLabel}
+                                        onPress={onPress}
+                                        style={({ pressed }) => [
+                                            styles.option,
+                                            outlinedSelection
+                                                ? [styles.outlinedOption, {
+                                                    backgroundColor: selected ? outlinedSelection.backgroundColor : colors.surface2,
+                                                    borderColor: selected ? outlinedSelection.borderColor : colors.border,
+                                                }]
+                                                : selected && { backgroundColor: colors.selectedDayBg },
+                                            pressed && styles.pressed,
+                                        ]}
+                                    >
+                                        <Text maxFontSizeMultiplier={2} style={[styles.optionLabel, { color: labelColor }]}>
+                                            {label}
+                                        </Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
                     </View>
-                </View>
+                ))}
                 <View style={[styles.section, !outlinedSelection && styles.divider, { borderTopColor: colors.border }]}>
                     <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.label, { color: colors.textPrimary }]}>
                         화면 테마
                     </Text>
                     <ThemeModeSwitch stacked={largeText} outlinedSelection={outlinedSelection} />
                 </View>
+                {!largeText && <QuickCalendarLockSetting />}
             </Animated.View>
         </ScrollView>
     );
@@ -88,6 +187,13 @@ const styles = StyleSheet.create({
     section: { gap: 8 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },
     label: { fontSize: 16, fontWeight: "700" },
+    lockRow: {
+        minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12,
+        borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12,
+    },
+    lockCopy: { flex: 1, gap: 4 },
+    lockHint: { fontSize: 13 },
+    lockAction: { minWidth: 64, minHeight: 44, justifyContent: "center", borderRadius: 12, paddingHorizontal: 12 },
     segment: {
         borderWidth: StyleSheet.hairlineWidth,
         borderRadius: 16,

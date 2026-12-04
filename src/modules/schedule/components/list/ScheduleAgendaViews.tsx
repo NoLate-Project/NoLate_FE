@@ -31,6 +31,7 @@ import {
 } from "../../agendaLayout";
 import {
     MONTH_AGENDA_GESTURE,
+    getMonthAgendaGestureTarget,
     getMonthAgendaSteppedTarget,
     shouldClaimMonthAgendaGesture,
     type MonthAgendaPanelKind,
@@ -38,6 +39,7 @@ import {
 } from "../../calendarMotion";
 import type { ScheduleItem } from "../../types";
 import { getFloatingActionBarClearance } from "../shared/floatingActionBarLayout";
+import { MONTH_AGENDA_SHEET_HEADER_HEIGHT } from "../calendar/viewMode";
 import ScheduleAgendaCard from "./ScheduleAgendaCard";
 import type { ScheduleSwipeActionResolver } from "../ScheduleSwipeActions";
 import ScheduleIcon from "../shared/ScheduleIcon";
@@ -83,15 +85,21 @@ type AgendaStateProps = {
     onOpenSchedule: (id: string, restoreFocus?: () => void) => void;
     getScheduleSwipeActions?: ScheduleSwipeActionResolver;
     onRequestScheduleActions?: (item: ScheduleItem) => void;
-    routeSetupRequiredCount?: number;
-    onOpenRouteSetup?: () => void;
+    onOpenRouteSetup?: (id: string) => void;
     returnHighlight?: { id: string; opacity: Animated.Value };
     focusTarget?: AgendaFocusTarget;
 };
 
 export type AgendaFocusTarget = { id: string; run: string };
 
+export type AgendaSheetDisclosure = {
+    expanded: boolean;
+    onChange: (expanded: boolean) => void;
+    onDrag?: (distance: number) => void;
+};
+
 type SelectedDayAgendaPanelProps = AgendaStateProps & {
+    sheetDisclosure?: AgendaSheetDisclosure;
     selectedDay: string;
     onRequestViewMode: (mode: MonthAgendaSteppedTarget) => void;
     savedItemId?: string;
@@ -265,57 +273,17 @@ function AgendaInlineState({
     );
 }
 
-function RouteSetupInlineNotice({
-    count,
-    onPress,
-}: {
-    count: number;
-    onPress?: () => void;
-}) {
-    const { colors, mode } = useTheme();
-    const actionColor = mode === "dark" ? "#FF9F0A" : "#B85F00";
-
-    if (count <= 0 || !onPress) return null;
-
-    return (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`경로 설정이 필요한 일정 ${count}개. 가장 가까운 일정의 경로 설정 열기`}
-            accessibilityHint="일정 상세에서 경로를 설정합니다"
-            onPress={onPress}
-            style={({ pressed }) => [
-                styles.routeSetupNotice,
-                {
-                    backgroundColor: mode === "dark"
-                        ? "rgba(255,159,10,0.10)"
-                        : "rgba(255,159,10,0.075)",
-                    borderColor: mode === "dark"
-                        ? "rgba(255,159,10,0.32)"
-                        : "rgba(210,126,0,0.20)",
-                    opacity: pressed ? 0.62 : 1,
-                },
-            ]}
-        >
-            <View style={styles.routeSetupNoticeIcon}>
-                <ScheduleIcon name="departure" color={actionColor} />
-            </View>
-            <Text
-                numberOfLines={1}
-                style={[styles.routeSetupNoticeTitle, { color: colors.textPrimary }]}
-            >
-                {`경로 미설정 ${count}개`}
-            </Text>
-            <Text style={[styles.routeSetupNoticeAction, { color: actionColor }]}>설정</Text>
-            <ScheduleIcon name="forward" color={actionColor} />
-        </Pressable>
-    );
-}
-
 function MonthAgendaPanelGestureHandle({
     panelKind,
+    sheetDisclosure,
+    sheetHeading,
+    sheetAccessibilityLabel,
     onRequestViewMode,
 }: {
     panelKind: MonthAgendaPanelKind;
+    sheetDisclosure?: AgendaSheetDisclosure;
+    sheetHeading?: React.ReactNode;
+    sheetAccessibilityLabel?: string;
     onRequestViewMode: (mode: MonthAgendaSteppedTarget) => void;
 }) {
     const { mode } = useTheme();
@@ -333,6 +301,10 @@ function MonthAgendaPanelGestureHandle({
             return activeTouchCount > 1;
         };
         const settleHandle = () => {
+            if (sheetDisclosure?.onDrag) {
+                sheetDisclosure.onDrag(0);
+                return;
+            }
             Animated.spring(handleDragY, {
                 toValue: 0,
                 damping: 18,
@@ -393,6 +365,10 @@ function MonthAgendaPanelGestureHandle({
                     return;
                 }
                 if (gestureInvalidatedByMultitouchRef.current) return;
+                if (sheetDisclosure?.onDrag) {
+                    sheetDisclosure.onDrag(gestureState.dy);
+                    return;
+                }
                 const translatedY = Math.max(
                     -MONTH_AGENDA_GESTURE.handleTravel,
                     Math.min(
@@ -411,24 +387,28 @@ function MonthAgendaPanelGestureHandle({
                     settleHandle();
                     return;
                 }
-                const target = getMonthAgendaSteppedTarget(
-                    panelKind,
-                    gestureState.dy,
-                    gestureState.vy
-                );
+                if (sheetDisclosure) {
+                    const gesture = getMonthAgendaGestureTarget(gestureState.dy, gestureState.vy);
+                    if (gesture && sheetDisclosure.expanded !== (gesture === "expand")) {
+                        sheetDisclosure.onChange(gesture === "expand");
+                    } else {
+                        settleHandle();
+                    }
+                    return;
+                }
                 settleHandle();
+                const target = getMonthAgendaSteppedTarget(panelKind, gestureState.dy, gestureState.vy);
                 if (target) onRequestViewMode(target);
             },
             onPanResponderTerminate: cancelGesture,
             onPanResponderTerminationRequest: () => false,
         });
-    }, [handleDragY, onRequestViewMode, panelKind]);
+    }, [handleDragY, onRequestViewMode, panelKind, sheetDisclosure]);
 
     const isDetail = panelKind === "detail";
     const accessibilityActions = isDetail
         ? [
             { name: "increment" as const, label: "목록형으로 변경" },
-            { name: "decrement" as const, label: "스택형으로 변경" },
         ]
         : [
             { name: "decrement" as const, label: "상세형으로 변경" },
@@ -438,8 +418,6 @@ function MonthAgendaPanelGestureHandle({
         if (panelKind === "detail") {
             if (actionName === "increment") {
                 onRequestViewMode("list");
-            } else if (actionName === "decrement") {
-                onRequestViewMode("stack");
             }
             return;
         }
@@ -455,13 +433,30 @@ function MonthAgendaPanelGestureHandle({
             {...handlePanResponder.panHandlers}
             style={styles.panelGestureHandle}
         >
-            <Animated.View
+            {sheetDisclosure ? (
+                <Pressable
+                    testID="agenda-sheet-toggle"
+                    accessibilityRole="button"
+                    accessibilityLabel={sheetAccessibilityLabel}
+                    accessibilityHint={sheetDisclosure.expanded ? "하루 일정 접기" : "하루 일정 펼치기"}
+                    accessibilityState={{ expanded: sheetDisclosure.expanded }}
+                    style={({ pressed }) => [
+                        styles.sheetHeader,
+                        { height: MONTH_AGENDA_SHEET_HEADER_HEIGHT, opacity: pressed ? 0.72 : 1 },
+                    ]}
+                    onPress={() => sheetDisclosure.onChange(!sheetDisclosure.expanded)}
+                >
+                    <Animated.View style={[styles.panelHandle, mode === "dark" ? styles.panelHandleDark : styles.panelHandleLight,
+                        { transform: [{ translateY: handleDragY }] }]} />
+                    {sheetHeading}
+                </Pressable>
+            ) : <Animated.View
                 testID="month-agenda-panel-handle"
                 accessible
                 accessibilityRole="adjustable"
                 accessibilityLabel="일정 보기 방식"
                 accessibilityHint={isDetail
-                    ? "위로 밀면 목록형, 아래로 당기면 스택형으로 전환됩니다"
+                    ? "위로 밀면 목록형으로 전환됩니다"
                     : "아래로 당기면 상세형으로 전환됩니다"}
                 accessibilityValue={{ text: isDetail ? "상세형" : "목록형" }}
                 accessibilityActions={accessibilityActions}
@@ -482,13 +477,14 @@ function MonthAgendaPanelGestureHandle({
                             : styles.panelHandleLight,
                     ]}
                 />
-            </Animated.View>
+            </Animated.View>}
         </View>
     );
 }
 
 /** 월간 상세형 하단에 표시되는 선택일 일정 패널. */
 export function SelectedDayAgendaPanel({
+    sheetDisclosure,
     selectedDay,
     items,
     loading,
@@ -498,7 +494,6 @@ export function SelectedDayAgendaPanel({
     onOpenSchedule,
     getScheduleSwipeActions,
     onRequestScheduleActions,
-    routeSetupRequiredCount = 0,
     onOpenRouteSetup,
     onRequestViewMode,
     returnHighlight,
@@ -508,15 +503,39 @@ export function SelectedDayAgendaPanel({
     reduceEntryMotion = true,
 }: SelectedDayAgendaPanelProps) {
     const { colors } = useTheme();
-    const selectedItems = useMemo(
-        () => getSelectedDayAgendaItems(items, selectedDay),
-        [items, selectedDay]
-    );
+    const { fontScale } = useWindowDimensions();
+    const useDailyCards = fontScale <= 1.35;
+    const { selectedItems, allDayCount } = useMemo(() => {
+        const dayItems = getSelectedDayAgendaItems(items, selectedDay);
+        if (!useDailyCards) return { selectedItems: dayItems, allDayCount: 0 };
+        const allDay = dayItems.filter(item => item.allDay);
+        return {
+            selectedItems: [...allDay, ...dayItems.filter(item => !item.allDay)],
+            allDayCount: allDay.length,
+        };
+    }, [items, selectedDay, useDailyCards]);
     const selectedLabels = getCompactSectionLabels(selectedDay);
+    const sheetStatus = error ? "불러오기 실패" : loading ? "불러오는 중" : `일정 ${selectedItems.length}개`;
+    const heading = (
+        <View testID="selected-day-agenda-heading" style={[styles.selectedDayHeading, sheetDisclosure && styles.sheetDateRow]}>
+            <View style={styles.sectionHeading}>
+                <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+                    {selectedLabels.dateLabel}
+                </Text>
+                <Text maxFontSizeMultiplier={1.6} style={[styles.sectionWeekday, sheetDisclosure && styles.sheetWeekday, { color: colors.textSecondary }]}>
+                    {selectedLabels.weekdayLabel}
+                </Text>
+            </View>
+            {sheetDisclosure && !loading && !error && selectedItems.length > 0
+                ? <Text maxFontSizeMultiplier={1.4} style={[styles.sheetCount, { color: colors.textSecondary }]}>{sheetStatus}</Text>
+                : null}
+        </View>
+    );
     const loadedOpacity = useLoadedAgendaOpacity(loading, !error && selectedItems.length > 0);
     const scrollRef = useRef<ScrollView>(null);
     const revealTarget = focusTarget ?? (savedItemId ? { id: savedItemId, run: `save-${savedItemId}` } : undefined);
-    const revealReady = saveReturnVisible && !loading && !error && selectedItems.some(item => item.id === revealTarget?.id);
+    const revealReady = (!sheetDisclosure || sheetDisclosure.expanded) && saveReturnVisible
+        && !loading && !error && selectedItems.some(item => item.id === revealTarget?.id);
     const returnFocus = useAgendaReturnFocus(revealTarget, revealReady, scrollRef);
     const savedRowHighlight = useAgendaEntryHighlight(
         savedItemId,
@@ -529,33 +548,26 @@ export function SelectedDayAgendaPanel({
         <View
             style={[
                 styles.agendaPanelSurface,
+                sheetDisclosure && styles.calendarSheetSurface,
                 {
-                    backgroundColor: colors.calendarBackground,
-                    borderTopColor: colors.border,
+                    backgroundColor: sheetDisclosure ? colors.surface : colors.calendarBackground,
+                    borderColor: colors.border,
                 },
             ]}
         >
             <MonthAgendaPanelGestureHandle
                 panelKind="detail"
+                sheetDisclosure={sheetDisclosure}
+                sheetHeading={sheetDisclosure ? heading : undefined}
+                sheetAccessibilityLabel={sheetDisclosure
+                    ? `${selectedLabels.dateLabel} ${selectedLabels.weekdayLabel}, ${sheetStatus}`
+                    : undefined}
                 onRequestViewMode={onRequestViewMode}
             />
-            <View testID="selected-day-agenda-heading" style={styles.selectedDayHeading}>
-                <View style={styles.sectionHeading}>
-                    <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                        {selectedLabels.dateLabel}
-                    </Text>
-                    <Text maxFontSizeMultiplier={1.6} style={[styles.sectionWeekday, { color: colors.textSecondary }]}>
-                        {selectedLabels.weekdayLabel}
-                    </Text>
-                </View>
-                {!loading && !error ? (
-                    <Text maxFontSizeMultiplier={1.6} style={[styles.sectionCount, { color: colors.textSecondary }]}>
-                        {selectedItems.length}개의 일정
-                    </Text>
-                ) : null}
-            </View>
+            {!sheetDisclosure ? heading : null}
 
             <ScrollView
+                key={sheetDisclosure ? selectedDay : undefined}
                 ref={scrollRef}
                 innerViewRef={returnFocus.contentRef as React.RefObject<View>}
                 style={[
@@ -564,43 +576,52 @@ export function SelectedDayAgendaPanel({
                 ]}
                 contentContainerStyle={[
                     styles.selectedDayContent,
+                    sheetDisclosure && styles.sheetScheduleContent,
                     styles.floatingBarContentEnd,
                 ]}
                 showsVerticalScrollIndicator={false}
             >
-                <RouteSetupInlineNotice
-                    count={routeSetupRequiredCount}
-                    onPress={onOpenRouteSetup}
-                />
                 {loading || error || selectedItems.length === 0 ? (
                     <AgendaInlineState
                         loading={loading}
                         error={error}
-                        emptyText="선택한 날짜에 등록된 일정이 없어요"
+                        emptyText="일정이 없어요"
                         onPressRetry={onPressRetry}
                     />
                 ) : (
                     <Animated.View
                         testID="selected-day-agenda-group"
                         style={[
-                            styles.selectedDayGroup,
+                            useDailyCards && !sheetDisclosure ? styles.selectedDayCardList : styles.selectedDayGroup,
                             { opacity: loadedOpacity },
                         ]}
                     >
                         {selectedItems.map((item, index) => (
                             <React.Fragment key={item.id}>
-                                {index > 0 ? (
+                                {index > 0 && (sheetDisclosure && useDailyCards
+                                    ? index <= allDayCount
+                                    : !useDailyCards || index === allDayCount) ? (
                                     <View
                                         testID="selected-day-agenda-divider"
                                         style={[
-                                            styles.selectedDayGroupDivider,
+                                            sheetDisclosure
+                                                ? styles.sheetEventDivider
+                                                : useDailyCards ? styles.selectedDaySectionDivider : styles.selectedDayGroupDivider,
                                             { backgroundColor: colors.border },
                                         ]}
                                     />
                                 ) : null}
                                 <ScheduleAgendaCard
                                     item={item}
+                                    onOpenRouteSetup={onOpenRouteSetup ? () => onOpenRouteSetup(item.id) : undefined}
                                     groupRow
+                                    daily={useDailyCards}
+                                    inAgendaSheet={Boolean(sheetDisclosure)}
+                                    agendaTimeline={sheetDisclosure && useDailyCards && !item.allDay ? {
+                                        above: index > allDayCount,
+                                        below: index < selectedItems.length - 1,
+                                    } : undefined}
+                                    hideAllDayTime={useDailyCards && item.allDay && index > 0}
                                     showMultiDaySummary
                                     cardRef={revealTarget?.id === item.id ? returnFocus.cardRef : undefined}
                                     returnHighlightOpacity={focusTarget?.id === item.id && !reduceEntryMotion ? focusHighlight
@@ -634,7 +655,6 @@ export function MonthAgendaList({
     onOpenSchedule,
     getScheduleSwipeActions,
     onRequestScheduleActions,
-    routeSetupRequiredCount = 0,
     onOpenRouteSetup,
     onRequestViewMode,
     entryDate,
@@ -873,9 +893,8 @@ export function MonthAgendaList({
         (option) => option.id === activeCategoryId
     )?.title ?? allCategoriesTitle;
     const listIdentity = `${visibleMonth.slice(0, 7)}:${calendarScope}:${entryDate ?? ""}:${positioningDate ?? ""}:${activeCategoryId ?? "all"}:${handledSavedItem ?? ""}:${stickyDates}`;
-    const showRouteNotice = routeSetupRequiredCount > 0 && Boolean(onOpenRouteSetup);
     const stickyHeaderIndices = stickyDates && !loading && !error
-        ? sections.map((_, index) => Number(showRouteNotice) + 2 * index)
+        ? sections.map((_, index) => 2 * index)
         : undefined;
 
     useEffect(() => {
@@ -1012,11 +1031,6 @@ export function MonthAgendaList({
                 ]}
                 showsVerticalScrollIndicator={false}
             >
-                {showRouteNotice ? (
-                    <View style={stickyDates && styles.stickySectionSpacing}>
-                        <RouteSetupInlineNotice count={routeSetupRequiredCount} onPress={onOpenRouteSetup} />
-                    </View>
-                ) : null}
                 {loading || error || sections.length === 0 ? (
                     <AgendaInlineState
                         loading={loading}
@@ -1105,6 +1119,7 @@ export function MonthAgendaList({
                                     ) : null}
                                     <ScheduleAgendaCard
                                         item={item}
+                                        onOpenRouteSetup={onOpenRouteSetup ? () => onOpenRouteSetup(item.id) : undefined}
                                         compact
                                         groupRow
                                         showMultiDaySummary

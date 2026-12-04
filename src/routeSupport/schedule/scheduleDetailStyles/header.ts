@@ -34,6 +34,12 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         borderBottomRightRadius: 0,
         paddingBottom: 10,
     },
+        compactRouteHeaderSurface: { minHeight: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 8 },
+        compactRouteHeaderTitle: { fontSize: 16, fontWeight: "600" },
+        compactRouteHeaderContext: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 4, minHeight: 28 },
+        compactRouteHeaderDate: { flexShrink: 0, fontSize: 12, lineHeight: 17 },
+        compactRouteHeaderDestination: { flex: 1, minWidth: 0 },
+        compactRouteHeaderPlace: { fontSize: 12, lineHeight: 17, textAlign: "right" },
         topHeaderRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -45,6 +51,17 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
+    },
+        topHeaderLabeledShareButton: {
+        width: 'auto',
+        minWidth: 64,
+        paddingHorizontal: 8,
+        flexDirection: 'row',
+        gap: 5,
+    },
+        topHeaderShareLabel: {
+        fontSize: 13,
+        fontWeight: '600',
     },
         topHeaderContent: {
         flex: 1,
@@ -68,23 +85,6 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         plainTopHeaderTitleRow: {
         width: "100%",
         justifyContent: "center",
-    },
-        topHeaderKindBadge: {
-        minHeight: 18,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 4,
-        flexShrink: 0,
-    },
-        topHeaderKindText: {
-        fontSize: 10,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
-        topHeaderKindTextLarge: {
-        fontSize: 17,
-        lineHeight: 23,
     },
         topHeaderTitle: {
         flex: 1,

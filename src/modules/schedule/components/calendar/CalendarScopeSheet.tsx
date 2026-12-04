@@ -18,7 +18,7 @@ import type { ScheduleCalendar, ScheduleCalendarRole } from "../../../../api/sch
 import type { CalendarScope } from "../../calendarScope";
 import { useTheme } from "../../../theme/ThemeContext";
 import CalendarGlassSurface from "./CalendarGlassSurface";
-import CalendarViewSettings from "./CalendarViewSettings";
+import CalendarViewSettings, { type CalendarLayoutSetting } from "./CalendarViewSettings";
 
 type Props = {
     visible: boolean;
@@ -30,6 +30,7 @@ type Props = {
     onCloseShare?: () => void;
     firstDay: 0 | 1;
     onChangeFirstDay: (firstDay: 0 | 1) => void;
+    calendarLayout?: CalendarLayoutSetting;
     onClose: () => void;
     reduceMotionEnabled?: boolean;
 };
@@ -54,13 +55,13 @@ function buildOptions(calendars: ScheduleCalendar[]): CalendarOption[] {
         {
             key: "all",
             title: "전체 일정",
-            subtitle: "모든 캘린더의 일정을 함께 봅니다",
+            subtitle: "모든 캘린더 일정",
             icon: "layers-outline",
         },
         {
             key: "personal",
             title: "개인 일정",
-            subtitle: "개인 캘린더의 일정만 봅니다",
+            subtitle: "개인 캘린더 일정",
             icon: "person-outline",
         },
         ...calendars.map((calendar) => ({
@@ -86,6 +87,7 @@ export default function CalendarScopeSheet({
     onCloseShare,
     firstDay,
     onChangeFirstDay,
+    calendarLayout,
     onClose,
     reduceMotionEnabled = false,
 }: Props) {
@@ -214,6 +216,7 @@ export default function CalendarScopeSheet({
                             <CalendarViewSettings
                                 firstDay={firstDay}
                                 onChangeFirstDay={onChangeFirstDay}
+                                calendarLayout={calendarLayout}
                                 largeText={largeText}
                                 reduceMotionEnabled={reduceMotionEnabled}
                                 outlinedSelection={largeText ? undefined : {

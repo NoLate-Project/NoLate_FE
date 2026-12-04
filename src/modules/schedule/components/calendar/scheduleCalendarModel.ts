@@ -55,8 +55,8 @@ export const STACK_MONTH_RANGE = 60;
 export const WEEKDAY_HEADER_HEIGHT = 42;
 export const STACK_MONTH_HEADER_HEIGHT = 52;
 export const STACK_MONTH_DIVIDER_HEIGHT = StyleSheet.hairlineWidth;
-export const CALENDAR_HEADER_TOP_MARGIN = 14;
-export const CALENDAR_HEADER_BOTTOM_MARGIN = 8;
+export const CALENDAR_HEADER_TOP_MARGIN = 8;
+export const CALENDAR_HEADER_BOTTOM_MARGIN = 4;
 export const CALENDAR_HEADER_SPACING =
     CALENDAR_HEADER_TOP_MARGIN + CALENDAR_HEADER_BOTTOM_MARGIN;
 export const CALENDAR_CONTENT_BOTTOM_PADDING = 4;
@@ -386,6 +386,7 @@ export function createStackMonth(
     dayHeight: number,
     headerHeight: number,
     hasEventOnDay: (day: string) => boolean,
+    emptyRowHeight: number = STACK_CALENDAR_GEOMETRY.emptyRowHeight,
 ): StackMonth {
     const year = date.getFullYear();
     const monthIndex = date.getMonth();
@@ -416,7 +417,7 @@ export function createStackMonth(
     const weeks = Array.from({ length: weekCount }, (_, index) => {
         const weekDays = days.slice(index * 7, index * 7 + 7);
         const hasEvents = weekDays.some(day => day !== null && hasEventOnDay(day.dateString));
-        const height = hasEvents ? dayHeight : STACK_CALENDAR_GEOMETRY.emptyRowHeight;
+        const height = hasEvents ? dayHeight : emptyRowHeight;
         const week = { height, offset: weekOffset };
         weekOffset += height;
         return week;

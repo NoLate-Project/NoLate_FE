@@ -10,12 +10,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { cancelAnimation as cancelReanimatedAnimation } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CalendarViewModePreference } from '../components/calendar/viewMode';
+import type { QuickScheduleInputRequest } from '../components/form/quickScheduleModalModel';
 import { isScheduleInCalendarScope, type CalendarScope } from '../calendarScope';
 import { getScheduleFocusDay } from '../calendarNavigation';
 import { useTheme } from '../../theme/ThemeContext';
 import { toYmd } from '../../../../lib/util/data';
 import { useScheduleIndexCalendarData } from './useScheduleIndexCalendarData';
 import { useScheduleIndexAuxiliaryData } from './useScheduleIndexAuxiliaryData';
+import { useCalendarDepartureSummaries } from './useCalendarDepartureSummaries';
 import { useScheduleIndexToolbarActions } from './useScheduleIndexToolbarActions';
 import { useScheduleIndexDayNavigation } from './useScheduleIndexDayNavigation';
 import { useScheduleIndexTodayFocus } from './useScheduleIndexTodayFocus';
@@ -48,6 +50,9 @@ export function useScheduleIndexController(
     focusDay?: string | string[];
     focusSchedule?: string;
     focusRun?: string | string[];
+    quickAdd?: string;
+    quickMode?: string;
+    chooseInput?: string;
   }>();
   const insets = useSafeAreaInsets();
   const { fontScale, width: screenWidth } = useWindowDimensions();
@@ -177,6 +182,7 @@ export function useScheduleIndexController(
     detailMonthMotionActiveRef,
     firstDay,
     insetsTop: insets.top,
+    insetsBottom: insets.bottom,
     isDayTransitionActive,
     isMonthViewTransitionActive,
     isYearDepthTransitionActive,
@@ -262,7 +268,9 @@ export function useScheduleIndexController(
     monthCalendarTransitionProgress,
     outgoingMonthAgendaPanelKind,
     primaryPillVisible,
+    reduceMotionEnabled,
     retainedMonthAgendaPanelKind,
+    collapsedLiquidToolbarWidth: displayModel.collapsedLiquidToolbarWidth,
     searchHeaderTargetWidth,
     searchToolbarProgress,
     textPrimaryColor: colors.textPrimary,
@@ -483,10 +491,36 @@ export function useScheduleIndexController(
     yearOverviewVisible,
   });
   const {
-    itemsArray,
+    itemsArray: savedItems,
     requireActiveCalendarWriteAccess,
-    routeSetupItems,
   } = auxiliaryData;
+  const quickAddRequested = params.quickAdd === '1';
+  const requestedQuickMode = params.quickMode;
+  const [quickInputRequest, setQuickInputRequest] = useState<QuickScheduleInputRequest>();
+  useEffect(() => {
+    if (!quickModalVisible) setQuickInputRequest(undefined);
+  }, [quickModalVisible]);
+  useEffect(() => {
+    if (!isFocused || !quickAddRequested || modalVisible) return;
+
+    router.setParams({ quickAdd: undefined, quickMode: undefined, chooseInput: undefined });
+    if (!quickModalVisible && !requireActiveCalendarWriteAccess()) return;
+
+    if (requestedQuickMode === 'text' || requestedQuickMode === 'photo' || requestedQuickMode === 'voice') {
+      setQuickInputRequest({ mode: requestedQuickMode });
+    }
+    if (!quickModalVisible) setQuickModalVisible(true);
+  }, [isFocused, modalVisible, quickAddRequested, quickModalVisible, requestedQuickMode,
+    requireActiveCalendarWriteAccess, router, setQuickModalVisible]);
+
+  const departureSummaryDay = calendarDepth === 'day' ? selectedDay : monthDisplaySelectedDay;
+  const itemsArray = useCalendarDepartureSummaries(
+    savedItems,
+    departureSummaryDay,
+    calendarDepth === 'day' && dayViewMode === 'multiDay'
+      ? addDaysToYmd(departureSummaryDay, 1) : departureSummaryDay,
+    isFocused && calendarDepth !== 'year' && !yearOverviewVisible,
+  );
   const [dismissedGuidanceRun, setDismissedGuidanceRun] = useState<string>();
   const guidanceReturnItem = focusRequest === 'month' && focusDayRequest && focusRun && focusRun !== dismissedGuidanceRun &&
     typeof params.focusSchedule === 'string' && isFocused ? state.itemsById[params.focusSchedule] : undefined;
@@ -517,6 +551,7 @@ export function useScheduleIndexController(
     quickMorphPresenterRef,
     requestCloseLiquidPrototype,
     requireActiveCalendarWriteAccess,
+    reduceMotionEnabled,
     router,
     scheduleCalendars,
     scheduleFetchEndAt,
@@ -741,7 +776,6 @@ export function useScheduleIndexController(
     calendarShareTarget,
     closeToolbarMenu,
     firstDayStorageKey: CALENDAR_FIRST_DAY_STORAGE_KEY,
-    routeSetupItems,
     setCalendarScopeSelectorVisible,
     setCalendarShareTarget,
     setFirstDay,
@@ -775,7 +809,6 @@ export function useScheduleIndexController(
     openAccountSettings,
     openCalendarScopeSelector,
     openRouteSetupTarget,
-    routeSetupRequiredCount: routeSetupItems.length,
     scheduleCalendars,
     scheduleError,
     scheduleLoading: state.loading,
@@ -791,6 +824,7 @@ export function useScheduleIndexController(
     getScheduleSwipeActions,
     requestScheduleQuickActions,
     ...stateModel,
+    quickInputRequest,
     handleDayPageNavigationActiveChange,
     overviewYear,
     visibleYear,
@@ -801,6 +835,7 @@ export function useScheduleIndexController(
     ...toolbarPresentation,
     ...calendarData,
     ...auxiliaryData,
+    itemsArray,
     ...toolbarActions,
     ...dayNavigation,
     ...todayFocus,

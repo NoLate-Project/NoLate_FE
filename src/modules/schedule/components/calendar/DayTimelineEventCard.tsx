@@ -17,9 +17,11 @@ import {
     DAY_TIMELINE_EVENT_MAX_FONT_SCALE,
     formatDayTimelineDeparture,
     formatDayTimelineTimeRange,
+    getCalendarDepartureLabel,
     getDayTimelineEventMetadata,
     getDayTimelineEventRows,
 } from "../../dayTimelineLayout";
+import { getActiveCalendarScheduleCacheMemberId } from "../../calendarScheduleCache";
 import type { ScheduleItem, TravelMode } from "../../types";
 import ScheduleSwipeActions, {
     type ScheduleSwipeActionCallbacks,
@@ -62,17 +64,22 @@ export default function DayTimelineEventCard({
     const { colors, mode } = useTheme();
     const cardRef = useRef<React.ElementRef<typeof Pressable>>(null);
     const { fontScale } = useWindowDimensions();
+    const standardText = fontScale <= 1.35;
     const rows = getDayTimelineEventRows(height, fontScale);
     const categoryColor = item.category?.color ?? "#8e8e93";
     const metadata = useMemo(() => getDayTimelineEventMetadata(item), [item]);
     const fullTimeText = useMemo(() => formatDayTimelineTimeRange(item), [item]);
     const startTime = formatDayTimelineDeparture(item.startAt);
     const timeText = laneCount >= 3 ? startTime : fullTimeText;
-    const departureText = formatDayTimelineDeparture(metadata.departureAt);
-    const travelText = [
-        departureText ? `${departureText} 출발` : "",
-        metadata.travelMinutes ? `${metadata.travelMinutes}분` : "",
-    ].filter(Boolean).join(" · ");
+    const { departureText, departurePassed, departureLabel } = getCalendarDepartureLabel(
+        item, metadata.departureAt, getActiveCalendarScheduleCacheMemberId(), standardText,
+    );
+    const departureColor = standardText
+        ? departurePassed ? colors.textSecondary : mode === "dark" ? "#74B5FF" : "#205FC5"
+        : categoryColor;
+    const travelDurationLabel = metadata.travelMinutes ? `${metadata.travelMinutes}분` : "";
+    const travelText = [departureLabel, travelDurationLabel].filter(Boolean).join(" · ");
+    const visibleTravelText = standardText && laneCount > 1 && departureLabel ? departureLabel : travelText;
     const showsTravelRow = metadata.isTravel && Boolean(travelText) && rows.fitsTravel && laneCount < 3;
     const showsLocation = Boolean(metadata.location) && laneCount < 3;
     const accessibilityLabel = [item.title, fullTimeText, metadata.location, travelText].filter(Boolean).join(", ");
@@ -122,10 +129,11 @@ export default function DayTimelineEventCard({
             style={({ pressed }) => [
                 styles.card,
                 {
-                    backgroundColor: mode === "dark"
+                    backgroundColor: standardText ? colors.surface : mode === "dark"
                         ? colorWithOpacity(categoryColor, 0.18)
                         : colorWithOpacity(categoryColor, 0.10),
-                    borderColor: colorWithOpacity(categoryColor, mode === "dark" ? 0.46 : 0.28),
+                    borderColor: standardText ? colors.border
+                        : colorWithOpacity(categoryColor, mode === "dark" ? 0.46 : 0.28),
                     opacity: pressed ? 0.62 : 1,
                 },
             ]}
@@ -133,10 +141,10 @@ export default function DayTimelineEventCard({
             {returnHighlightOpacity && (
                 <DayEventReturnHighlight opacity={returnHighlightOpacity} color={colors.textPrimary} />
             )}
-            <View style={[styles.accent, { backgroundColor: categoryColor }]} />
-            <View style={[styles.content, showsTravelRow && styles.contentWithChevron]}>
+            <View style={[styles.accent, standardText && styles.standardAccent, { backgroundColor: categoryColor }]} />
+            <View style={[styles.content, showsTravelRow && !standardText && styles.contentWithChevron]}>
                 <View style={[styles.titleRow, { height: rows.titleHeight }]}>
-                    {metadata.isTravel ? (
+                    {metadata.isTravel && !standardText ? (
                         <Ionicons
                             accessible={false}
                             name={travelIconName(metadata.travelMode)}
@@ -148,7 +156,7 @@ export default function DayTimelineEventCard({
                     <Text
                         maxFontSizeMultiplier={DAY_TIMELINE_EVENT_MAX_FONT_SCALE}
                         numberOfLines={1}
-                        style={[styles.title, { color: colors.textPrimary }]}
+                        style={[styles.title, standardText && styles.standardTitle, { color: colors.textPrimary }]}
                     >
                         {item.title}
                     </Text>
@@ -182,24 +190,24 @@ export default function DayTimelineEventCard({
                     <View style={[styles.travelRow, { height: rows.travelHeight }]}>
                         <Ionicons
                             accessible={false}
-                            name={travelIconName(metadata.travelMode)}
+                            name={standardText && departureText ? "navigate-outline" : travelIconName(metadata.travelMode)}
                             size={12}
-                            color={categoryColor}
+                            color={departureColor}
                         />
                         <Text
                             maxFontSizeMultiplier={DAY_TIMELINE_EVENT_MAX_FONT_SCALE}
                             numberOfLines={1}
-                            style={[styles.travelText, { color: categoryColor }]}
+                            style={[styles.travelText, standardText && styles.standardTravelText, { color: departureColor }]}
                         >
-                            {travelText}
+                            {visibleTravelText}
                         </Text>
                     </View>
                 ) : null}
             </View>
-            {showsTravelRow ? (
+            {showsTravelRow && !standardText ? (
                 <Ionicons
                     accessible={false}
-                    name="chevron-forward"
+                    name="chevron-forward-outline"
                     size={13}
                     color={colors.textSecondary}
                     style={styles.chevron}
@@ -244,6 +252,13 @@ const styles = StyleSheet.create({
         left: 0,
         width: 3,
     },
+    standardAccent: {
+        top: 5,
+        bottom: 5,
+        left: 3,
+        width: 2,
+        borderRadius: 1,
+    },
     content: {
         flex: 1,
         minWidth: 0,
@@ -268,6 +283,12 @@ const styles = StyleSheet.create({
         fontSize: 13.5,
         fontWeight: "800",
         letterSpacing: 0,
+    },
+    standardTitle: {
+        fontWeight: "600",
+    },
+    standardTravelText: {
+        fontWeight: "600",
     },
     metaRow: {
         minWidth: 0,

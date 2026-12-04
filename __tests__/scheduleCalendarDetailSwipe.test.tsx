@@ -7,6 +7,7 @@ import TestRenderer, {
 import type { SharedValue } from "react-native-reanimated";
 
 import ScheduleCalendar from "../src/modules/schedule/components/calendar/ScheduleCalendar";
+import { DetailMonthPagerGrid } from "../src/modules/schedule/components/calendar/DetailMonthPagerGrid";
 import type {
     DetailMonthPageLayouts,
     TodayFocusTarget,
@@ -18,6 +19,10 @@ import {
     getDetailMonthSwipeSettleDuration,
 } from "../src/modules/schedule/calendarMotion";
 import { shiftCalendarMonth } from "../src/modules/schedule/calendarNavigation";
+
+jest.mock("../src/modules/schedule/components/calendar/CalendarWeekBlur", () => ({
+    CalendarWeekBlur: () => null,
+}));
 
 type MockDateData = {
     year: number;
@@ -1459,8 +1464,41 @@ describe("ScheduleCalendar detail month swipe motion", () => {
                 gridStyle.paddingTop
                 + weekCount * rowHeight
                 + gridStyle.paddingBottom
-            ).toBe(22 + weekCount * rowHeight + 4);
+            ).toBe(12 + weekCount * rowHeight + 4);
         });
+    });
+
+    test("시트를 펼쳐도 마지막 선택 주가 들어 있는 월 격자의 높이를 유지한다", async () => {
+        const monthAgendaFocus = { value: 1 } as SharedValue<number>;
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <DetailMonthPagerGrid
+                    day="2026-12-27"
+                    selectedDay="2026-12-27"
+                    firstDay={0}
+                    markedDates={{}}
+                    calendarDaysByDate={{}}
+                    detailCellHeight={68}
+                    todayDateString="2026-12-04"
+                    textPrimary="#151515"
+                    textSecondary="#555555"
+                    colorMode="light"
+                    calendarBackground="#ffffff"
+                    monthAgendaFocus={monthAgendaFocus}
+                    monthAgendaExpanded
+                    onPress={jest.fn()}
+                    onShift={jest.fn()}
+                />
+            );
+        });
+        const grid = getDetailMonthGrid("2026-12");
+        const viewport = grid.findByProps({ testID: "detail-month-week-viewport" });
+        expect(StyleSheet.flatten(viewport.props.style).height).toBe(5 * 68);
+        const selectedWeek = grid.findByProps({ testID: "detail-month-grid-row-2026-12-4" });
+        expect(selectedWeek.props.accessibilityElementsHidden).toBe(false);
+        expect(selectedWeek.props.pointerEvents).toBe("auto");
+        const firstWeek = grid.findByProps({ testID: "detail-month-grid-row-2026-12-0" });
+        expect(firstWeek.props.accessibilityElementsHidden).toBe(true);
     });
 
     test("Monday-first 5주 grid는 앞달 날짜부터 채우고 extra day를 흐리지만 누를 수 있다", async () => {
@@ -1648,10 +1686,10 @@ describe("ScheduleCalendar detail month swipe motion", () => {
             .props.children).toBe("음 6.7");
         expect(cell.findByProps({ testID: "calendar-holiday-name" })
             .props.children).toBe("테스트 공휴일");
-        expect(cell.findByProps({ testID: "detail-event-markers" }))
+        expect(cell.findByProps({ testID: "detail-event-labels" }))
             .toBeDefined();
         expect(cell.findByProps({ testID: "detail-event-overflow" })
-            .props.children.join("")).toBe("+1개");
+            .props.children.join("")).toBe("+3");
         expect(getDetailMonthSelectionText("current")).toBe("20");
         expect(getDetailMonthSelectionLunarText("current")).toBe("음 6.7");
 

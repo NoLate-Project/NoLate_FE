@@ -2,7 +2,6 @@ import styles from "../../src/routeSupport/settings/places.styles";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     AccessibilityInfo,
-    ActivityIndicator,
     Platform,
     Animated,
     Modal,
@@ -24,7 +23,7 @@ import {
 } from "../../src/modules/schedule/favoritePlaceSelection";
 import type { FavoritePlace } from "../../src/api/favoritePlaces";
 import CalendarGlassSurface from "../../src/modules/schedule/components/calendar/CalendarGlassSurface";
-import { BrandedLoadingState } from "../../src/ui/BrandedLoader";
+import BrandedLoader, { BrandedLoadingState } from "../../src/ui/BrandedLoader";
 import {
     CategoryEditor,
     CategoryTab,
@@ -62,6 +61,7 @@ export default function PlacesSettingsScreen() {
         defaultOrigin,
         loading,
         refreshing,
+        pullRefreshing,
         loadError,
         busyKey,
         sheet,
@@ -202,11 +202,11 @@ export default function PlacesSettingsScreen() {
                         accessibilityLabel="내 장소 새로고침"
                         accessibilityState={{ disabled: loading || refreshing }}
                         disabled={loading || refreshing}
-                        onPress={refresh}
+                        onPress={() => refresh("toolbar")}
                         style={({ pressed }) => [styles.headerButton, { opacity: pressed || loading || refreshing ? 0.5 : 1 }]}
                     >
                         {refreshing
-                            ? <ActivityIndicator size="small" color={colors.textPrimary} />
+                            ? <BrandedLoader size="inline" accessibilityLabel="내 장소 새로고침 중" />
                             : <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />}
                     </Pressable>
                 </CalendarGlassSurface>
@@ -222,7 +222,7 @@ export default function PlacesSettingsScreen() {
                 />
             ) : <ScrollView
                 showsVerticalScrollIndicator={false}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+                refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => refresh("pull")} tintColor="transparent" />}
                 contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 18) + 28 }]}
             >
                 {loadError ? (
@@ -495,16 +495,14 @@ export default function PlacesSettingsScreen() {
                                                 showDefaultSetup ? styles.cardTitle : styles.emptyDefaultTitle,
                                                 { color: colors.textPrimary },
                                             ]}>
-                                                {showDefaultSetup ? "기본주소를 설정하세요" : "기본주소가 아직 없어요"}
+                                                기본주소가 없어요
                                             </Text>
-                                            <Text style={[
+                                            {!standardDefault && <Text style={[
                                                 showDefaultSetup ? styles.cardCaption : styles.emptyDefaultCaption,
                                                 { color: colors.textSecondary },
                                             ]}>
-                                                {showDefaultSetup
-                                                    ? "자주 출발하는 곳을 저장하면 일정과 경로에 자동으로 입력돼요."
-                                                    : "자주 출발하는 장소를 기본주소로 저장하면 일정과 경로 검색에 자동으로 입력됩니다."}
-                                            </Text>
+                                                저장하면 일정과 길찾기에 출발지가 자동으로 입력돼요.
+                                            </Text>}
                                         </View>
                                     </View>
                                     <Pressable
@@ -617,18 +615,13 @@ export default function PlacesSettingsScreen() {
                             </Reanimated.View>
                         );
                     })}
-                    {showDefaultSetup ? (
-                        <Text style={[styles.defaultSetupHint, { color: colors.textSecondary }]}>
-                            저장한 장소는 즐겨찾기 탭에서도 관리할 수 있어요.
-                        </Text>
-                    ) : null}
                 </Animated.View>
             </ScrollView>}
 
             {busyKey ? (
                 <View pointerEvents="none" style={styles.busyOverlay}>
                     <View style={[styles.busyPill, { backgroundColor: mode === "dark" ? "#2C2C2E" : "#FFFFFF" }]}>
-                        <ActivityIndicator size="small" color="#2563EB" />
+                        <BrandedLoader size="inline" accessibilityLabel="내 장소 변경사항 저장 중" />
                         <Text style={[styles.busyText, { color: colors.textPrimary }]}>변경사항 저장 중</Text>
                     </View>
                 </View>

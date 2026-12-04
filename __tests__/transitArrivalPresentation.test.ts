@@ -93,7 +93,7 @@ describe("transitArrivalPresentation", () => {
             presentation,
             "15:32",
             "운행 시간표"
-        )).toBe("운행 시간표 기준 · 15:32 승차 예정");
+        )).toBe("15:32 승차 예정 · 운행 시간표");
         expect(getTransitArrivalStatusLabel(presentation, "15:32")).toBe("15:32 예정");
     });
 
@@ -107,7 +107,7 @@ describe("transitArrivalPresentation", () => {
             presentation,
             "15:32",
             "운행 시간표"
-        )).toBe("운행 시간표 기준 · 15:32 승차 예정");
+        )).toBe("15:32 승차 예정 · 운행 시간표");
         expect(getTransitArrivalStatusLabel(presentation, "15:32")).toBe("15:32 예정");
     });
 });

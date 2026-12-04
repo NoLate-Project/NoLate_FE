@@ -235,9 +235,9 @@ export function useScheduleIndexDisplayModel({
         : 'multi'
       : calendarViewMode;
   const collapsedLiquidToolbarWidth =
-    pillTargetDepth === 'year'
-      ? LIQUID_TOOLBAR_SLOT_WIDTH * 2
-      : LIQUID_TOOLBAR_ACTIONS_WIDTH;
+    pillTargetDepth === 'day'
+      ? LIQUID_TOOLBAR_ACTIONS_WIDTH
+      : LIQUID_TOOLBAR_SLOT_WIDTH * 2;
   const calendarVisualProgress = calendarTransition;
   const calendarContentOpacity = calendarTransition;
   const calendarContentTranslateY = calendarTransition.interpolate({

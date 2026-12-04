@@ -187,6 +187,9 @@ export function createCalendarImportStylesPart3(
       justifyContent: 'center',
       backgroundColor: BRAND_BLUE,
     },
+    originSearchButtonPending: {
+      backgroundColor: brandTint,
+    },
     originSearchButtonText: {
       color: '#FFFFFF',
       fontSize: 13,
@@ -407,7 +410,7 @@ export function createCalendarImportStylesPart3(
       textAlign: 'center',
     },
     ghostButton: {
-      minHeight: 40,
+      minHeight: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -429,7 +432,7 @@ export function createCalendarImportStylesPart3(
       backgroundColor: isDark ? '#272A31' : '#E4E7EC',
     },
     primaryButtonTextDisabled: {
-      color: colors.textDisabled,
+      color: colors.textSecondary,
     },
     ghostButtonText: {
       color: colors.textSecondary,

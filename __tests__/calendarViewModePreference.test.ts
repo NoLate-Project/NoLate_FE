@@ -19,7 +19,7 @@ describe("calendar view mode preference", () => {
         mockedSetItem.mockResolvedValue(undefined);
     });
 
-    it.each(["stack", "detail", "list"] as const)(
+    it.each(["detail", "list"] as const)(
         "restores the saved %s mode",
         async (storedMode) => {
             mockedGetItem.mockResolvedValue(storedMode);
@@ -30,7 +30,7 @@ describe("calendar view mode preference", () => {
         }
     );
 
-    it.each([null, "", "week", "unknown"])(
+    it.each([null, "", "unknown"])(
         "falls back to detail for a non-selectable stored value: %p",
         async (storedMode) => {
             mockedGetItem.mockResolvedValue(storedMode);
@@ -40,11 +40,19 @@ describe("calendar view mode preference", () => {
         }
     );
 
-    it("uses the in-memory preference on a later route mount", async () => {
-        mockedGetItem.mockResolvedValue("stack");
+    it.each(["stack", "week"])("migrates the legacy %s preference", async (legacyMode) => {
+        mockedGetItem.mockResolvedValue(legacyMode);
 
-        await expect(loadCalendarViewModePreference()).resolves.toBe("stack");
-        await expect(loadCalendarViewModePreference()).resolves.toBe("stack");
+        await expect(loadCalendarViewModePreference()).resolves.toBe("detail");
+        expect(getCachedCalendarViewModePreference()).toBe("detail");
+        expect(mockedSetItem).toHaveBeenCalledWith(CALENDAR_VIEW_MODE_STORAGE_KEY, "detail");
+    });
+
+    it("uses the in-memory preference on a later route mount", async () => {
+        mockedGetItem.mockResolvedValue("list");
+
+        await expect(loadCalendarViewModePreference()).resolves.toBe("list");
+        await expect(loadCalendarViewModePreference()).resolves.toBe("list");
 
         expect(mockedGetItem).toHaveBeenCalledTimes(1);
     });
@@ -61,8 +69,8 @@ describe("calendar view mode preference", () => {
         expect(secondRestore).toBe(firstRestore);
         expect(mockedGetItem).toHaveBeenCalledTimes(1);
 
-        resolveRead("stack");
-        await expect(firstRestore).resolves.toBe("stack");
+        resolveRead("list");
+        await expect(firstRestore).resolves.toBe("list");
     });
 
     it("remembers a user selection immediately and persists it", () => {
@@ -75,8 +83,8 @@ describe("calendar view mode preference", () => {
         );
     });
 
-    it("does not persist the internal week mode", () => {
-        expect(rememberCalendarViewModePreference("week")).toBe(false);
+    it.each(["stack", "week"] as const)("does not persist the %s mode", (mode) => {
+        expect(rememberCalendarViewModePreference(mode)).toBe(false);
 
         expect(getCachedCalendarViewModePreference()).toBeNull();
         expect(mockedSetItem).not.toHaveBeenCalled();
@@ -103,9 +111,9 @@ describe("calendar view mode preference", () => {
         expect(getCachedCalendarViewModePreference()).toBeNull();
 
         mockedSetItem.mockRejectedValueOnce(new Error("write failed"));
-        expect(rememberCalendarViewModePreference("stack")).toBe(true);
+        expect(rememberCalendarViewModePreference("list")).toBe(true);
         await Promise.resolve();
 
-        expect(getCachedCalendarViewModePreference()).toBe("stack");
+        expect(getCachedCalendarViewModePreference()).toBe("list");
     });
 });

@@ -7,6 +7,7 @@ import type { LiveSpeechRecognitionAlternative } from "../../liveSpeechRecogniti
 import type { QuickSchedulePreviewField as PreviewField } from "../../quickScheduleDraft";
 
 export type InputMode = "text" | "photo" | "voice";
+export type QuickScheduleInputRequest = { mode: InputMode };
 export type FlowStep =
   | "input"
   | "analyzing"
@@ -52,7 +53,7 @@ export const CARD_SIZE_SPRING = {
   overshootClamping: true,
 };
 export const CARD_HEIGHT_BY_MODE: Record<InputMode, number> = {
-  text: 420,
+  text: 400,
   photo: 560,
   voice: 560,
 };
@@ -60,32 +61,7 @@ export const CARD_HEIGHT_BY_MODE: Record<InputMode, number> = {
 export const LOW_RECOGNITION_CONFIDENCE = 0.78;
 export const LIVE_SPEECH_TOTAL_DURATION_MILLIS = 60_000;
 export const LIVE_SPEECH_MIN_SESSION_DURATION_MILLIS = 5_000;
-export const VOICE_SPECTRUM_SAMPLE_COUNT = 24;
-export const VOICE_SPECTRUM_BAR_COUNT = VOICE_SPECTRUM_SAMPLE_COUNT * 2;
-export const VOICE_SPECTRUM_BARS = Array.from(
-  { length: VOICE_SPECTRUM_BAR_COUNT },
-  (_, index) => index,
-);
-export const VOICE_SPECTRUM_SIZE = 142;
-export const VOICE_SPECTRUM_INNER_RADIUS = 41;
-export const VOICE_SPECTRUM_ATTACK_MS = 82;
-export const VOICE_SPECTRUM_RELEASE_MS = 250;
-export const VOICE_SPECTRUM_HALO_ATTACK_MS = 110;
-export const VOICE_SPECTRUM_HALO_RELEASE_MS = 320;
-export const VOICE_SPECTRUM_MOTION_EASING = ReanimatedEasing.bezier(
-  0.2,
-  0.72,
-  0.24,
-  1,
-);
-export const VOICE_SPECTRUM_COLORS = [
-  "#58D7F7",
-  "#3B9DFF",
-  BLUE,
-  "#3887FF",
-  "#45C7A5",
-];
-const PREVIEW_CARD_HEIGHT = 552;
+const PREVIEW_CARD_HEIGHT = 504;
 const STATUS_CARD_HEIGHT = 368;
 export const QUICK_ANALYSIS_MOTION = {
   waitAfterMs: 120,
@@ -208,41 +184,6 @@ export function normalizeVoiceMetering(metering?: number | null) {
   const clamped = Math.max(-60, Math.min(0, metering));
   const linear = (clamped + 60) / 60;
   return Math.max(0, Math.min(1, Math.pow(linear, 1.28)));
-}
-
-/** 원형 음성 파형이 처음부터 균형 있게 보이도록 고정 길이의 샘플 배열을 만든다. */
-export function createVoiceMeterHistory(level = 0) {
-  return Array.from({ length: VOICE_SPECTRUM_SAMPLE_COUNT }, (_, index) => {
-    if (level <= 0) return 0;
-    const speechEnvelope =
-      0.52 +
-      Math.sin(index * 0.57) * 0.24 +
-      Math.sin(index * 1.31 + 0.8) * 0.16;
-    return Math.max(0.04, Math.min(1, level * Math.max(0.2, speechEnvelope)));
-  });
-}
-
-/** 새 음량을 상승은 빠르고 하강은 느리게 평활화해 파형 이력을 한 칸 이동한다. */
-export function appendVoiceMeterHistory(history: number[], level: number) {
-  const source =
-    history.length === VOICE_SPECTRUM_SAMPLE_COUNT
-      ? history
-      : createVoiceMeterHistory();
-  const normalized = Math.max(0, Math.min(1, level));
-  const previous = source[source.length - 1] ?? 0;
-  const smoothed =
-    normalized >= previous
-      ? previous * 0.18 + normalized * 0.82
-      : previous * 0.72 + normalized * 0.28;
-  return [...source.slice(1), smoothed];
-}
-
-/** 녹음 시간을 분:초 형식으로 표시한다. */
-export function formatVoiceDuration(durationMillis: number) {
-  const totalSeconds = Math.max(0, Math.floor(durationMillis / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = String(totalSeconds % 60).padStart(2, "0");
-  return `${minutes}:${seconds}`;
 }
 
 /** 한 자리 숫자를 날짜·시간 문자열에 맞게 두 자리로 채운다. */

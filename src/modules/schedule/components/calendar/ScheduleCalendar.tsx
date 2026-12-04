@@ -53,6 +53,8 @@ type Props = {
     detailMonthMotionActive?: SharedValue<boolean>;
     animatedCalendarHeight?: SharedValue<number>;
     animatedDayHeight?: SharedValue<number>;
+    monthAgendaFocus?: SharedValue<number>;
+    monthAgendaExpanded?: boolean;
     detailMonthPageLayouts?: DetailMonthPageLayouts;
     bottomContentInset?: number;
 };
@@ -123,6 +125,8 @@ export default function ScheduleCalendar({
     detailMonthMotionActive,
     animatedCalendarHeight,
     animatedDayHeight,
+    monthAgendaFocus,
+    monthAgendaExpanded,
     detailMonthPageLayouts,
     bottomContentInset = 0,
 }: Props) {
@@ -510,6 +514,7 @@ export default function ScheduleCalendar({
                                         detailMonthPagerSlotDayHeights
                                     }
                                     axis={detailMonthGestureAxis}
+                                    monthAgendaFocus={monthAgendaFocus}
                                     selectedDayBackground={
                                         colors.selectedDayBg
                                     }
@@ -568,6 +573,9 @@ export default function ScheduleCalendar({
                                                     colors.textSecondary
                                                 }
                                                 colorMode={mode}
+                                                monthAgendaFocus={monthAgendaFocus}
+                                                monthAgendaExpanded={monthAgendaExpanded}
+                                                calendarBackground={colors.calendarBackground}
                                                 onPress={
                                                     handleCalendarDayPress
                                                 }

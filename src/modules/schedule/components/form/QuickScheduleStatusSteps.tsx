@@ -4,15 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import Reanimated, { ReduceMotion, withTiming } from "react-native-reanimated";
 
 import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
-import LoadingIndicator from "../../../../ui/LoadingIndicator";
-import QuickScheduleLogoLoader from "./QuickScheduleLogoLoader";
+import NoLateLoadingMark from "../../../../ui/NoLateLoadingMark";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
 import {
   BLUE,
   EXPANDED_CARD_RADIUS,
   QUICK_ANALYSIS_MOTION,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 } from "./quickScheduleModalModel";
 
 type StatusColors = {
@@ -45,14 +42,7 @@ export function QuickScheduleLoadingStep({
       testID="quick-schedule-loading"
       style={styles.centerFlow}
     >
-      <QuickScheduleLogoLoader
-        accessibilityLabel={label}
-        settleOnly
-        settleDelayMs={isAnalyzing ? logoDelayMs : undefined}
-        settleDurationMs={logoSettleMs}
-        hideBeforeSettle={isAnalyzing}
-        useAppLogoFace={isAnalyzing}
-      />
+      <NoLateLoadingMark size={82} delayMs={isAnalyzing ? logoDelayMs : 0} durationMs={logoSettleMs} />
       {description ? (
         <Text
           lineBreakStrategyIOS="hangul-word"
@@ -62,7 +52,6 @@ export function QuickScheduleLoadingStep({
           {description}
         </Text>
       ) : null}
-      {isAnalyzing && <LoadingIndicator size="regular" delayMs={logoDelayMs + logoSettleMs} />}
     </View>
   );
 }
@@ -112,11 +101,7 @@ export function QuickScheduleErrorStep({
               {retainedInput}
             </Text>
           </View>
-        ) : (
-          <Text style={[recoveryStyles.input, { color: colors.textSecondary }]}>
-            다시 시도하거나 입력을 확인해 주세요.
-          </Text>
-        )}
+        ) : null}
       </ScrollView>
       <View style={recoveryStyles.actions}>
         <Pressable
@@ -225,6 +210,4 @@ const savedStyles = StyleSheet.create({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });

@@ -119,6 +119,107 @@ struct NoLateScheduleWidget: Widget {
   }
 }
 
+struct NoLateQuickScheduleWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "NoLateQuickScheduleWidget", provider: QuickScheduleWidgetProvider()) { entry in
+      QuickScheduleWidgetView(entry: entry)
+    }
+    .configurationDisplayName("빠른 일정 생성")
+    .description("텍스트, 사진 또는 음성으로 일정을 만들어요.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+    .contentMarginsDisabled()
+  }
+}
+
+private struct QuickScheduleWidgetProvider: TimelineProvider {
+  func placeholder(in context: Context) -> NoLateWidgetEntry {
+    NoLateWidgetEntry(date: Date(), snapshot: nil, isPlaceholder: false)
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (NoLateWidgetEntry) -> Void) {
+    completion(placeholder(in: context))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<NoLateWidgetEntry>) -> Void) {
+    let entry = placeholder(in: context)
+    let calendar = Calendar.current
+    let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))
+    let policy: TimelineReloadPolicy = context.family == .systemMedium
+      ? .after(nextDay ?? entry.date.addingTimeInterval(3600))
+      : .never
+    completion(Timeline(entries: [entry], policy: policy))
+  }
+}
+
+private struct QuickScheduleWidgetView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: NoLateWidgetEntry
+  private let destination = NoLateQuickCalendarLinks.compose
+  private let title = "빠른 일정 생성"
+
+  var body: some View {
+    if family == .systemMedium {
+      NoLateQuickCalendarCard(date: entry.date, isLockScreen: false) { code, size in
+        NoLateWidgetIcons.image(code, size: size)
+      }
+      .widgetURL(destination)
+      .modifier(NoLateWidgetBackgroundModifier(isAccessory: false))
+    } else {
+      shortcutContent
+        .modifier(NoLateWidgetBackgroundModifier(isAccessory: family != .systemSmall))
+        .widgetURL(destination)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
+    }
+  }
+
+  private var shortcutContent: some View {
+    Group {
+      switch family {
+      case .accessoryCircular:
+        ZStack {
+          AccessoryWidgetBackground()
+          icon(size: 26)
+        }
+      case .accessoryRectangular:
+        HStack(spacing: 8) {
+          icon(size: 22)
+          Text(title)
+            .font(.headline)
+            .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+      default:
+        VStack(alignment: .leading, spacing: 4) {
+          icon(size: 24)
+            .foregroundStyle(noLateDepartureInk)
+            .frame(width: 40, height: 40)
+            .background(noLateAccent.opacity(0.12), in: Circle())
+          Spacer(minLength: 8)
+          Text(title)
+            .font(.headline)
+            .lineLimit(2)
+          Text("텍스트 · 사진 · 음성")
+            .font(.caption)
+            .foregroundStyle(noLateSecondaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(16)
+      }
+    }
+  }
+
+  private func icon(size: CGFloat) -> some View {
+    NoLateWidgetIcons.image(62234, size: size) // Ionicons flash-outline
+      .widgetAccentable()
+      .accessibilityHidden(true)
+  }
+}
+
 private extension NoLateWidgetEntry {
   var featured: NoLateWidgetSchedule? {
     NoLateWidgetPresentation.featured(in: schedules, at: date)
@@ -298,6 +399,7 @@ private struct NoLateFeaturedSchedule: View {
 }
 
 private struct NoLateDepartureLabel: View {
+  @Environment(\.widgetFamily) private var family
   let schedule: NoLateWidgetSchedule
   let now: Date
 
@@ -312,14 +414,15 @@ private struct NoLateDepartureLabel: View {
     }
   }
 
+
   var body: some View {
     HStack(spacing: 5) {
       NoLateWidgetIcons.timing(timing, size: 12, isHomeWidget: true)
         .accessibilityHidden(true)
-      Text(NoLateWidgetFormatting.lockHeadline(schedule, now: now))
+      Text(NoLateWidgetFormatting.lockHeadline(schedule, now: now, compactDate: family == .systemSmall))
         .font(.system(size: 13, weight: .semibold))
         .monospacedDigit()
-        .lineLimit(1)
+        .lineLimit(family == .systemSmall ? 2 : 1)
         .minimumScaleFactor(0.8)
     }
     .padding(.horizontal, 9)
@@ -506,10 +609,11 @@ private enum NoLateWidgetFormatting {
     return formatter.string(from: date)
   }
 
-  static func day(_ date: Date, now: Date) -> String {
+  static func day(_ date: Date, now: Date, compact: Bool = false) -> String {
     if Calendar.current.isDate(date, inSameDayAs: now) { return "오늘" }
     if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now),
        Calendar.current.isDate(date, inSameDayAs: tomorrow) { return "내일" }
+    if compact { return headerDate(date, compact: true) }
     return date.formatted(.dateTime.month().day().locale(Locale(identifier: "ko_KR")))
   }
 
@@ -547,15 +651,15 @@ private enum NoLateWidgetFormatting {
     }
   }
 
-  static func lockHeadline(_ schedule: NoLateWidgetSchedule, now: Date) -> String {
+  static func lockHeadline(_ schedule: NoLateWidgetSchedule, now: Date, compactDate: Bool = false) -> String {
     let timing = NoLateWidgetPresentation.timing(for: schedule, at: now)
     if let date = timing.date {
-      let prefix = Calendar.current.isDate(date, inSameDayAs: now) ? "" : "\(day(date, now: now)) "
+      let prefix = Calendar.current.isDate(date, inSameDayAs: now) ? "" : "\(day(date, now: now, compact: compactDate)) "
       let time = "\(prefix)\(numericTime(date))"
       return "\(time) \(timing == .departure(date) ? "출발" : "시작")"
     }
     if timing == .allDay, let start = schedule.startDate {
-      return "\(day(start, now: now)) · 종일"
+      return "\(day(start, now: now, compact: compactDate)) · 종일"
     }
     return timing == .leaveNow ? "지금 출발" : timing.label
   }

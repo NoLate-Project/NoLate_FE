@@ -5,6 +5,7 @@ import { Audio } from "expo-av";
 import { ActionSheetIOS, Alert, AppState, Linking, type AppStateStatus } from "react-native";
 
 import QuickScheduleModal from "../src/modules/schedule/components/form/QuickScheduleModal";
+import QuickScheduleVoiceRing from "../src/modules/schedule/components/form/QuickScheduleVoiceRing";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 import type {
     LiveSpeechLevel,
@@ -90,7 +91,7 @@ jest.mock("../src/modules/schedule/liveSpeechRecognition", () => ({
         return { remove: jest.fn() };
     },
 }));
-jest.mock("../src/modules/schedule/components/form/QuickScheduleLogoLoader", () => "QuickScheduleLogoLoader");
+jest.mock("../src/ui/NoLateLoadingMark", () => "NoLateLoadingMark");
 jest.mock("../src/ui/BrandedLoader", () => "BrandedLoader");
 
 const parseResult: ScheduleParseResult = {
@@ -282,10 +283,11 @@ describe("QuickScheduleModal live speech", () => {
                 .findByProps({ accessibilityLabel: "음성으로 빠른 일정 만들기" })
                 .props.onPress();
         });
-        const voiceSpectrum = { testID: "quick-schedule-voice-spectrum" };
-        expect(renderer!.root.findAllByProps(voiceSpectrum)).toHaveLength(0);
+        const voiceRing = { testID: "quick-schedule-voice-ring" };
+        const recordingTime = { testID: "quick-schedule-voice-recording-time" };
+        expect(renderer!.root.findAllByProps(voiceRing)).toHaveLength(0);
         expect(
-            renderer!.root.findAll((node) => node.props.children === "눌러서 말하기")
+            renderer!.root.findAll((node) => node.props.children === "말하기 시작")
         ).not.toHaveLength(0);
         await act(async () => {
             renderer!.root
@@ -300,13 +302,17 @@ describe("QuickScheduleModal live speech", () => {
             maxDurationMillis: 60_000,
             requiresOnDeviceRecognition: true,
         }));
-        expect(renderer!.root.findByProps(voiceSpectrum)).toBeDefined();
-        expect(
-            renderer!.root.findAll((node) => (
-                node.props.testID === "quick-schedule-voice-spectrum-bar"
-                && typeof node.type === "string"
-            ))
-        ).toHaveLength(48);
+        expect(renderer!.root.findByProps(voiceRing)).toBeDefined();
+        expect(renderer!.root.findByType(QuickScheduleVoiceRing).props.level).toBe(0);
+        expect(renderer!.root.findAllByProps(recordingTime)).toHaveLength(0);
+        const visual = renderer!.root.findByProps({ testID: "quick-schedule-voice-visual" });
+        expect(visual.props.pointerEvents).toBe("none");
+        expect(visual.findAllByProps({ accessibilityRole: "button" })).toHaveLength(0);
+        const transcriptPanel = renderer!.root.findByProps({ testID: "quick-schedule-voice-transcript-panel" });
+        const recordingAction = transcriptPanel.findByProps({ testID: "quick-schedule-voice-action" });
+        expect(recordingAction.props.accessibilityLabel).toBe("실시간 음성 인식 중지");
+        expect(recordingAction.props.accessibilityValue).toEqual({ text: "녹음 중" });
+        expect(renderer!.root.findAll((node) => node.props.children === "듣고 있어요")).toHaveLength(0);
 
         await act(async () => {
             mockTranscriptListener?.({
@@ -337,6 +343,9 @@ describe("QuickScheduleModal live speech", () => {
         expect(
             renderer!.root.findByProps({ accessibilityLabel: "실시간 음성 인식 텍스트" }).props.value
         ).toBe("내일 오후 세 시 강남역 회의");
+        expect(renderer!.root.findByType(QuickScheduleVoiceRing).props.level).toBeCloseTo(0.62 * 0.72);
+        expect(renderer!.root.findAllByProps(recordingTime)).toHaveLength(0);
+        expect(renderer!.root.findAll((node) => node.props.children === "0:01")).toHaveLength(0);
         expect(
             renderer!.root.findAll((node) => (
                 typeof node.props.children === "string"
@@ -351,7 +360,9 @@ describe("QuickScheduleModal live speech", () => {
             await Promise.resolve();
         });
         expect(mockStopLiveSpeechRecognition).toHaveBeenCalledWith("speech-session-1");
-        expect(renderer!.root.findAllByProps(voiceSpectrum)).toHaveLength(0);
+        expect(renderer!.root.findAllByProps(voiceRing)).toHaveLength(0);
+        expect(renderer!.root.findAllByProps(recordingTime)).toHaveLength(0);
+        expect(renderer!.root.findAll((node) => node.props.children === "0:02")).toHaveLength(0);
 
         await act(async () => {
             renderer!.root
@@ -748,7 +759,7 @@ describe("QuickScheduleModal live speech", () => {
 
         expect(mockStartLiveSpeechRecognition).toHaveBeenCalledTimes(2);
         expect(
-            renderer!.root.findByProps({ accessibilityLabel: "실시간 음성 인식 시작" })
+            renderer!.root.findByProps({ accessibilityLabel: "음성을 확인하고 있어요" })
                 .props.accessibilityState.disabled
         ).toBe(true);
 
@@ -758,7 +769,7 @@ describe("QuickScheduleModal live speech", () => {
             await Promise.resolve();
         });
         expect(
-            renderer!.root.findByProps({ accessibilityLabel: "실시간 음성 인식 시작" })
+            renderer!.root.findByProps({ accessibilityLabel: "음성을 확인하고 있어요" })
                 .props.accessibilityState.disabled
         ).toBe(true);
 
@@ -1029,14 +1040,12 @@ describe("QuickScheduleModal live speech", () => {
         });
 
         expect(mockStartLiveSpeechRecognition).not.toHaveBeenCalled();
-        expect(alertSpy).toHaveBeenCalledWith(
-            "음성 인식 사용 불가",
-            expect.stringContaining("직접 입력해 주세요")
-        );
-        expect(
-            renderer!.root.findByProps({ accessibilityLabel: "실시간 음성 인식 텍스트" })
-                .props.editable
-        ).toBe(true);
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "일정 내용 직접 입력" }).props.editable).toBe(true);
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "음성 인식 다시 시도" }).props.onPress();
+        });
+        expect(mockStartLiveSpeechRecognition).toHaveBeenCalledTimes(1);
         alertSpy.mockRestore();
     });
 

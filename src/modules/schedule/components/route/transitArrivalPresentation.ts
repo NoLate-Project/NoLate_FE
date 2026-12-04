@@ -30,7 +30,7 @@ export function getTransitArrivalInlineMessage(
     if (!scheduledClock || presentation.showArrivalCard || presentation.showLoadingIcon) {
         return presentation.inlineMessage;
     }
-    return `${scheduleSourceLabel} 기준 · ${scheduledClock} 승차 예정`;
+    return `${scheduledClock} 승차 예정 · ${scheduleSourceLabel}`;
 }
 
 export function getTransitArrivalStatusLabel(

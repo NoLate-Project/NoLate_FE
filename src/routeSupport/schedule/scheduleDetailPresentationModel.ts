@@ -22,7 +22,11 @@ import {
   travelModeLabel,
 } from './scheduleDetailModel';
 import type { ScheduleDetailController } from './useScheduleDetailController';
-import { getTransitEtaTrustPresentation, SAVED_TRANSIT_ESTIMATE_WARNING } from '../../modules/schedule/transitEtaTrustPresentation';
+import { getTransitEtaTrustPresentation } from '../../modules/schedule/transitEtaTrustPresentation';
+import {
+  getDisplayedFutureTimetableRoute, getDisplayedPlannedTransitRoute, getFreshDepartureTiming,
+  getFutureTimetableArrivalSummary, getProviderArrivalSummary, isPendingTransitTransfer, transitLegDescriptions,
+} from '../../modules/schedule/effectiveTransitRoutePresentation';
 import { formatTransitWalkingSummary, getTransitRouteWalkingMinutes } from '../../modules/schedule/transitRouteProgress';
 
 function formatRouteHeaderPlaceName(name: string): string {
@@ -60,6 +64,9 @@ export function buildScheduleDetailPresentation(
     savedDisplayTravelMinutes,
   } = controller;
   if (!item) return null;
+  const pendingTransfer = !inspectedTravelPlan && isPendingTransitTransfer(controller.departureStatus);
+  const unverifiedPlan = routeDetailInfo?.matchedTimelineBasis === 'UNVERIFIED_PLAN';
+  const clocksUnavailable = pendingTransfer || unverifiedPlan;
 
   const originName = displayOrigin?.name;
   const destinationName = displayDestination?.name;
@@ -86,7 +93,8 @@ export function buildScheduleDetailPresentation(
       )} ${savedDisplayTravelMinutes}분`
     : travelModeLabel(displayTravelMode ?? undefined);
   // Header/map describe the saved plan, while the lower card describes the current evaluation.
-  const travelText = effectiveTransitRoutePresentation ? `저장 경로 · ${savedTravelText}` : savedTravelText;
+  const travelText = clocksUnavailable ? travelModeLabel(displayTravelMode ?? undefined)
+    : effectiveTransitRoutePresentation ? `저장 경로 · ${savedTravelText}` : savedTravelText;
   const hasDepartureInfo = Boolean(
     recommendedDepartureAt ||
       currentMemberDepartedAt ||
@@ -162,15 +170,19 @@ export function buildScheduleDetailPresentation(
     intercityJourneySelected: Boolean(routeDetailInfo?.intercityJourney),
     intercityTicketSelected: routeDetailInfo?.intercityJourney?.service.timingBasis === "TICKET",
   });
-  const isSavedRouteEstimate = etaTrust.warning === SAVED_TRANSIT_ESTIMATE_WARNING;
+  const isSavedRouteEstimate = etaTrust.departureLabel === '예상 출발' && !etaTrust.warning;
+  const estimate = controller.currentTransitEstimate;
+  const currentTransitClock = estimate?.providerDepartureAt && estimate.providerArrivalAt
+    ? `${hhmmText(new Date(estimate.providerDepartureAt))}에 출발하면 ${hhmmText(new Date(estimate.providerArrivalAt))} 도착 예상`
+    : undefined;
   const routeDetailMeta = [
     hasDetailedRoute
       ? isSavedRouteEstimate ? undefined : etaTrust.warning ?? (effectiveTransitRoutePresentation
         ? '지도에 표시된 저장 경로'
         : `${arrivalTimeLabel} 도착`)
       : routeSummaryKind === 'duration_only'
-      ? '예상 이동 시간만 저장됨'
-      : '이동 경로 미설정',
+      ? '예상 이동 시간'
+      : undefined,
     hasDetailedRoute && typeof routeOption?.transferCount === 'number'
       ? `환승 ${routeOption.transferCount}회`
       : undefined,
@@ -178,20 +190,21 @@ export function buildScheduleDetailPresentation(
     .filter(Boolean)
     .join(' · ');
   const routeSummaryTitle = hasDetailedRoute
-    ? etaTrust.warning || effectiveTransitRoutePresentation
+    ? isSavedRouteEstimate || etaTrust.warning || effectiveTransitRoutePresentation
       ? '저장한 경로'
       : '최적 경로'
-    : routeSummaryKind === 'duration_only'
-    ? '상세 경로 미설정'
-    : '저장된 경로 없음';
-  const currentRouteDurationLabel = hasRouteSummary
+    : '경로가 없어요';
+  const currentRouteDurationLabel = clocksUnavailable ? '' : hasRouteSummary
     ? typeof currentTravelMinutes === 'number'
       ? `${currentTravelMinutes}분`
       : routeNumberText(routeOption)
     : '미설정';
-  const routeDurationLabel = hasRouteSummary
-    ? typeof savedDisplayTravelMinutes === 'number'
-      ? `${savedDisplayTravelMinutes}분`
+  const displayedRouteMinutes = clocksUnavailable ? undefined : routeDetailInfo?.matchedTimeline
+    ? routeDetailInfo.totalDurationMinutes
+    : savedDisplayTravelMinutes;
+  const routeDurationLabel = clocksUnavailable ? '' : hasRouteSummary
+    ? typeof displayedRouteMinutes === 'number'
+      ? `${displayedRouteMinutes}분`
       : routeNumberText(routeOption)
     : '미설정';
   const recordedDepartureAt = currentMemberDepartedAt && !inspectedTravelPlan
@@ -199,6 +212,7 @@ export function buildScheduleDetailPresentation(
     : undefined;
   const displayedDepartureAt = recordedDepartureAt ?? recommendedDepartureAt;
   const departureDateLabel = getDepartureDateLabel(displayedDepartureAt, nowMs);
+  const routeOverviewDateLabel = getDepartureDateLabel(displayedDepartureAt, Date.parse(item.startAt));
   const departureRemainingLabel = recordedDepartureAt || departureDateLabel
     ? undefined
     : getDepartureRemainingLabel(departureDisplayState);
@@ -209,33 +223,60 @@ export function buildScheduleDetailPresentation(
     : scheduleCountdown.compactValue;
   const departureTimeLabel = recordedDepartureAt ? '실제 출발' : etaTrust.departureLabel;
   const repeatsHeaderDuration = showTopRouteBar && hasDetailedRoute &&
-    !effectiveTransitRoutePresentation && Boolean(savedDisplayTravelMinutes) &&
+    !effectiveTransitRoutePresentation && Boolean(displayedRouteMinutes) &&
     currentRouteDurationLabel === routeDurationLabel;
-  const routeArrivalSummary = !hasRouteSummary
+  const timetableArrival = displayTravelMode === 'TRANSIT' && !inspectedTravelPlan && !effectiveTransitRoutePresentation &&
+    String(controller.departureStatus?.scheduleId) === item.id &&
+    !(controller.departureStatus?.savedTimetableArrivalAt && (recordedDepartureAt || controller.navigationMode))
+    ? getFutureTimetableArrivalSummary(controller.departureStatus, nowMs) : undefined;
+  const timetableStatus = timetableArrival && controller.departureStatus?.failureReason?.startsWith('TRANSIT_ARRIVAL_SOURCE_STALE:')
+    ? `실시간 정보 미확인 · ${timetableArrival}` : timetableArrival;
+  const providerArrival = !inspectedTravelPlan &&
+    !(controller.departureStatus?.savedRouteEstimatedArrivalAt && (recordedDepartureAt || controller.navigationMode)) && (displayTravelMode === 'TRANSIT' || displayTravelMode === 'CAR')
+    && String(controller.departureStatus?.scheduleId) === item.id
+    ? getProviderArrivalSummary(controller.departureStatus, displayTravelMode, item.startAt, nowMs) : undefined;
+  const hasPlannedArrival = Boolean(controller.departureStatus?.plannedJourneyArrivalPrediction && effectiveTransitRoutePresentation?.clockSummary);
+  const plannedSummary = hasPlannedArrival ? effectiveTransitRoutePresentation?.compactSummary : undefined;
+  const routeArrivalSummary = providerArrival ?? plannedSummary ?? (unverifiedPlan ? effectiveTransitRoutePresentation?.compactSummary ?? '최신 운행 시각을 확인하지 못했어요'
+    : pendingTransfer ? undefined : !hasRouteSummary
     ? scheduleRangeLabel
-    : isSavedRouteEstimate
-    ? undefined
-    : etaTrust.warning ?? (repeatsHeaderDuration
+    : !controller.largeRouteHeader && hasDetailedRoute && displayTravelMode === 'TRANSIT' && !controller.navigationMode
+    ? timetableStatus ?? etaTrust.warning
+    : (controller.navigationMode ? currentTransitClock : undefined) ?? timetableStatus ?? etaTrust.warning
+      ?? (isSavedRouteEstimate ? currentTransitClock : repeatsHeaderDuration
       ? `일정 ${arrivalTimeLabel}`
-      : `일정 ${arrivalTimeLabel} · 현재 이동 ${currentRouteDurationLabel}`);
-  const effectiveRouteAccessibilityLabel = effectiveTransitRoutePresentation
-    ? [
-        effectiveTransitRoutePresentation.guidanceTitle,
-        effectiveTransitRoutePresentation.summary,
-        effectiveTransitRoutePresentation.itinerary,
-        effectiveTransitRoutePresentation.waitMeta,
-        effectiveTransitRoutePresentation.mapNote,
-      ]
-        .filter(Boolean)
-        .join(', ')
+      : `일정 ${arrivalTimeLabel} · 현재 이동 ${currentRouteDurationLabel}`));
+  const acceptedTransitTiming = displayTravelMode === 'TRANSIT' && !inspectedTravelPlan && effectiveTransitRoutePresentation
+    ? getFreshDepartureTiming(controller.departureStatus) : undefined;
+  const overviewTravelMinutes = acceptedTransitTiming?.travelMinutes ?? displayedRouteMinutes;
+  const unconfirmedRouteArrival = hasDetailedRoute && displayTravelMode === 'TRANSIT' && !inspectedTravelPlan &&
+    controller.departureStatus?.stale && controller.departureStatus.failureReason?.startsWith('TRANSIT_ROUTE_TIMING_ESTIMATE_ONLY:')
+    ? '도착시각을 확인하지 못했어요' : undefined;
+  const overviewArrivalSummary = providerArrival ?? (acceptedTransitTiming ? effectiveTransitRoutePresentation?.compactSummary : undefined)
+    ?? routeArrivalSummary ?? unconfirmedRouteArrival;
+  const routePlanDeparture = routeDetailInfo?.departureTime && new Date(routeDetailInfo.departureTime);
+  const routePlanTimeLabel = routePlanDeparture && Number.isFinite(routePlanDeparture.getTime())
+    ? `${hhmmText(routePlanDeparture)} 출발 예정`
     : undefined;
+  const effectiveRouteBasis = effectiveTransitRoutePresentation?.basisLabel ?? effectiveTransitRoutePresentation?.guidanceTitle;
+  const effectiveRouteClocks = effectiveTransitRoutePresentation?.clockSummary ?? effectiveTransitRoutePresentation?.summary;
+  const effectiveRouteAccessibilityLabel = effectiveTransitRoutePresentation
+    ? [effectiveRouteBasis, effectiveRouteClocks].filter(Boolean).join(', ') : undefined;
+  // The saved map and its timing rail must not acquire a different itinerary's trains.
+  const status = controller.departureStatus;
+  const separateRoute = displayTravelMode === 'TRANSIT' && !inspectedTravelPlan && !routeDetailInfo?.matchedTimeline && status
+    ? getDisplayedFutureTimetableRoute(status, nowMs) ?? getDisplayedPlannedTransitRoute(status, nowMs)
+      ?? (effectiveTransitRoutePresentation && getFreshDepartureTiming(status) ? status.effectiveTransitRoute : undefined)
+    : undefined;
+  const separateRouteLegs = separateRoute ? transitLegDescriptions(separateRoute, true, status?.timeZone) : undefined;
   // A saved ODsay timetable keeps its verified walk lengths in the timeline steps.
   // Older routes can store a physical transfer walk as TRANSFER, which can also mean waiting.
   const transitLegs = routeOption?.transitLegs;
-  const timetableSteps = routeDetailInfo?.provider === 'odsay' && routeDetailInfo.timeBasis === 'provider_schedule' &&
-    routeDetailInfo.providerTimeBasis === 'timetable' ? routeDetailInfo.steps : undefined;
-  const routeWalkingMinutes = timetableSteps
-    ? getTransitRouteWalkingMinutes(timetableSteps.filter(step => step.type === 'WALK')
+  const verifiedSteps = routeDetailInfo?.matchedTimeline ||
+    (routeDetailInfo?.provider === 'odsay' && routeDetailInfo.timeBasis === 'provider_schedule' &&
+      routeDetailInfo.providerTimeBasis === 'timetable') ? routeDetailInfo.steps : undefined;
+  const routeWalkingMinutes = verifiedSteps
+    ? getTransitRouteWalkingMinutes(verifiedSteps.filter(step => step.type === 'WALK')
       .map(({ durationMinutes, durationSeconds }) => ({ kind: 'WALK', durationMinutes, durationSeconds })), undefined, true)
     : transitLegs?.length
     ? getTransitRouteWalkingMinutes(transitLegs)
@@ -246,7 +287,7 @@ export function buildScheduleDetailPresentation(
           : total,
       0,
     ) ?? 0;
-  const routeFactLabels = effectiveTransitRoutePresentation
+  const compactRouteFactLabels = effectiveTransitRoutePresentation
     ? []
     : [
         typeof routeDetailInfo?.transferCount === 'number'
@@ -255,16 +296,16 @@ export function buildScheduleDetailPresentation(
           ? `환승 ${routeOption.transferCount}회`
           : undefined,
         formatTransitWalkingSummary(routeWalkingMinutes),
-        typeof routeDetailInfo?.fare === 'number'
-          ? `${routeDetailInfo.fare.toLocaleString()}원`
-          : typeof routeOption?.fareWon === 'number'
-          ? `${routeOption.fareWon.toLocaleString()}원`
-          : undefined,
       ].filter((label): label is string => Boolean(label));
+  const fare = routeDetailInfo?.fare ?? routeOption?.fareWon;
+  const routeFactLabels = !effectiveTransitRoutePresentation && typeof fare === 'number'
+    ? [...compactRouteFactLabels, `${fare.toLocaleString()}원`]
+    : compactRouteFactLabels;
 
   return {
     ...controller,
     item,
+    displayedRouteMinutes,
     routeTitle,
     routeIdentityTitle,
     showRouteIdentityInSheet: !showTopRouteBar ||
@@ -299,11 +340,17 @@ export function buildScheduleDetailPresentation(
     currentRouteDurationLabel,
     routeDurationLabel,
     departureDateLabel,
+    routeOverviewDateLabel,
     departureRemainingLabel,
     recommendedDepartureTimeLabel,
+    currentTransitClock,
     routeArrivalSummary,
-    effectiveRouteAccessibilityLabel,
+    overviewTravelMinutes,
+    overviewArrivalSummary, hasPlannedArrival,
+    routePlanTimeLabel,
+    effectiveRouteBasis, effectiveRouteClocks, effectiveRouteAccessibilityLabel, separateRouteLegs,
     routeWalkingMinutes,
+    compactRouteFactLabels,
     routeFactLabels,
   };
 }

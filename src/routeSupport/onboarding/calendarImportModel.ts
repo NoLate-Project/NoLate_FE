@@ -327,7 +327,7 @@ export function buildCalendarConsentItems(
     {
       id: 'candidate_review',
       title: '가져올 일정 확인',
-      summary: '캘린더별로 확인하고 필요한 일정만 조정해요.',
+      summary: '캘린더별로 일정을 고를 수 있어요.',
       required: true,
       detail: [
         '다가오는 일정은 전체 선택 상태로 먼저 보여드립니다.',
@@ -339,7 +339,7 @@ export function buildCalendarConsentItems(
     {
       id: 'selected_schedule_storage',
       title: '선택한 일정 저장',
-      summary: '선택한 일정만 NoLate에 저장해요.',
+      summary: '가져온 일정은 NoLate에서 수정할 수 있어요.',
       required: true,
       detail: [
         '캘린더 전체 내용은 NoLate 서버에 저장하지 않습니다.',

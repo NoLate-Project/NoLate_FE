@@ -10,9 +10,10 @@ import {
     retryAutomaticJourneySync, setAutomaticJourneySyncPaused, stopAutomaticJourneyTrial,
     subscribeAutomaticJourneySync, retryAutomaticJourneyStops, reconcileAutomaticJourneyCheckpoint,
 } from "./automaticJourneyTrial";
-import { assessJourneyRouteInput, type JourneyRouteAssessmentResult } from "./journeyRouteAssessment";
+import { assessJourneyRouteInput, canRequestSavedJourneyPreparation, type JourneyRouteAssessmentResult } from "./journeyRouteAssessment";
 import type { JourneyRouteInput } from "./journeyRouteInput";
 import type { JourneyAuthenticationSource } from "./automaticJourneyAuthentication";
+import { ensureForegroundPermission } from "../map/currentLocation";
 
 export type AutomaticJourneyTrialScope = "LOCAL_ONLY" | "SANDBOX" | "AUTHENTICATED";
 
@@ -25,11 +26,9 @@ export function canPrepareAutomaticJourneyAssessment(
     if (scope === "LOCAL_ONLY") return input.context === "ROUTING_RESPONSE" && result.summary.eligibleDepartureLegIndex === 0;
     const summary = result.summary;
     const first = summary.legs[0];
-    const savedReasons = summary.reasonCodes.length === 1 && summary.reasonCodes[0] === 'SAVED_ROUTE_REVALIDATION_REQUIRED'
-        || input.provider === 'odsay' && input.serviceState === 'UNKNOWN' && summary.reasonCodes.length === 2
-            && summary.reasonCodes.includes('SAVED_ROUTE_REVALIDATION_REQUIRED') && summary.reasonCodes.includes('ROUTE_SERVICE_UNVERIFIED');
-    return ((scope === "SANDBOX" && input.context === "SYNTHETIC_FIXTURE" && summary.reasonCodes.length === 1
-        && summary.reasonCodes[0] === 'SYNTHETIC_FIXTURE_ONLY') || (saved && input.context === "SAVED_ROUTE" && savedReasons)) && first?.index === 0 && first.kind === "WALK"
+    if (saved && first?.index === 0 && typeof first.geometryLengthMeters === "number" && canRequestSavedJourneyPreparation(input, summary, scope)) return true;
+    return scope === "SANDBOX" && input.context === "SYNTHETIC_FIXTURE" && summary.reasonCodes.length === 1
+        && summary.reasonCodes[0] === 'SYNTHETIC_FIXTURE_ONLY' && first?.index === 0 && first.kind === "WALK"
         && first.geometryUsable && typeof first.geometryLengthMeters === "number"
         && first.geometryLengthMeters >= 70 && first.geometryLengthMeters <= 100_000;
 }
@@ -147,15 +146,18 @@ export function useAutomaticJourneyTrial(input: JourneyRouteInput | null, scope:
 
     const running = snapshot?.status === "ARMED" || snapshot?.status === "ACTIVE";
     const eligible = assessedInput.current === selectedInput && canPrepareAutomaticJourneyAssessment(selectedInput, scope, assessment, !!savedScheduleId);
+    const assessmentRejected = !!selectedInput && assessedInput.current === selectedInput && assessment?.available === true && !eligible;
     const available = snapshot?.enabled === true && !blocked;
     const checkpoint = sync.checkpointState === 'CURRENT' ? sync.savedCheckpoint : undefined;
     const savedCheckpoint = checkpoint?.scheduleId === savedScheduleId && checkpoint?.memberId === savedRestoreMemberId
         && scope === 'AUTHENTICATED' && snapshot?.checkpointAvailable ? checkpoint : undefined;
     const canConsentToSavedRestore = !!savedCheckpoint && snapshot?.enabled === true && !!selectedInput && !running && !pending;
     const canAssess = available && !!selectedInput && !pending;
-    const canOptIn = available && eligible && consented && !running && !pending;
-    const canPrepare = canOptIn && snapshot?.pendingDeparture !== true && (scope !== 'AUTHENTICATED' || snapshot?.checkpointAvailable !== true)
+    const canStart = available && eligible && !running && !pending;
+    const canOptIn = canStart && consented;
+    const canStartSelectedRoute = canStart && snapshot?.pendingDeparture !== true && (scope !== 'AUTHENTICATED' || snapshot?.checkpointAvailable !== true)
         && !['CHECKING', 'WAITING', 'BLOCKED'].includes(sync.checkpointState ?? 'NONE');
+    const canPrepare = canStartSelectedRoute && consented;
 
     const assess = async () => {
         if (!canAssess || busy.current || !selectedInput) return;
@@ -200,12 +202,27 @@ export function useAutomaticJourneyTrial(input: JourneyRouteInput | null, scope:
     };
 
     return {
-        snapshot, sync, assessment, consented, pending, errorCode, running, eligible, canAssess, canPrepare,
+        snapshot, sync, assessment, assessmentRejected, consented, pending, errorCode, running, eligible, canAssess, canPrepare, canStartSelectedRoute,
         savedCheckpoint, canConsentToSavedRestore,
         canRestoreSaved: canConsentToSavedRestore && consented,
         canRestore: canOptIn && snapshot?.checkpointAvailable === true,
         setConsented: (value: boolean) => { if (!pending && !running && (available || canConsentToSavedRestore)) setConsented(value); },
         assess,
+        startFromDeparture: async (signal: AbortSignal) => {
+            if (signal.aborted || !canStartSelectedRoute || scope !== 'AUTHENTICATED' || !savedScheduleId || !selectedInput) return;
+            await runNative(async () => {
+                try { await ensureForegroundPermission(); }
+                catch (error) {
+                    throw new Error(error instanceof Error && error.name === 'LocationStatusTimeoutError'
+                        ? 'LOCATION_STATUS_TIMEOUT' : 'LOCATION_PERMISSION_DENIED');
+                }
+                if (signal.aborted || !mounted.current || selectedRef.current !== selectedInput ||
+                    assessedInput.current !== selectedInput || scopeRef.current !== scope) {
+                    throw new Error('AUTOMATIC_OPERATION_CANCELLED');
+                }
+                return prepareAutomaticJourneyTrial(selectedInput, scope, savedScheduleId, authSource, signal);
+            });
+        },
         prepare: async () => {
             if (canPrepare && selectedInput) await runNative(() => prepareAutomaticJourneyTrial(selectedInput, scope, savedScheduleId, authSource));
         },

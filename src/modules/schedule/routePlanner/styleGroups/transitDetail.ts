@@ -50,6 +50,40 @@ export function createTransitDetailStyles(options: RoutePlannerStyleOptions) {
         transitCollapsedRouteBar: {
         paddingBottom: 8,
     },
+        railMapSummary: {
+        gap: 5,
+        marginBottom: 12,
+    },
+        railMapSummaryText: {
+        flexShrink: 1,
+        fontSize: 13,
+        lineHeight: 18,
+    },
+        railMapGeometryNote: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+    },
+        railMapBookingActions: {
+        gap: 8,
+        marginBottom: 12,
+    },
+        railMapBookingButton: {
+        minHeight: 48,
+        borderRadius: 12,
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+    },
+        railMapBookingText: {
+        fontSize: 15,
+        fontWeight: "700",
+        flexShrink: 1,
+    },
         transitOverviewWalk: {
         borderTopWidth: StyleSheet.hairlineWidth,
         paddingVertical: 8,

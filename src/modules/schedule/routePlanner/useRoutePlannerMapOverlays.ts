@@ -7,6 +7,7 @@ import type {
 import type { RouteEndpointAccessPath } from '../../map/routeEndpointAccess';
 import type { TmapLatLng, TmapPathOverlay } from '../../map/TmapMapView';
 import { hasTransitLegLineGeometry, requiresSegmentedTransitPath } from '../../map/transitRouteGeometry';
+import { getHighSpeedRailCorridor } from '../../map/highSpeedRailCorridor';
 import {
   applyTransitRouteThemeToOverlay,
   getTransitWalkGuidePresentation,
@@ -36,6 +37,7 @@ import {
   getDriveOutlineWidth,
   getDriveWidth,
   getNativeDirectionOpacity,
+  getMapRouteCasingColor,
   getTransitCasingWidth,
   getTransitMainWidth,
   getWalkOutlineWidth,
@@ -116,6 +118,25 @@ export function useRoutePlannerMapOverlays({
     const selectedRoute = routeAlternatives.find(
       option => option.id === selectedAlternativeId,
     );
+    const highSpeedRailOverlays: TmapPathOverlay[] = travelMode === 'TRANSIT'
+      ? (selectedRoute?.transitLegs ?? []).flatMap((leg, index) => {
+          const path = getHighSpeedRailCorridor(leg);
+          if (!path) return [];
+          return [{
+            id: `train-corridor-${index}`,
+            coords: path.map(point => ({ latitude: point.lat, longitude: point.lng })),
+            color: getTransitLegVisualColor(leg),
+            width: Math.min(5, getTransitMainWidth(mapZoom)),
+            opacity: 1,
+            outlineColor: getMapRouteCasingColor(shouldRenderTransitDetailDark),
+            outlineWidth: 1.5,
+            strokeStyle: 'solid',
+            renderMode: 'native',
+            nativeDirection: false,
+            zIndex: 32,
+          }];
+        })
+      : [];
     const shouldUseTransitLegOverlays =
       travelMode === 'TRANSIT' &&
       selectedRoute &&
@@ -196,6 +217,7 @@ export function useRoutePlannerMapOverlays({
     if (useRouteInfoStepOverlays) {
       return [
         ...endpointAccessOverlays,
+        ...highSpeedRailOverlays,
         ...routeInfoStepOverlays,
         ...trafficSectionOverlays,
       ];
@@ -308,6 +330,7 @@ export function useRoutePlannerMapOverlays({
       return [
         ...boundaryConnectorOverlays,
         ...stopAccessLinkOverlays,
+        ...highSpeedRailOverlays,
         ...segmentLineOverlays,
         ...anchorDebugOverlays,
       ];
@@ -612,7 +635,7 @@ export function useRoutePlannerMapOverlays({
       selectedTransitBaseOverlays.length > 0 ||
       selectedTransitWalkOverlays.length > 0
     ) {
-      const overlays: TmapPathOverlay[] = [];
+      const overlays: TmapPathOverlay[] = [...highSpeedRailOverlays];
       if (selectedTransitBaseOverlays.length > 0) {
         overlays.push(...selectedTransitBaseOverlays);
       }
@@ -628,7 +651,7 @@ export function useRoutePlannerMapOverlays({
 
     if (shouldUseTransitLegOverlays && selectedRoute.transitLegs?.some(leg =>
       !hasTransitLegLineGeometry(leg)
-    )) return endpointAccessOverlays;
+    )) return [...endpointAccessOverlays, ...highSpeedRailOverlays];
 
     if (!selectedMainOverlay) {
       if (pathOverlayCoords && pathOverlayCoords.length >= 2) {

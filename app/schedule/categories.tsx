@@ -936,7 +936,7 @@ export default function ScheduleCategoriesScreen() {
                 resourceType="category"
                 resourceId={sharingCategory?.id}
                 title={sharingCategory?.title ?? "카테고리"}
-                subtitle="현재와 앞으로 추가되는 일정에 보기 또는 편집 권한을 부여합니다"
+                subtitle="기존 일정과 새로 추가할 일정도 공유돼요."
                 onClose={() => setSharingCategory(null)}
             />
             {moveNotice && (

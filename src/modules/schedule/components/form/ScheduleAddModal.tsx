@@ -695,7 +695,7 @@ export default function ScheduleNewModal({
                         onPress={() => {
                           routeReturnPending.current = undefined;
                           routeOffsetRef.current = formOffsetRef.current;
-                          openRoutePlanner();
+                          openRoutePlanner(!largeText);
                         }}
                         onClear={routeInfo ? clearRoute : undefined}
                         wrapTitle={largeText}

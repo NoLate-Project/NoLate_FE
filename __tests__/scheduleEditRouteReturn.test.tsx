@@ -843,7 +843,7 @@ describe("ScheduleEditScreen route return", () => {
             travelMode: "CAR",
             travelMinutes: 24,
             departAt: "2026-07-20T10:36:00.000Z",
-            route: nextRoute,
+            route: { ...nextRoute, arrivalLeadMinutes: 0, departureCheckMode: "once" },
             notificationEnabled: true,
             notificationLeadMinutes: 60,
             notificationIntervalMinutes: 10,

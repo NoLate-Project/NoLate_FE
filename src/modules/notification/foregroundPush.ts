@@ -16,6 +16,7 @@ import { getAuthMember } from "../auth/authStorage";
 import {
     getPushNavigationTargetFromNotificationData,
     getScheduleIdFromNotificationData,
+    localGuidanceNoticeTarget,
 } from "./pushNavigation";
 import {
     createPushActionFailureGate,
@@ -31,6 +32,7 @@ import {
 import {
     consumeNoLateCustomAlarmCapability,
     issueNoLateCustomAlarmCapability,
+    remoteDepartureGuidanceTap,
 } from "./customAlarmCapability";
 import { isNotificationEtaEventFresh } from "./notificationEventExpiry";
 import { recoverDepartureAlarmsAfterMutation } from "./departureAlarmMutationRecovery";
@@ -58,7 +60,25 @@ export {
     completeDepartureFromNotificationAction,
     snoozeDepartureFromNotificationAction,
 } from "./notificationDepartureActions";
-type NoLateCustomAlarmOpenOrigin = "foreground" | "interaction";
+type NoLateCustomAlarmOpenOrigin = "foreground" | "interaction" | "departureTap";
+
+// Auth/navigation can become ready after the native fire was committed by an earlier listener.
+const verifiedDepartureFires = new Map<string, { deliveredAt: number; opened: boolean }>();
+function notificationDeliveryMilliseconds(value: number): number | undefined {
+    // Expo iOS serializes NSDate.timeIntervalSince1970. Android and older JS callers send milliseconds.
+    if (Number.isFinite(value) && value >= 1_000_000_000 && value < 10_000_000_000) return Math.round(value * 1000);
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+function rememberDepartureFire(target: NoLateCustomAlarmNavigationTarget | undefined, deliveredAt: number) {
+    const now = Date.now();
+    for (const [key, event] of verifiedDepartureFires) {
+        if (now - event.deliveredAt > 30 * 60_000) verifiedDepartureFires.delete(key);
+    }
+    if (!target || target.isPreview || target.occurrenceId !== "M0" || !Number.isSafeInteger(deliveredAt)
+        || deliveredAt > now || now - deliveredAt > 30 * 60_000) return;
+    const key = customAlarmOccurrenceDedupeKey(target);
+    if (!verifiedDepartureFires.has(key)) verifiedDepartureFires.set(key, { deliveredAt, opened: false });
+}
 
 const SCHEDULE_DEPART_NOW_ACTION_IDENTIFIER = "schedule_depart_now_action";
 const SCHEDULE_SNOOZE_ACTION_IDENTIFIER = "schedule_snooze_action";
@@ -201,7 +221,7 @@ export async function configureForegroundPush(): Promise<() => void> {
 }
 
 export async function configurePushNavigation(
-    openSchedule: (scheduleId: string) => void,
+    openSchedule: (scheduleId: string, guidanceSession?: string, departureAlarmTap?: string) => void,
     openShareInbox: () => void,
     onActionFailure?: (failure: PushActionFailure) => void,
     openCustomAlarm?: (
@@ -245,8 +265,9 @@ export async function configurePushNavigation(
                 customAlarmOpenClaims.delete(key);
             }
         }
-        const key = customAlarmOccurrenceDedupeKey(target);
-        const hasForegroundFallback = customAlarmForegroundFallbackClaims.has(key);
+        const occurrence = customAlarmOccurrenceDedupeKey(target);
+        const key = origin === "departureTap" ? `${occurrence}:start` : occurrence;
+        const hasForegroundFallback = customAlarmForegroundFallbackClaims.has(occurrence);
         const existingClaim = customAlarmOpenClaims.get(key);
         if (existingClaim) return Promise.resolve(existingClaim.outcome);
         if (origin === "foreground" && hasForegroundFallback) {
@@ -277,7 +298,7 @@ export async function configurePushNavigation(
 
             let capabilityId: string | undefined;
             try {
-                const authorizedTarget = issueNoLateCustomAlarmCapability(target);
+                const authorizedTarget = issueNoLateCustomAlarmCapability(target, origin === "departureTap");
                 capabilityId = authorizedTarget.capabilityId;
                 const requestedOutcome = openCustomAlarm(authorizedTarget);
                 const outcome = requestedOutcome ?? "opened";
@@ -288,6 +309,11 @@ export async function configurePushNavigation(
                         claimedAt: Date.now(),
                         outcome,
                     });
+                    if (origin === "departureTap" && outcome === "opened") {
+                        const fire = verifiedDepartureFires.get(occurrence);
+                        if (fire) fire.opened = true;
+                        customAlarmOpenClaims.set(occurrence, { claimedAt: Date.now(), outcome });
+                    }
                 }
                 return outcome;
             } catch (error) {
@@ -329,10 +355,8 @@ export async function configurePushNavigation(
     ): Promise<void> => {
         const target = customAlarmTargetFromRequest(notification.request);
         if (!target || target.isPreview) return;
-        const notificationDate = notification.date;
-        const occurredAtMilliseconds = Number.isSafeInteger(notificationDate) && notificationDate >= 0
-            ? notificationDate
-            : Date.now();
+        const notificationDate = notificationDeliveryMilliseconds(notification.date);
+        const occurredAtMilliseconds = notificationDate ?? Date.now();
         const commit = recordNativeAlarmNotificationResponseFire(
             notification.request.content.data,
             occurredAtMilliseconds,
@@ -340,6 +364,7 @@ export async function configurePushNavigation(
         if (!commit) return;
         try {
             if (await commit) {
+                if (notificationDate !== undefined) rememberDepartureFire(target, notificationDate);
                 const { activateNativeAlarmFireJournalForAuthenticatedMember } = require(
                     "./nativeAlarmFireJournal"
                 ) as typeof import("./nativeAlarmFireJournal");
@@ -379,6 +404,7 @@ export async function configurePushNavigation(
     const openFromData = (
         data?: Record<string, unknown> | FirebaseMessagingTypes.RemoteMessage["data"],
         messageId?: string,
+        remoteBodyTap = false,
     ) => {
         // Firebase와 expo-notifications가 같은 터치 이벤트를 각각 전달할 수 있어 messageId로 중복 이동을 막는다.
         if (messageId && messageId === lastOpenedMessageId) return;
@@ -391,6 +417,11 @@ export async function configurePushNavigation(
 
         lastOpenedMessageId = messageId;
         if (target.kind === "scheduleDetail") {
+            const tap = remoteBodyTap && remoteDepartureGuidanceTap(data, target.scheduleId);
+            if (tap) {
+                if ("id" in tap) openSchedule(target.scheduleId, undefined, tap.id);
+                return;
+            }
             logPushDevelopment("info", "[push] opening schedule from notification", target.scheduleId);
             openSchedule(target.scheduleId);
             return;
@@ -531,6 +562,18 @@ export async function configurePushNavigation(
 
     const handleNotificationResponse = async (response: NotificationResponse): Promise<boolean> => {
         const request = response.notification.request;
+        const guidance = localGuidanceNoticeTarget(request);
+        if (guidance) {
+            if (lastOpenedMessageId !== request.identifier) {
+                lastOpenedMessageId = request.identifier;
+                openSchedule(guidance.scheduleId, guidance.guidanceSession);
+            }
+            const local = Notifications ?? CustomAlarmNotifications;
+            if (local?.getLastNotificationResponse?.()?.notification.request.identifier === request.identifier) {
+                local.clearLastNotificationResponse?.();
+            }
+            return true;
+        }
         const customAlarmTarget = customAlarmTargetFromRequest(
             request,
             response.actionIdentifier,
@@ -538,6 +581,12 @@ export async function configurePushNavigation(
 
         const continueInteraction = async (): Promise<boolean> => {
             if (customAlarmTarget) {
+                const fire = verifiedDepartureFires.get(customAlarmOccurrenceDedupeKey(customAlarmTarget));
+                if (response.actionIdentifier === "expo.modules.notifications.actions.DEFAULT" && fire
+                    && Date.now() - fire.deliveredAt <= 30 * 60_000 && customAlarmTarget.requestedAction === "open") {
+                    if (fire.opened) return true;
+                    return (await openCustomAlarmOnce(customAlarmTarget, "departureTap")) !== "deferred";
+                }
                 // Both custom-alarm actions enter NoLate's confirmation UI. In particular, the
                 // button titled "지금 출발 완료" must never reuse the direct mutation branch below.
                 const outcome = await openCustomAlarmOnce(customAlarmTarget, "interaction");
@@ -552,14 +601,14 @@ export async function configurePushNavigation(
                 return snoozeFromData(request.content.data, request.identifier);
             }
 
-            openFromData(request.content.data, request.identifier);
+            const remoteBodyTap = request.trigger != null && "type" in request.trigger && request.trigger.type === "push" &&
+                response.actionIdentifier === "expo.modules.notifications.actions.DEFAULT";
+            openFromData(request.content.data, request.identifier, remoteBodyTap);
             return true;
         };
 
-        const responseDate = response.notification.date;
-        const occurredAtMilliseconds = Number.isSafeInteger(responseDate) && responseDate >= 0
-            ? responseDate
-            : Date.now();
+        const responseDate = notificationDeliveryMilliseconds(response.notification.date);
+        const occurredAtMilliseconds = responseDate ?? Date.now();
         const fireCommit = recordNativeAlarmNotificationResponseFire(
             request.content.data,
             occurredAtMilliseconds,
@@ -586,6 +635,7 @@ export async function configurePushNavigation(
         try {
             const recorded = await fireCommit;
             if (recorded) {
+                if (responseDate !== undefined) rememberDepartureFire(customAlarmTarget, responseDate);
                 const { activateNativeAlarmFireJournalForAuthenticatedMember } = require(
                     "./nativeAlarmFireJournal"
                 ) as typeof import("./nativeAlarmFireJournal");
@@ -633,9 +683,9 @@ export async function configurePushNavigation(
         try {
             localCustomAlarmResponseSubscription =
                 CustomAlarmNotifications.addNotificationResponseReceivedListener?.((response) => {
-                const request = response.notification.request;
-                if (!customAlarmTargetFromRequest(request, response.actionIdentifier)) return;
-                handleNotificationResponse(response).catch(() => undefined);
+                    const request = response.notification.request;
+                    if (!localGuidanceNoticeTarget(request) && !customAlarmTargetFromRequest(request, response.actionIdentifier)) return;
+                    handleNotificationResponse(response).catch(() => undefined);
                 });
         } catch (error) {
             logPushDevelopment("warn", "[custom-alarm] response listener setup failed", error);
@@ -660,12 +710,20 @@ export async function configurePushNavigation(
         })
         : undefined;
     const firebaseUnsubscribe = onNotificationOpenedApp(messaging, (message) => {
+        // Expo can retain the selected action while Firebase reports a generic open for the same push.
+        const response = Notifications?.getLastNotificationResponse?.();
+        if (response &&
+            (response.actionIdentifier === SCHEDULE_DEPART_NOW_ACTION_IDENTIFIER || response.actionIdentifier === SCHEDULE_SNOOZE_ACTION_IDENTIFIER) &&
+            isSamePushNotificationIdentity(
+                { data: message.data, providerMessageId: message.messageId },
+                { data: response.notification.request.content.data, providerMessageId: response.notification.request.identifier },
+            )) return;
         acknowledgePushInteraction(
             message.data,
             message.messageId,
             DEFAULT_PUSH_ACTION_IDENTIFIER,
         );
-        openFromData(message.data, message.messageId);
+        openFromData(message.data, message.messageId, true);
     });
 
     const initialMessage = await getInitialNotification(messaging);
@@ -708,7 +766,7 @@ export async function configurePushNavigation(
             initialMessage.messageId,
             DEFAULT_PUSH_ACTION_IDENTIFIER,
         );
-        openFromData(initialMessage.data, initialMessage.messageId);
+        openFromData(initialMessage.data, initialMessage.messageId, true);
     } else if (initialResponse) {
         const shouldClear = await handleNotificationResponse(initialResponse)
                 .catch(() => false);
@@ -718,9 +776,10 @@ export async function configurePushNavigation(
         try {
             const initialCustomAlarmResponse =
                 CustomAlarmNotifications.getLastNotificationResponse?.();
-            if (initialCustomAlarmResponse && customAlarmTargetFromRequest(
-                initialCustomAlarmResponse.notification.request,
-                initialCustomAlarmResponse.actionIdentifier,
+            const initialRequest = initialCustomAlarmResponse?.notification.request;
+            if (initialCustomAlarmResponse && initialRequest && (
+                localGuidanceNoticeTarget(initialRequest) ||
+                customAlarmTargetFromRequest(initialRequest, initialCustomAlarmResponse.actionIdentifier)
             )) {
                 const shouldClear = await handleNotificationResponse(initialCustomAlarmResponse)
                     .catch(() => false);

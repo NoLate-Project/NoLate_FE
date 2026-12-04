@@ -112,19 +112,12 @@ describe('month agenda loading presentation', () => {
     );
   });
 
-  test('카테고리 오류 배너가 상단 pill 메뉴를 덮지 않는다', () => {
-    const start = scheduleStyleSource.indexOf('toolbarLayer: {');
-    const end = scheduleStyleSource.indexOf(
-      'scheduleActionPillLayer: {',
-      start,
-    );
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(end).toBeGreaterThan(start);
-    const toolbarStyles = scheduleStyleSource.slice(start, end);
-
-    expect(toolbarStyles).toMatch(
-      /toolbarLayer:[\s\S]*zIndex: 40,[\s\S]*categoryErrorLayer:[\s\S]*zIndex: 39,/,
-    );
+  test('카테고리 불러오기 실패가 캘린더 위치를 바꾸지 않는다', () => {
+    const screen = sources['src/modules/schedule/components/list/ScheduleIndexScreenContent.tsx'];
+    expect(screen).not.toContain('CategoryLoadErrorBanner');
+    expect(screen).not.toContain('categoryBannerInset');
+    expect(scheduleStyleSource).not.toContain('categoryErrorLayer');
+    expect(screen).toContain('onRetryCategories={retryCategoryLoad}');
   });
 
   test('상세 월 swipe는 무거운 선택 commit 전에 native pill을 먼저 갱신한다', () => {
@@ -315,17 +308,10 @@ describe('month agenda loading presentation', () => {
   });
 
   test('foreground 전체 일정 조회 대신 이미 받은 월 범위를 재사용한다', () => {
-    const scheduleApiImport = calendarDataSource;
-    const routeSetupProjection = sourceBetween(
-      auxiliaryDataSource,
-      'const routeSetupItems = useMemo',
-      'const writableCategories = useMemo',
-    );
-
-    expect(scheduleApiImport).not.toContain('getSchedules,');
-    expect(routeSetupProjection).toContain(
-      'itemsArray.filter((item) => item.routeSetupRequired === true)',
-    );
+    for (const source of [calendarDataSource, auxiliaryDataSource]) {
+      expect(source).not.toContain('getSchedules,');
+      expect(source).not.toContain('getSchedules(');
+    }
   });
 
   test('폐기된 revision 응답은 이전 월 범위를 다시 조회하지 않는다', () => {

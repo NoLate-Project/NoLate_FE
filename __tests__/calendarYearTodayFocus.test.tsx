@@ -13,6 +13,7 @@ jest.mock("../src/modules/theme/ThemeContext", () => ({
         colors: {
             border: "#dddddd",
             calendarBackground: mockThemeMode === "dark" ? "#000000" : "#ffffff",
+            surface2: mockThemeMode === "dark" ? "#2c2c2e" : "#f7f7f8",
             selectedDayBg: "#111111",
             selectedDayText: "#ffffff",
             textPrimary: mockThemeMode === "dark" ? "#ffffff" : "#111111",
@@ -261,12 +262,12 @@ describe("CalendarYearOverviewModal Today focus", () => {
         expect(selected.props.accessibilityState.selected).toBe(true);
         expect(current.props.accessibilityState.selected).toBe(false);
         expect(StyleSheet.flatten(selected.props.style({ pressed: false }))).toMatchObject({
-            backgroundColor: "#EEF4FF",
+            backgroundColor: "#f7f7f8",
             borderColor: "#E8EBEF",
         });
     });
 
-    test("일정 개수에 따라 빨간색 밀도를 높이고 파란 오늘 표시를 우선한다", async () => {
+    test("일정 개수에 따라 파란색 밀도를 높이고 오늘 표시를 우선한다", async () => {
         const item = (id: string, day: number, hour: number): ScheduleItem => ({
             id,
             title: id,
@@ -298,23 +299,23 @@ describe("CalendarYearOverviewModal Today focus", () => {
         const todayBadge = densityBadge("2026-07-15");
 
         expect(StyleSheet.flatten(lightBadge.props.style)).toMatchObject({
-            backgroundColor: "#FFE8E3",
-            borderRadius: 4,
+            backgroundColor: "#EBF2FD",
+            borderRadius: 8,
         });
         expect(StyleSheet.flatten(mediumBadge.props.style)).toMatchObject({
-            backgroundColor: "#FFD4CC",
-            borderRadius: 4,
+            backgroundColor: "#DAE8FA",
+            borderRadius: 8,
         });
         expect(StyleSheet.flatten(strongBadge.props.style)).toMatchObject({
-            backgroundColor: "#FFC5BD",
-            borderRadius: 4,
+            backgroundColor: "#C6DBF6",
+            borderRadius: 8,
         });
         expect(StyleSheet.flatten(
             strongBadge.findAllByType(Text)[0].props.style
-        ).color).toBe("#77202B");
+        ).color).toBe("#1B4070");
         expect(StyleSheet.flatten(todayBadge.props.style)).toMatchObject({
-            backgroundColor: "#205DD1",
-            borderRadius: 4,
+            backgroundColor: "#ECF3FF",
+            borderRadius: 8,
         });
         expect(renderer!.root.findAllByProps({
             testID: "calendar-year-schedule-marker-dot",
@@ -331,7 +332,7 @@ describe("CalendarYearOverviewModal Today focus", () => {
             );
     });
 
-    test.each([[1, "#205DD1"], [2, "#4B9DFF"]])("다크 모드 오늘 배지가 글자 크기별 색을 사용한다 (%s)", async (fontScale, accent) => {
+    test.each([[1, "#18314F"], [2, "#4B9DFF"]])("다크 모드 오늘 배지가 글자 크기별 색을 사용한다 (%s)", async (fontScale, accent) => {
         mockThemeMode = "dark";
         mockWindowDimensions = { ...mockWindowDimensions, fontScale };
         const items: ScheduleItem[] = [{

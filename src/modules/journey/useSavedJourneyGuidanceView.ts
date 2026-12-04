@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getAutomaticJourneySnapshot, subscribeAutomaticJourney, type AutomaticJourneySnapshot } from './automaticJourney';
 import { useSavedJourneyBinding } from './useSavedJourneyBinding';
 import type { JourneyRouteInput } from './journeyRouteInput';
+import type { RouteInfo } from '../schedule/routeInfo';
 import { presentSavedJourneyGuidance } from './savedJourneyGuidance';
 import { presentSavedJourneyRoutePosition } from './savedJourneyRoutePosition';
 import { presentSavedJourneyStage } from './savedJourneyStage';
@@ -9,7 +10,8 @@ import { presentSavedJourneyRouteLayout } from './savedJourneyRouteLayout';
 import {getAutomaticJourneyTrialInput} from './automaticJourneyTrial';
 
 /** Read-only. No location/HTTP/phase changes, including on mounting and unmounting. */
-export function useSavedJourneyGuidanceView(input: JourneyRouteInput | null, scheduleId: string) {
+export function useSavedJourneyGuidanceView(input: JourneyRouteInput | null, scheduleId: string,
+    timetable?: RouteInfo, timeZone?: string | null) {
     const binding = useSavedJourneyBinding(input, scheduleId);
     const eligible = binding?.savedRouteValidated === true && binding.guidanceEnabled === true && binding.scheduleId === scheduleId;
     const [snapshot, setSnapshot] = useState<AutomaticJourneySnapshot | null>(null);
@@ -28,10 +30,12 @@ export function useSavedJourneyGuidanceView(input: JourneyRouteInput | null, sch
     }, [eligible, sessionId, generation, digest]);
     const now = Date.now() / 1000;
     const value = eligible ? presentSavedJourneyGuidance(snapshot, binding, now) : null;
-    const resolved = useMemo(() => input && eligible ? getAutomaticJourneyTrialInput(input, digest) ?? input : null,
-        [input, eligible, digest]);
+    // Native replacement events can arrive before JS installs the committed route JSON.
+    // Read the current route on each render so the later sync publication replaces that
+    // transient old input even though the binding digest has already changed.
+    const resolved = input && eligible ? getAutomaticJourneyTrialInput(input, digest) : null;
     const position = eligible && resolved ? presentSavedJourneyRoutePosition(snapshot, binding, resolved, now) : null;
-    const stage = eligible && resolved ? presentSavedJourneyStage(snapshot, binding, resolved, now) : null;
+    const stage = eligible && resolved ? presentSavedJourneyStage(snapshot, binding, resolved, now, timetable, timeZone) : null;
     const layout = eligible && resolved ? presentSavedJourneyRouteLayout(snapshot, binding, resolved) : null;
-    return { snapshot, value, position, stage, layout, eligible, binding };
+    return { snapshot, value, position, stage, layout, eligible, binding, input: resolved };
 }

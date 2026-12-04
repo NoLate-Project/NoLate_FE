@@ -6,7 +6,7 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'rea
 // This main-screen bridge is best-effort, not a published booking/prefill contract.
 // Do not append itinerary, account or ticket data to either URL.
 export const TRAIN_BOOKING_APP_URL = 'korailtalk://gotoMainViewContoller';
-export const TRAIN_BOOKING_URL = 'https://www.korail.com/';
+export const TRAIN_BOOKING_URL = 'https://www.korail.com/ticket/main';
 
 async function openOfficialBooking(appURL: string | undefined, webURL: string) {
     try {
@@ -21,8 +21,10 @@ async function openOfficialBooking(appURL: string | undefined, webURL: string) {
 }
 
 /** Opens the official service without changing the route or its booking status. */
-export function OfficialBookingAction({ dark = false, appURL, webURL, name, label, note }: {
-    dark?: boolean; appURL?: string; webURL: string; name: string; label: string; note: string;
+export function OfficialBookingAction({ dark = false, appURL, webURL, name, label, accessibilityLabel, onOpen, note, hint, inline = false, allowWebFallback = false }: {
+    dark?: boolean; appURL?: string; webURL: string; name: string; label: string; note?: string; hint?: string;
+    accessibilityLabel?: string; onOpen?: () => void;
+    inline?: boolean; allowWebFallback?: boolean;
 }) {
     const opening = useRef(false);
     const [pending, setPending] = useState(false);
@@ -32,7 +34,8 @@ export function OfficialBookingAction({ dark = false, appURL, webURL, name, labe
         setPending(true);
         try {
             // Keep NoLate's current screen and draft in place for the return trip.
-            await openOfficialBooking(appURL, webURL);
+            await openOfficialBooking(Platform.OS === 'ios' ? appURL : undefined, webURL);
+            onOpen?.();
         } catch {
             Alert.alert('예매 페이지를 열지 못했어요', '연결을 확인한 뒤 다시 시도해 주세요. 현재 경로는 유지됩니다.', [
                 { text: '닫기', style: 'cancel' },
@@ -43,26 +46,31 @@ export function OfficialBookingAction({ dark = false, appURL, webURL, name, labe
             setPending(false);
         }
     };
-    if (Platform.OS !== 'ios') return null;
-    const buttonStyle = { backgroundColor: dark ? '#193357' : '#EAF2FF', opacity: pending ? 0.5 : 1 };
+    if (Platform.OS !== 'ios' && !allowWebFallback) return null;
     const labelStyle = { color: dark ? '#9FC8FF' : '#1855AD' };
     const noteStyle = { color: dark ? '#B1B8C4' : '#536176' };
     return <View style={styles.container}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${name} 공식 예매 열기`}
-            accessibilityHint={note}
+        <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? `${name} 공식 예매 열기`}
+            accessibilityHint={hint ?? note}
             accessibilityState={{ busy: pending, disabled: pending }} disabled={pending}
             onPress={open}
-            style={[styles.button, buttonStyle]}>
-            <Text style={[styles.label, labelStyle]}>{label}</Text>
-            <Ionicons name="open-outline" size={18} color={labelStyle.color} />
+            style={({ pressed }) => [
+                styles.button, inline && styles.inlineButton,
+                { backgroundColor: inline ? 'transparent' : dark ? '#193357' : '#EAF2FF',
+                    opacity: pending || pressed ? 0.6 : 1 },
+            ]}>
+            <Text style={[styles.label, inline && styles.inlineLabel, labelStyle]}>{label}</Text>
+            <Ionicons accessible={false} name="open-outline" size={inline ? 16 : 18} color={labelStyle.color} />
         </Pressable>
-        <Text style={[styles.note, noteStyle]}>{note}</Text>
+        {note && <Text style={[styles.note, noteStyle]}>{note}</Text>}
     </View>;
 }
 
 const styles = StyleSheet.create({
     container: { gap: 6 },
     button: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13 },
+    inlineButton: { minHeight: 48, justifyContent: 'flex-end', gap: 6, paddingHorizontal: 0, paddingVertical: 8 },
+    inlineLabel: { fontSize: 14, lineHeight: 20 },
     label: { flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: '600' },
     note: { fontSize: 12, lineHeight: 18 },
 });

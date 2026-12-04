@@ -11,6 +11,7 @@ import ScheduleIcon, { SCHEDULE_ICONS, SCHEDULE_ICON_SIZES, type ScheduleIconNam
 import CalendarGlassSurface from '../calendar/CalendarGlassSurface';
 import CalendarSearchResults from './CalendarSearchResults';
 import CalendarViewModeGlyph from '../calendar/CalendarViewModeGlyph';
+import { DETAIL_MONTH_GRID_HORIZONTAL_PADDING } from '../calendar/scheduleCalendarModel';
 import { CALENDAR_VIEW_OPTIONS } from '../calendar/viewMode';
 import { useTheme } from '../../../theme/ThemeContext';
 import {
@@ -21,7 +22,7 @@ import {
 import { CALENDAR_PRIMARY_PILL_LAYOUT } from '../../calendarMotion';
 import type { ScheduleIndexController } from '../../hooks/useScheduleIndexController';
 
-const CALENDAR_CONTEXT_HEIGHT = 24;
+const CALENDAR_CONTEXT_HEIGHT = 0;
 
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 
@@ -305,6 +306,7 @@ export function ScheduleIndexCalendarOverlayMenus({ controller }: Props) {
               styles.stickyWeekdayHeader,
               {
                 marginTop: primaryPillWeekdayGap,
+                paddingHorizontal: calendarViewMode === 'detail' ? DETAIL_MONTH_GRID_HORIZONTAL_PADDING : 0,
                 borderBottomColor: stickyWeekdayBorderColor,
               },
             ]}
@@ -336,7 +338,7 @@ export function ScheduleIndexCalendarOverlayMenus({ controller }: Props) {
             styles.toolbarDropdownPosition,
             {
               top: toolbarDropdownTop,
-              width: dropdownWidth,
+              width: Math.min(dropdownWidth, 190),
               opacity: viewDropdownOpacity,
               transform: [
                 { translateY: viewDropdownTranslateY },
@@ -467,10 +469,6 @@ export function ScheduleIndexCalendarOverlayMenus({ controller }: Props) {
                           }
                           style={({ pressed }) => [
                             styles.viewModeRow,
-                            selected &&
-                              (mode === 'dark'
-                                ? styles.viewModeSelectedPillDark
-                                : styles.viewModeSelectedPillLight),
                             {
                               opacity: pressed ? 0.62 : 1,
                               transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -479,18 +477,12 @@ export function ScheduleIndexCalendarOverlayMenus({ controller }: Props) {
                         >
                           <CalendarViewModeGlyph
                             mode={option.value}
-                            color={
-                              selected
-                                ? colors.textPrimary
-                                : colors.textSecondary
-                            }
+                            color={colors.textPrimary}
+                            size={22}
                           />
                           <View style={styles.viewModeCopy}>
                             <Text style={[styles.viewModeTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                               {option.label}
-                            </Text>
-                            <Text style={[styles.viewModeSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                              {option.subtitle}
                             </Text>
                           </View>
                           <Ionicons accessible={false} name="checkmark-outline" size={16}

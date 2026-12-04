@@ -1,8 +1,13 @@
 import { StyleSheet } from 'react-native';
 
+const dailyCategoryDotSize = 7;
+const dailyCategoryDotTop = 19;
+const dailyCategoryDotCenter = dailyCategoryDotTop + dailyCategoryDotSize / 2;
+
 const styles = StyleSheet.create({
   swipeContainer: { borderRadius: 16 },
   swipeContainerGroupRow: { borderRadius: 0 },
+  dailySwipeContainer: { borderRadius: 12 },
   card: {
     minHeight: 64,
     flexDirection: 'row',
@@ -12,13 +17,72 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   groupRow: { borderWidth: 0, borderRadius: 0 },
+  dailyRow: {
+    minHeight: 48,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: 'transparent',
+    columnGap: 8,
+  },
+  sheetEventRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    columnGap: 8,
+  },
+  sheetEventContent: {
+    minHeight: 64,
+  },
+  sheetEventMain: {
+    flex: 1,
+  },
+  sheetEventDetails: {
+    justifyContent: 'flex-start',
+    paddingLeft: 0,
+    paddingRight: 0,
+    paddingTop: 12,
+    paddingBottom: 8,
+    overflow: 'hidden',
+  },
+  sheetRouteAction: {
+    alignSelf: 'flex-start',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 64,
+    marginTop: 2,
+  },
+  sheetRouteActionText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
   categoryRail: {
     width: 3,
     flexShrink: 0,
-    marginLeft: 12,
+    marginLeft: 0,
     marginVertical: 14,
     borderRadius: 2,
   },
+  dailyCategoryDot: {
+    width: dailyCategoryDotSize,
+    height: dailyCategoryDotSize,
+    borderRadius: 4,
+    marginTop: dailyCategoryDotTop,
+    marginBottom: 0,
+  },
+  sheetTimelineMarker: {
+    width: dailyCategoryDotSize,
+    flexShrink: 0,
+  },
+  sheetTimelineConnector: {
+    position: 'absolute',
+    left: (dailyCategoryDotSize - 1) / 2,
+    width: 1,
+    top: dailyCategoryDotCenter,
+    bottom: 0,
+  },
+  sheetTimelineFromPreviousRow: { top: 0 },
+  sheetTimelineEndsAtDot: { bottom: undefined, height: dailyCategoryDotCenter },
   content: {
     flex: 1,
     minWidth: 0,
@@ -27,6 +91,13 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 4,
     gap: 4,
+  },
+  dailyContent: {
+    minHeight: 48,
+    justifyContent: 'flex-start',
+    padding: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   titleRow: {
     minWidth: 0,
@@ -43,6 +114,16 @@ const styles = StyleSheet.create({
     letterSpacing: -0.15,
   },
   context: { gap: 4 },
+  sheetTravelContext: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: 8,
+    rowGap: 0,
+  },
+  sheetLocation: { minWidth: 0, maxWidth: '100%', flexShrink: 1 },
+  sheetTravelMetadata: { maxWidth: '100%' },
+  sheetMetadataText: { flex: 0 },
   metadataRow: {
     minWidth: 0,
     flexDirection: 'row',
@@ -57,6 +138,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   departureText: { fontWeight: '600' },
+  routeSetupActionText: { flex: 0 },
+  routeSetupAction: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
   badgesRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -66,17 +154,18 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 11, lineHeight: 16, fontWeight: '500' },
   timeColumn: {
-    width: 88,
+    width: 85,
     flexShrink: 0,
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     justifyContent: 'flex-start',
     paddingTop: 13,
     paddingBottom: 12,
-    paddingLeft: 4,
-    paddingRight: 12,
+    paddingLeft: 8,
+    paddingRight: 6,
     gap: 2,
   },
   datedTimeColumn: { width: 126 },
+  dailyTimeColumn: { width: 72, paddingLeft: 0, paddingRight: 0, paddingTop: 12 },
   fullWidthTime: {
     width: '100%',
     flexDirection: 'row',
@@ -91,7 +180,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    textAlign: 'right',
+    textAlign: 'left',
   },
   timeSecondary: {
     width: '100%',
@@ -99,7 +188,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '500',
     fontVariant: ['tabular-nums'],
-    textAlign: 'right',
+    textAlign: 'left',
   },
   inlineTimeLabel: {
     width: 'auto',

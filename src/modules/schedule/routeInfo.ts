@@ -1,3 +1,4 @@
+import { serviceTimeRange } from "./intercityTimetableModel";
 import type { IntercityJourney } from './intercityJourney';
 import type { IntercityRideService } from './importedTicket';
 import { isIntercityBusKind, isIntercityRideKind, isTransitRideKind, transitModeLabel, intercityRideColor } from "../map/transitModes";
@@ -12,6 +13,7 @@ import { getTransitBoardingDirectionHint } from "../map/transitStopLabelPresenta
 import { validTotalDurationSeconds } from "../map/routeDuration";
 import { hasTransitLegLineGeometry, isRailKind, lacksIntermediateRailGeometry } from "../map/transitRouteGeometry";
 import type { Place, TravelMode } from "./types";
+import { getOdsayBoardingBusIdentifiers, type BusArrivalStationIdentifiers } from "./transitArrivalIdentifiers";
 
 export type RouteStepType =
     | "ORIGIN"
@@ -46,10 +48,15 @@ export interface RouteStep {
         startAt: string;
         endAt: string;
         movementSeconds: number;
+        timetableRide?: true;
+        firstBoardingIntervalSeconds?: number;
         transferWaitSeconds?: number;
         startsWithStationArrivalPrediction?: true;
+        startsWithReportedStationArrival?: true;
+        endsWithReportedStationArrival?: true;
+        provisionalPlan?: true;
     };
-    scheduledRide?: { boardingAt: string; arrivalAt: string };
+    scheduledRide?: { boardingAt: string; arrivalAt: string; trainNumber?: string };
     alightingName?: string;
     intercityService?: IntercityRideService;
     journeyPhase?: TransitLegDetail["journeyPhase"];
@@ -71,9 +78,11 @@ export interface RouteStep {
     directionCode?: "UP" | "DOWN";
     boardingPlatform?: string;
     boardingExit?: string;
+    alightingExit?: string;
     recommendedBoardingPosition?: string;
     recommendedTransferPosition?: string;
     passStops?: RoutePassStop[];
+    boardingBusArrival?: BusArrivalStationIdentifiers;
     coordinates?: RouteCoordinate[];
     /** The rail coordinates were checked against their source transit leg. */
     railGeometryVerified?: true;
@@ -90,6 +99,7 @@ export function hasRenderableRouteStepGeometry(step: RouteStep, pointCount: numb
 export interface RouteInfo {
     /** Only the schedule detail presentation sets this on an in-memory copy. */
     matchedTimeline?: true;
+    matchedTimelineBasis?: "PLANNED" | "TIMETABLE" | "PENDING_TRANSFER" | "UNVERIFIED_PLAN";
     intercityJourney?: IntercityJourney;
     id: string;
     /** 시간표와 경로를 제공한 공급자. 기존 저장 데이터 호환을 위해 선택값으로 유지한다. */
@@ -111,6 +121,8 @@ export interface RouteInfo {
     timeBasis: "provider_schedule" | "estimated" | "anchored_journey";
     /** 이전 ODsay 예상시각과 실제 시간표 연동 데이터를 구분하는 명시적 근거. */
     providerTimeBasis?: "route_estimate" | "timetable";
+    /** Appointment used when an immediate ODsay departure already misses the target. */
+    lateEstimateTargetAt?: string;
     /** Keeps an observed bus estimate tied to the selected appointment when it is reopened. */
     busPreviewObservation?: { sourceUpdatedAt: string; targetArrivalAt?: string };
     steps: RouteStep[];
@@ -207,10 +219,25 @@ export function formatRouteDuration(minutes?: number): string {
 }
 
 export function formatRouteDurationSeconds(seconds: number): string {
-    const minutes = Math.floor(seconds / 60);
-    const remainder = seconds % 60;
+    const displaySeconds = Math.round(seconds);
+    const minutes = Math.floor(displaySeconds / 60);
+    const remainder = displaySeconds % 60;
     if (!minutes) return `${remainder}초`;
     return remainder ? `${minutes}분 ${remainder}초` : `${minutes}분`;
+}
+
+export function rideMovementDurationLabel(minutes?: number, matchedSeconds?: number): string | undefined {
+    if (typeof matchedSeconds === "number" && Number.isFinite(matchedSeconds) && matchedSeconds > 0) {
+        return formatRouteDurationSeconds(matchedSeconds);
+    }
+    return typeof minutes === "number" ? `${minutes}분` : undefined;
+}
+
+export function firstBoardingIntervalLabel(seconds: number | undefined, stationArrival = false,
+                                          vehicle: "BUS" | "SUBWAY" = "SUBWAY"): string | undefined {
+    if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return undefined;
+    const timing = vehicle === "BUS" ? "버스 도착" : stationArrival ? "열차 도착" : "열차 출발";
+    return `첫 승차 대기 약 ${formatRouteDurationSeconds(seconds)} (${timing} 기준)`;
 }
 
 export function formatRouteDistance(distanceMeters?: number): string | undefined {
@@ -242,6 +269,8 @@ export function isOdsayTimetableRouteInfo(route?: RouteInfo): boolean {
 export function compactTransitLineLabel(lineName?: string): string | undefined {
     if (!lineName) return undefined;
     let normalized = lineName.trim();
+    const numberedService = normalized.match(/^(.+?)\s*·\s*([A-Z0-9-]+)편$/i);
+    if (numberedService) return `${numberedService[1].trim()} ${numberedService[2]}`;
     const leadingTokenRegex = /^(승차|하차|환승|승|하|환|버스|지하철)\s*/i;
     for (let index = 0; index < 3; index += 1) {
         const next = normalized.replace(leadingTokenRegex, "").trim();
@@ -447,10 +476,15 @@ function buildWalkStep(leg: TransitLegDetail, index: number, timetableSeconds?: 
     };
 }
 
-function buildRideStep(leg: TransitLegDetail, index: number, scheduledRide?: RouteStep["scheduledRide"]): RouteStep {
+function buildRideStep(
+    leg: TransitLegDetail,
+    index: number,
+    scheduledRide?: RouteStep["scheduledRide"],
+    odsayRoute = false
+): RouteStep {
     const type = isTransitRideKind(leg.kind) ? leg.kind : "UNKNOWN";
     const hasLineGeometry = hasTransitLegLineGeometry(leg);
-    const lineName = type === "SUBWAY"
+    const lineName = type === "SUBWAY" || type === "TRAIN"
         ? findTransitRideLineLabel(leg)
         : compactTransitLineLabel(leg.lineName) ?? compactTransitLineLabel(leg.label) ?? leg.lineName ?? leg.label;
     const lineColor = type === "BUS"
@@ -480,7 +514,7 @@ function buildRideStep(leg: TransitLegDetail, index: number, scheduledRide?: Rou
         type,
         title: startName ?? lineName ?? fallbackKind,
         alightingName: endName,
-        description: [destinationHint(endName), stationText, durationText, leg.intercityService && `${leg.intercityService.timingBasis === 'TICKET' ? '승차권 입력' : '시간표'} ${leg.intercityService.departureAt.slice(11, 16)} → ${leg.intercityService.arrivalAt.slice(11, 16)} · ${leg.intercityService.timingBasis === 'TICKET' ? '예매 상태 미검증' : '예매 미확인'}`].filter(Boolean).join(" · ") || undefined,
+        description: [destinationHint(endName), stationText, durationText, leg.intercityService && `${leg.intercityService.timingBasis === 'TICKET' ? '승차권 입력' : '시간표'} ${serviceTimeRange(leg.intercityService)}`].filter(Boolean).join(" · ") || undefined,
         durationMinutes,
         intercityService: leg.intercityService,
         waitingMinutes: leg.waitingMinutes,
@@ -490,14 +524,19 @@ function buildRideStep(leg: TransitLegDetail, index: number, scheduledRide?: Rou
         stationCount: leg.stationCount,
         lineName,
         lineColor,
-        badgeText: isIntercityRideKind(type) ? [transitModeLabel(type), lineName].filter(Boolean).join(" · ") : lineName,
+        badgeText: type === "TRAIN" ? lineName ?? fallbackKind
+            : isIntercityRideKind(type) ? [transitModeLabel(type), lineName].filter(Boolean).join(" · ") : lineName,
         directionName: leg.directionName,
         directionCode: leg.directionCode,
         boardingPlatform: leg.boardingPlatform,
         boardingExit: leg.boardingExit,
+        alightingExit: leg.alightingExit,
         recommendedBoardingPosition: leg.recommendedBoardingPosition,
         recommendedTransferPosition: leg.recommendedTransferPosition,
         passStops,
+        ...(type === "BUS" && (odsayRoute || leg.navigationEvidence?.provider === "odsay") && {
+            boardingBusArrival: getOdsayBoardingBusIdentifiers(leg, startName),
+        }),
         coordinates: hasLineGeometry
             ? pathToRouteCoordinates(leg.pathCoords)
             : undefined,
@@ -593,14 +632,14 @@ function buildRouteSteps(
                     const wait = (Date.parse(bus.boardingAt) - Date.parse(bus.departureAt)) / 1000 - bus.accessSeconds;
                     const seconds = (Date.parse(bus.transfer?.firstAlightingAt ?? bus.alightingAt) - Date.parse(bus.boardingAt)) / 1000 + wait;
                     steps.push(buildRideStep({ ...leg, durationSeconds: seconds, durationMinutes: Math.ceil(seconds / 60),
-                        waitingMinutes: Math.ceil(wait / 60) }, index));
+                        waitingMinutes: Math.ceil(wait / 60) }, index, undefined, option.provider === "odsay"));
                 } else if (bus?.transfer && index === lastBusIndex) {
                     const ready = Date.parse(bus.transfer.firstAlightingAt) + bus.transfer.walkingSeconds * 1000;
                     const wait = (Date.parse(bus.transfer.secondBoardingAt) - ready) / 1000;
                     const seconds = (Date.parse(bus.alightingAt) - ready) / 1000;
                     steps.push(buildRideStep({ ...leg, durationSeconds: seconds, durationMinutes: Math.ceil(seconds / 60),
-                        waitingMinutes: Math.ceil(wait / 60) }, index));
-                } else steps.push(buildRideStep(leg, index, timetable?.rides?.[rideIndex]));
+                        waitingMinutes: Math.ceil(wait / 60) }, index, undefined, option.provider === "odsay"));
+                } else steps.push(buildRideStep(leg, index, timetable?.rides?.[rideIndex], option.provider === "odsay"));
                 rideIndex++;
             } else {
                 steps.push({
@@ -641,6 +680,17 @@ function buildRouteSteps(
         });
     }
 
+    const exit = timetable?.exitWalk;
+    if (exit && legs.at(-1)?.kind === "SUBWAY") {
+        steps.push({
+            id: "odsay-exit-walk",
+            type: "WALK",
+            title: "목적지까지 도보",
+            durationMinutes: Math.ceil(exit.seconds / 60),
+            durationSeconds: exit.seconds,
+            distanceMeters: exit.distanceMeters,
+        });
+    }
     steps.push({
         id: "destination",
         type: "DESTINATION",
@@ -694,8 +744,8 @@ export function buildRouteInfoFromAlternative(
     const first = legs[0], last = legs[legs.length - 1];
     const accessDelta = timetablePreview?.entranceWalk && (first?.kind === "SUBWAY" || isFiniteNumber(first?.distanceMeters))
         ? timetablePreview.entranceWalk.distanceMeters - (first?.kind === "WALK" ? first.distanceMeters ?? 0 : 0) : 0;
-    const exitDelta = timetablePreview?.exitWalk && last?.kind === "WALK" && isFiniteNumber(last.distanceMeters)
-        ? timetablePreview.exitWalk.distanceMeters - last.distanceMeters : 0;
+    const exitDelta = timetablePreview?.exitWalk && (last?.kind === "SUBWAY" || last?.kind === "WALK" && isFiniteNumber(last.distanceMeters))
+        ? timetablePreview.exitWalk.distanceMeters - (last.kind === "WALK" ? last.distanceMeters ?? 0 : 0) : 0;
     const walkingDelta = accessDelta + exitDelta;
     return {
         id: option.id || `route-${routeIndex}`,
@@ -806,6 +856,12 @@ export function isSameScheduleDraftRoute(current: RouteInfo | undefined, next: R
 
 function normalizeStoredRoute(route: RouteInfo): RouteInfo {
     const steps = route.steps.map(step => {
+        const service = step.intercityService;
+        if (step.type === "TRAIN" && service?.kind === "TRAIN" && typeof service.trainNumber === "string" && service.trainNumber.trim()) {
+            const lineName = [service.grade, service.trainNumber.trim()].filter(Boolean).join(" ");
+            const badgeText = `${transitModeLabel(step.type)} · ${lineName}`;
+            return step.lineName === lineName && step.badgeText === badgeText ? step : { ...step, lineName, badgeText };
+        }
         if (step.type !== "SUBWAY") return step;
         const lineName = findTransitRideLineLabel({ lineName: step.lineName, label: step.badgeText });
         if (!lineName) return step;

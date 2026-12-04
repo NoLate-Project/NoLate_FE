@@ -72,6 +72,7 @@ export type TransitServiceState = "operating" | "not_operating" | "unknown";
 export type TransitDepartureTimeSource = "requested" | "next_service_search";
 
 export type RouteProviderSearchOptions = {
+    targetArrivalAt?: Date;
     departureAt?: Date;
 };
 
@@ -188,6 +189,10 @@ export type TransitLegDetail = {
     boardingPlatform?: string;
     /** 공급자가 명시한 승차 접근 출구. 값이 없으면 추정하지 않는다. */
     boardingExit?: string;
+    boardingExitCoord?: RoutePathCoord;
+    /** 공급자가 명시한 하차역에서 나가는 출구. */
+    alightingExit?: string;
+    alightingExitCoord?: RoutePathCoord;
     /** 빠른 환승 등을 위한 공급자 추천 탑승 위치. */
     recommendedBoardingPosition?: string;
     /** 현재 열차에서 다음 교통수단으로 빠르게 환승하기 위한 객차-문 위치. */
@@ -270,6 +275,7 @@ export type OdsayBusLine = {
 };
 
 export type RouteAlternativeOption = {
+    providerCheckedAt?: string;
     odsayTimetablePreview?: TransitTimetablePreview;
     odsayBusPreview?: TransitBusPreview;
     intercityJourney?: IntercityJourney;
@@ -291,6 +297,7 @@ export type RouteAlternativeOption = {
     taxiFareWon?: number;
     stepSummary?: string;
     guideSteps?: RouteGuideStep[];
+    drivingGeometryComplete?: boolean;
     trafficSections?: RouteTrafficSection[];
     providerRouteOption?: string;
     transitModeSummary?: string;
@@ -328,6 +335,7 @@ export type RouteEtaResult = {
 };
 
 export type ParsedRoadRoute = {
+    totalDurationSeconds?: number;
     pedestrianGeometry?: import('./tmapPedestrianGeometry').PedestrianGeometryResult;
     minutes?: number;
     distanceMeters?: number;
@@ -335,6 +343,7 @@ export type ParsedRoadRoute = {
     taxiFareWon?: number;
     pathCoords?: RoutePathCoord[];
     guideSteps?: RouteGuideStep[];
+    drivingGeometryComplete?: boolean;
     trafficSections?: RouteTrafficSection[];
 };
 
@@ -425,6 +434,7 @@ export function distanceBetweenCoordsMeters(a: RoutePathCoord, b: RoutePathCoord
 export function pickFirstValidCoordinatePair(pairs: Array<[unknown, unknown]>): RoutePathCoord | undefined {
     for (let index = 0; index < pairs.length; index += 1) {
         const [rawLat, rawLng] = pairs[index];
+        if ((typeof rawLat === "string" && !rawLat.trim()) || (typeof rawLng === "string" && !rawLng.trim())) continue;
         const lat = safeNumber(rawLat);
         const lng = safeNumber(rawLng);
         if (typeof lat === "number" && typeof lng === "number" && isWgs84Coordinate(lat, lng)) {

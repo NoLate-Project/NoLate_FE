@@ -33,6 +33,9 @@ export function loadCalendarViewModePreference(): Promise<CalendarViewModePrefer
             cachedPreference = isCalendarViewModePreference(storedPreference)
                 ? storedPreference
                 : DEFAULT_CALENDAR_VIEW_MODE;
+            if (storedPreference === "stack" || storedPreference === "week") {
+                void AsyncStorage.setItem(CALENDAR_VIEW_MODE_STORAGE_KEY, cachedPreference).catch(() => undefined);
+            }
             return cachedPreference;
         })
         .catch(() => cachedPreference ?? DEFAULT_CALENDAR_VIEW_MODE)

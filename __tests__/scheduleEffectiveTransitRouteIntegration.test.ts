@@ -94,16 +94,19 @@ describe('schedule detail effective transit route integration', () => {
     );
   });
 
-  it('keeps saved map geometry and renders an alternative only as text guidance', () => {
+  it('shows a committed reroute on the map while keeping uncommitted alternatives as text guidance', () => {
     expect(mapControllerSource).toContain(
-      'const displayRoute = inspectedTravelPlan?.route ?? item?.route;',
+      'const savedDisplayRoute = inspectedTravelPlan?.route ?? item?.route;',
+    );
+    expect(mapControllerSource).toContain(
+      'rerouteDisplay.route : savedDisplayRoute;',
     );
     expect(mapControllerSource).toContain('const savedDisplayTravelMinutes =');
     expect(detailControllerSource).toContain(
       'isInspectingTravelPlan: Boolean(inspectedTravelPlan)',
     );
     expect(presentationSource).toContain(
-      "typeof savedDisplayTravelMinutes === 'number'",
+      "typeof displayedRouteMinutes === 'number'",
     );
     expect(presentationSource).toContain(
       "typeof currentTravelMinutes === 'number'",
@@ -112,10 +115,10 @@ describe('schedule detail effective transit route integration', () => {
       'buildEffectiveTransitRoutePresentation(departureStatus)',
     );
     expect(routePresentationSource).toContain('effectiveTransitRoutePresentation.guidanceTitle');
-    expect(routePresentationSource).toContain('!effectiveTransitRoutePresentation && routeProgressSegments.length > 0');
+    expect(routePresentationSource).toContain('showRouteBar && routeProgressSegments.length > 0');
     expect(presentationSource).toContain('저장 경로 · ${savedTravelText}');
     expect(routePresentationSource).toContain(
-      'effectiveTransitRoutePresentation.mapNote',
+      '지도에는 저장한 경로가 표시돼요',
     );
     expect(scheduleDetailSources).not.toContain(
       'displayRoute = departureStatus',

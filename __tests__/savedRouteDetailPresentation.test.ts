@@ -1,4 +1,6 @@
 import {
+    applyVerifiedSubwayExits,
+    selectSavedTransitRouteInfo,
     buildSavedRouteDetailInfo,
     getScheduleDetailLayout,
     getSavedRouteEntryPath,
@@ -7,11 +9,70 @@ import {
 } from "../src/modules/schedule/savedRouteDetailPresentation";
 import type { RouteAlternativeOption } from "../src/modules/map/routingService";
 import { buildRouteInfoFromAlternative } from "../src/modules/schedule/routeInfo";
+import type { RouteInfo } from "../src/modules/schedule/routeInfo";
+import { applyMatchedTransitTimeline } from "../src/modules/schedule/matchedTransitTimeline";
+import type { ScheduleDepartureStatus } from "../src/api/schedule";
+import dongjakAlarm from "./fixtures/dongjak-earlier-alarm-timetable.json";
+
+test('an alarm 30 seconds before the refreshed plan still opens the two reachable trains', () => {
+    const status = dongjakAlarm.status as unknown as ScheduleDepartureStatus;
+    const plan = applyMatchedTransitTimeline(dongjakAlarm.savedRouteInfo as RouteInfo, status, Date.parse(dongjakAlarm.readAt))!;
+    const current = dongjakAlarm.currentEstimate as unknown as RouteInfo;
+    const opened = Date.parse(dongjakAlarm.openedAt);
+    const alarm = status.recommendedDepartureAt;
+    expect(plan.matchedTimelineBasis).toBe('TIMETABLE');
+    const selected = selectSavedTransitRouteInfo(plan, current, true, opened, alarm);
+    expect(selected?.arrivalTime).toBe('2026-12-04T03:53:13Z');
+    expect(selected?.steps.filter(step => step.type === 'SUBWAY').map(step => step.matchedTimeline?.startAt))
+        .toEqual(['2026-12-04T03:34:00.000Z', '2026-12-04T03:44:30.000Z']);
+    expect(selectSavedTransitRouteInfo(plan, current, true, undefined, alarm)).toBe(plan);
+    expect(selectSavedTransitRouteInfo(plan, current, true, opened - 120_000, alarm)).toBe(current);
+    expect(selectSavedTransitRouteInfo(plan, current, true, Date.parse('2026-12-04T03:34:00Z'), alarm)).toBe(current);
+});
+
+test('starting from the alarm retains the matched train clocks as generic ODsay estimates arrive', () => {
+    const current = { provider: 'odsay', departureTime: '2026-12-04T01:28:00Z',
+        arrivalTime: '2026-12-04T01:46:00Z', steps: [] } as unknown as RouteInfo;
+    const plan: RouteInfo = { ...current, matchedTimeline: true, matchedTimelineBasis: 'PLANNED',
+        arrivalTime: '2026-12-04T01:47:43Z', steps: [
+            { id: 'leg-0', type: 'WALK', title: '도보', matchedTimeline: {
+                startAt: current.departureTime, endAt: '2026-12-04T01:29:00Z', movementSeconds: 60 } },
+            { id: 'leg-1', type: 'SUBWAY', title: '동작', matchedTimeline: {
+                startAt: '2026-12-04T01:30:30Z', endAt: '2026-12-04T01:35:00Z', movementSeconds: 270 } },
+        ] };
+    expect(selectSavedTransitRouteInfo(plan, current, true, Date.parse('2026-12-04T01:28:01Z'))).toBe(plan);
+    expect(selectSavedTransitRouteInfo(plan, current, true, Date.parse('2026-12-04T01:29:30Z'))).toBe(plan);
+    expect(selectSavedTransitRouteInfo(plan, current, true, Date.parse('2026-12-04T01:29:31Z'))).toBe(current);
+    const late = { ...current, departureTime: '2026-12-04T01:36:00Z' };
+    expect(selectSavedTransitRouteInfo(plan, late, true)).toBe(late);
+    expect(selectSavedTransitRouteInfo({ ...plan, steps: [], matchedTimelineBasis: 'UNVERIFIED_PLAN', arrivalTime: '' },
+        current, true)?.arrivalTime).toBe('');
+});
 
 const origin = { name: "서울시청", lat: 37.5666, lng: 126.9784 };
 const destination = { name: "강남역", lat: 37.4979, lng: 127.0276 };
 
 describe("saved route detail presentation", () => {
+    test("fills only a missing exit for a matching ride and preserves the saved times", () => {
+        const option: RouteAlternativeOption = {
+            id: "subway-exit", mode: "TRANSIT", source: "api", minutes: 15,
+            transitLegs: [{ kind: "SUBWAY", label: "2호선", lineName: "2호선", startName: "봉천", endName: "낙성대" }],
+        };
+        const plan = buildRouteInfoFromAlternative(option, origin, destination, new Date("2026-11-30T00:41:00Z"));
+        const verified = {
+            ...plan,
+            departureTime: "2026-11-30T06:00:00Z",
+            steps: plan.steps.map(step => step.type === "SUBWAY" ? { ...step, alightingExit: "8번 출구" } : step),
+        };
+        const result = applyVerifiedSubwayExits(plan, verified);
+        expect(result?.departureTime).toBe(plan.departureTime);
+        expect(result?.arrivalTime).toBe(plan.arrivalTime);
+        expect(result?.steps.find(step => step.type === "SUBWAY")?.alightingExit).toBe("8번 출구");
+        const differentStop = { ...verified, steps: verified.steps.map(step => step.type === "SUBWAY"
+            ? { ...step, alightingName: "사당" } : step) };
+        expect(applyVerifiedSubwayExits(plan, differentStop)).toBe(plan);
+    });
+
     test("uses saved places for legacy endpoint placeholders and retains specific endpoint titles", () => {
         const option: RouteAlternativeOption = {
             id: "legacy-endpoints", mode: "TRANSIT", source: "api", minutes: 17,
@@ -94,6 +155,10 @@ describe("saved route detail presentation", () => {
         expect(getScheduleDetailLayout({
             routeSummaryKind: "duration_only",
             routeSetupRequired: true,
+        })).toBe("plain");
+        expect(getScheduleDetailLayout({
+            routeSummaryKind: "duration_only",
+            routeSetupRequired: false,
         })).toBe("route");
         expect(getScheduleDetailLayout({
             routeSummaryKind: "detailed",

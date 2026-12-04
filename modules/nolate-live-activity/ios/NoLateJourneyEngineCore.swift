@@ -27,6 +27,7 @@ struct NoLateJourneyEngineCore: Sendable {
   struct Route: Codable, Equatable, Sendable {
     let coordinates: [Coordinate]
     let provenance: GeometryProvenance
+    var waitsForSubwayBoarding: Bool? = nil
   }
 
   struct Observation: Codable, Equatable, Sendable {
@@ -144,7 +145,8 @@ struct NoLateJourneyEngineCore: Sendable {
     var movementOriginMeters: Double
     var movementStartedAt: TimeInterval?
     var evidenceAlongMeters: Double
-    var lastEvidenceAt: TimeInterval
+    var progressAlongMeters: Double
+    var lastProgressAt: TimeInterval
   }
 
   private var state: Snapshot
@@ -160,6 +162,29 @@ struct NoLateJourneyEngineCore: Sendable {
       lastObservationAt: nil, lastEvaluationAt: armedAt, inputSource: nil,
       alongRouteMeters: nil, crossTrackMeters: nil, evidenceCount: 0, departureEventKey: nil
     )
+  }
+
+  /// A server-committed reroute inherits an acknowledged departure without emitting another one.
+  init(replacing previous: NoLateJourneyEngineCore, identity: Identity, route: Route,
+       at now: TimeInterval, expiresAt: TimeInterval) throws {
+    try Self.validate(identity: identity, route: route, policy: previous.state.policy,
+      armedAt: now, expiresAt: expiresAt)
+    guard previous.state.status == .active, previous.state.departureEventKey != nil,
+      previous.state.inputSource != nil, identity.sessionId != previous.state.identity.sessionId,
+      previous.state.identity.generation < 9_007_199_254_740_991,
+      identity.generation == previous.state.identity.generation + 1,
+      previous.state.identity.routeRevision < 9_007_199_254_740_991,
+      identity.routeRevision == previous.state.identity.routeRevision + 1,
+      now >= previous.state.lastEvaluationAt, expiresAt <= previous.state.expiresAt else {
+      throw ValidationError.invalidSnapshot
+    }
+    state = Snapshot(schemaVersion: 1, identity: identity, route: route, policy: previous.state.policy,
+      armedAt: now, expiresAt: expiresAt, status: .active, quality: .unavailable,
+      reason: .restoredNeedsFreshLocation, sequence: 1, lastObservationSequence: nil,
+      lastObservationAt: nil, lastEvaluationAt: now,
+      inputSource: route.provenance == .syntheticReplay ? .replay : .realLocation,
+      alongRouteMeters: nil, crossTrackMeters: nil, evidenceCount: 0,
+      departureEventKey: Self.eventKey(.departed, identity))
   }
 
   /// Persist only Snapshot. A restore never trusts an old movement chain or emits departure again.
@@ -266,14 +291,27 @@ struct NoLateJourneyEngineCore: Sendable {
     }
 
     let forwardStep = projection.alongRouteMeters - previous.evidenceAlongMeters
+    // A slow walker can advance steadily without covering a full evidence step
+    // within the stationary timeout. Track smaller forward advances for that
+    // timeout; the full step, distance and duration still govern departure.
+    let progressStep = state.policy.minimumForwardStepMeters / 2
+    if projection.alongRouteMeters - previous.progressAlongMeters >= progressStep {
+      previous.progressAlongMeters = projection.alongRouteMeters
+      previous.lastProgressAt = observation.observedAt
+    }
     if forwardStep < state.policy.minimumForwardStepMeters {
       // Frequent small GPS steps may accumulate into one evidence step. Stationary callbacks
       // never add evidence, but must not erase movement merely because GPS reports at 1 Hz.
-      if observation.observedAt - previous.lastEvidenceAt > state.policy.maximumStationarySeconds {
-        previous.movementOriginMeters = projection.alongRouteMeters
+      if observation.observedAt - previous.lastProgressAt > state.policy.maximumStationarySeconds {
+        // Waiting at the origin must not consume the first few meters of a
+        // short access path. A pause after measurable travel starts a new chain.
+        if abs(projection.alongRouteMeters - previous.movementOriginMeters) >= progressStep {
+          previous.movementOriginMeters = projection.alongRouteMeters
+        }
         previous.evidenceAlongMeters = projection.alongRouteMeters
+        previous.progressAlongMeters = projection.alongRouteMeters
         previous.movementStartedAt = nil
-        previous.lastEvidenceAt = observation.observedAt
+        previous.lastProgressAt = observation.observedAt
         state.evidenceCount = 0
       }
       state.quality = .uncertain
@@ -281,7 +319,8 @@ struct NoLateJourneyEngineCore: Sendable {
     } else {
       if previous.movementStartedAt == nil { previous.movementStartedAt = observation.observedAt }
       previous.evidenceAlongMeters = projection.alongRouteMeters
-      previous.lastEvidenceAt = observation.observedAt
+      previous.progressAlongMeters = projection.alongRouteMeters
+      previous.lastProgressAt = observation.observedAt
       state.evidenceCount += 1
       state.quality = .good
       state.reason = .accumulatingMovement
@@ -301,6 +340,38 @@ struct NoLateJourneyEngineCore: Sendable {
       return [event(.departed, observedAt: observation.observedAt)]
     }
     return []
+  }
+
+  mutating func confirmStationDeparture(_ ride: NoLateJourneySubwayRideCore, observation: Observation, now: TimeInterval) -> Event? {
+    guard state.status == .armed, state.route.waitsForSubwayBoarding == true,
+      ride.route.identity == state.identity, observation.identity == state.identity,
+      ride.route.legIndex == 1, observation.source == .realLocation,
+      observation.sequence == state.lastObservationSequence, now == state.lastEvaluationAt, now < state.expiresAt,
+      ride.snapshot.observedAt == observation.observedAt, let until = ride.snapshot.validUntil, now < until,
+      let departedAt = ride.confirmedDepartureAt, departedAt >= state.armedAt, departedAt <= observation.observedAt else { return nil }
+    return recordStationDeparture(departedAt, observation: observation)
+  }
+
+  mutating func confirmStationDeparture(_ trace: NoLateStationDepartureTrace, observation: Observation, now: TimeInterval) -> Event? {
+    guard state.status == .armed, state.route.waitsForSubwayBoarding == true,
+      trace.identity == state.identity, observation.identity == state.identity, observation.source == .realLocation,
+      trace.confirmedSequence == observation.sequence, observation.sequence == state.lastObservationSequence,
+      now == state.lastEvaluationAt, now < state.expiresAt, let at = trace.departedAt,
+      at >= state.armedAt, at <= observation.observedAt else { return nil }
+    return recordStationDeparture(at, observation: observation)
+  }
+
+  private mutating func recordStationDeparture(_ departedAt: Double, observation: Observation) -> Event {
+    state.status = .active
+    state.quality = .good
+    state.reason = .departureDetected
+    state.lastObservationAt = observation.observedAt
+    state.inputSource = observation.source
+    state.alongRouteMeters = nil
+    state.crossTrackMeters = nil
+    state.departureEventKey = Self.eventKey(.departed, state.identity)
+    advanceSequence()
+    return event(.departed, observedAt: departedAt)
   }
 
   mutating func tick(now: TimeInterval) -> [Event] {
@@ -412,7 +483,7 @@ struct NoLateJourneyEngineCore: Sendable {
     Chain(coordinate: observation.coordinate, accuracyMeters: observation.horizontalAccuracyMeters, observedAt: observation.observedAt,
           alongRouteMeters: projection.alongRouteMeters, movementOriginMeters: projection.alongRouteMeters,
           movementStartedAt: nil, evidenceAlongMeters: projection.alongRouteMeters,
-          lastEvidenceAt: observation.observedAt)
+          progressAlongMeters: projection.alongRouteMeters, lastProgressAt: observation.observedAt)
   }
 
   private static func valid(_ coordinate: Coordinate) -> Bool {
@@ -449,7 +520,9 @@ struct NoLateJourneyEngineCore: Sendable {
     guard armedAt.isFinite, expiresAt.isFinite, expiresAt > armedAt else { throw ValidationError.invalidLifetime }
     guard (2...10_000).contains(route.coordinates.count), route.coordinates.allSatisfy(valid),
           let projection = project(route.coordinates[0], onto: route),
-          projection.routeLengthMeters >= policy.minimumDepartureMeters,
+          (route.waitsForSubwayBoarding == true
+            ? route.provenance == .verifiedWalkingPath && projection.routeLengthMeters > 0 && projection.routeLengthMeters < policy.minimumDepartureMeters
+            : projection.routeLengthMeters >= policy.minimumDepartureMeters),
           projection.routeLengthMeters <= 100_000 else { throw ValidationError.invalidRoute }
   }
 }

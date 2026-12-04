@@ -32,13 +32,6 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
         zIndex: 41,
         elevation: 41,
     },
-        categoryErrorLayer: {
-        position: "absolute",
-        left: 16,
-        right: 16,
-        zIndex: 39,
-        elevation: 39,
-    },
         scheduleActionPillLayer: {
         position: "absolute",
         zIndex: 56,
@@ -242,7 +235,7 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
         paddingHorizontal: 8,
     },
         viewModeRow: {
-        minHeight: 47,
+        minHeight: 44,
         borderRadius: 16,
         marginHorizontal: 8,
         paddingLeft: 10,
@@ -260,10 +253,7 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
     },
         viewModeTitle: {
         fontSize: 15,
-        fontWeight: "700",
-    },
-        viewModeSubtitle: {
-        fontSize: 11,
+        fontWeight: "500",
     },
         dayViewModeMenu: {
         paddingHorizontal: 8,

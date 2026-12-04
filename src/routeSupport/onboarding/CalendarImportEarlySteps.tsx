@@ -1,16 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Platform, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
-import { CalendarScanLogo } from './CalendarImportStatusMark';
+import NoLateLoadingMark from '../../ui/NoLateLoadingMark';
 import type { AppColors } from '../../modules/theme/ThemeContext';
 import { ProviderOptionRow } from './CalendarImportCandidates';
+import { CalendarConsentChecklist } from './CalendarImportConsent';
 import {
-  CalendarConsentChecklist,
-  IntroPoint,
-  StepIcon,
-} from './CalendarImportConsent';
-import {
-  BRAND_BLUE,
   CURATION_APP_LOGO,
   SCAN_MESSAGES,
   type CalendarConsentId,
@@ -23,12 +18,12 @@ import type { createCalendarImportStyles } from './calendarImportStyles';
 
 type CalendarImportEarlyStepsProps = {
   step: OnboardingStep;
+  isManagementEntry: boolean;
   styles: ReturnType<typeof createCalendarImportStyles>;
   colors: AppColors;
   providerOptions: CalendarProviderOption[];
   selectedProviderIds: Set<CalendarProviderId>;
   onToggleProvider: (id: CalendarProviderId) => void;
-  permissionProviderLabel: string;
   calendarConsentItems: CalendarConsentItem[];
   acceptedCalendarConsentIds: Set<CalendarConsentId>;
   expandedCalendarConsentIds: Set<CalendarConsentId>;
@@ -44,12 +39,12 @@ type CalendarImportEarlyStepsProps = {
 /** 소개부터 공급자 선택, 동의, 스캔까지의 초기 큐레이션 단계를 표시합니다. */
 export default function CalendarImportEarlySteps({
   step,
+  isManagementEntry,
   styles,
   colors,
   providerOptions,
   selectedProviderIds,
   onToggleProvider,
-  permissionProviderLabel,
   calendarConsentItems,
   acceptedCalendarConsentIds,
   expandedCalendarConsentIds,
@@ -63,7 +58,7 @@ export default function CalendarImportEarlySteps({
 }: CalendarImportEarlyStepsProps) {
   return (
     <>
-      {step === 'intro' && (
+      {step === 'intro' && isManagementEntry && (
         <View style={[styles.stepWrap, styles.introWrap]}>
           <View style={styles.introLogoWrap}>
             <Image
@@ -73,25 +68,61 @@ export default function CalendarImportEarlySteps({
             />
           </View>
           <Text accessibilityRole="header" style={styles.title}>
-            캘린더를 연결하면{'\n'}출발 준비가 쉬워져요
+            캘린더 일정 가져오기
           </Text>
           <Text style={styles.subtitle}>
-            일정을 가져오면 필요한 출발 시간까지 한 번에 준비할 수 있어요.
+            선택한 일정만 NoLate에 복사해요.
           </Text>
+        </View>
+      )}
 
-          <View style={styles.introPointList}>
-            <IntroPoint label="원본 캘린더 일정은 바뀌지 않아요" />
-            <IntroPoint label="가져올 일정은 직접 확인할 수 있어요" />
+      {step === 'intro' && !isManagementEntry && (
+        <View style={styles.introPreviewWrap}>
+          <View style={styles.introPreviewHeading}>
+            <Text accessibilityRole="header" style={styles.title}>
+              약속에 맞춰{'\n'}출발 알림을 받아요
+            </Text>
+            <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
+              일정에 경로를 추가하면 출발 알림을 설정할 수 있어요.
+            </Text>
+          </View>
+
+          <View
+            accessible
+            accessibilityLabel="예시 일정. 친구와 약속, 오후 3시 강남역. 권장 출발 오후 2시 20분."
+            style={styles.introExample}
+          >
+            <Text style={styles.introExampleLabel}>예시 일정</Text>
+            <View style={styles.introExampleEvent}>
+              <Ionicons accessible={false} importantForAccessibility="no"
+                name="calendar-outline"
+                size={22}
+                color={colors.textPrimary}
+              />
+              <View style={styles.introExampleEventCopy}>
+                <Text style={styles.introExampleTitle}>친구와 약속</Text>
+                <Text style={styles.introExampleDetails}>오후 3:00 · 강남역</Text>
+              </View>
+            </View>
+            <View style={styles.introExampleDeparture}>
+              <Ionicons accessible={false} importantForAccessibility="no"
+                name="navigate-outline"
+                size={20}
+                color={styles.introExampleDepartureText.color}
+              />
+              <Text style={styles.introExampleDepartureText}>
+                권장 출발 <Text style={styles.introExampleDepartureTime}>오후 2:20</Text>
+              </Text>
+            </View>
           </View>
         </View>
       )}
 
       {step === 'provider' && (
         <View style={styles.stepWrap}>
-          <Text style={styles.eyebrow}>캘린더 가져오기</Text>
-          <Text accessibilityRole="header" style={styles.title}>어느 캘린더에서{'\n'}가져올까요?</Text>
+          <Text accessibilityRole="header" style={styles.title}>어느 캘린더를{'\n'}가져올까요?</Text>
           <Text style={styles.subtitle}>
-            여러 캘린더를 함께 선택할 수 있어요.
+            두 캘린더를 모두 선택할 수 있어요.
           </Text>
 
           <View style={styles.providerList}>
@@ -109,18 +140,11 @@ export default function CalendarImportEarlySteps({
 
       {step === 'permission' && (
         <View style={styles.stepWrap}>
-          <StepIcon
-            name={
-              Platform.OS === 'ios'
-                ? 'calendar-outline'
-                : 'phone-portrait-outline'
-            }
-          />
           <Text accessibilityRole="header" style={styles.title}>
-            {permissionProviderLabel}의{'\n'}일정을 확인할게요
+            캘린더 가져오기 동의
           </Text>
-          <Text style={styles.subtitle}>
-            읽는 정보와 저장 범위를 먼저 확인해 주세요.
+          <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
+            원본은 그대로 두고, 선택한 일정만 NoLate에 복사해요.
           </Text>
           {errorMessage ? (
             <View accessibilityLiveRegion="polite" style={styles.inlineNotice}>
@@ -147,24 +171,14 @@ export default function CalendarImportEarlySteps({
       {step === 'scanning' && (
         <View style={styles.stepWrap}>
           <View style={styles.centeredStatusHeader}>
-            <CalendarScanLogo />
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="캘린더 가져오기"
+              accessibilityValue={{ min: 1, now: scanStage + 1, max: SCAN_MESSAGES.length, text: SCAN_MESSAGES[scanStage] }}>
+              <NoLateLoadingMark size={82} delayMs={0} />
+            </View>
             <Text accessibilityRole="header" style={[styles.title, { textAlign: 'center' }]}>가져올 일정을{'\n'}찾고 있어요</Text>
             <Text style={[styles.subtitle, { textAlign: 'center' }]}>
-              {scanStatusMessage === SCAN_MESSAGES[scanStage] ? '선택한 캘린더에서 다가오는 일정을 확인합니다.' : scanStatusMessage}
+              {scanStatusMessage}
             </Text>
-          </View>
-          <View style={styles.scanList}>
-            {SCAN_MESSAGES.slice(0, scanStage + 1).map((message, index) => {
-              const complete = scanStage > index;
-              return (
-                <View key={message} style={styles.scanRow}>
-                  <Ionicons accessible={false} name={complete ? 'checkmark-circle-outline' : 'time-outline'} size={20}
-                    color={complete ? '#148A64' : BRAND_BLUE} />
-                  <Text style={[styles.scanText, { color: colors.textPrimary }]}>{message}</Text>
-                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{complete ? '완료' : '진행 중'}</Text>
-                </View>
-              );
-            })}
           </View>
         </View>
       )}

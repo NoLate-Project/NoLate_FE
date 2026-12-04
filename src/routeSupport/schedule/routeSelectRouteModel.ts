@@ -1,3 +1,4 @@
+import { isKtxService, serviceTimeRange } from "../../modules/schedule/intercityTimetableModel";
 import { formatTransferBoardingTarget, isTransitRideKind, isIntercityRideKind, transitModeLabel, intercityRideColor } from "../../modules/map/transitModes";
 import type { RouteAlternativeOption } from "../../modules/map/routingService";
 import {
@@ -67,6 +68,16 @@ export function formatScheduleRouteNoticeTime(date: Date): string {
 }
 
 type RouteOptionTimingContext = { targetArrivalAt?: string; routeInfo?: SelectedRouteTimingInfo };
+
+export function findTrainTimetableLegs(option: RouteAlternativeOption, { includeLinkedTimetable = false } = {}) {
+    if (option.intercityJourney && (!includeLinkedTimetable || option.intercityJourney.service.timingBasis !== "TIMETABLE")) return [];
+    const legs = option.transitLegs ?? [];
+    const singleIntercityRide = legs.filter(leg => isIntercityRideKind(leg.kind)).length === 1;
+    return legs.flatMap((leg, legIndex) => leg.kind === "TRAIN" && leg.startName && leg.endName ? [{
+        option, legIndex, leg, ktx: isKtxService(leg.lineName) || isKtxService(leg.label),
+        canConnect: singleIntercityRide && !!leg.startCoord && !!leg.endCoord,
+    }] : []);
+}
 
 /** 모든 후보가 소요 시간 추정치만 제공하면 목록에서 한 번 안내한다. */
 export function sharesTransitDurationEstimate(options: readonly RouteAlternativeOption[]): boolean {
@@ -365,12 +376,7 @@ export function buildRouteDropdownSummaryItems(
         const key = `${option.id}:${leg.kind}:${leg.label}:${index}`;
 
         if (leg.journeyPhase === "BUFFER") {
-            const preparation = option.intercityJourney?.boardingBufferMinutes;
-            const onlyPreparation = nextLeg?.intercityService && preparation !== undefined && (
-                leg.durationSeconds === undefined ? leg.durationMinutes === preparation : leg.durationSeconds === preparation * 60
-            );
-            const label = onlyPreparation ? "탑승 준비·대기" : leg.label;
-            return { key, kind: "WAIT", title: [label, duration].filter(Boolean).join(" · "), subtitle: "역·터미널 여유시간" };
+            return { key, kind: "WAIT", title: "" };
         }
         if (leg.kind === "WALK") {
             if (isRideLegKind(prevLeg?.kind) && nextLeg && isTransitRideKind(nextLeg.kind)) {
@@ -416,9 +422,10 @@ export function buildRouteDropdownSummaryItems(
             return {
                 key,
                 kind: leg.kind,
+                legIndex: index,
                 color: getTransitLegColor(leg),
                 title: `${prefix}${lineLabel}${timeSuffix}`,
-                subtitle: [placeName, stopCountText, rideClock, leg.intercityService && `${leg.intercityService.departureAt.slice(11, 16)} → ${leg.intercityService.arrivalAt.slice(11, 16)} · ${leg.intercityService.timingBasis === 'TICKET' ? '예매 상태 미검증' : '예매 미확인'}`].filter(Boolean).join(" · "),
+                subtitle: [placeName, stopCountText, rideClock, leg.intercityService && serviceTimeRange(leg.intercityService)].filter(Boolean).join(" · "),
             };
         }
 
@@ -434,5 +441,5 @@ export function buildRouteDropdownSummaryItems(
         items.unshift({ key: `${option.id}:entrance`, kind: "WALK",
             title: `역 출구까지 도보 ${formatRouteDuration(Math.ceil(entrance.seconds / 60))}` });
     }
-    return items;
+    return items.filter(item => item.kind !== "WAIT");
 }

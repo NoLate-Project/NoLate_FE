@@ -52,7 +52,6 @@ type CalendarImportActionParams = {
   setPreparedRouteCount: Dispatch<SetStateAction<number>>;
   setNotificationReadyCount: Dispatch<SetStateAction<number>>;
   setFailedImportCount: Dispatch<SetStateAction<number>>;
-  setLastImportPreparedRoutes: Dispatch<SetStateAction<boolean>>;
   travelMode: TravelMode;
   travelMinutes: number;
   categories: ScheduleCategory[];
@@ -78,7 +77,6 @@ export function createCalendarImportActions({
   setPreparedRouteCount,
   setNotificationReadyCount,
   setFailedImportCount,
-  setLastImportPreparedRoutes,
   travelMode,
   travelMinutes,
   categories,
@@ -111,7 +109,6 @@ export function createCalendarImportActions({
       setPreparedRouteCount(0);
       setNotificationReadyCount(0);
       setFailedImportCount(0);
-      setLastImportPreparedRoutes(shouldPrepareRoutes);
 
       let successCount = 0;
       let skippedCount = 0;

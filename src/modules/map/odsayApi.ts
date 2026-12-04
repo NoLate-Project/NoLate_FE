@@ -355,8 +355,14 @@ function normalizeHexColor(value: unknown): string | undefined {
 
 function normalizeExit(value: unknown): string | undefined {
     const raw = textValue(value);
-    if (!raw) return undefined;
-    return /^\d+$/u.test(raw) ? `${raw}번 출구` : raw;
+    const number = raw?.match(/^([1-9]\d*(?:-[1-9]\d*)?)(?:\s*번\s*(?:출구)?)?$/u)?.[1];
+    return number ? `${number}번 출구` : undefined;
+}
+
+function exitCoord(exit: string | undefined, x: unknown, y: unknown): RoutePathCoord | undefined {
+    if (!exit || !textValue(x) || !textValue(y)) return undefined;
+    const coord = routeCoord(x, y);
+    return coord && coord.lat !== 0 && coord.lng !== 0 ? coord : undefined;
 }
 
 function parseBoardingPlatform(stationName?: string): string | undefined {
@@ -416,6 +422,41 @@ function navigationInteger(value: unknown): number | undefined {
     return typeof numberValue === "number" && Number.isSafeInteger(numberValue) && numberValue >= 0
         ? numberValue
         : undefined;
+}
+
+/** Only admit a station transfer when every ordered provider link survives display parsing.
+ * A route with a missing point or disconnected connector can still be drawn as a preview. */
+function hasCompleteTransferWalk(leg: any, delivered: RoutePathCoord[]): boolean {
+    const links = leg?.routes;
+    if (!Array.isArray(links) || links.length < 1 || links.length > 128 || delivered.length < 2 || delivered.length > 2000) return false;
+    const points: RoutePathCoord[] = [];
+    function appendPart(raw: unknown): boolean {
+        if (!Array.isArray(raw) || raw.length < 2 || raw.length > 2000) return false;
+        for (const [index, rawPoint] of raw.entries()) {
+            const x = navigationNumber(rawPoint?.x), y = navigationNumber(rawPoint?.y);
+            const point = x !== undefined && y !== undefined && routeCoord(x, y);
+            if (!point) return false;
+            const last = points.at(-1);
+            if (last && sameCoord(last, point)) continue;
+            if (last && (index === 0 || coordinateGapScore(last, point) > 150 * 150)) return false;
+            points.push(point);
+            if (points.length > 2000) return false;
+        }
+        return true;
+    }
+    for (const [index, link] of links.entries()) {
+        if (nonNegativeInteger(link?.rseq) !== index + 1) return false;
+        const cross = link?.crossXYInfos;
+        if (cross != null && !Array.isArray(cross)) return false;
+        // An endpoint connector is evidence only when it joins its own adjacent link.
+        // A single link may have its connector at either end.
+        const connectorStart = routeCoord(cross?.[0]?.x, cross?.[0]?.y);
+        const before = index === 0 && (links.length > 1 || (connectorStart && sameCoord(delivered[0], connectorStart)));
+        if (cross?.length && before && !appendPart(cross)) return false;
+        if (!appendPart(link.xyInfos)) return false;
+        if (cross?.length && !before && (index !== links.length - 1 || !appendPart(cross))) return false;
+    }
+    return points.length === delivered.length && points.every((p, i) => sameCoord(p, delivered[i]));
 }
 
 function hasCompleteRideGraph(raw: unknown, delivered: RoutePathCoord[]): boolean {
@@ -510,9 +551,15 @@ function formatOdsaySearchTime(date: Date): string {
     ].join("");
 }
 
+const odsayTrainTypeLabels: Record<number, string> = {
+    1: "KTX", 2: "새마을", 3: "무궁화", 4: "누리로",
+    5: "통근열차", 6: "ITX", 7: "ITX-청춘", 8: "SRT",
+};
+
 function lineNameForLeg(leg: any): string | undefined {
     const lane = ensureArray<any>(leg?.lane)[0];
-    return textValue(lane?.name ?? lane?.busNo);
+    const trainType = normalizeLegKind(leg?.trafficType) === "TRAIN" ? safeNumber(leg?.trafficSubType) : undefined;
+    return textValue(lane?.name ?? lane?.busNo) ?? (trainType === undefined ? undefined : odsayTrainTypeLabels[trainType]);
 }
 
 const WEEKDAYS_ONLY = /(?:^|[(.,·])\s*평일\s*운행\s*(?=[).,·]|$)/;
@@ -572,10 +619,12 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
         const lane = ensureArray<any>(leg?.lane)[0];
         const passStops = parsePassStops(leg);
         const graphPath = kind === "WALK" ? parseWalkPath(leg) : parseGraph(leg?.graph);
-        const completeRideGraph = (kind === "SUBWAY" || kind === "BUS") && hasCompleteRideGraph(leg?.graph, graphPath);
+        const completeRideGraph = (kind === "SUBWAY" || kind === "BUS" || kind === "TRAIN") &&
+            hasCompleteRideGraph(leg?.graph, graphPath);
         // Dropping an invalid graph point can draw a straight shortcut across the missing track.
         const hasGraphPath = graphPath.length >= 2 &&
-            (kind !== "SUBWAY" || completeRideGraph);
+            (kind !== "SUBWAY" || completeRideGraph) &&
+            (kind !== "TRAIN" || (completeRideGraph && graphPath.length >= 3));
         const fallbackPath = passStops
             .map((stop) => stop.coord)
             .filter((coord): coord is RoutePathCoord => !!coord);
@@ -585,9 +634,10 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
         const startName = textValue(leg?.startName);
         const endName = textValue(leg?.endName);
         const lineName = lineNameForLeg(leg);
-        // ODsay door는 별도의 승차칸/환승칸 값이 아니라, 다음 환승이나 하차를
-        // 빠르게 할 수 있도록 현재 열차에서 타야 할 칸-문 위치를 뜻한다.
-        const recommendation = textValue(leg?.door);
+        // ODsay door는 현재 지하철 구간의 빠른 환승 객차와 문 번호다.
+        const door = kind === "SUBWAY" ? textValue(leg?.door) : undefined;
+        const recommendation = door?.match(/^([1-9]\d*)\s*-\s*([1-9]\d*)$/u)
+            ?.slice(1).join("-");
         const hasFollowingRide = legs
             .slice(index + 1)
             .some((nextLeg) => [1, 2, 4, 5, 6].includes(safeNumber(nextLeg?.trafficType) ?? -1));
@@ -603,6 +653,8 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
             : kind === "SUBWAY"
                 ? textValue(lane?.subwayCityCode)
                 : undefined;
+        const boardingExit = kind === "SUBWAY" ? normalizeExit(leg?.startExitNo) : undefined;
+        const alightingExit = kind === "SUBWAY" ? normalizeExit(leg?.endExitNo) : undefined;
         const detail: Omit<TransitLegDetail, "label"> = {
             kind,
             durationMinutes,
@@ -645,7 +697,10 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
             directionName: textValue(leg?.way),
             directionCode,
             boardingPlatform: parseBoardingPlatform(startName),
-            boardingExit: normalizeExit(leg?.startExitNo),
+            boardingExit,
+            boardingExitCoord: exitCoord(boardingExit, leg?.startExitX, leg?.startExitY),
+            alightingExit,
+            alightingExitCoord: exitCoord(alightingExit, leg?.endExitX, leg?.endExitY),
             recommendedBoardingPosition: recommendation,
             recommendedTransferPosition: hasFollowingRide ? recommendation : undefined,
             startName,
@@ -653,7 +708,10 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
             startCoord,
             endCoord,
             passStops: passStops.length ? passStops : undefined,
-            navigationEvidence: parseNavigationEvidence(leg, completeRideGraph),
+            navigationEvidence: parseNavigationEvidence(leg, completeRideGraph || (kind === "WALK"
+                && normalizeLegKind(legs[index - 1]?.trafficType) === "SUBWAY"
+                && normalizeLegKind(legs[index + 1]?.trafficType) === "SUBWAY"
+                && hasCompleteTransferWalk(leg, graphPath))),
             pathCoords: pathCoords.length >= 2 ? pathCoords : undefined,
             pathCoordsIsExact: hasGraphPath,
             pathGeometrySource: hasGraphPath
@@ -761,7 +819,8 @@ export function odsayApiErrorMessage(error: unknown): string {
 export async function getOdsayTransitRouteOptions(
     origin: Place,
     destination: Place,
-    departureAt = new Date()
+    departureAt = new Date(),
+    signal?: AbortSignal,
 ): Promise<TransitRouteOption[]> {
     const isolated = await getIsolatedOdsaySimulatorTransport();
     const apiKey = isolated?.apiKey ?? resolveOdsayApiKey();
@@ -769,6 +828,7 @@ export async function getOdsayTransitRouteOptions(
 
     const response = await axios.get(`${isolated?.baseUrl ?? ODSAY_API_BASE_URL}/maasRP`, {
         timeout: ODSAY_REQUEST_TIMEOUT_MS,
+        signal,
         params: {
             apiKey,
             SX: origin.lng,

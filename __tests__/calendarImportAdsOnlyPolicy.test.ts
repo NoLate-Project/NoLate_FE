@@ -54,7 +54,7 @@ test('all 102 eligible imported schedules receive notifications beyond both form
         defaultOrigin: { name: '집', lat: 37.5, lng: 127 }, dispatch: jest.fn(),
         setImporting: jest.fn(), setImportProgress: jest.fn(), setAlreadyImportedCount: jest.fn(),
         setPreparedRouteCount: jest.fn(), setNotificationReadyCount, setFailedImportCount: jest.fn(),
-        setLastImportPreparedRoutes: jest.fn(), setImportedCount: jest.fn(),
+        setImportedCount: jest.fn(),
         persistCurationCompletion: jest.fn().mockResolvedValue(undefined), goToStep,
     });
     await actions.importSelectedSchedules();

@@ -10,6 +10,34 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 18,
         overflow: "hidden",
     },
+    calendarSheetSurface: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+    },
+    sheetHeader: {
+        alignItems: "center",
+        justifyContent: "flex-start",
+        paddingTop: 8,
+        gap: 8,
+    },
+    sheetDateRow: {
+        alignSelf: "stretch",
+        justifyContent: "space-between",
+        minHeight: 40,
+        paddingHorizontal: 16,
+    },
+    sheetScheduleContent: {
+        paddingTop: 4,
+    },
+    sheetWeekday: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+    sheetCount: {
+        fontSize: 12,
+        lineHeight: 18,
+        fontWeight: "500",
+    },
     panelGestureHandle: {
         flexShrink: 0,
     },
@@ -52,9 +80,19 @@ const styles = StyleSheet.create({
     selectedDayGroup: {
         overflow: "hidden",
     },
+    selectedDayCardList: {
+        gap: 8,
+    },
+    sheetEventDivider: {
+        height: StyleSheet.hairlineWidth,
+    },
+    selectedDaySectionDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 4,
+    },
     selectedDayGroupDivider: {
         height: StyleSheet.hairlineWidth,
-        marginLeft: 26,
+        marginLeft: 85,
         marginRight: 14,
     },
     agendaFilterBar: {
@@ -106,39 +144,6 @@ const styles = StyleSheet.create({
     stickySectionSpacing: { marginBottom: 22 },
     compactSectionSpacing: { marginBottom: 8 },
     stickySectionHeader: { borderBottomWidth: StyleSheet.hairlineWidth },
-    routeSetupNotice: {
-        minHeight: 44,
-        paddingHorizontal: 10,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 12,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 7,
-    },
-    routeSetupNoticeIcon: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: "rgba(255,159,10,0.14)",
-    },
-    routeSetupNoticeTitle: {
-        flex: 1,
-        minWidth: 0,
-        fontSize: 12.5,
-        lineHeight: 17,
-        fontWeight: "600",
-        letterSpacing: 0,
-    },
-    routeSetupNoticeAction: {
-        flexShrink: 0,
-        fontSize: 11.5,
-        lineHeight: 16,
-        fontWeight: "800",
-        letterSpacing: 0,
-        color: "#FF9F0A",
-    },
     section: {
         gap: 8,
     },
@@ -168,8 +173,8 @@ const styles = StyleSheet.create({
     },
     sectionTitle: {
         flexShrink: 0,
-        fontSize: 14,
-        lineHeight: 20,
+        fontSize: 17,
+        lineHeight: 23,
         fontWeight: "700",
         letterSpacing: 0,
     },

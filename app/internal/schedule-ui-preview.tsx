@@ -236,6 +236,12 @@ const actualRouteDetailItem: ScheduleItem = {
     ],
 };
 
+const carRouteDetailItem: ScheduleItem = {
+    ...actualRouteDetailItem,
+    travelMode: "CAR",
+    route: { id: "preview-car", mode: "CAR", provider: "tmap", minutes: 36, searchOption: "0" },
+};
+
 const quickParseResult: ScheduleParseResult = {
     analysisId: "schedule-ui-preview-analysis",
     title: previewItem.title,
@@ -426,6 +432,7 @@ function RouteInputPreview() {
 export default function ScheduleUiPreviewScreen() {
     const params = useLocalSearchParams<{
         view?: PreviewScreen;
+        transport?: "car";
         id?: string;
         preview?: string;
         field?: QuickPreviewField;
@@ -491,7 +498,7 @@ export default function ScheduleUiPreviewScreen() {
         return (
             <ActualScheduleDetail
                 key={`route-detail-${params.sheet ?? "expanded"}-${params.people ?? "collapsed"}`}
-                previewItem={actualRouteDetailItem}
+                previewItem={params.transport === "car" ? carRouteDetailItem : actualRouteDetailItem}
                 initialSheetMode={params.sheet === "compact" ? "compact" : "expanded"}
                 initialParticipantsExpanded={params.people === "expanded"}
                 previewNowMs={new Date("2026-08-08T11:06:00+09:00").getTime()}

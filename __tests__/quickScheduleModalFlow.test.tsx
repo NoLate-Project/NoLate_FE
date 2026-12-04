@@ -32,7 +32,7 @@ jest.mock("expo-av", () => ({
         setAudioModeAsync: jest.fn().mockResolvedValue(undefined),
     },
 }));
-jest.mock("../src/modules/schedule/components/form/QuickScheduleLogoLoader", () => "QuickScheduleLogoLoader");
+jest.mock("../src/ui/NoLateLoadingMark", () => "NoLateLoadingMark");
 jest.mock("../src/ui/BrandedLoader", () => "BrandedLoader");
 jest.mock("../src/api/api", () => ({ __esModule: true, default: { post: jest.fn() } }));
 
@@ -162,7 +162,7 @@ describe("QuickScheduleModal flow", () => {
             renderer!.root.findByProps({ accessibilityLabel: "입력 내용으로 일정 미리보기" }).props.onPress();
             await Promise.resolve();
         });
-        expect(renderer!.root.findAllByProps({ settleOnly: true })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ testID: "quick-schedule-loading" })).toHaveLength(0);
 
         return async (nextCategories?: ScheduleCategory[]) => {
             if (nextCategories) renderedCategories = nextCategories;
@@ -170,6 +170,15 @@ describe("QuickScheduleModal flow", () => {
                 renderer!.update(renderTree());
             });
         };
+    }
+
+    async function openSourceFromPreview() {
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "일정 수정" }).props.onPress();
+        });
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "입력 내용 수정" }).props.onPress();
+        });
     }
 
     async function completeRouteFromNotification(rerender: () => Promise<void>) {
@@ -407,7 +416,7 @@ describe("QuickScheduleModal flow", () => {
     test("분석에 사용한 문장은 펼친 원문에서, 미리보기 항목의 값은 해당 행에서 제공한다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
 
-        expect(renderer!.root.findByProps({ accessibilityLabel: "입력 내용 수정" }).props.accessibilityValue).toBeUndefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "일정 수정" }).props.accessibilityValue).toBeUndefined();
         expect(renderer!.root.findByProps({ accessibilityLabel: "제목 수정" }).props.accessibilityValue).toEqual({
             text: "서울역 약속",
         });
@@ -438,7 +447,7 @@ describe("QuickScheduleModal flow", () => {
         await act(async () => { sourceToggle.props.onPress(); });
         expect(sourceToggle.props.accessibilityState).toEqual({ expanded: false });
         expect(renderer!.root.findByProps({ testID: "quick-schedule-preview-edit-button" }).props.accessibilityLabel)
-            .toBe("입력 내용 수정");
+            .toBe("일정 수정");
         const titleAction = renderer!.root.findByProps({ accessibilityLabel: "제목 수정" });
         expect(StyleSheet.flatten(titleAction.props.style({ pressed: false }))).toMatchObject({ minHeight: 44 });
         expect(StyleSheet.flatten(
@@ -447,10 +456,11 @@ describe("QuickScheduleModal flow", () => {
         expect(titleAction.findAllByProps({ numberOfLines: 2 }).length).toBeGreaterThan(0);
         for (const field of ["제목", "날짜", "시간", "장소", "알림", "메모"]) {
             const action = renderer!.root.findByProps({ accessibilityLabel: `${field} 수정` });
-            expect(action.findAllByProps({ name: "pencil-outline", accessible: false }).length).toBeGreaterThan(0);
+            expect(action.findAllByProps({ name: "pencil-outline", accessible: false })).toHaveLength(0);
+            expect(action.findAllByProps({ name: "chevron-forward-outline", accessible: false })).toHaveLength(0);
         }
         expect(StyleSheet.flatten(renderer!.root.findByProps({ testID: "quick-schedule-preview-date-time" }).props.style))
-            .toMatchObject({ flexDirection: "column" });
+            .toMatchObject({ flexDirection: "row", flexWrap: "wrap" });
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "quick-schedule-preview-edit-button" }).props.style({ pressed: false }),
         )).toMatchObject({ flex: 1, height: 46 });
@@ -460,8 +470,18 @@ describe("QuickScheduleModal flow", () => {
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "quick-schedule-preview-actions" }).props.style,
         )).toMatchObject({ flexDirection: "row", alignItems: "center", gap: 8 });
-        expect(findButtonByText("입력 수정")).toBeDefined();
+        expect(findButtonByText("일정 수정")).toBeDefined();
         expect(findButtonByText("일정 저장")).toBeDefined();
+
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "일정 수정" }).props.onPress();
+        });
+        expect(findButtonByText("입력 수정")).toBeDefined();
+        expect(titleAction.findAllByProps({ name: "chevron-forward-outline", accessible: false }).length).toBeGreaterThan(0);
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "항목 수정 닫기" }).props.onPress();
+        });
+        expect(findButtonByText("일정 수정")).toBeDefined();
     });
 
     test("요청한 출발 알림에 경로가 없으면 미리보기에서 경로 필요를 표시한다", async () => {
@@ -792,9 +812,7 @@ describe("QuickScheduleModal flow", () => {
 
     test("입력 방식 탭을 본문 스크롤 영역 밖에 유지한다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "입력 내용 수정" }).props.onPress();
-        });
+        await openSourceFromPreview();
 
         const root = renderer!.root;
         const inputScroll = root.findAllByProps({ testID: "quick-schedule-input-scroll" })[0];
@@ -806,9 +824,7 @@ describe("QuickScheduleModal flow", () => {
         const analyze = jest.fn().mockResolvedValue(parsed());
         await renderAndAnalyze(analyze);
 
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "입력 내용 수정" }).props.onPress();
-        });
+        await openSourceFromPreview();
 
         const input = () => renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 문장" });
         expect(input().props.value).toBe("7월 17일 오후 8시 서울역 약속");
@@ -823,9 +839,7 @@ describe("QuickScheduleModal flow", () => {
             renderer!.root.findByProps({ testID: "quick-schedule-preview-source-summary" }).props.onPress();
         });
         expect(renderer!.root.findByProps({ testID: "quick-schedule-preview-source-text" }).props.children).toBe(pasted);
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "입력 내용 수정" }).props.onPress();
-        });
+        await openSourceFromPreview();
         expect(input().props.value).toBe(pasted);
     });
 
@@ -1232,7 +1246,7 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알람 선택" }).props.accessibilityState).toEqual({
             checked: false,
         });
-        expect(renderer!.root.findAllByProps({ accessibilityLabel: "교통 상황이 바뀌면 푸시로 알려드려요" })).toHaveLength(
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "교통 상황이 바뀌면 푸시 알림을 보내요" })).toHaveLength(
             0,
         );
 
@@ -1251,7 +1265,7 @@ describe("QuickScheduleModal flow", () => {
         );
         expect(
             renderer!.root.findByProps({
-                accessibilityLabel: "교통 상황이 바뀌면 푸시로 알려드려요",
+                accessibilityLabel: "교통 상황이 바뀌면 푸시 알림을 보내요",
             }),
         ).toBeTruthy();
 
@@ -1409,7 +1423,7 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findAllByProps({ testID: "quick-schedule-loading" })).toHaveLength(0);
         await act(async () => jest.advanceTimersByTime(1));
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "빠른 일정 문장" })).toHaveLength(0);
-        expect(renderer!.root.findByProps({ settleOnly: true, settleDelayMs: 90, settleDurationMs: 320 })).toBeDefined();
+        expect(renderer!.root.findByProps({ size: 82, delayMs: 90, durationMs: 320 })).toBeDefined();
         const waitingCardFrame = renderer!.root.findByType(QuickScheduleModalShell).props.cardMotionStyle.__mockFactory();
         await act(async () => {
             resolveAnalysis(parsed());
@@ -1506,12 +1520,71 @@ describe("QuickScheduleModal flow", () => {
         expect(onSave).toHaveBeenCalledTimes(1);
         const saving = renderer!.root.findAllByProps({ testID: "quick-schedule-loading" })[0];
         expect(saving.props.accessibilityLabel).toBe("일정 저장 중. 서울역 약속");
-        expect(saving.findByProps({ settleOnly: true, settleDurationMs: 320 })).toBeDefined();
+        expect(saving.findByProps({ size: 82, delayMs: 0, durationMs: 320 })).toBeDefined();
         await act(async () => {
             resolveSave();
             await Promise.resolve();
         });
         expect(renderer!.root.findAllByProps({ testID: "quick-schedule-loading" })).toHaveLength(0);
         expect(findButtonByText("캘린더에서 보기")).toBeDefined();
+    });
+    it.each([
+        ["text", { testID: "quick-schedule-input-text" }],
+        ["photo", { accessibilityLabel: "사진 선택" }],
+        ["voice", { testID: "quick-schedule-voice-action" }],
+    ] as const)("opens the requested %s input from a widget", async (mode, input) => {
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <QuickScheduleModal
+                        visible
+                        requestedInput={{ mode }}
+                        defaultDay="2026-07-17"
+                        onAnalyze={jest.fn()}
+                        onSave={jest.fn()}
+                        onClose={jest.fn()}
+                    />
+                </ThemeProvider>,
+            );
+        });
+        expect(renderer!.root.findAllByProps(input).length).toBeGreaterThan(0);
+    });
+
+    it("starts in the regular tabbed composer even when categories failed to load", async () => {
+        const onRetryCategories = jest.fn();
+        const onSave = jest.fn();
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <QuickScheduleModal
+                        visible
+                        defaultDay="2026-07-17"
+                        categories={[]}
+                        categoryError="카테고리를 불러오지 못했어요."
+                        onRetryCategories={onRetryCategories}
+                        onAnalyze={jest.fn().mockResolvedValue(parsed())}
+                        onSave={onSave}
+                        onClose={jest.fn()}
+                    />
+                </ThemeProvider>,
+            );
+        });
+        const root = renderer!.root;
+        const input = root.findAllByProps({ testID: "quick-schedule-input-text" })[0];
+        expect(input).toBeDefined();
+        expect(root.findAllByProps({ accessibilityRole: "tab" }).length).toBeGreaterThanOrEqual(3);
+        expect(root.findAllByProps({ accessibilityLabel: "카테고리 다시 불러오기" })).toHaveLength(0);
+
+        await act(async () => input.props.onChangeText("7월 17일 오후 8시 서울역 약속"));
+        await act(async () => root.findByProps({ accessibilityLabel: "입력 내용으로 일정 미리보기" }).props.onPress());
+        expect(root.findAllByProps({ accessibilityLabel: "카테고리 다시 불러오기" })).toHaveLength(0);
+        expect(alertSpy).not.toHaveBeenCalled();
+
+        await act(async () => findButtonByText("일정 저장").props.onPress());
+        expect(onSave).not.toHaveBeenCalled();
+        expect(alertSpy).toHaveBeenCalledWith("카테고리를 불러오지 못했어요", undefined, [
+            { text: "취소", style: "cancel" },
+            { text: "다시 불러오기", onPress: onRetryCategories },
+        ]);
     });
 });

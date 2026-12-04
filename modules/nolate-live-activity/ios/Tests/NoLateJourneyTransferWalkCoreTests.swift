@@ -79,10 +79,29 @@ final class NoLateJourneyTransferWalkCoreTests: XCTestCase {
     for i in 1...5 { let t=1000+Double(i)*4;p.ingest(fix(i+1,t,1000-Double(i)*8),separation:nil,now:t) }
     XCTAssertTrue(p.committed);XCTAssertFalse(p.readyForNextTransit)
   }
+  func testTransferDoesNotSkipACorridorWhenAdjacentBranchesAreWithinGPSAccuracy() throws {
+    let original = try route()
+    func coordinate(_ east: Double, _ north: Double) -> E.Coordinate {
+      .init(latitude: north / (6_371_000 * .pi / 180), longitude: point(east).longitude)
+    }
+    let points = [coordinate(1000,0), coordinate(1100,0), coordinate(1100,3), coordinate(1000,3)]
+    let path = E.Route(coordinates: points, provenance: .verifiedWalkingPath)
+    var transfer = C(route: .init(walkingLegIndex: 2, nextTransitLegIndex: 3, nextTransitKind: "SUBWAY",
+      walk: .init(identity: identity, path: path, busPath: original.walk.busPath, length: 203,
+        destination: points[3], walkingLegIndex: 2, isTransfer: true, isSubwayFinalWalk: true)))
+    seed(&transfer)
+    transfer.ingest(fix(2,1004,1008), separation: nil, now: 1004)
+    let across = E.Observation(identity: identity, sequence: 3, observedAt: 1008,
+      coordinate: coordinate(1009,2), horizontalAccuracyMeters: 2, source: .realLocation)
+    transfer.ingest(across, separation: nil, now: 1008)
+    XCTAssertEqual(transfer.snapshot.reason, "FINAL_WALK_MOVEMENT_UNRELIABLE")
+    XCTAssertNil(transfer.snapshot.along)
+    XCTAssertFalse(transfer.readyForNextTransit)
+  }
   func testMissingStalePartialSeparationAndClockOnlyCannotCommit() throws {
     for mode in 0...3 {
       var c=C(route:try route());var s=separation()
-      if mode==1 { s.validUntil=1000 };if mode==2 { s.evidenceCount=2 };if mode==3 { s.status="COLLECTING" }
+      if mode==1 { s.validUntil=1000 };if mode==2 { s.evidenceCount=1 };if mode==3 { s.status="COLLECTING" }
       c.ingest(fix(1,1000,1000),separation:mode==0 ? nil:s,now:1000);walking(&c)
       XCTAssertFalse(c.committed);XCTAssertFalse(c.readyForNextTransit)
     }

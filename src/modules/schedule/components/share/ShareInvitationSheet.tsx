@@ -6,6 +6,7 @@ import Reanimated from "react-native-reanimated";
 import BrandedLoader from "../../../../ui/BrandedLoader";
 import { OptionChip } from "./ShareInvitationOptionChip";
 import styles from "./ShareInvitationSheet.styles";
+import { SharedScheduleSummary } from "./SharedScheduleSummary";
 import { ACCEPT_COUNT_OPTIONS, SHEET_LAYOUT_TRANSITION, TTL_OPTIONS,
     formatExpiresAt, getPermissionOptions, permissionLabel, statusLabel, type ShareInvitationSheetProps } from "./shareInvitationModel";
 import { useShareInvitationSheet } from "./useShareInvitationSheet";
@@ -14,9 +15,14 @@ export { createShareInviteUrl } from "./shareInvitationModel";
 
 /** 일정·카테고리·캘린더의 직접 공유와 링크 초대 UI를 표시합니다. */
 export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
-    const { visible, title, subtitle, onClose, resourceType, embedded = false } = props;
+    const { visible, title, subtitle, scheduleFacts, onClose, resourceType, embedded = false } = props;
+    const isSchedule = resourceType === "schedule";
     const { insets, colors, highlight, isDark, resourceLabel, shareMode, permission, setPermission, contentMode, setContentMode, targetQuery, updateTargetQuery, lastDirectShareLabel, ttlHours, setTtlHours, maxAcceptCount, setMaxAcceptCount, loading, generatedLink, directError, linkError, revokingInvitationId, latestInvitation, loadInvitations, shareGeneratedLink, createInvitation, createDirectShare, revokeInvitation, submitting, submitDisabled, modeIndicatorWidth, modeIndicatorTranslateX, modeContentAnimatedStyle, handleModeSegmentLayout, switchShareMode } = useShareInvitationSheet(props);
     const permissionOptions = getPermissionOptions(resourceType);
+    const selectedInk = isSchedule && !isDark ? "#205CC6" : highlight;
+    const shareActionLabel = shareMode === "direct" ? "공유하기" : "링크 만들고 공유";
+    const actionFill = isSchedule ? (isDark ? "#AACBFF" : "#205CC6") : highlight;
+    const actionInk = isSchedule && isDark ? "#102644" : "#FFFFFF";
 
     const panel = (
                 <KeyboardAvoidingView
@@ -40,12 +46,13 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         <View style={[styles.handle, { backgroundColor: colors.border }]} />
                     </View>
 
-                    <View style={styles.header}>
+                    <View style={[styles.header, isSchedule && styles.scheduleHeader]}>
+                        {isSchedule ? <View style={styles.headerText}>
+                            <SharedScheduleSummary title={title} facts={scheduleFacts ?? { dateTime: subtitle }} />
+                        </View> : <>
                         <View style={[styles.resourceIcon, { backgroundColor: `${highlight}22` }]}>
                             <Ionicons
-                                name={resourceType === "schedule"
-                                    ? "calendar-outline"
-                                    : resourceType === "calendar" ? "people-outline" : "folder-open-outline"}
+                                name={resourceType === "calendar" ? "people-outline" : "folder-open-outline"}
                                 size={22}
                                 color={highlight}
                             />
@@ -61,6 +68,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                 </Text>
                             )}
                         </View>
+                        </>}
                         <Pressable
                             onPress={onClose}
                             accessibilityRole="button"
@@ -102,10 +110,12 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                     key={option.value}
                                     onPress={() => switchShareMode(option.value)}
                                     accessibilityRole="tab"
+                                    accessibilityLabel={option.label}
                                     accessibilityState={{ selected }}
                                     style={styles.modeOption}
                                 >
                                     <Ionicons
+                                        accessible={false}
                                         name={option.icon}
                                         size={17}
                                         color={selected ? colors.textPrimary : colors.textSecondary}
@@ -137,6 +147,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                     accessibilityState={{ selected }}
                                         style={({ pressed }) => [
                                             styles.permissionOption,
+                                            isSchedule && styles.schedulePermissionOption,
                                             {
                                                 backgroundColor: selected ? `${highlight}1E` : colors.surface2,
                                                 borderColor: selected ? highlight : colors.border,
@@ -147,7 +158,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                         <Text
                                             style={[
                                                 styles.permissionLabel,
-                                                { color: selected ? highlight : colors.textPrimary },
+                                                { color: selected ? selectedInk : colors.textPrimary },
                                             ]}
                                         >
                                             {option.label}
@@ -199,12 +210,12 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                                 <Ionicons
                                                     name={option.icon}
                                                     size={18}
-                                                    color={selected ? highlight : colors.textSecondary}
+                                                    color={selected ? selectedInk : colors.textSecondary}
                                                 />
                                                 <Text
                                                     style={[
                                                         styles.contentModeLabel,
-                                                        { color: selected ? highlight : colors.textPrimary },
+                                                        { color: selected ? selectedInk : colors.textPrimary },
                                                     ]}
                                                     numberOfLines={2}
                                                 >
@@ -220,7 +231,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         <Animated.View style={[styles.modeContent, modeContentAnimatedStyle]}>
                             {shareMode === "direct" ? (
                                 <View style={styles.directTargetBlock}>
-                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>공유 대상</Text>
+                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>받는 사람</Text>
                                 <View
                                     style={[
                                         styles.targetInputShell,
@@ -238,7 +249,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                         autoCapitalize="none"
                                         autoCorrect={false}
                                         keyboardType="email-address"
-                                        placeholder="회원 #92 또는 name@example.com"
+                                        placeholder="NoLate ID 또는 전체 이메일"
                                         placeholderTextColor={colors.textSecondary}
                                         returnKeyType="send"
                                         onSubmitEditing={() => {
@@ -258,7 +269,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                     )}
                                 </View>
                                 <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-                                    프로필의 회원 번호나 전체 이메일로 바로 공유합니다.
+                                    NoLate ID는 상대의 프로필에서 확인할 수 있어요.
                                 </Text>
                                 {!!lastDirectShareLabel && (
                                     <View
@@ -291,7 +302,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                             key={option.value}
                                             label={option.label}
                                             selected={ttlHours === option.value}
-                                            highlight={highlight}
+                                            highlight={selectedInk}
                                             borderColor={colors.border}
                                             surfaceColor={colors.surface2}
                                             textColor={colors.textPrimary}
@@ -309,7 +320,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                             key={option.value}
                                             label={option.label}
                                             selected={maxAcceptCount === option.value}
-                                            highlight={highlight}
+                                            highlight={selectedInk}
                                             borderColor={colors.border}
                                             surfaceColor={colors.surface2}
                                             textColor={colors.textPrimary}
@@ -412,14 +423,14 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
 
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={shareMode === "direct" ? "이 대상에게 공유" : "링크 만들고 공유"}
+                        accessibilityLabel={shareActionLabel}
                         disabled={submitDisabled}
                         accessibilityState={{ disabled: submitDisabled, busy: submitting }}
                         onPress={shareMode === "direct" ? createDirectShare : createInvitation}
                         style={({ pressed }) => [
                             styles.primaryButton,
                             {
-                                backgroundColor: highlight,
+                                backgroundColor: actionFill,
                                 opacity: submitDisabled ? 0.45 : pressed ? 0.78 : 1,
                             },
                         ]}
@@ -435,10 +446,10 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                 <Ionicons
                                     name={shareMode === "direct" ? "paper-plane-outline" : "link-outline"}
                                     size={20}
-                                    color="#FFFFFF"
+                                    color={actionInk}
                                 />
-                                <Text style={styles.primaryButtonText}>
-                                    {shareMode === "direct" ? "이 대상에게 공유" : "링크 만들고 공유"}
+                                <Text style={[styles.primaryButtonText, { color: actionInk }]}>
+                                    {shareActionLabel}
                                 </Text>
                             </>
                         )}

@@ -158,7 +158,7 @@ describe("ShareInvitationSheet async resource state", () => {
     test("공유 대상 입력을 지우면 현재 검증 오류가 함께 사라진다", async () => {
         const { field, button, visibleText } = await renderDirectShare();
         act(() => field().props.onChangeText("invalid@"));
-        await act(async () => button("이 대상에게 공유").props.onPress());
+        await act(async () => button("공유하기").props.onPress());
         expect(visibleText()).toContain("이메일 형식을 확인해 주세요.");
         act(() => button("공유 대상 입력 지우기").props.onPress());
         expect(field().props.value).toBe("");
@@ -171,7 +171,7 @@ describe("ShareInvitationSheet async resource state", () => {
         jest.mocked(createScheduleShare).mockReturnValueOnce(request.promise);
         const { field, button, visibleText } = await renderDirectShare();
         act(() => field().props.onChangeText("first@example.test"));
-        act(() => { button("이 대상에게 공유").props.onPress(); });
+        act(() => { button("공유하기").props.onPress(); });
         act(() => field().props.onChangeText("next@example.test"));
         await act(async () => {
             if (outcome === "success") {

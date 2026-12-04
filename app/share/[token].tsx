@@ -15,10 +15,12 @@ import Animated, { Keyframe, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { acceptShareInvitation, getShareInbox, type ScheduleShareInvitationAcceptResult } from "../../src/api/scheduleSharing";
+import { getSchedule } from "../../src/api/schedule";
 import { ApiResponseError } from "../../src/api/response";
 import { useAuth } from "../../src/modules/auth/AuthContext";
 import { recoverDepartureAlarmsAfterMutation } from "../../src/modules/notification/departureAlarmMutationRecovery";
 import { getPostAuthRoute } from "../../src/modules/onboarding/curationRouting";
+import { getSharedScheduleFacts, SharedScheduleSummary, type SharedScheduleFacts } from "../../src/modules/schedule/components/share/SharedScheduleSummary";
 import { createLatestAsyncRequestGuard } from "../../src/modules/share/latestAsyncRequest";
 import { useTheme } from "../../src/modules/theme/ThemeContext";
 import BrandedLoader from "../../src/ui/BrandedLoader";
@@ -67,7 +69,7 @@ function getInvitationError(error: unknown) {
         return { terminal: false, message: "이 초대 링크를 수락할 수 없어요." };
     }
     if (/network|timeout/i.test(message)) {
-        return { terminal: false, message: "네트워크 상태를 확인한 뒤 다시 시도해 주세요." };
+        return { terminal: false, message: "인터넷 연결을 확인해 주세요.", recovery: "network" as const };
     }
     return { terminal: false, message: message || "초대를 수락하지 못했어요. 다시 시도해 주세요." };
 }
@@ -120,6 +122,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
     const [accepting, setAccepting] = useState(false);
     const [accepted, setAccepted] = useState<ScheduleShareInvitationAcceptResult | null>(null);
     const [acceptedTitle, setAcceptedTitle] = useState<string | null>(null);
+    const [scheduleSummary, setScheduleSummary] = useState<{ id: string; title: string; facts: SharedScheduleFacts }>();
     const [animateAcceptance, setAnimateAcceptance] = useState(false);
     const [error, setError] = useState<ReturnType<typeof getInvitationError> | null>(null);
     const attemptedAutoAcceptRef = useRef(false);
@@ -148,6 +151,10 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
     }, [authenticatedHomeRoute, isAuthenticated, isLoading, router]);
 
     const acceptedResource = canShowAccepted ? accepted : null;
+    const acceptedScheduleId = acceptedResource?.invitation.resourceType === "SCHEDULE"
+        ? acceptedResource.invitation.resourceId : undefined;
+    const isAcceptedSchedule = acceptedScheduleId != null;
+    const scheduleInfo = scheduleSummary?.id === acceptedScheduleId ? scheduleSummary : undefined;
     const retryNotice = !largeText && !!error && !error.terminal;
     const status = acceptedResource ? "accepted" : unavailable ? "unavailable" : retryNotice ? "retry" : "invitation";
     const heading = acceptedResource
@@ -156,8 +163,9 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
             : retryNotice ? "초대를 수락하지 못했어요"
                 : invitationToken ? "공유 초대 링크" : "유효하지 않은 초대 링크예요";
     const description = error?.terminal ? error.message
-        : retryNotice ? "같은 화면에서 다시 시도할 수 있어요."
-            : invitationToken ? "초대를 수락하면 로그인한 계정에 공유 권한이 연결돼요." : replacementMessage;
+        : retryNotice ? (error?.recovery === "network" ? error.message : undefined)
+            : !invitationToken ? replacementMessage
+                : isAuthenticated ? "수락하면 이 계정의 공유함에 추가돼요." : undefined;
     const resourceTitle = acceptedResource?.scheduleTitle?.trim() || acceptedResource?.calendarTitle?.trim();
     const isCalendar = acceptedResource?.invitation.resourceType === "CALENDAR";
     const resourceLabel = isCalendar ? "공유 캘린더"
@@ -211,6 +219,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
             setAccepting(false);
             setAccepted(null);
             setAcceptedTitle(null);
+            setScheduleSummary(undefined);
             setError(null);
         }
         return () => requestGuard.invalidate();
@@ -229,6 +238,19 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
         }).catch(() => undefined);
         return () => { active = false; };
     }, [acceptedResource, resourceTitle, isCalendar]);
+
+    useEffect(() => {
+        if (!acceptedScheduleId) return;
+        let active = true;
+        getSchedule(acceptedScheduleId).then(item => {
+            if (active) setScheduleSummary({
+                id: acceptedScheduleId,
+                title: item.title,
+                facts: getSharedScheduleFacts(item),
+            });
+        }).catch(() => undefined);
+        return () => { active = false; };
+    }, [acceptedScheduleId]);
 
     useEffect(() => {
         if (
@@ -315,14 +337,21 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
 
             <ScrollView
                 style={styles.bodyScroll}
-                contentContainerStyle={styles.body}
+                contentContainerStyle={[styles.body, isAcceptedSchedule && styles.scheduleBody]}
                 showsVerticalScrollIndicator={false}
             >
                 <Animated.View
                     key={status}
                     entering={!largeText && (error?.terminal || retryNotice) ? invitationStatusIn : undefined}
-                    style={styles.bodyStatus}
+                    style={[styles.bodyStatus, isAcceptedSchedule && styles.scheduleBodyStatus]}
                 >
+                    {isAcceptedSchedule ? (
+                        <SharedScheduleSummary
+                            headingRef={headingRef}
+                            title={scheduleInfo?.title || resourceTitle || acceptedTitle || resourceLabel}
+                            facts={scheduleInfo?.facts}
+                        />
+                    ) : <>
                     <Animated.View
                         entering={largeText && error?.terminal ? invitationStatusIn : checkmarkIn}
                         style={[styles.iconCircle, { backgroundColor: `${accent}1F` },
@@ -343,6 +372,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         style={[styles.title, { color: colors.textPrimary }]}>
                         {acceptedResource ? resourceTitle || acceptedTitle || resourceLabel : heading}
                     </Text>
+                    </>}
 
                     {acceptedResource ? (
                         <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -357,7 +387,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                                 </View>
                             ))}
                         </View>
-                    ) : (
+                    ) : description ? (
                         <Text
                             accessibilityRole={retryNotice ? "alert" : undefined}
                             accessibilityLiveRegion={retryNotice ? "polite" : undefined}
@@ -365,7 +395,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         >
                             {description}
                         </Text>
-                    )}
+                    ) : null}
 
                     {!!error && !error.terminal && !retryNotice && (
                         <View accessibilityRole="alert" accessibilityLiveRegion="polite"
@@ -513,6 +543,8 @@ const styles = StyleSheet.create({
         paddingVertical: 24,
     },
     bodyStatus: { width: "100%", alignItems: "center", gap: 14 },
+    scheduleBody: { justifyContent: "flex-start", paddingTop: 32 },
+    scheduleBodyStatus: { alignItems: "stretch", gap: 24 },
     bodyScroll: {
         flex: 1,
     },

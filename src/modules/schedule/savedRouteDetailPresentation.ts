@@ -1,3 +1,5 @@
+import type { ScheduleDepartureStatus } from "../../api/schedule";
+import { getFreshDepartureTiming } from "./effectiveTransitRoutePresentation";
 import type { RouteAlternativeOption } from "../map/routingService";
 import { validTotalDurationSeconds } from "../map/routeDuration";
 import type { Place } from "./types";
@@ -15,6 +17,66 @@ type Input = {
     destination?: Place;
     departureAt?: Date;
 };
+
+/** The traffic evaluation supplies whole-trip clocks, while the saved road supplies turn instructions. */
+export function applyDrivingDepartureStatus(plan: RouteInfo | undefined, status: ScheduleDepartureStatus | undefined,
+    scheduleId: string | undefined): RouteInfo | undefined {
+    if (!plan || status?.source !== "LIVE_PROVIDER" || String(status.scheduleId) !== scheduleId) return plan;
+    const timing = getFreshDepartureTiming(status);
+    const arrival = validDate(status.predictedArrivalAt ?? undefined);
+    if (!timing || !arrival || arrival < timing.recommendedDepartureAt) return plan;
+    return {
+        ...plan,
+        departureTime: timing.recommendedDepartureAt.toISOString(),
+        arrivalTime: arrival.toISOString(),
+        totalDurationMinutes: timing.travelMinutes,
+        // A protected earlier alarm may include waiting before the drive.
+        totalDurationSeconds: undefined,
+    };
+}
+
+/** Carry an exit from the same provider itinerary into the saved plan without changing its times. */
+export function applyVerifiedSubwayExits(plan?: RouteInfo, verified?: RouteInfo): RouteInfo | undefined {
+    if (!plan || !verified) return plan;
+    const verifiedSteps = new Map(verified.steps.map(step => [step.id, step]));
+    let changed = false;
+    const steps = plan.steps.map(step => {
+        if (step.type !== "SUBWAY" || !step.alightingName || !step.lineName || step.alightingExit?.trim()) return step;
+        const match = verifiedSteps.get(step.id);
+        const exit = match?.alightingExit?.trim();
+        if (!exit || match?.type !== "SUBWAY" || match.lineName !== step.lineName ||
+            match.title !== step.title || match.alightingName !== step.alightingName) return step;
+        changed = true;
+        return { ...step, alightingExit: exit };
+    });
+    return changed ? { ...plan, steps } : plan;
+}
+
+/** A fresh ODsay duration can supply exit details without replacing the train plan used by the departure alarm. */
+export function selectSavedTransitRouteInfo(plan: RouteInfo | undefined, current: RouteInfo | undefined,
+    startsNow: boolean, startedAtMs?: number, recommendedDepartureAt?: string | null): RouteInfo | undefined {
+    if (startsNow && current) {
+        if (!plan?.matchedTimeline) return current;
+        const start = startedAtMs ?? Date.parse(current.departureTime);
+        const departure = Date.parse(plan.departureTime);
+        const movements = plan.steps.filter(step => step.type !== 'ORIGIN' && step.type !== 'DESTINATION');
+        const firstRide = movements.findIndex(step => step.type === 'SUBWAY' || step.type === 'BUS');
+        const accessEnd = Date.parse(movements[firstRide - 1]?.matchedTimeline?.endAt ?? '');
+        const boarding = Date.parse(movements[firstRide]?.matchedTimeline?.startAt ?? '');
+        const alarm = Date.parse(recommendedDepartureAt ?? '');
+        // The alarm can precede a refreshed timetable. An earlier start leaves more time at the platform.
+        const earliest = plan.provider === 'odsay' && plan.matchedTimelineBasis === 'TIMETABLE' && Number.isFinite(alarm)
+            ? Math.min(departure, alarm) : departure;
+        // When resuming the screen ODsay may return a minute-only start. Keep exact tap times when available.
+        const atOrAfterStart = start >= earliest || (startedAtMs == null && Math.floor(start / 60_000) === Math.floor(earliest / 60_000));
+        const sameMinute = Math.floor(start / 60_000) === Math.floor(departure / 60_000);
+        const canUsePlan = Number.isFinite(boarding - accessEnd)
+            ? (sameMinute || atOrAfterStart) && start <= departure + (boarding - accessEnd)
+            : sameMinute;
+        if (!canUsePlan) return current;
+    }
+    return applyVerifiedSubwayExits(plan, current);
+}
 
 export type SavedRouteSummaryKind = "detailed" | "duration_only" | "none";
 export type SavedRouteEntryPath = "/schedule/route-planner" | "/schedule/route-select";
@@ -48,13 +110,15 @@ export function getSavedRouteSummaryKind(
 }
 
 /**
- * 경로 설정 필요 여부는 최초 자동 진입만 결정한다.
- * 사용자가 설정 화면을 닫았을 때 실제 저장된 경로가 없으면 일반 일정 상세를 보여준다.
+ * 경로 설정이 필요한 일정의 소요 시간만으로 지도 화면을 열지 않는다.
+ * 저장된 상세 경로가 있으면 지도에서 기존 이동 계획을 보여준다.
  */
 export function getScheduleDetailLayout(
-    { routeSummaryKind }: ScheduleDetailLayoutInput
+    { routeSummaryKind, routeSetupRequired }: ScheduleDetailLayoutInput
 ): ScheduleDetailLayout {
-    return routeSummaryKind === "none" ? "plain" : "route";
+    return routeSummaryKind === "detailed" || (routeSummaryKind === "duration_only" && !routeSetupRequired)
+        ? "route"
+        : "plain";
 }
 
 /** 저장된 상세 경로와 화면에 맞출 실제 좌표가 모두 있을 때만 지도 SDK를 띄운다. */

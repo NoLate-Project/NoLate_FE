@@ -15,6 +15,7 @@ import { getCalendarWeekStart } from '../../calendarNavigation';
 import {
   DAY_TIMELINE_HOUR_HEIGHT,
   buildPositionedEvents,
+  getSingleDayTimelineEntryOffset,
 } from '../../dayTimelineLayout';
 import {
   CURRENT_TIME_MOTION,
@@ -95,9 +96,9 @@ function createSequentialDays(startYmd: string, count: number): CalendarDay[] {
   });
 }
 
-function formatDayTitle(ymd: string) {
+function formatDayTitle(ymd: string, includeYear = true) {
   const date = new Date(`${ymd}T00:00:00`);
-  return `${date.getFullYear()}년 ${
+  return `${includeYear ? `${date.getFullYear()}년 ` : ''}${
     date.getMonth() + 1
   }월 ${date.getDate()}일 ${WEEKDAYS[date.getDay()]}요일`;
 }
@@ -174,11 +175,11 @@ export function useScheduleDayDisplayController({
   onShiftDay,
 }: ScheduleDayDisplayProps) {
   const { colors, mode } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
+  const { width: viewportWidth, fontScale } = useWindowDimensions();
+  const usesDailyAgenda = fontScale <= 1.35;
   const singleDayTimelineRef = useRef<ScrollView>(null);
   const multiDayTimelineRef = useRef<ScrollView>(null);
   const timelineVerticalOffsetRef = useRef<number | null>(null);
-  const didPositionSingleTimelineRef = useRef(false);
   const didPositionMultiTimelineRef = useRef(false);
   const daySwipeX = useRef(new Animated.Value(0)).current;
   const daySwipeVisualXRef = useRef(0);
@@ -321,6 +322,10 @@ export function useScheduleDayDisplayController({
     dayViewMode === 'singleDay'
       ? formatDayTitle(selectedDay)
       : multiDayRangeTitle;
+  const compactDayTitle = dayViewMode === 'singleDay' && usesDailyAgenda
+    && selectedDay.slice(0, 4) === todayKey.slice(0, 4)
+    ? formatDayTitle(selectedDay, false)
+    : undefined;
   const inlineError = sanitizeCalendarTransitionError(error);
   const multiDayColumns = useMemo(
     () =>
@@ -426,6 +431,10 @@ export function useScheduleDayDisplayController({
   );
   const initialTimelineOffset =
     timelineVerticalOffsetRef.current ?? defaultTimelineOffset;
+  const singleDayEntryOffset = getSingleDayTimelineEntryOffset(
+    positionedEvents[0],
+    5 * DAY_TIMELINE_HOUR_HEIGHT,
+  );
   if (timelineVerticalOffsetRef.current === null) {
     timelineVerticalOffsetRef.current = initialTimelineOffset;
   }
@@ -465,7 +474,8 @@ export function useScheduleDayDisplayController({
 
   const scrollTimelineToNow = useCallback(
     (animated = true) => {
-      const targetOffset = Math.max(
+      const usesList = dayViewMode === 'singleDay' && usesDailyAgenda;
+      const targetOffset = usesList ? 0 : Math.max(
         0,
         ((currentMinute - CURRENT_TIME_MOTION.todayTargetLeadHours * 60) / 60) *
           DAY_TIMELINE_HOUR_HEIGHT,
@@ -479,11 +489,11 @@ export function useScheduleDayDisplayController({
         y: targetOffset,
         animated: animated && !reduceMotionEnabled,
       });
-      if (!animated || reduceMotionEnabled) {
+      if (!usesList && (!animated || reduceMotionEnabled)) {
         timelineVerticalOffsetRef.current = targetOffset;
       }
     },
-    [currentMinute, dayViewMode, reduceMotionEnabled],
+    [currentMinute, dayViewMode, reduceMotionEnabled, usesDailyAgenda],
   );
 
   const handleTimelineScroll = useCallback(
@@ -507,7 +517,7 @@ export function useScheduleDayDisplayController({
     // Ignore the outgoing panel's detach so Today still reaches the live one.
     if (node) multiDayTimelineRef.current = node;
   }, []);
-  const { navigateToDayFromWeekStrip, timelineSwipeResponder } =
+  const { navigateToDayFromWeekStrip, timelineSwipeResponder, weekSwipeResponder, navigateWeek } =
     useScheduleDayNavigationActions({
       dayNavigation,
       dayNavigationActiveRef,
@@ -545,7 +555,6 @@ export function useScheduleDayDisplayController({
     viewportWidth,
     singleDayTimelineRef,
     multiDayTimelineRef,
-    didPositionSingleTimelineRef,
     didPositionMultiTimelineRef,
     daySwipeX,
     dayPagerProgress,
@@ -556,6 +565,7 @@ export function useScheduleDayDisplayController({
     weekDays,
     weekSchedulesByDay,
     needsSingleDayContent,
+    usesDailyAgenda,
     needsMultiDayContent,
     allDayItems,
     positionedEvents,
@@ -563,6 +573,7 @@ export function useScheduleDayDisplayController({
     isSelectedToday,
     accentColor,
     contentTitle,
+    compactDayTitle,
     inlineError,
     multiDayColumns,
     multiDayAllDayItems,
@@ -579,11 +590,14 @@ export function useScheduleDayDisplayController({
     modeBodyOpacity,
     modeBodyTranslateY,
     initialTimelineOffset,
+    singleDayEntryOffset,
     handleTimelineScroll,
     attachSingleDayTimelineRef,
     attachMultiDayTimelineRef,
     navigateToDayFromWeekStrip,
     timelineSwipeResponder,
+    weekSwipeResponder,
+    navigateWeek,
   };
 }
 

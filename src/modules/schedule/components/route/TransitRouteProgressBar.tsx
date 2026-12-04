@@ -2,6 +2,7 @@ import { Ionicons as ExpoIonicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import RouteWalkGlyph from "../../../../ui/RouteWalkGlyph";
 
 import {
     getTransitRouteSegmentAccessibilityLabel,
@@ -24,6 +25,7 @@ type Props = {
     trackOnly?: boolean;
     labelledSummary?: boolean;
     alignedSummary?: boolean;
+    dense?: boolean;
     focusedSegmentIndex?: number;
     reduceFocusMotion?: boolean;
     showTrackOnlyFocusLabel?: boolean;
@@ -48,11 +50,17 @@ function routeMarkerCaptionWidth(label: string, fontScale: number, preferOneLine
 }
 
 function getSegmentIcon(kind: TransitRouteProgressSegment["kind"]): IoniconName {
-    if (kind === "WALK" || kind === "TRANSFER") return "walk-outline";
     if (kind === "BUS" || kind === "EXPRESS_BUS" || kind === "INTERCITY_BUS" || kind === "COACH") return "bus-outline";
     if (kind === "SUBWAY" || kind === "TRAIN") return "train-outline";
     if (kind === "WAIT") return "time-outline";
     return "navigate-outline";
+}
+
+function SegmentIcon({ kind, size }: { kind: TransitRouteProgressSegment["kind"]; size: number }) {
+    if (kind === "WALK" || kind === "TRANSFER") {
+        return <RouteWalkGlyph size={size} color="#FFFFFF" />;
+    }
+    return <Ionicons name={getSegmentIcon(kind)} size={size} color="#FFFFFF" />;
 }
 
 function getAccessibilityLabel(segments: TransitRouteProgressSegment[]): string {
@@ -80,15 +88,21 @@ export default function TransitRouteProgressBar({
     trackOnly = false,
     labelledSummary = false,
     alignedSummary = false,
+    dense = false,
     focusedSegmentIndex: focusedLegIndex,
     reduceFocusMotion,
     showTrackOnlyFocusLabel = true,
 }: Props) {
+    // WAIT represents app planning margins, not an observed transport segment.
+    const visibleSegments = routeSegments.filter(segment => segment.kind !== "WAIT");
+    const focusedVisibleIndex = focusedLegIndex === undefined ? undefined
+        : routeSegments[focusedLegIndex]?.kind === "WAIT" ? undefined
+        : visibleSegments.indexOf(routeSegments[focusedLegIndex]);
     const summary = labelledSummary && alignedSummary
-        ? groupTransitRouteSummary(routeSegments, focusedLegIndex)
+        ? groupTransitRouteSummary(visibleSegments, focusedVisibleIndex)
         : undefined;
-    const segments = summary?.segments ?? routeSegments;
-    const focusedSegmentIndex = summary ? summary.focusedIndex : focusedLegIndex;
+    const segments = summary?.segments ?? visibleSegments;
+    const focusedSegmentIndex = summary ? summary.focusedIndex : focusedVisibleIndex;
     const initialReduceMotion = useReducedMotion();
     const { width: windowWidth, fontScale } = useWindowDimensions();
     const [summaryWidth, setSummaryWidth] = useState(0);
@@ -187,7 +201,7 @@ export default function TransitRouteProgressBar({
                 accessibilityLabel={segments.map((_, index) =>
                     getTransitRouteSegmentAccessibilityLabel(segments, index)
                 ).join(", ")}
-                style={styles.labelledSummary}
+                style={[styles.labelledSummary, dense && styles.denseLabelledSummary]}
                 onLayout={alignedSummary ? event => setSummaryWidth(event.nativeEvent.layout.width) : undefined}
             >
                 {alignedSummary ? rows.map((row, rowIndex) => (
@@ -230,7 +244,7 @@ export default function TransitRouteProgressBar({
                                             backgroundColor: segment.isRide ? color : isDark ? "#465365" : "#58677A",
                                         },
                                     ]}>
-                                        <Ionicons name={getSegmentIcon(segment.kind)} size={13} color="#FFFFFF" />
+                                        <SegmentIcon kind={segment.kind} size={13} />
                                         {selected && (
                                             <Animated.View pointerEvents="none" style={[styles.routeMarkerFocus, markerFocusStyle]} />
                                         )}
@@ -306,7 +320,7 @@ export default function TransitRouteProgressBar({
                                 />
                             )}
                             <View style={[styles.summaryLegMarker, { backgroundColor: routeColorForWhiteIcon(segment.color) }]}>
-                                <Ionicons name={getSegmentIcon(segment.kind)} size={16} color="#FFFFFF" />
+                                <SegmentIcon kind={segment.kind} size={16} />
                             </View>
                             <Text maxFontSizeMultiplier={1.65} style={[styles.summaryLegText, { color: ink }]}>
                                 {largeSummaryLabels
@@ -426,7 +440,7 @@ export default function TransitRouteProgressBar({
                                             },
                                         ]}
                                     >
-                                        <Ionicons name={getSegmentIcon(segment.kind)} size={15} color="#FFFFFF" />
+                                        <SegmentIcon kind={segment.kind} size={15} />
                                     </View>
                                 )}
                                 {showLabel && (
@@ -558,9 +572,10 @@ export default function TransitRouteProgressBar({
 
 const styles = StyleSheet.create({
     labelledSummary: { width: "100%", marginTop: 12, gap: 9 },
+    denseLabelledSummary: { marginTop: 4, gap: 4 },
     routeMarkerRow: { flexDirection: "row" },
     routeMarkerCell: { flexShrink: 1, minWidth: 0, alignItems: "flex-start" },
-    routeMarkerConnector: { position: "absolute", top: 7, left: 0, right: 0, height: 6, borderRadius: 3 },
+    routeMarkerConnector: { position: "absolute", top: 6.7, left: 0, right: 0, height: 6.6, borderRadius: 3.3 },
     routeMarkerSpacer: { height: 24 },
     routeMarkerContinuation: { position: "absolute", top: 3, right: 4 },
     routeMarker: {

@@ -11,6 +11,7 @@ import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 let mockPathname = "/schedule";
 const mockRouterPush = jest.fn();
 
+jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: () => Promise.resolve({ id: 5 }) }));
 jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
     default: () => ({ ...require("react-native").Dimensions.get("window"), fontScale: 1 }),

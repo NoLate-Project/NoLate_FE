@@ -54,6 +54,9 @@ export type DetailMonthPagerGridProps = {
     textPrimary: string;
     textSecondary: string;
     colorMode: "dark" | "light";
+    calendarBackground?: string;
+    monthAgendaFocus?: SharedValue<number>;
+    monthAgendaExpanded?: boolean;
     onPress: (day: DateData) => void;
     onShift: (direction: DetailMonthSwipeDirection) => void;
 };
@@ -174,11 +177,11 @@ export function getDetailMonthCellGeometry(
         )
     );
     return {
-        circleSize: 16 + 24 * progress,
-        circleTop: 1 + 7 * progress,
-        dayFontSize: 10 + 8 * progress,
-        dayLineHeight: 10 + 10 * progress,
-        lunarMaxWidth: 14 + 24 * progress,
+        circleSize: 16 + 14 * progress,
+        circleTop: 1 + 3 * progress,
+        dayFontSize: 10 + 5 * progress,
+        dayLineHeight: 11 + 7 * progress,
+        lunarMaxWidth: 14 + 16 * progress,
         lunarFontSize: 4.5 + 3.5 * progress,
         lunarLineHeight: 5 + 4 * progress,
         holidayFontSize: 5.5 + 3 * progress,
@@ -210,6 +213,7 @@ export type DetailMonthPagerSelectionLayerProps = {
     slotPageHeights: SharedValue<number[]>;
     slotDayHeights: SharedValue<number[]>;
     axis: SharedValue<0 | 1 | 2>;
+    monthAgendaFocus?: SharedValue<number>;
     selectedDayBackground: string;
     selectedDayText: string;
     lunarTextByDayKey: Readonly<Record<number, string>>;
@@ -228,6 +232,7 @@ export type DetailMonthPagerSelectionGlyphOptions = Pick<
     | "slotPageHeights"
     | "slotDayHeights"
     | "axis"
+    | "monthAgendaFocus"
 > & {
     position: DetailMonthPagerSelectionPosition;
     animatedLunarTextByDayKey: SharedValue<
@@ -271,6 +276,12 @@ export function getDetailMonthLeadingDayCountOnUI(
     return (weekday - firstDay + 7) % 7;
 }
 
+export function getAgendaWeekFocusOffset(row: number, cellHeight: number): number {
+    "worklet";
+
+    return Math.max(0, row) * cellHeight;
+}
+
 /** 월 이동 중 선택 표시가 현재·이전·다음 페이지를 자연스럽게 따라가도록 위치와 텍스트 애니메이션을 만든다. */
 export function useDetailMonthPagerSelectionGlyph({
     position,
@@ -283,6 +294,7 @@ export function useDetailMonthPagerSelectionGlyph({
     slotPageHeights,
     slotDayHeights,
     axis,
+    monthAgendaFocus,
     animatedLunarTextByDayKey,
 }: DetailMonthPagerSelectionGlyphOptions) {
     const animatedContainerStyle = useAnimatedStyle(() => {
@@ -326,6 +338,9 @@ export function useDetailMonthPagerSelectionGlyph({
                 pageHeights
             )
             : 0;
+        const focusOffset = Math.floor(selectedKey / 100) === Math.floor(animatedSelectedDayKey.value / 100)
+            ? getAgendaWeekFocusOffset(row, cellHeight) * (monthAgendaFocus?.value ?? 0)
+            : 0;
         return {
             opacity: isInWindow
                 && selectedKey > 0
@@ -347,7 +362,8 @@ export function useDetailMonthPagerSelectionGlyph({
                     translateY:
                         pageTranslateY
                         + row * cellHeight
-                        + geometry.circleTop,
+                        + geometry.circleTop
+                        - focusOffset,
                 },
             ],
         };
@@ -457,6 +473,7 @@ export function DetailMonthPagerSelectionLayer({
     slotPageHeights,
     slotDayHeights,
     axis,
+    monthAgendaFocus,
     selectedDayBackground,
     selectedDayText,
     lunarTextByDayKey,
@@ -477,6 +494,7 @@ export function DetailMonthPagerSelectionLayer({
         slotPageHeights,
         slotDayHeights,
         axis,
+        monthAgendaFocus,
         animatedLunarTextByDayKey,
     };
     const previous = useDetailMonthPagerSelectionGlyph({

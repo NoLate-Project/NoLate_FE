@@ -5,21 +5,15 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import ScheduleIcon from '../shared/ScheduleIcon';
 import Reanimated from 'react-native-reanimated';
 import CalendarGlassSurface from '../calendar/CalendarGlassSurface';
-import CalendarScopeContextLabel from '../calendar/CalendarScopeContextLabel';
-import { CALENDAR_SEARCH_LARGE_FONT_SCALE, SEARCH_MIN_QUERY_LENGTH, showsSearchResultCountInDateHeading } from './CalendarSearchResults';
-import { CALENDAR_VIEW_OPTIONS, showsCalendarToolbarModeIcon } from '../calendar/viewMode';
 import LiquidGlassIconButton, {
   isLiquidGlassIconButtonAvailable,
 } from '../calendar/LiquidGlassIconButton';
-import LiquidCalendarMenuPrototype, {
-  isCalendarViewMode,
-} from '../calendar/LiquidCalendarMenuPrototype';
+import LiquidCalendarMenuPrototype from '../calendar/LiquidCalendarMenuPrototype';
 import { getScheduleAccessibilityVisibility } from '../../accessibilityVisibility';
 import {
   DAY_MINUTES,
@@ -30,9 +24,7 @@ import { ADD_MENU_SOURCE } from '../../addHandoffMotion';
 import { CALENDAR_PRIMARY_PILL_LAYOUT } from '../../calendarMotion';
 import type { ScheduleIndexController } from '../../hooks/useScheduleIndexController';
 
-const CALENDAR_TOOLBAR_HEIGHT = 56;
-
-const CALENDAR_CONTEXT_HEIGHT = 24;
+const CALENDAR_CONTEXT_HEIGHT = 0;
 
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 
@@ -49,8 +41,6 @@ const LIQUID_TOOLBAR_SLOT_WIDTH = 50;
 
 const LIQUID_TOOLBAR_ACTIONS_WIDTH = LIQUID_TOOLBAR_SLOT_WIDTH * 3;
 
-const WIDE_VIEW_MODE_SLOT_WIDTH = 62;
-const WIDE_VIEW_MODE_SIBLING_WIDTH = (LIQUID_TOOLBAR_ACTIONS_WIDTH - WIDE_VIEW_MODE_SLOT_WIDTH) / 2;
 
 const LIQUID_TOOLBAR_CONTROL_CANVAS_HEIGHT = 260;
 
@@ -85,7 +75,7 @@ const styles = createScheduleIndexStyles({
 
 type Props = { controller: ScheduleIndexController };
 
-/** 달력 본문, 범위 문맥과 기본 액체형 보기 컨트롤을 렌더링합니다. */
+/** 달력 본문과 기본 액체형 보기 컨트롤을 렌더링합니다. */
 export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
   const {
     insets,
@@ -95,16 +85,13 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
     toolbarMenuClosing,
     liquidPrototypeOpen,
     prototypeCloseRequest,
-    calendarViewMode,
     searchQuery,
     setSearchQuery,
     shouldHideHandoffSurface,
-    todayFocusOpacity,
     todayFocusTranslateY,
     addHandoffToolbarOpacity,
     primaryDatePillNativeRef,
     searchInputRef,
-    selectedDay,
     visibleYear,
     pillTargetDepth,
     visiblePrimaryLabel,
@@ -112,6 +99,7 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
     primaryPillContentWidth,
     primaryPillAnimatedStyle,
     selectedLiquidMode,
+    collapsedLiquidToolbarWidth,
     calendarVisualProgress,
     calendarIconScale,
     primaryPillScaleX,
@@ -121,11 +109,6 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
     primaryPillYearScale,
     usesLiquidViewModeControl,
     isSearchToolbarOpen,
-    searchAwaitingCurrentQuery,
-    searchLoading,
-    searchError,
-    searchKeywordLength,
-    searchResults,
     searchHeaderTargetWidth,
     liquidPrototypeLayerWidth,
     liquidPrototypeLayerHeight,
@@ -145,30 +128,11 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
     openQuickSchedule,
     openCategoryManager,
     openSharedCalendarManager,
-    handleOpenDay,
-    closeDayDisplay,
-    handleCalendarViewModeChange,
     handleDayViewMenuSelect,
     handlePrimaryDateButtonPress,
-    activeCalendarPresentation,
-    activeCalendarIconColor,
   } = controller;
-  const { width, fontScale } = useWindowDimensions();
-  const showsViewModeIcon = showsCalendarToolbarModeIcon(width, fontScale);
-  const usesWideViewModeSlot = showsViewModeIcon && pillTargetDepth !== 'year';
-  const searchResultCount =
-    fontScale <= CALENDAR_SEARCH_LARGE_FONT_SCALE &&
-    isSearchToolbarOpen && searchKeywordLength >= SEARCH_MIN_QUERY_LENGTH &&
-    !searchAwaitingCurrentQuery && !searchLoading && !searchError && searchResults.length > 0 &&
-    !showsSearchResultCountInDateHeading(searchResults, fontScale)
-      ? searchResults.length
-      : undefined;
-  const viewModeLabel = selectedLiquidMode === 'day' ? '일간'
-    : selectedLiquidMode === 'multi' ? '여러 날'
-    : selectedLiquidMode === 'week' ? '주간'
-    : CALENDAR_VIEW_OPTIONS.find(option => option.value === calendarViewMode)?.label ?? '보기';
-  const viewModeIcon = selectedLiquidMode === 'multi' ? 'multiDay'
-    : selectedLiquidMode === 'day' || selectedLiquidMode === 'week' ? 'calendar' : selectedLiquidMode;
+  const showsViewModeButton = pillTargetDepth === 'day';
+  const isMultiDay = selectedLiquidMode === 'multi';
   return (
     <>
       {(activeToolbarMenu !== null ||
@@ -256,6 +220,7 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                       buttonHeight={LIQUID_TOOLBAR_BUTTON_SIZE}
                       colorScheme={mode === 'dark' ? 'dark' : 'light'}
                       animatesContentChanges={false}
+                      clearSurface
                       accessibilityLabel={
                         pillTargetDepth === 'day'
                           ? '월 화면으로 돌아가기'
@@ -287,14 +252,8 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                     <CalendarGlassSurface
                       pointerEvents="none"
                       interactive
-                      clear
-                      glow
-                      variant="bottomBar"
-                      tone="softGlass"
-                      style={[
-                        styles.yearGlassSurface,
-                        { borderColor: colors.border },
-                      ]}
+                      tone="clearPill"
+                      style={styles.yearGlassSurface}
                     />
                     <View pointerEvents="none" style={styles.yearButton}>
                       <ScheduleIcon
@@ -320,23 +279,6 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
           </View>
         </Animated.View>
       }
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.calendarScopeContextLayer,
-          {
-            top: insets.top + CALENDAR_TOOLBAR_HEIGHT,
-            opacity: todayFocusOpacity,
-            transform: [{ translateY: todayFocusTranslateY }],
-          },
-        ]}
-      >
-        <CalendarScopeContextLabel
-          title={activeCalendarPresentation.title}
-          color={activeCalendarIconColor}
-          searchResultCount={searchResultCount}
-        />
-      </Animated.View>
       {usesLiquidViewModeControl ? (
         <Animated.View
           pointerEvents={shouldHideHandoffSurface ? 'none' : 'box-none'}
@@ -364,41 +306,14 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
             viewModeVariant={
               pillTargetDepth === 'day' ? 'timeline' : 'calendar'
             }
-            showsViewModeButton={pillTargetDepth !== 'year'}
-            showsViewModeIcon={showsViewModeIcon}
+            showsViewModeButton={showsViewModeButton}
+            showsViewModeIcon
             colorScheme={mode === 'dark' ? 'dark' : 'light'}
             closeRequest={prototypeCloseRequest}
             searchExpandedWidth={searchHeaderTargetWidth}
             onSelect={mode => {
-              if (pillTargetDepth === 'day') {
-                if (mode === 'day') {
-                  handleDayViewMenuSelect('day');
-                  return;
-                }
-
-                if (mode === 'multi') {
-                  handleDayViewMenuSelect('multi');
-                  return;
-                }
-
-                // Block stale native timeline events from falling
-                // through to the month-only calendar view modes.
-                return;
-              }
-
-              if (isCalendarViewMode(mode)) {
-                handleCalendarViewModeChange(mode);
-                return;
-              }
-
-              if (mode === 'day') {
-                handleOpenDay(selectedDay);
-                return;
-              }
-
-              if (mode === 'multi') {
-                closeDayDisplay();
-                handleCalendarViewModeChange('week');
+              if (showsViewModeButton && (mode === 'day' || mode === 'multi')) {
+                handleDayViewMenuSelect(mode);
               }
             }}
             onOpenChange={handleLiquidPrototypeOpenChange}
@@ -426,14 +341,10 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
           <Animated.View style={{ opacity: addHandoffToolbarOpacity }}>
             <CalendarGlassSurface
               interactive
-              clear
-              glow
-              variant="bottomBar"
-              tone="softGlass"
+              tone="clearPill"
               style={[
                 styles.toolbarActions,
                 isSearchToolbarOpen && styles.searchToolbarActions,
-                { borderColor: colors.border },
               ]}
             >
               <Animated.View
@@ -441,21 +352,21 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                 {...getScheduleAccessibilityVisibility(!isSearchToolbarOpen)}
                 style={[
                   styles.searchFieldSeedRow,
+                  { width: collapsedLiquidToolbarWidth, paddingHorizontal: showsViewModeButton ? 11 : 0 },
                   {
                     opacity: searchMorphSeedOpacity,
                     transform: [{ scale: searchMorphSeedScale }],
                   },
                 ]}
               >
-                {pillTargetDepth !== 'year' && (
+                {showsViewModeButton && (
                   <Pressable
                     onPress={() => openToolbarMenu('view')}
                     accessibilityRole="button"
                     accessibilityLabel="캘린더 보기 방식 선택"
-                    accessibilityValue={{ text: viewModeLabel }}
+                    accessibilityValue={{ text: isMultiDay ? '여러 날' : '일간' }}
                     style={({ pressed }) => [
                       styles.iconButton,
-                      usesWideViewModeSlot && { width: WIDE_VIEW_MODE_SLOT_WIDTH },
                       {
                         opacity: pressed ? 0.68 : 1,
                         transform: [{ scale: pressed ? 0.88 : 1 }],
@@ -463,19 +374,12 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                     ]}
                   >
                     <Animated.View
-                      style={[styles.toolbarViewModeLabelRow, usesWideViewModeSlot && { width: WIDE_VIEW_MODE_SLOT_WIDTH }, {
+                      style={[styles.toolbarViewModeLabelRow, {
                         opacity: calendarVisualProgress,
                         transform: [{ scale: calendarIconScale }],
                       }]}
                     >
-                      {usesWideViewModeSlot && (
-                        <ScheduleIcon name={viewModeIcon} role="calendarMarker" color={colors.textPrimary} />
-                      )}
-                      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-                        style={[styles.toolbarViewModeLabel, { color: colors.textPrimary }]}>
-                        {viewModeLabel}
-                      </Text>
-                      <ScheduleIcon name="down" role="calendarMarker" color={colors.textPrimary} />
+                      <ScheduleIcon name={isMultiDay ? 'multiDay' : 'calendar'} role="toolbar" color={colors.textPrimary} />
                     </Animated.View>
                   </Pressable>
                 )}
@@ -486,7 +390,6 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                   accessibilityLabel="일정 검색"
                   style={({ pressed }) => [
                     styles.iconButton,
-                    usesWideViewModeSlot && { width: WIDE_VIEW_MODE_SIBLING_WIDTH },
                     {
                       opacity: pressed ? 0.68 : 1,
                       transform: [{ scale: pressed ? 0.88 : 1 }],
@@ -506,7 +409,6 @@ export function ScheduleIndexCalendarPrimaryLayer({ controller }: Props) {
                   accessibilityLabel="일정 추가"
                   style={({ pressed }) => [
                     styles.iconButton,
-                    usesWideViewModeSlot && { width: WIDE_VIEW_MODE_SIBLING_WIDTH },
                     {
                       opacity: pressed ? 0.68 : 1,
                       transform: [{ scale: pressed ? 0.88 : 1 }],

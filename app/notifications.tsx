@@ -475,12 +475,9 @@ export function AppNotificationScreen() {
     ), [accent, colors, largeText, markingAllRead, mode, openNotification, reduceMotion]);
 
     const hasOlderUnread = filter === "unread" && nextCursor !== null && unreadCount > 0;
-    const emptyTitle = savingLastRead ? "읽음 상태를 저장하고 있어요"
+    const emptyTitle = savingLastRead ? "읽음 처리 중"
         : hasOlderUnread ? "이전 알림에 읽지 않은 항목이 있어요"
-        : filter === "unread" ? "읽지 않은 알림이 없어요" : "아직 도착한 알림이 없어요";
-    const emptyCaption = hasOlderUnread ? "아래에서 이전 알림을 불러올 수 있어요." : filter === "unread"
-        ? largeText ? "새 알림이 오면 여기에 모아둘게요." : "새 알림이 오면 여기에 표시됩니다."
-        : "일정 공유와 출발 소식을 놓치지 않게 모아둘게요.";
+        : filter === "unread" ? "읽지 않은 알림이 없어요" : "받은 알림이 없어요";
     const returnOpacity = returnProgress.interpolate({ inputRange: [0, 1], outputRange: [largeText ? 0.82 : 0.74, 1] });
 
     const markAllControl = (
@@ -655,7 +652,6 @@ export function AppNotificationScreen() {
                                     )}
                                 </View>
                                 <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{emptyTitle}</Text>
-                                {!savingLastRead && <Text style={[styles.emptyCaption, { color: colors.textSecondary }]}>{emptyCaption}</Text>}
                             </View>
                         )}
                         ListFooterComponent={nextCursor ? (

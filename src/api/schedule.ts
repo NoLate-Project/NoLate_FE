@@ -2,6 +2,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from "./api";
 import { assertApiSuccess, type ApiEnvelope, unwrapApiResponse } from "./response";
 import type {
     QuickScheduleReliabilityFeedback,
+    ScheduleDepartureSummary,
     ScheduleItem,
     ScheduleParseResult,
 } from "../modules/schedule/types";
@@ -17,7 +18,7 @@ import {
 } from "../modules/schedule/calendarScheduleCache";
 import { emitScheduleMutation } from "../modules/schedule/scheduleMutationEvents";
 
-export type SchedulePayload = Omit<ScheduleItem, "id" | "updatedAt">;
+export type SchedulePayload = Omit<ScheduleItem, "id" | "updatedAt" | "departureSummary">;
 
 export type CalendarImportSourcePayload = {
     provider: "APPLE_DEVICE" | "ANDROID_DEVICE" | "GOOGLE";
@@ -62,6 +63,7 @@ export type TransitRouteProvenance =
 
 export type TransitTimingBasis =
     | "SAME_BUS_BOARDING_AND_ALIGHTING_REALTIME"
+    | "SAME_SUBWAY_BOARDING_AND_ALIGHTING_REALTIME"
     | "BUS_TRANSFER_BOARDING_AND_ALIGHTING_REALTIME"
     | "FIRST_BOARDING_REALTIME_FUTURE_TIMETABLE"
     | "FIRST_BOARDING_REALTIME_TRANSFER_OBSERVED"
@@ -93,9 +95,37 @@ export type EffectiveTransitRideTiming = {
     predictedBoardingAt: string;
     predictedArrivalAt: string;
     observationSourceUpdatedAt?: string | null;
+    boardingObservationSourceUpdatedAt?: string | null;
+    /** Historical time when the provider reported this train at the alighting station. */
+    reportedAlightingAt?: string | null;
+    plannedBoardingIsStationArrival?: boolean | null;
+    /** Actual vehicle identified at both endpoints. timetable remains a separate comparison reference. */
+    observedService?: {
+        provider: "seoul-openapi";
+        line: string;
+        serviceDate: string;
+        trainNumber: string;
+        directionCode: "UP" | "DOWN";
+        serviceClass: "LOCAL" | "EXPRESS";
+        terminalName: string;
+        boardingStationName: string;
+        alightingStationName: string;
+    } | null;
+    /** Fresh when recorded ARRIVED state; never a currently fresh boarding forecast or passenger confirmation. */
+    reportedBoarding?: {
+        routeIdentity: string;
+        routeDepartureAt: string;
+        segmentSequence: number;
+        service: NonNullable<EffectiveTransitRideTiming["observedService"]>;
+        sourceUpdatedAt: string;
+        checkedAt: string;
+        recordedAt: string;
+    } | null;
     basis: "TIMETABLE" | "FIRST_BOARDING_REALTIME_ADJUSTED_TIMETABLE" | "FIRST_RIDE_BOARDING_AND_ALIGHTING_REALTIME"
         | "FIRST_BOARDING_REALTIME_TIMETABLE_ALIGHTING"
-        | "TRANSFER_BOARDING_REALTIME_ADJUSTED_TIMETABLE" | "TRANSFER_ALIGHTING_REALTIME";
+        | "TRANSFER_BOARDING_REALTIME_ADJUSTED_TIMETABLE" | "TRANSFER_BOARDING_REALTIME_TIMETABLE_ALIGHTING" | "TRANSFER_ALIGHTING_REALTIME"
+        | "PLANNED_RIDE_BASELINE" | "PLANNED_RIDE_ALIGHTING_REALTIME" | "PLANNED_RIDE_BOARDING_REALTIME"
+        | "OBSERVED_SUBWAY_SERVICE_REALTIME" | "REPORTED_BOARDING_AND_ALIGHTING_REALTIME";
 };
 
 export type EffectiveTransitRouteSegment = {
@@ -107,10 +137,14 @@ export type EffectiveTransitRouteSegment = {
     fromName?: string | null;
     toName?: string | null;
     directionName?: string | null;
+    /** Ordered station names preserved from the selected provider path. */
+    orderedStopNames?: string[];
     busRidePrediction?: {
         boardingAt: string;
         alightingAt: string;
         sourceUpdatedAt: string;
+        alightingObservationSourceUpdatedAt?: string | null;
+        reportedAlightingAt?: string | null;
     } | null;
     walkingScope?: "ACCESS" | "TRANSFER" | "EGRESS" | "UNKNOWN" | null;
     /** Original WALK seconds, not inferred from rounded minutes. */
@@ -178,6 +212,8 @@ export type ScheduleDepartureStatus = {
     recommendedDepartureAt: string | null;
     /** Saved transit route clock when realtime is uncertain, independent of the protected departure. */
     savedRouteEstimatedDepartureAt?: string | null;
+    savedTimetableArrivalAt?: string | null;
+    savedRouteEstimatedArrivalAt?: string | null;
     evaluatedAt: string;
     liveFetchedAt: string | null;
     source: ScheduleDepartureEtaSource | null;
@@ -201,13 +237,21 @@ export type ScheduleDepartureStatus = {
     effectiveTransitRoute?: EffectiveTransitRoute | null;
     /** 시간표 전용 미리보기. 정상 ETA/출발 알람의 대체값이 아니다. */
     futureTimetablePrediction?: EffectiveTransitRoute | null;
+    futureTimetableRouteProvenance?: TransitRouteProvenance | null;
     /** 출발 후 마지막 정상 계획 여정의 잠정 도착. 실제 탑승 확인/출발 알림 ETA와 별개다. */
     plannedJourneyArrivalPrediction?: {
         predictedArrivalAt: string;
         presentedAt: string;
         routeIdentity: string;
-        basis: "LAST_ACCEPTED_PLAN" | "MATCHED_TRAIN_REALTIME";
+        basis: "LAST_ACCEPTED_PLAN" | "MATCHED_TRAIN_REALTIME" | "MATCHED_BUS_REALTIME" |
+            "FINAL_BUS_ALIGHTING_REPORTED" | "FINAL_TRAIN_ALIGHTING_REPORTED" | "MATCHED_TRAIN_AND_BUS_REALTIME" |
+            "MATCHED_RIDE_AND_ONWARD_TIMETABLE" | "OBSERVED_SERVICE_CONNECTION";
+        effectiveTransitRoute?: EffectiveTransitRoute | null;
+        sourceUpdatedAt?: string | null;
     } | null;
+    plannedJourneyTimingFailureReason?: string | null;
+    /** Rail and transfer walk ending at the bus stop, before the destination ETA can be calculated. */
+    pendingTransferRailPlan?: EffectiveTransitRoute | null;
     /** 출발 후 원래 출발지에서 새로 출발할 경우의 재검색 진단. 저장된 여정의 ETA가 아니다. */
     originReplanDiagnostic?: {
         travelMinutes: number;
@@ -462,8 +506,26 @@ export async function getScheduleDepartureStatus(
     return unwrapApiResponse(response);
 }
 
+export async function getScheduleDepartureSummaries(
+    scheduleIds: string[],
+    signal: AbortSignal,
+): Promise<ScheduleDepartureSummary[]> {
+    const requests: Promise<ScheduleDepartureSummary[]>[] = [];
+    for (let offset = 0; offset < scheduleIds.length; offset += 50) {
+        const ids = scheduleIds.slice(offset, offset + 50);
+        requests.push(apiGet<ApiEnvelope<ScheduleDepartureSummary[]>>("/api/schedules/departure-summaries", {
+            params: { scheduleIds: ids.join(",") },
+            signal,
+        }).then(unwrapApiResponse));
+    }
+    return (await Promise.all(requests)).flat();
+}
+
 export async function createSchedule(payload: SchedulePayload): Promise<ScheduleItem> {
-    const response = await apiPost<ApiEnvelope<ScheduleDto>, SchedulePayload>("/api/schedules", payload);
+    // ALARM 생성 응답에는 일정 저장과 출발 알람 작업 등록이 함께 포함된다.
+    // 저장 중 공통 10초 제한에 걸리면 서버가 생성한 일정도 사용자에게 실패로 보인다.
+    const config = payload.notificationEnabled && payload.alertMode === "ALARM" ? { timeout: 30_000 } : undefined;
+    const response = await apiPost<ApiEnvelope<ScheduleDto>, SchedulePayload>("/api/schedules", payload, config);
     const item = normalizeSchedule(unwrapApiResponse(response));
     const cachedItem = { ...item, route: item.route ?? payload.route };
     upsertCalendarScheduleCacheItem(cachedItem);

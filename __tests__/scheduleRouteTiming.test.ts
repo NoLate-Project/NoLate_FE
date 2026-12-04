@@ -1,5 +1,7 @@
 import {
+    applySelectedRouteClocks,
     hasPersistableScheduleRoute,
+    resolveSavedDepartureAt,
     reconcileScheduleRouteTiming,
     resolveScheduleRouteDepartureContext,
     resolveSelectedRouteTiming,
@@ -7,6 +9,23 @@ import {
 
 describe("schedule route timing", () => {
     const now = new Date("2026-07-17T01:20:00.000Z");
+
+    test("늦게 등록한 ODsay 경로는 그 약속에 한해 달력에서도 실제 선택한 출발시각을 쓴다", () => {
+        const target = "2026-12-04T07:11:00.000Z";
+        const selected = new Date("2026-12-04T07:01:13.000Z");
+        const base = { id: "odsay-rail", provider: "odsay", originName: "동작역", destinationName: "신림역",
+            totalDurationMinutes: 18, timeBasis: "estimated", providerTimeBasis: "route_estimate",
+            departureTime: "", arrivalTime: "", steps: [] } as const;
+        const route = { ...base, steps: [] };
+        const timing = resolveSelectedRouteTiming({ targetArrivalAt: target, now: selected, routeInfo: route });
+        const saved = applySelectedRouteClocks(route, timing, target);
+        const card = { startAt: target, departAt: saved.departureTime, travelMinutes: 18, travelMode: "TRANSIT", routeInfo: saved };
+        expect(saved.arrivalTime).toBe("2026-12-04T07:19:00.000Z");
+        expect(resolveSavedDepartureAt(card)?.toISOString()).toBe("2026-12-04T07:01:00.000Z");
+        expect(resolveSavedDepartureAt({ ...card, startAt: "2026-12-04T07:10:00Z" })?.toISOString())
+            .toBe("2026-12-04T06:52:00.000Z");
+        expect(applySelectedRouteClocks(route, timing, undefined).lateEstimateTargetAt).toBeUndefined();
+    });
 
     test("일정 도착 시각에서 실제 이동 시간을 빼 출발 시각을 계산한다", () => {
         const result = resolveScheduleRouteDepartureContext(
@@ -311,7 +330,7 @@ describe("schedule edit route timing reconciliation", () => {
         });
     });
 
-    test("일정 시각을 바꾸면 이전 ODsay 열차편을 지우고 같은 경로의 지도 정보는 유지한다", () => {
+    test.each(["operating", "unknown", undefined])("ODsay 경로의 일정 시각 변경 시 기존 운행 상태 %s와 열차 시각을 갱신한다", previousServiceState => {
         const scheduledRide = {
             boardingAt: "2026-07-20T10:11:00Z",
             arrivalAt: "2026-07-20T10:34:00Z",
@@ -321,7 +340,7 @@ describe("schedule edit route timing reconciliation", () => {
             provider: "odsay",
             providerTimeBasis: "route_estimate",
             transitDepartureAt: routeInfo.departureTime,
-            transitServiceState: "operating",
+            transitServiceState: previousServiceState,
             transitDepartureTimeSource: "requested",
             odsayTimetablePreview: { departureAt: routeInfo.departureTime, arrivalAt: routeInfo.arrivalTime, rides: [scheduledRide] },
             routeInfo: {
@@ -343,7 +362,7 @@ describe("schedule edit route timing reconciliation", () => {
         });
         expect(stored).not.toHaveProperty("odsayTimetablePreview");
         expect(stored).not.toHaveProperty("transitDepartureAt");
-        expect(stored).not.toHaveProperty("transitServiceState");
+        expect(stored.transitServiceState).toBe("unknown");
         expect(stored.routeInfo.steps[0]).not.toHaveProperty("scheduledRide");
     });
 

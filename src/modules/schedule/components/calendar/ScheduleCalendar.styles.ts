@@ -52,13 +52,16 @@ export function createScheduleCalendarStyles({
         position: "relative",
         alignSelf: "stretch",
         paddingTop: CALENDAR_HEADER_SPACING,
-        paddingHorizontal: DETAIL_MONTH_GRID_HORIZONTAL_PADDING,
         paddingBottom: CALENDAR_CONTENT_BOTTOM_PADDING,
+    },
+    detailMonthWeekViewport: {
+        overflow: "hidden",
     },
     detailMonthGridRow: {
         position: "relative",
         zIndex: 1,
         flexDirection: "row",
+        paddingHorizontal: DETAIL_MONTH_GRID_HORIZONTAL_PADDING,
     },
     detailMonthGridHiddenRow: {
         display: "none",
@@ -93,6 +96,10 @@ export function createScheduleCalendarStyles({
         letterSpacing: -0.25,
         textAlign: "center",
     },
+    eventLabels: { position: "absolute", left: 2, right: 2, gap: 1 },
+    eventLabel: { height: 13, borderLeftWidth: 2, borderRadius: 2, paddingHorizontal: 2, flexDirection: "row", alignItems: "center" },
+    eventLabelText: { flex: 1, fontSize: 10, lineHeight: 13, fontWeight: "500" },
+    eventCount: { fontSize: 9, lineHeight: 13, fontVariant: ["tabular-nums"] },
     detailMonthGridMarkers: {
         position: "absolute",
         left: 2,

@@ -117,7 +117,7 @@ export function useScheduleIndexViewModeTransition({
     (nextMode: CalendarViewMode) => {
       if (viewTransitioningRef.current) return;
 
-      rememberCalendarViewModePreference(nextMode);
+      if (!rememberCalendarViewModePreference(nextMode)) return;
       if (nextMode === calendarViewMode) return;
 
       detailMonthMotionCancelRef.current?.();

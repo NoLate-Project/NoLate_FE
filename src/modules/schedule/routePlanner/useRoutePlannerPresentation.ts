@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { matchesTransitRouteFilter } from '../routeAlternativeRanking';
 import { Ionicons as ExpoIonicons } from '@expo/vector-icons';
 import { applyOdsayBusPreview, applyOdsayEntranceEstimate, buildOdsayBusPreviewInput, buildOdsayTimetablePreviewInput } from '../../../api/transitTimetablePreview';
 
@@ -48,7 +48,7 @@ import {
 } from '../routeInfo';
 import { buildTransitRouteProgressSegments, formatTransitWalkingSummary, getTransitRouteWalkingMinutes } from '../transitRouteProgress';
 import { getRoutePlannerInitial } from '../routePlannerSession';
-import { resolveSelectedRouteTiming } from '../scheduleRouteTiming';
+import { applySelectedRouteClocks, resolveSelectedRouteTiming } from '../scheduleRouteTiming';
 import { TRAVEL_MODE_META } from '../travelMode';
 import { useOdsayTimetablePreview } from '../useOdsayTimetablePreview';
 import type { TravelMode } from '../types';
@@ -150,10 +150,12 @@ export function useRoutePlannerPresentation({
       BUS: 0,
       SUBWAY: 0,
       MIXED: 0,
+      TRAIN: 0,
     } as Record<TransitRouteFilter, number>;
     routeAlternatives.forEach(option => {
       const category = getTransitRouteCategory(option);
       if (category !== 'ALL') counts[category] += 1;
+      if (matchesTransitRouteFilter(option, 'TRAIN')) counts.TRAIN += 1;
     });
     return counts;
   }, [routeAlternatives]);
@@ -182,7 +184,7 @@ export function useRoutePlannerPresentation({
     if (!isTransitMode || transitRouteFilter === 'ALL')
       return routeAlternatives;
     return routeAlternatives.filter(
-      option => getTransitRouteCategory(option) === transitRouteFilter,
+      option => matchesTransitRouteFilter(option, transitRouteFilter),
     );
   }, [isTransitMode, routeAlternatives, transitRouteFilter]);
   const selectedAlternativeIndex = useMemo(
@@ -243,13 +245,6 @@ export function useRoutePlannerPresentation({
       hasSelectedRoute: !!selectedAlternative,
       routeError: alternativesError,
     });
-  const openSelectedRouteAttribution = useCallback(() => {
-    const attributionUrl = selectedAlternative?.attributionUrl;
-    if (!attributionUrl) return;
-    Linking.openURL(attributionUrl).catch(() => {
-      Alert.alert('지도 정보', 'OpenStreetMap 페이지를 열지 못했습니다.');
-    });
-  }, [selectedAlternative?.attributionUrl]);
   const routeSegmentWalkOverlayById = useMemo(
     () =>
       new Map(
@@ -406,11 +401,8 @@ export function useRoutePlannerPresentation({
       routeInfo: candidateRouteInfo,
       fallbackDepartureAt: selectedRouteDepartureAt,
     });
-    return {
-      ...candidateRouteInfo,
-      departureTime: selectedTiming.departureAt.toISOString(),
-      arrivalTime: selectedTiming.arrivalAt.toISOString(),
-    };
+    return applySelectedRouteClocks(candidateRouteInfo, selectedTiming,
+      hasExplicitDeparture || selectedAlternative.odsayBusPreview ? undefined : initial?.targetArrivalAt);
   }, [
     destinationAddress,
     destinationDisplay,
@@ -557,7 +549,6 @@ export function useRoutePlannerPresentation({
     nextHeaderIcon,
     nextHeaderLabel,
     normalizedRouteCandidates,
-    openSelectedRouteAttribution,
     primaryTransitLineLabel,
     qaCameraPreset,
     routeOverlayScopeKey,

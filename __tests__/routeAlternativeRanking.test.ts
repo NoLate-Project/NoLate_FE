@@ -1,8 +1,19 @@
 import {
     getNaverLikeRouteRecommendationLabel,
+    matchesTransitRouteFilter,
     selectNaverLikeRouteAlternatives,
 } from "../src/modules/schedule/routeAlternativeRanking";
 import type { RouteAlternativeOption } from "../src/modules/map/tmapApi";
+
+it("includes feeder transit and a train in the rail filter without changing the feeder category", () => {
+    const subway = subwayRoute("subway", 25, undefined);
+    const train: RouteAlternativeOption = {
+        ...subway, id: "train", minutes: 125,
+        transitLegs: [...subway.transitLegs!, { kind: "TRAIN", label: "KTX", startName: "서울역", endName: "부산역" }],
+    };
+    expect(selectNaverLikeRouteAlternatives([subway, train], "TRANSIT", "TRAIN").map(route => route.id)).toEqual(["train"]);
+    expect(matchesTransitRouteFilter(train, "SUBWAY")).toBe(true);
+});
 
 function subwayRoute(
     id: string,
@@ -99,6 +110,34 @@ function variedTransitRoute(
 }
 
 describe("route alternative ranking", () => {
+    it("같은 시각의 ODsay 시내 검색에서 더 일찍 도착하는 경로를 추천하고 도보가 짧은 경로도 남긴다", () => {
+        const departure = "2026-11-30T12:50:00.000Z";
+        const rail: RouteAlternativeOption = {
+            ...variedTransitRoute("동작 사당 신림", 38, 1, 1558),
+            provider: "odsay", routePlausibility: "normal", providerTimeBasis: "route_estimate",
+            providerDepartureAt: departure, providerArrivalAt: "2026-11-30T13:28:00.000Z",
+        };
+        const shorterWalk: RouteAlternativeOption = {
+            ...variedTransitRoute("502 사당 신림", 43, 1, 1224),
+            provider: "odsay", routePlausibility: "normal", providerTimeBasis: "route_estimate",
+            providerDepartureAt: departure, providerArrivalAt: "2026-11-30T13:33:00.000Z",
+        };
+        shorterWalk.transitLegs = shorterWalk.transitLegs?.map((leg, index) =>
+            index === 0 ? { ...leg, kind: "BUS", lineName: "502" } : leg);
+
+        const result = selectNaverLikeRouteAlternatives([shorterWalk, rail], "TRANSIT");
+        expect(result.map(route => route.id)).toEqual([rail.id, shorterWalk.id]);
+        expect(getNaverLikeRouteRecommendationLabel(shorterWalk, result, 1)).toBe("도보 적음");
+
+        for (const incomparable of [
+            { ...rail, providerDepartureAt: "2026-11-30T12:48:00.000Z" },
+            { ...rail, routePlausibility: "geometry_suspected" as const },
+        ]) {
+            expect(selectNaverLikeRouteAlternatives([shorterWalk, incomparable], "TRANSIT")[0].id)
+                .toBe(shorterWalk.id);
+        }
+    });
+
     it("정상 후보가 있으면 조금 빠른 우회 의심 경로보다 먼저 고른다", () => {
         const result = selectNaverLikeRouteAlternatives([
             subwayRoute("broken-geometry", 42, "geometry_suspected"),

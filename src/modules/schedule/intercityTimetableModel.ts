@@ -1,4 +1,25 @@
-import type { TimetableStatus } from "../../api/intercityTimetable";
+import type { IntercityService, IntercityStop, TimetableStatus } from "../../api/intercityTimetable";
+
+export function isKtxService(name?: string | null): boolean {
+    return /(?:^|[^A-Z])KTX(?:$|[^A-Z])/iu.test(name ?? '');
+}
+
+export const trainBookingGrades = [
+    { id: 'all', label: '전체' },
+    { id: 'ktx', label: 'KTX' },
+    { id: 'saemaeul', label: '새마을·ITX' },
+    { id: 'mugunghwa', label: '무궁화' },
+    { id: 'cheongchun', label: 'ITX-청춘' },
+] as const;
+export type TrainBookingGrade = typeof trainBookingGrades[number]['id'];
+
+export function matchesTrainBookingGrade(filter: TrainBookingGrade, grade?: string | null): boolean {
+    if (filter === 'all') return true;
+    if (filter === 'ktx') return isKtxService(grade);
+    if (filter === 'saemaeul') return /새마을|(?:ITX[\s-]*)?마음/iu.test(grade ?? '');
+    if (filter === 'mugunghwa') return grade?.includes('무궁화') ?? false;
+    return grade?.includes('청춘') ?? false;
+}
 
 export function koreaServiceDate(date: Date): string {
     return new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -9,6 +30,37 @@ export function isServiceDate(value: string): boolean {
 }
 /** API times carry a Korea offset; use their explicit wall time, independent of device timezone. */
 export function serviceTime(value: string): string { return value.slice(11, 16); }
+export function serviceTimeRange(service: { departureAt: string; arrivalAt: string }): string {
+    const { departureAt, arrivalAt } = service;
+    const arrivalDate = arrivalAt.slice(0, 10) === departureAt.slice(0, 10) ? "" : arrivalAt.slice(5, 10) + " ";
+    return `${serviceTime(departureAt)} → ${arrivalDate}${serviceTime(arrivalAt)}`;
+}
+
+export function trainStationLabel(name: string): string {
+    return /역(?:\s*[\[(（].*[\])）])?$/u.test(name) ? name : `${name}역`;
+}
+
+export function formatIntercityServiceDetails(service: Pick<IntercityService, 'grade' | 'trainNumber'>) {
+    return [service.grade, service.trainNumber && `${service.trainNumber}편`].filter(Boolean).join(' · ');
+}
+
+export function nameIntercityServiceStations(service: IntercityService, departure: IntercityStop, arrival: IntercityStop): IntercityService {
+    return {
+        ...service,
+        departureName: service.departureId === departure.id && service.departureName === departure.id ? departure.name : service.departureName,
+        arrivalName: service.arrivalId === arrival.id && service.arrivalName === arrival.id ? arrival.name : service.arrivalName,
+    };
+}
+
+export function selectTrainPreviewServices(items: readonly IntercityService[], earliest: number, deadline?: number, ktxOnly = false): IntercityService | undefined {
+    const future = items.filter(item => {
+        const departsAt = Date.parse(item.departureAt);
+        const arrivesAt = Date.parse(item.arrivalAt);
+        return item.kind === 'TRAIN' && departsAt >= earliest && arrivesAt > departsAt && (!ktxOnly || isKtxService(item.grade));
+    }).sort((a, b) => Date.parse(a.departureAt) - Date.parse(b.departureAt));
+    const onTime = deadline === undefined ? [] : future.filter(item => Date.parse(item.arrivalAt) <= deadline);
+    return onTime.length ? onTime[onTime.length - 1] : future[0];
+}
 export function isIntercityBufferMinutes(value: number, minimum: 0 | 5): boolean {
     return Number.isInteger(value) && value >= minimum && value <= 120;
 }

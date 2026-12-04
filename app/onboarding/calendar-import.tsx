@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import {
-  ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
   Platform,
@@ -94,9 +93,8 @@ export default function CalendarImportOnboarding() {
     importing,
     individualSchedulesExpanded,
     insets,
-      isManagementEntry,
+    isManagementEntry,
     trackScroll,
-    lastImportPreparedRoutes,
     lastCandidateButtonRef,
     lastCandidateId,
     loadCategories,
@@ -106,7 +104,6 @@ export default function CalendarImportOnboarding() {
     originSearchQuery,
     originSearchResults,
     originSearching,
-    permissionProviderLabel,
     preparedRouteCount,
     providerCtaLabel,
     providerOptions,
@@ -151,6 +148,7 @@ export default function CalendarImportOnboarding() {
     travelMode,
     visibleCandidateCount,
   } = useCalendarImportController();
+  const showBackSlot = step !== 'intro' || isManagementEntry;
   const categoryCreationTarget = expandedCategorySourceKey
     ? resolveCalendarImportCategoryAssignment(
         categories,
@@ -169,23 +167,24 @@ export default function CalendarImportOnboarding() {
         barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
       />
       <View style={styles.topRow}>
-        <Pressable
-          disabled={!canGoBack}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="이전 단계로 돌아가기"
-          accessibilityState={{ disabled: !canGoBack }}
-          accessibilityElementsHidden={!canGoBack}
-          importantForAccessibility={canGoBack ? 'auto' : 'no-hide-descendants'}
-          onPress={goBackStep}
-          style={({ pressed }) => [
-            styles.backButton,
-            !canGoBack && styles.backButtonHidden,
-            pressed && canGoBack && styles.pressed,
-          ]}
-        >
-          <Ionicons accessible={false} importantForAccessibility="no" name="chevron-back-outline" size={22} color={colors.textPrimary} />
-        </Pressable>
+        {showBackSlot && (
+          <Pressable
+            disabled={!canGoBack}
+            accessibilityRole="button"
+            accessibilityLabel="이전 단계로 돌아가기"
+            accessibilityState={{ disabled: !canGoBack }}
+            accessibilityElementsHidden={!canGoBack}
+            importantForAccessibility={canGoBack ? 'auto' : 'no-hide-descendants'}
+            onPress={goBackStep}
+            style={({ pressed }) => [
+              styles.backButton,
+              !canGoBack && styles.backButtonHidden,
+              pressed && canGoBack && styles.pressed,
+            ]}
+          >
+            <Ionicons accessible={false} importantForAccessibility="no" name="chevron-back-outline" size={22} color={colors.textPrimary} />
+          </Pressable>
+        )}
         <CurationProgress step={step} />
       </View>
 
@@ -206,12 +205,12 @@ export default function CalendarImportOnboarding() {
         <Animated.View style={[styles.stepMotion, stepMotionStyle]}>
           <CalendarImportEarlySteps
             step={step}
+            isManagementEntry={isManagementEntry}
             styles={styles}
             colors={colors}
             providerOptions={providerOptions}
             selectedProviderIds={selectedProviderIds}
             onToggleProvider={toggleProvider}
-            permissionProviderLabel={permissionProviderLabel}
             calendarConsentItems={calendarConsentItems}
             acceptedCalendarConsentIds={acceptedCalendarConsentIds}
             expandedCalendarConsentIds={expandedCalendarConsentIds}
@@ -228,11 +227,8 @@ export default function CalendarImportOnboarding() {
             <View style={styles.stepWrap}>
               <View style={styles.choicesHeading}>
                 <Text accessibilityRole="header" style={[styles.title, styles.choicesTitle]}>
-                  {candidates.length > 0 ? '필요한 일정만\n선택해 주세요' : '가져올 일정 확인'}
+                  {candidates.length > 0 ? '가져올 일정을\n골라 주세요' : '가져올 일정이 없어요'}
                 </Text>
-                {candidates.length > 0 ? (
-                  <Text style={styles.subtitle}>원본 일정은 그대로예요. 저장할 일정만 체크하세요.</Text>
-                ) : null}
               </View>
               {errorMessage ? (
                 <View
@@ -255,9 +251,8 @@ export default function CalendarImportOnboarding() {
                     size={34}
                     color={colors.textDisabled}
                   />
-                  <Text style={styles.emptyTitle}>가져올 일정이 없어요</Text>
                   <Text style={styles.emptyText}>
-                    일정 화면에서 직접 첫 일정을 만들 수 있어요.
+                    다른 캘린더를 선택하거나 새 일정을 만들 수 있어요.
                   </Text>
                 </View>
               ) : (
@@ -336,12 +331,12 @@ export default function CalendarImportOnboarding() {
           {step === 'enrich' && (
             <View style={styles.stepWrap}>
               <Text accessibilityRole="header" style={[styles.title, styles.choicesTitle]}>
-                저장할 카테고리를 정해 주세요
+                일정을 어디에 저장할까요?
               </Text>
               <View style={styles.importChoiceSummary}>
                 <Text style={styles.categoryDefaultTitle}>저장할 일정</Text>
                 <Text style={styles.categoryDefaultHint}>
-                  {selectedCandidates.length}개 · {selectedCandidateSourceGroups.length}개 캘린더
+                  캘린더 {selectedCandidateSourceGroups.length}개에서 일정 {selectedCandidates.length}개
                 </Text>
               </View>
 
@@ -350,10 +345,7 @@ export default function CalendarImportOnboarding() {
                   accessibilityLiveRegion="polite"
                   style={styles.categoryStatus}
                 >
-                  <ActivityIndicator
-                    size="small"
-                    color={colors.textSecondary}
-                  />
+                  <BrandedLoader size="inline" accessibilityLabel="카테고리 불러오는 중" />
                   <Text style={styles.categoryStatusText}>
                     카테고리를 불러오는 중이에요
                   </Text>
@@ -501,7 +493,7 @@ export default function CalendarImportOnboarding() {
                       {categoryError}
                     </Text>
                     <Text style={styles.categoryStatusText}>
-                      탭해서 다시 시도
+                      다시 시도
                     </Text>
                   </View>
                 </Pressable>
@@ -529,7 +521,7 @@ export default function CalendarImportOnboarding() {
                     </View>
                     <View style={styles.switchTextWrap}>
                       <Text style={styles.switchTitle}>
-                        출발 알림 함께 준비
+                        출발 알림 설정
                       </Text>
                       <Text style={styles.switchHint}>
                         장소가 있는 일정에 적용
@@ -537,7 +529,7 @@ export default function CalendarImportOnboarding() {
                     </View>
                     <View style={styles.switchControlWrap}>
                       <Switch
-                        accessibilityLabel="출발 알림 함께 준비"
+                        accessibilityLabel="출발 알림 설정"
                         value={routePreparationEnabled}
                         onValueChange={setPrepareDepartureAlert}
                         trackColor={{
@@ -608,7 +600,6 @@ export default function CalendarImportOnboarding() {
                 <CalendarImportStatusMark partial={failedImportCount > 0} />
               </View>
               <View style={styles.importResultHeading}>
-                <Text style={styles.importResultKicker}>가져오기 완료</Text>
                 <Text accessibilityRole="header" style={[styles.title, styles.importResultTitle]}>
                   {failedImportCount > 0
                     ? '일부 일정을 가져오지 못했어요'
@@ -616,17 +607,9 @@ export default function CalendarImportOnboarding() {
                     ? `${importedCount}개 일정을 가져왔어요`
                     : '선택한 일정은 이미 NoLate에 있어요'}
                 </Text>
-                {failedImportCount === 0 && (
-                  <Text style={styles.subtitle}>
-                    {importedCount === 0
-                      ? '중복 없이 기존 일정을 유지했어요.'
-                      : lastImportPreparedRoutes
-                      ? '가져온 일정과 준비된 출발 알림을 확인해 보세요.'
-                      : '가져온 일정은 내 일정에서 바로 확인할 수 있어요.'}
-                  </Text>
-                )}
               </View>
               <ImportResultSummary
+                showImportedCount={failedImportCount > 0}
                 importedCount={importedCount}
                 alreadyImportedCount={alreadyImportedCount}
                 preparedRouteCount={preparedRouteCount}
@@ -690,11 +673,7 @@ export default function CalendarImportOnboarding() {
           <>
             <PrimaryButton
               buttonRef={scanButtonRef}
-              label={
-                allCalendarConsentsAccepted
-                  ? scanWasStopped ? '다시 일정 찾기' : '동의하고 일정 찾기'
-                  : '필수 항목을 확인해 주세요'
-              }
+              label={scanWasStopped ? '다시 일정 찾기' : '동의하고 일정 찾기'}
               disabled={!allCalendarConsentsAccepted}
               onPress={scanCalendars}
             />
@@ -721,7 +700,7 @@ export default function CalendarImportOnboarding() {
                 buttonRef={candidateContinueButtonRef}
                 label={
                   selectedIds.size > 0
-                    ? `${selectedIds.size}개 일정 계속하기`
+                    ? '저장할 카테고리 선택'
                     : '가져올 일정을 선택해 주세요'
                 }
                 disabled={selectedIds.size === 0}
@@ -761,7 +740,7 @@ export default function CalendarImportOnboarding() {
         )}
         {step === 'complete' && (
           <PrimaryButton
-            label={completingCuration ? '완료 상태 저장 중' : isManagementEntry ? '캘린더에서 보기' : 'NoLate 사용법 보기'}
+            label={completingCuration ? '캘린더 여는 중' : '캘린더에서 보기'}
             disabled={completingCuration}
             onPress={finishCuration}
           />
@@ -775,7 +754,7 @@ export default function CalendarImportOnboarding() {
           style={styles.importLoadingOverlay}
         >
           <View
-            accessibilityLabel={`일정을 가져오고 있어요, ${importProgress}/${selectedCandidates.length}개 처리 완료`}
+            accessibilityLabel="일정 가져오는 중"
             accessibilityLiveRegion="polite"
             accessibilityRole="progressbar"
             accessibilityValue={{
@@ -788,12 +767,10 @@ export default function CalendarImportOnboarding() {
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <BrandedLoader accessibilityLabel="일정을 가져오고 있어요" />
             </View>
-            <Text style={styles.importLoadingTitle}>일정을 가져오고 있어요</Text>
-            <Text style={styles.importLoadingText}>
-              {importProgress > 0
-                ? `${importProgress}/${selectedCandidates.length}개 처리 완료`
-                : '선택한 일정과 저장 위치를 준비하고 있어요'}
-            </Text>
+            <Text style={styles.importLoadingTitle}>일정 가져오는 중</Text>
+            {importProgress > 0 && <Text style={styles.importLoadingText}>
+              {`${selectedCandidates.length}개 중 ${importProgress}개 완료`}
+            </Text>}
           </View>
         </View>
       ) : null}

@@ -80,25 +80,27 @@ export function RoutePlannerMapHeader({ controller }: Props) {
   const choiceAccent = shouldRenderTransitDetailDark ? '#A4CAFA' : transitDetailPrimaryActionBg;
   const choiceAccentText = shouldRenderTransitDetailDark ? '#10243B' : transitDetailPrimaryActionText;
   const activeChoiceId = showsRouteChoices ? selectedAlternativeId : undefined;
-  const previousChoiceId = useRef(activeChoiceId);
-  const choiceProgress = useRef(new Animated.Value(1)).current;
+  const activeChoiceIndex = showsRouteChoices ? visibleAlternatives.findIndex(option => option.id === activeChoiceId) : -1;
+  const previousChoice = useRef({ id: activeChoiceId, index: activeChoiceIndex });
+  const choiceProgress = useRef(new Animated.Value(0)).current;
   useLayoutEffect(() => {
-    const previous = previousChoiceId.current;
-    previousChoiceId.current = activeChoiceId;
-    if (reduceMotion || !previous || !activeChoiceId || previous === activeChoiceId) {
-      choiceProgress.setValue(1);
+    const previous = previousChoice.current;
+    previousChoice.current = { id: activeChoiceId, index: activeChoiceIndex };
+    if (reduceMotion || previous.index < 0 || activeChoiceIndex < 0 || previous.id === activeChoiceId) {
+      choiceProgress.setValue(0);
       return;
     }
-    choiceProgress.setValue(0);
+    // Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039
+    choiceProgress.setValue(activeChoiceIndex >= previous.index ? -1 : 1);
     const settle = Animated.timing(choiceProgress, {
-      toValue: 1,
+      toValue: 0,
       duration: 160,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     settle.start();
     return () => settle.stop();
-  }, [activeChoiceId, choiceProgress, reduceMotion]);
+  }, [activeChoiceId, activeChoiceIndex, choiceProgress, reduceMotion]);
   const nextRouteAction = !isTransitMode && typeof nextHeaderAlternativeIndex === 'number' && !!nextHeaderLabel && (
     <Pressable
       onPress={() => selectAlternativeByIndex(nextHeaderAlternativeIndex, false)}
@@ -154,12 +156,14 @@ export function RoutePlannerMapHeader({ controller }: Props) {
               styles.transitMapChoiceHighlight,
               {
                 backgroundColor: choiceAccent,
-                opacity: reduceMotion ? 1 : choiceProgress.interpolate({
-                  inputRange: [0, 1], outputRange: [0.88, 1],
-                }),
-                transform: [{ scale: reduceMotion ? 1 : choiceProgress.interpolate({
-                  inputRange: [0, 1], outputRange: [0.96, 1],
-                }) }],
+                transform: [
+                  { translateX: reduceMotion ? 0 : choiceProgress.interpolate({
+                    inputRange: [-1, 1], outputRange: [-4, 4],
+                  }) },
+                  { scaleX: reduceMotion ? 1 : choiceProgress.interpolate({
+                    inputRange: [-1, 0, 1], outputRange: [0.96, 1, 0.96],
+                  }) },
+                ],
               },
             ]}
           />
@@ -327,7 +331,7 @@ export function RoutePlannerMapHeader({ controller }: Props) {
                   isRoutePointLocked
                     ? '출/도 탭을 눌러 위치 수정'
                     : !hasActiveTarget
-                    ? '출/도 탭을 선택해 주세요'
+                    ? '출발지 또는 도착지를 선택해 주세요'
                     : activeTarget === 'origin'
                     ? '출발지 검색'
                     : '도착지 검색'
@@ -465,7 +469,7 @@ export function RoutePlannerMapHeader({ controller }: Props) {
                     ]}
                   >
                     {searchError
-                      ? '장소 검색에 실패했습니다. 네트워크 연결을 확인해 주세요.'
+                      ? '장소를 검색하지 못했어요. 인터넷 연결을 확인해 주세요.'
                       : '검색 결과가 없습니다. 다른 장소명이나 주소로 검색해 보세요.'}
                   </Text>
                   {!!searchError && (
@@ -586,7 +590,7 @@ export function RoutePlannerMapHeader({ controller }: Props) {
                   { color: colors.textSecondary },
                 ]}
               >
-                출/도 탭을 선택한 뒤 지도 탭으로 위치를 지정하세요.
+                출발지나 도착지를 선택한 뒤 지도에서 위치를 고르세요.
               </Text>
             )}
             {hasOriginCoords && (

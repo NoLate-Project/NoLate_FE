@@ -1,4 +1,4 @@
-import ImportedTicketSummary from './ImportedTicketSummary';
+import { ImportedTicketDisclosure } from './ImportedTicketSummary';
 import ScheduleSharingInformation, { ScheduleDetailReadingRow } from './ScheduleSharingInformation';
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -40,7 +40,6 @@ type Props = {
         onPress: (restoreFocus?: () => void) => void;
         participantContent?: React.ReactNode;
     };
-    arrivalObservation?: React.ReactNode;
 };
 
 type DetailInfoRowProps = {
@@ -166,6 +165,13 @@ function ScheduleHero({ presentation, receivedReading }: {
 
     return (
         <View style={[styles.hero, receivedReading && styles.receivedHero]}>
+            <Text
+                accessibilityRole="header"
+                lineBreakStrategyIOS="hangul-word"
+                style={[styles.heroTitle, { color: colors.textPrimary }]}
+            >
+                {presentation.title}
+            </Text>
             {!receivedReading && <View
                 accessible
                 accessibilityLabel={`카테고리 ${presentation.categoryTitle}`}
@@ -176,13 +182,6 @@ function ScheduleHero({ presentation, receivedReading }: {
                     {presentation.categoryTitle}
                 </Text>
             </View>}
-            <Text
-                accessibilityRole="header"
-                lineBreakStrategyIOS="hangul-word"
-                style={[styles.heroTitle, receivedReading && styles.receivedTitle, { color: colors.textPrimary }]}
-            >
-                {presentation.title}
-            </Text>
         </View>
     );
 }
@@ -192,7 +191,6 @@ export default function PlainScheduleDetailView({
     contentTopInset,
     contentBottomInset,
     travelPlan,
-    arrivalObservation,
 }: Props) {
     const largeTravelPlanText = useWindowDimensions().fontScale > 1.35;
     const { colors, mode } = useTheme();
@@ -276,6 +274,17 @@ export default function PlainScheduleDetailView({
         </View>
     );
 
+    const memo = presentation.notes ? section("memo", receivedReading ? (
+        <ScheduleDetailReadingRow testID="plain-schedule-detail-memo" label="메모" value={presentation.notes} />
+    ) : (
+        <View testID="plain-schedule-detail-memo" accessible
+            accessibilityLabel={`메모 ${presentation.notes}`} style={styles.memoSection}>
+            <View style={[styles.memoDivider, { backgroundColor: colors.border }]} />
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>메모</Text>
+            <Text style={[styles.notesText, { color: colors.textPrimary }]}>{presentation.notes}</Text>
+        </View>
+    )) : null;
+
     return (
         <ScrollView
             testID="plain-schedule-detail"
@@ -351,11 +360,11 @@ export default function PlainScheduleDetailView({
                     </View>
                 ) : null}
 
-                <ImportedTicketSummary route={item.route} />
+                {receivedReading ? memo : null}
+                <ImportedTicketDisclosure key={item.id} route={item.route} showBooking />
 
                 {travelPlan ? (
                     <View style={styles.travelPlanSection}>
-                        <Text style={[styles.label, { color: colors.textSecondary }]}>이동 계획</Text>
                         <View
                             style={[
                                 styles.travelPlanRow,
@@ -392,13 +401,13 @@ export default function PlainScheduleDetailView({
                                 })}
                                 disabled={travelPlan.pending}
                                 accessibilityRole="button"
-                                accessibilityLabel={`내 이동 경로 ${travelPlan.actionLabel}`}
+                                accessibilityLabel={travelPlan.actionLabel === "경로 설정" ? travelPlan.actionLabel : `내 이동 경로 ${travelPlan.actionLabel}`}
                                 accessibilityState={{ busy: travelPlan.pending, disabled: travelPlan.pending }}
                                 style={({ pressed }) => [
                                     styles.travelPlanButton,
                                     largeTravelPlanText && styles.travelPlanButtonLarge,
                                     {
-                                        backgroundColor: accent,
+                                        backgroundColor: "#246BFE",
                                         opacity: pressed || travelPlan.pending ? 0.62 : 1,
                                     },
                                 ]}
@@ -417,24 +426,8 @@ export default function PlainScheduleDetailView({
                     </View>
                 ) : null}
 
-                {arrivalObservation ? (
-                    <View style={styles.arrivalObservation}>
-                        {arrivalObservation}
-                    </View>
-                ) : null}
 
-                {presentation.notes ? section("memo", receivedReading ? (
-                    <ScheduleDetailReadingRow testID="plain-schedule-detail-memo" label="메모" value={presentation.notes} />
-                ) : <View
-                    testID="plain-schedule-detail-memo"
-                    accessible
-                    accessibilityLabel={`메모 ${presentation.notes}`}
-                    style={styles.memoSection}
-                >
-                    <View style={[styles.memoDivider, { backgroundColor: colors.border }]} />
-                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>메모</Text>
-                    <Text style={[styles.notesText, { color: colors.textPrimary }]}>{presentation.notes}</Text>
-                </View>) : null}
+                {!receivedReading ? memo : null}
                 <ScheduleSharingInformation item={item} inline />
             </View>
         </ScrollView>
@@ -455,16 +448,15 @@ const styles = StyleSheet.create({
     },
     hero: {
         marginBottom: 18,
+        gap: 8,
     },
     heroTitle: {
-        marginTop: 8,
         fontSize: 24,
         lineHeight: 30,
         fontWeight: "700",
         letterSpacing: -0.3,
     },
     receivedHero: { marginBottom: 10 },
-    receivedTitle: { marginTop: 0 },
     receivedTime: { gap: 4, marginBottom: 14 },
     receivedDate: { fontSize: 14, lineHeight: 20, fontWeight: "500" },
     receivedTimeRange: { fontSize: 18, lineHeight: 24, fontWeight: "600", fontVariant: ["tabular-nums"] },
@@ -473,11 +465,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         lineHeight: 17,
         fontWeight: "600",
-    },
-    label: {
-        marginBottom: 6,
-        fontSize: 13,
-        fontWeight: "700",
     },
     categoryChip: {
         alignSelf: "flex-start",
@@ -593,9 +580,6 @@ const styles = StyleSheet.create({
         fontWeight: "600",
     },
     travelPlanSection: {
-        marginBottom: 14,
-    },
-    arrivalObservation: {
         marginBottom: 14,
     },
     travelPlanRow: {

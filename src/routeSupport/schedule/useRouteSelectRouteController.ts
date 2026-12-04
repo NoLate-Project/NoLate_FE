@@ -1,6 +1,7 @@
+import { arrivalDeadline, routeArrivalLead } from "../../modules/schedule/arrivalLead";
 import { assertTicketService, getImportedTicket } from '../../modules/schedule/importedTicket';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Animated, Easing, Keyboard, Linking } from "react-native";
+import { Alert, Animated, Easing, Keyboard } from "react-native";
 import { useRouter } from "expo-router";
 import { useImmediateNavigationTransition } from "../../modules/performance/ImmediateNavigationTransition";
 import { usePreMountedSceneActivity } from "../../modules/performance/preMountedSceneActivity";
@@ -22,7 +23,7 @@ import {
     setRoutePlannerInitial,
     setRoutePlannerResult,
 } from "../../modules/schedule/routePlannerSession";
-import { isOdsayTimetableDepartureExpired, resolveScheduleRouteDepartureContext } from "../../modules/schedule/scheduleRouteTiming";
+import { applySelectedRouteClocks, isOdsayTimetableDepartureExpired, resolveScheduleRouteDepartureContext } from "../../modules/schedule/scheduleRouteTiming";
 import type { Place, TravelMode } from "../../modules/schedule/types";
 import { buildIntercityJourney, validateIntercityJourneyTiming, type IntercitySelection } from "../../modules/schedule/intercityJourney";
 import { buildRouteInfoFromAlternative } from "../../modules/schedule/routeInfo";
@@ -67,7 +68,7 @@ type RouteSelectRouteControllerOptions = {
  * 일정 도착 시각이 있으면 첫 대중교통 결과로 출발 시각을 한 번 보정하고 재시도 시 초기 정책으로 되돌린다.
  */
 export function useRouteSelectRouteController({
-    initial,
+    initial: originalInitial,
     returnFromMap = false,
     deferRouteSearch = false,
     initialTravelMode,
@@ -86,6 +87,13 @@ export function useRouteSelectRouteController({
     destinationLat,
     destinationLng,
 }: RouteSelectRouteControllerOptions) {
+    const [travelMode, setTravelMode] = useState<TravelMode>(initialTravelMode);
+    const selectedLead = originalInitial?.arrivalLeadMinutes ?? routeArrivalLead(originalInitial?.route);
+    const arrivalLeadMinutes = travelMode === "CAR" || travelMode === "TRANSIT" ? selectedLead : 0;
+    const appointmentAt = originalInitial?.appointmentAt ?? originalInitial?.targetArrivalAt;
+    const initial = useMemo(() => originalInitial && appointmentAt ? {
+        ...originalInitial, appointmentAt, arrivalLeadMinutes, targetArrivalAt: arrivalDeadline(appointmentAt, arrivalLeadMinutes),
+    } : originalInitial, [originalInitial, appointmentAt, arrivalLeadMinutes]);
     const importedTicket = getImportedTicket(initial?.route);
     const router = useRouter();
     const { closeActiveScene, runWithTransitionShell } = useImmediateNavigationTransition();
@@ -106,7 +114,6 @@ export function useRouteSelectRouteController({
             selectedDetailsCollapsed: returnsToSameCandidate && snapshot.selectedDetailsCollapsed,
         };
     }, [returnFromMap, returnedRoute, sessionId]);
-    const [travelMode, setTravelMode] = useState<TravelMode>(initialTravelMode);
     const [routeAlternatives, setRouteAlternatives] = useState<RouteAlternativeOption[]>(resumedList?.alternatives ?? []);
     const [requestedRouteId, setSelectedRouteId] = useState<string | undefined>(resumedList?.selectedRouteId);
     const [collapsedCandidateId, setCollapsedCandidateId] = useState(
@@ -129,7 +136,7 @@ export function useRouteSelectRouteController({
         origin?.lat === initial?.origin?.lat && origin?.lng === initial?.origin?.lng &&
         destination?.lat === initial?.destination?.lat && destination?.lng === initial?.destination?.lng;
     const initialEstimateMinutes = matchesInitialRoute ? initial?.travelMinutes : undefined;
-    const requestedDepartureAt = matchesInitialRoute && travelMode === "TRANSIT"
+    const requestedDepartureAt = matchesInitialRoute && (travelMode === "TRANSIT" || travelMode === "CAR")
         ? initial?.requestedDepartureAt
         : undefined;
     const routeTimingKey = JSON.stringify([
@@ -174,7 +181,7 @@ export function useRouteSelectRouteController({
         () => TRANSIT_FILTER_ITEMS.reduce<Record<TransitRouteFilter, number>>((acc, item) => {
             acc[item.key] = getTransitFilterCount(routeAlternatives, item.key);
             return acc;
-        }, { ALL: 0, SUBWAY: 0, BUS: 0, MIXED: 0 }),
+        }, { ALL: 0, SUBWAY: 0, BUS: 0, MIXED: 0, TRAIN: 0 }),
         [routeAlternatives]
     );
     const [routeResultsTimingKey, setRouteResultsTimingKey] = useState<string>();
@@ -292,7 +299,7 @@ export function useRouteSelectRouteController({
             locationName: nextOrigin?.name && nextDestination?.name
                 ? `${nextOrigin.name} → ${nextDestination.name}`
                 : nextDestination?.name || nextOrigin?.name,
-            targetArrivalAt: initial?.targetArrivalAt,
+            targetArrivalAt: initial?.targetArrivalAt, appointmentAt, arrivalLeadMinutes,
             departureAt: routeToStore?.intercityJourney?.departureAt ?? routeDepartureAt.toISOString(),
             requestedDepartureAt,
             route: routeToStore ? { ...routeToStore, importedTicket } : initial?.route,
@@ -302,7 +309,7 @@ export function useRouteSelectRouteController({
         destinationLat,
         destinationLng,
         destinationText,
-        initial?.targetArrivalAt,
+        initial?.targetArrivalAt, appointmentAt, arrivalLeadMinutes,
         initial?.returnToScheduleDraft,
         initial?.appliesToExistingSchedule,
         initial?.route,
@@ -374,12 +381,6 @@ export function useRouteSelectRouteController({
         setRouteRequestVersion((current) => current + 1);
     }, [destination, origin, travelMode]);
 
-    const openRouteAttribution = useCallback((option: RouteAlternativeOption) => {
-        if (!option.attributionUrl) return;
-        Linking.openURL(option.attributionUrl).catch(() => {
-            Alert.alert("지도 정보", "OpenStreetMap 페이지를 열지 못했습니다.");
-        });
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -406,7 +407,8 @@ export function useRouteSelectRouteController({
             origin,
             destination,
             travelMode,
-            travelMode === "TRANSIT" ? { departureAt: routeDepartureAt } : undefined
+            travelMode === "CAR" && routeTargetArrivalAt ? { targetArrivalAt: routeTargetArrivalAt } :
+                travelMode === "TRANSIT" || travelMode === "CAR" ? { departureAt: routeDepartureAt } : undefined
         )
             .then((items) => {
                 if (cancelled) return;
@@ -471,6 +473,7 @@ export function useRouteSelectRouteController({
         origin,
         routeDepartureAt,
         routeRequestVersion,
+        routeTargetArrivalAt,
         routeTimingKey,
         travelMode,
         usingResumedList,
@@ -483,7 +486,7 @@ export function useRouteSelectRouteController({
         }
     }, [requestedRouteId, selectedRouteId]);
 
-    const openMapForOption = useCallback(async (routeOption?: RouteAlternativeOption, scrollY = 0) => {
+    const openMapForOption = useCallback(async (routeOption?: RouteAlternativeOption, scrollY = 0, detailsCollapsed?: boolean) => {
         if (pendingMapEntryRef.current?.context === mapEntryContext) return;
         const targetRoute = routeOption ?? selectedRoute;
         if (!targetRoute) {
@@ -511,7 +514,7 @@ export function useRouteSelectRouteController({
                 alternatives: routeAlternatives,
                 visibleRouteIds: visibleRouteAlternatives.map(option => option.id),
                 selectedRouteId: targetRoute.id,
-                selectedDetailsCollapsed: collapsedCandidateId === targetRoute.id,
+                selectedDetailsCollapsed: detailsCollapsed ?? collapsedCandidateId === targetRoute.id,
                 transitFilter: transitRouteFilter,
                 scrollY,
                 departureAt: routeDepartureAt,
@@ -598,11 +601,8 @@ export function useRouteSelectRouteController({
             targetArrivalAt: explicitDeparture || bus ? undefined : initial?.targetArrivalAt,
             routeInfo: candidateRouteInfo,
         });
-        const routeInfo = {
-            ...candidateRouteInfo,
-            departureTime: selectedTiming.departureAt.toISOString(),
-            arrivalTime: selectedTiming.arrivalAt.toISOString(),
-        };
+        const routeInfo = applySelectedRouteClocks(candidateRouteInfo, selectedTiming,
+            explicitDeparture || bus ? undefined : initial?.targetArrivalAt);
 
         routeSubmitPendingRef.current = true;
         setRouteSubmitPending(true);
@@ -615,7 +615,7 @@ export function useRouteSelectRouteController({
                 locationName: nextOrigin?.name && nextDestination?.name
                     ? `${nextOrigin.name} → ${nextDestination.name}`
                     : nextDestination?.name || nextOrigin?.name,
-                targetArrivalAt: initial?.targetArrivalAt,
+                targetArrivalAt: initial?.targetArrivalAt, appointmentAt, arrivalLeadMinutes,
                 departureAt: routeInfo.departureTime,
                 route: {
                     ...routeOption,
@@ -647,7 +647,7 @@ export function useRouteSelectRouteController({
         destinationLat,
         destinationLng,
         destinationText,
-        initial?.targetArrivalAt,
+        initial?.targetArrivalAt, appointmentAt, arrivalLeadMinutes,
         explicitDeparture,
         originAddress,
         originLat,
@@ -678,7 +678,6 @@ export function useRouteSelectRouteController({
         openMapForOption,
         routeMapPending,
         openPlaceSettings,
-        openRouteAttribution,
         persistInitial,
         retryRouteSearch,
         reduceMotion,

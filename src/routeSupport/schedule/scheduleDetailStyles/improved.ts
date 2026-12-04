@@ -238,6 +238,13 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
     sheetDepartureActionLarge: {
       alignSelf: 'stretch',
     },
+    transitDepartureActions: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexShrink: 1, gap: 2,
+    },
+    transitSettingsButton: {
+      minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    },
+    transitStartButton: { minWidth: 0, marginBottom: 0, flexShrink: 1, alignSelf: 'center' },
     sheetDepartureActionInline: {
       alignSelf: 'center',
       marginBottom: 0,
@@ -336,10 +343,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
     },
     effectiveRouteCardHeader: {
       minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 10,
+      gap: 4,
     },
     effectiveRouteCardTitleRow: {
       flex: 1,
@@ -371,49 +375,15 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
     },
     effectiveRouteCardSummary: {
       flexShrink: 1,
-      maxWidth: '56%',
-      textAlign: 'right',
-      fontSize: 10,
-      lineHeight: 14,
+      fontSize: 14,
+      lineHeight: 20,
       fontWeight: '800',
       letterSpacing: 0,
     },
-    effectiveRouteCardItinerary: {
-      marginTop: 9,
-      fontSize: 12,
-      lineHeight: 18,
-      fontWeight: '700',
-      letterSpacing: 0,
-    },
-    effectiveRouteWaitMetaRow: {
-      minWidth: 0,
+    forecastLeg: {
       marginTop: 8,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    effectiveRouteWaitMeta: {
-      flex: 1,
-      minWidth: 0,
-      fontSize: 10,
-      lineHeight: 14,
-      fontWeight: '700',
-      letterSpacing: 0,
-    },
-    effectiveRouteMapNoteRow: {
-      minWidth: 0,
-      marginTop: 8,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    effectiveRouteMapNote: {
-      flex: 1,
-      minWidth: 0,
-      fontSize: 10,
-      lineHeight: 14,
-      fontWeight: '600',
-      letterSpacing: 0,
+      fontSize: 13,
+      lineHeight: 20,
     },
   });
 }

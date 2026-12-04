@@ -1,3 +1,4 @@
+import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import type { Place, ScheduleItem, TravelMode } from "./types";
 import type { RouteAlternativeOption } from "../map/routingService";
 import type { TransitRouteFilter } from "./routePlanner/params";
@@ -12,6 +13,8 @@ export type RoutePlannerPayload = {
     locationName?: string;
     /** 일정 시작 시각. 경로 화면에서는 이 시각에 도착하도록 출발 기준을 계산한다. */
     targetArrivalAt?: string;
+    appointmentAt?: string;
+    arrivalLeadMinutes?: number;
     /** 공급자 경로를 조회하고 저장할 때 사용한 실제 출발 기준 시각. */
     departureAt?: string;
     /** 사용자가 지도에서 직접 선택한 조회 기준. 경로별 예상 출발 시각과 별개다. */
@@ -215,7 +218,11 @@ export function setRoutePlannerInitial(sessionId: string, initial: RoutePlannerP
         previous?.destination?.lng !== initial.destination?.lng) {
         delete session.candidateList;
     }
-    session.initial = initial;
+    const sameTarget = previous?.targetArrivalAt === initial.targetArrivalAt;
+    const appointmentAt = initial.appointmentAt ?? (sameTarget ? previous?.appointmentAt : undefined) ?? initial.targetArrivalAt;
+    const lead = initial.arrivalLeadMinutes ?? (sameTarget ? previous?.arrivalLeadMinutes : undefined) ?? routeArrivalLead(initial.route);
+    session.initial = appointmentAt && lead ? { ...initial, appointmentAt, arrivalLeadMinutes: lead,
+        targetArrivalAt: arrivalDeadline(appointmentAt, lead) } : initial;
     if (latestSessionId !== sessionId) {
         latestSessionId = sessionId;
         sessionListeners.forEach((listener) => listener());
@@ -244,7 +251,17 @@ export function getRoutePlannerInitial(sessionId: string): RoutePlannerPayload |
 export function setRoutePlannerResult(sessionId: string, result: RoutePlannerPayload): void {
     const session = getOrCreateSession(sessionId);
     delete session.candidateList;
-    session.result = result;
+    const lead = result.arrivalLeadMinutes ?? session.initial?.arrivalLeadMinutes ?? routeArrivalLead(result.route);
+    if ((result.travelMode === "CAR" || result.travelMode === "TRANSIT") && result.route && typeof result.route === "object") {
+        const appointment = result.appointmentAt ?? session.initial?.appointmentAt ?? result.targetArrivalAt;
+        session.result = {
+            ...result,
+            targetArrivalAt: appointment,
+            route: { ...result.route, arrivalLeadMinutes: lead, departureCheckMode: "once" },
+        };
+    } else {
+        session.result = result;
+    }
 }
 
 export function consumeRoutePlannerResult(sessionId: string): RoutePlannerPayload | undefined {

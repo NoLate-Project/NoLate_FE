@@ -1,13 +1,18 @@
 import { useMemo } from 'react';
 
-import { getRouteEndpointMarkerPresentation } from '../../map/routeMarkerPresentation';
+import { buildWalkingRouteMarkers, getRouteEndpointMarkerPresentation } from '../../map/routeMarkerPresentation';
+import { isTrustedStoredWalkGeometrySource } from '../../map/savedRouteMapGeometry';
 import { isRedundantEndpointTransitEvent } from '../../map/transitMarkerHierarchy';
+import { getHighSpeedRailCorridor } from '../../map/highSpeedRailCorridor';
+import { hasRailLineGeometry, isFiniteRouteCoord, routeCoordDistanceMeters } from '../../map/transitRouteGeometry';
 import type { RouteAlternativeOption } from '../../map/routingService';
 import type { TmapMarker } from '../../map/TmapMapView';
+import { trainStationLabel } from '../intercityTimetableModel';
 import type { TravelMode } from '../types';
 import type { RouteQaLayerMode } from './params';
 import { buildAnchorDebugMarkers } from './RouteMapOverlays';
-import type { NormalizedRoute } from './routeMapTypesAndStyle';
+import { getSegmentRenderableCoordinateParts } from './routeMapCoordinate';
+import { isWalkTransferSegment, type NormalizedRoute } from './routeMapTypesAndStyle';
 import {
   buildTransitEventMarkers,
   buildTransitPassStopMarkers,
@@ -120,6 +125,31 @@ export function useRoutePlannerMapMarkers({
           selectedTransitMapStop,
         ),
       );
+      if (mapZoom < 10) {
+        selectedAlternative.transitLegs.forEach((leg, index) => {
+          if (leg.kind !== 'TRAIN' || hasRailLineGeometry(leg) || getHighSpeedRailCorridor(leg)) return;
+          const stations = [
+            { id: 'board', coordinate: leg.startCoord, name: leg.startName },
+            { id: 'alight', coordinate: leg.endCoord, name: leg.endName },
+          ];
+          stations.forEach(({ id, coordinate, name }) => {
+            if (!name || !isFiniteRouteCoord(coordinate)) return;
+            if ([originMarkerCoord, destinationMarkerCoord].some(endpoint =>
+              endpoint && routeCoordDistanceMeters(coordinate, endpoint) < 600
+            )) return;
+            markers.push({
+              id: `rail-station-${index}-${id}`,
+              latitude: coordinate.lat,
+              longitude: coordinate.lng,
+              displayType: 'routeLabel',
+              badgeLabel: trainStationLabel(name),
+              caption: trainStationLabel(name),
+              tintColor: '#2563EB',
+              zIndex: 100,
+            });
+          });
+        });
+      }
       markers.push(
         ...buildTransitRouteIdentityMarkers(
           selectedAlternative.id,
@@ -151,6 +181,17 @@ export function useRoutePlannerMapMarkers({
             ),
         ),
       );
+    }
+
+    if (travelMode === 'TRANSIT' || (travelMode === 'WALK' && selectedAlternative?.source === 'api')) {
+      const walkingPaths = (selectedNormalizedRoute?.segments ?? []).flatMap(segment => {
+        if (!isWalkTransferSegment(segment) || segment.isManualSamplePath ||
+            travelMode === 'TRANSIT' && !isTrustedStoredWalkGeometrySource(segment.geometrySource)) return [];
+        const parts = getSegmentRenderableCoordinateParts(segment);
+        const coords = parts.reduce((longest, part) => part.length > longest.length ? part : longest, parts[0] ?? []);
+        return [{ id: segment.id, coords, legIndex: travelMode === 'TRANSIT' ? segment.sequence : undefined }];
+      });
+      markers.push(...buildWalkingRouteMarkers(walkingPaths, markers, mapZoom));
     }
 
     if (qaLayerMode === 'ANCHOR_DEBUG') {

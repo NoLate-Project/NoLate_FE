@@ -2,7 +2,7 @@ import { isIntercityRideKind, isTransitRideKind } from "../map/transitModes";
 import type { RouteAlternativeOption, TransitLegDetail } from "../map/tmapApi";
 import type { TravelMode } from "./types";
 
-export type RouteAlternativeTransitFilter = "ALL" | "SUBWAY" | "BUS" | "MIXED";
+export type RouteAlternativeTransitFilter = "ALL" | "SUBWAY" | "BUS" | "MIXED" | "TRAIN";
 export type RouteAlternativeRecommendationLabel =
     | "추천"
     | "최소 환승"
@@ -88,6 +88,12 @@ export function getNaverLikeTransitRouteCategory(option: RouteAlternativeOption)
     if (hasSubway) return "SUBWAY";
     if (hasBus) return "BUS";
     return "ALL";
+}
+
+export function matchesTransitRouteFilter(option: RouteAlternativeOption, filter: RouteAlternativeTransitFilter): boolean {
+    if (filter === "ALL") return true;
+    if (filter === "TRAIN") return option.transitLegs?.some(leg => leg.kind === "TRAIN") ?? false;
+    return getNaverLikeTransitRouteCategory(option) === filter;
 }
 
 export function getNaverLikeRouteTransferCount(option: RouteAlternativeOption): number {
@@ -234,6 +240,17 @@ function selectLeastWalkRoute(options: RouteAlternativeOption[]): RouteAlternati
     })[0];
 }
 
+function getComparableOdsayCityArrival(option: RouteAlternativeOption, departureAt: number): number | undefined {
+    if (option.provider !== "odsay" || option.source !== "api" || option.routePlausibility !== "normal" ||
+        option.providerTimeBasis !== "route_estimate" || option.transitServiceState === "not_operating" ||
+        option.transitDepartureTimeSource === "next_service_search" ||
+        !Number.isFinite(departureAt) || Date.parse(option.providerDepartureAt ?? "") !== departureAt) return undefined;
+    const rides = option.transitLegs?.filter(leg => isRideLegKind(leg.kind));
+    if (!rides?.length || rides.some(leg => leg.kind !== "SUBWAY" && leg.kind !== "BUS")) return undefined;
+    const arrivalAt = Date.parse(option.providerArrivalAt ?? "");
+    return arrivalAt > departureAt ? arrivalAt : undefined;
+}
+
 export function selectNaverLikeRouteAlternatives(
     options: RouteAlternativeOption[],
     mode: TravelMode,
@@ -246,7 +263,7 @@ export function selectNaverLikeRouteAlternatives(
     const limit = Math.max(1, maxRoutes ?? filterLimit);
 
     const filtered = mode === "TRANSIT" && filter !== "ALL"
-        ? options.filter((option) => getNaverLikeTransitRouteCategory(option) === filter)
+        ? options.filter((option) => matchesTransitRouteFilter(option, filter))
         : options;
     const sorted = [...filtered].sort(compareNaverLikeRoutes(mode));
     if (mode !== "TRANSIT") return sorted.slice(0, limit);
@@ -265,7 +282,23 @@ export function selectNaverLikeRouteAlternatives(
 
     const uniqueSorted = Array.from(signatureBest.values()).sort(compareNaverLikeRoutes(mode));
     const picked: RouteAlternativeOption[] = [];
-    pushUniqueById(picked, uniqueSorted[0] ?? best, limit);
+    let recommended = uniqueSorted[0] ?? best;
+    const departureAt = Date.parse(recommended.providerDepartureAt ?? "");
+    let recommendedArrival = getComparableOdsayCityArrival(recommended, departureAt);
+    if (recommendedArrival !== undefined) {
+        const geometryPenalty = getNaverLikeTransitGeometryPenalty(recommended);
+        // 같은 시각의 정상 시내 경로에서는 도보 선호 때문에 더 늦게 도착하는 후보를 추천하지 않는다.
+        // 도보가 적은 후보는 아래에서 계속 별도로 제공한다.
+        for (const option of uniqueSorted) {
+            const arrival = getComparableOdsayCityArrival(option, departureAt);
+            if (arrival !== undefined && arrival < recommendedArrival &&
+                getNaverLikeTransitGeometryPenalty(option) <= geometryPenalty) {
+                recommended = option;
+                recommendedArrival = arrival;
+            }
+        }
+    }
+    pushUniqueById(picked, recommended, limit);
 
     // 시내 접근 수단이 같아도 열차와 장거리 버스는 서로 다른 선택지다.
     // 기존 이상치 검사를 통과한 후보 안에서 각 수단의 최상위 경로를 남긴다.

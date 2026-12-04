@@ -1,3 +1,7 @@
+jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: () => Promise.resolve({ id: 5 }) }));
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { readArrivalLeadPreference, saveArrivalLeadPreference } from "../src/modules/schedule/arrivalLeadPreference";
+
 const mockCreateSchedule = jest.fn();
 const mockRecoverDepartureAlarmsAfterMutation = jest.fn();
 
@@ -51,4 +55,24 @@ describe("manual and Quick schedule add-item mutation", () => {
 
         expect(mockRecoverDepartureAlarmsAfterMutation).not.toHaveBeenCalled();
     });
+});
+
+test.each(["CAR", "TRANSIT"] as const)("new %s plans use the member preference without changing the appointment", async travelMode => {
+    mockCreateSchedule.mockResolvedValue(createdItem);
+    await AsyncStorage.clear();
+    expect(await readArrivalLeadPreference(5)).toBe(10);
+    const trip = { ...payload, travelMode, travelMinutes: 20 };
+    await createScheduleForAddItem(trip);
+    expect(mockCreateSchedule).toHaveBeenLastCalledWith(expect.objectContaining({
+        startAt: payload.startAt, departAt: "2099-07-29T02:30:00.000Z", route: { arrivalLeadMinutes: 10, departureCheckMode: "once" },
+    }));
+    await saveArrivalLeadPreference(5, 5);
+    expect(await readArrivalLeadPreference(6)).toBe(10);
+    await createScheduleForAddItem(trip);
+    expect(mockCreateSchedule).toHaveBeenLastCalledWith(expect.objectContaining({
+        departAt: "2099-07-29T02:35:00.000Z", route: { arrivalLeadMinutes: 5, departureCheckMode: "once" },
+    }));
+    const chosen = { ...trip, departAt: "2099-07-29T02:30:00.000Z", route: { arrivalLeadMinutes: 10 } };
+    await createScheduleForAddItem(chosen);
+    expect(mockCreateSchedule).toHaveBeenLastCalledWith(chosen);
 });

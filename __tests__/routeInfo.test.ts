@@ -141,6 +141,22 @@ describe("routeInfo", () => {
         expect(saved.steps[1].distanceMeters).toBe(50);
     });
 
+    it("마지막 원본 구간이 지하철이면 확인된 출구 도보를 목적지 직전에 한 번 표시한다", () => {
+        const option: RouteAlternativeOption = {
+            id: "odsay-sillim", mode: "TRANSIT", provider: "odsay", source: "api", minutes: 59, walkMeters: 172,
+            transitLegs: [{kind: "WALK", label: "도보", distanceMeters: 172}, {kind: "SUBWAY", label: "2호선"}],
+            odsayTimetablePreview: { departureAt: "2026-12-01T13:54:00Z", arrivalAt: "2026-12-01T14:03:13Z",
+                rides: [{boardingAt: "2026-12-01T13:54:00Z", arrivalAt: "2026-12-01T14:02:00Z"}],
+                transferTimings: [], exitWalk: {seconds: 73, distanceMeters: 78} },
+        };
+        const route = buildRouteInfoFromAlternative(option, origin, destination);
+        expect(route.steps.slice(-3).map(s => s.type)).toEqual(["SUBWAY", "WALK", "DESTINATION"]);
+        expect(route.steps.at(-2)).toMatchObject({ durationSeconds: 73, distanceMeters: 78 });
+        expect(route.steps.at(-2)?.coordinates).toBeUndefined();
+        expect(route.walkingDistanceMeters).toBe(250);
+        expect(buildRouteInfoFromAlternative({ ...option, odsayTimetablePreview: undefined }).steps.at(-2)?.type).toBe("SUBWAY");
+    });
+
     it.each([
         { originalDistance: 2, verifiedDistance: 148, accessSeconds: 137, keepGeometry: false },
         { originalDistance: 203, verifiedDistance: 203, accessSeconds: 188, keepGeometry: true },
@@ -212,6 +228,21 @@ describe("routeInfo", () => {
         expect(compactTransitLineLabel("직행좌석:9007")).toBe("9007");
         expect(compactTransitLineLabel("간선:402")).toBe("402");
         expect(compactTransitLineLabel("수도권4호선")).toBe("4호선");
+        expect(compactTransitLineLabel("KTX · 00001편")).toBe("KTX 00001");
+        expect(compactTransitLineLabel("KTX-산천 · 00161편")).toBe("KTX-산천 00161");
+    });
+
+    it("기존 일정의 잘린 열차 번호를 선택한 운행편에서 복구한다", () => {
+        const stored = {
+            id: "saved-train", originName: "서울", destinationName: "부산", totalDurationMinutes: 157,
+            departureTime: "2026-11-28T05:13:00+09:00", arrivalTime: "2026-11-28T07:50:00+09:00",
+            steps: [{ id: "leg-2", type: "TRAIN", title: "서울", lineName: "KTX · 0000...", badgeText: "기차 · KTX · 0000...",
+                intercityService: { kind: "TRAIN", grade: "KTX", trainNumber: "00001" } }],
+        };
+        const route = getRouteInfoFromRoute({ routeInfo: stored });
+        expect(route?.steps[0]).toMatchObject({ lineName: "KTX 00001", badgeText: "기차 · KTX 00001" });
+        expect(getRouteInfoFromRoute(route)).toBe(route);
+        expect(stored.steps[0].lineName).toBe("KTX · 0000...");
     });
 
     it("자동차 공급자 안내를 공통 상세 단계와 비용 정보로 보존한다", () => {

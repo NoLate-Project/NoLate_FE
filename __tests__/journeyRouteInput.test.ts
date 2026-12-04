@@ -29,6 +29,22 @@ const unwrap = (route: unknown, requestContext = context()) => {
 };
 
 describe("P1-2 route input allow-list", () => {
+    it("requests an unresolved final walk only on a saved ODsay itinerary ending at a subway", () => {
+        const walk = rawLeg({kind: "WALK"});
+        const subway = rawLeg({kind: "SUBWAY"});
+        const route = rawRoute({provider: "odsay", transitLegs: [walk, subway, walk, subway]});
+        const saved = context({context: "SAVED_ROUTE"});
+        const legs = unwrap(route, saved).legs;
+        expect(legs.map(leg => leg.kind)).toEqual(["WALK","SUBWAY","WALK","SUBWAY","WALK"]);
+        expect(legs[4]).toMatchObject({start: legs[3].end, end: unwrap(route, saved).destination,
+            geometrySource: "UNKNOWN", exact: false, geometryInputComplete: false, coordinates: [],
+            display: {distanceMeters: null, durationMinutes: null}});
+        expect(unwrap(route).legs).toHaveLength(4);
+        expect(unwrap({...route, source: "fallback"}, saved).legs).toHaveLength(4);
+        expect(unwrap({...route, transitLegs: [...route.transitLegs, walk]}, saved).legs).toHaveLength(5);
+        expect(unwrap(route, {...saved, destination: {lat: 100, lng: 100}}).legs).toHaveLength(4);
+        expect(route.transitLegs).toHaveLength(4);
+    });
     it('retains the routing namespace only for explicit subway stop evidence, without inventing Seoul station IDs', () => {
         const evidence = { ...rawLeg().navigationEvidence,
             stopOccurrences: [{ ...rawStop(0), routingStationID: ' 222 ', stationID: 'untrusted-seoul-id' }, rawStop(1)] };

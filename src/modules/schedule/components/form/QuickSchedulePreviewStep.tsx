@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
+import React, { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
@@ -20,8 +20,6 @@ import {
   EXPANDED_CARD_RADIUS,
   FIELD_LABEL,
   QUICK_ANALYSIS_MOTION,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 } from "./quickScheduleModalModel";
 
 type PreviewColors = {
@@ -122,7 +120,13 @@ export function QuickSchedulePreviewStep({
   const sourceToggleHeight = useRef(44);
   const focusField = useRef(returnFocusField).current;
   const focusTarget = useRef<View>(null);
-  const largeText = useWindowDimensions().fontScale > 1.35;
+  const editHeading = useRef<Text>(null);
+  const editButton = useRef<View>(null);
+  const editModeChanged = useRef(false);
+  const [selectingField, setSelectingField] = useState(false);
+  const { fontScale, width } = useWindowDimensions();
+  const largeText = fontScale > 1.35;
+  const inlineDateTime = fontScale <= 1.15 && width >= 375;
   const reduceMotion = useSystemReduceMotion();
   useEffect(() => {
     if (!focusField || largeText) return;
@@ -132,7 +136,24 @@ export function QuickSchedulePreviewStep({
     return () => clearTimeout(timer);
   }, [focusField, largeText, reduceMotion]);
   const blockingReviewField = getQuickScheduleBlockingReviewField(previewDraft);
-  const editIcon = <Ionicons accessible={false} name="pencil-outline" size={14} color={colors.textSecondary} />;
+  const fieldChevron = selectingField
+    ? <Ionicons accessible={false} name="chevron-forward-outline" size={14} color={colors.textSecondary} />
+    : null;
+
+  useEffect(() => {
+    if (!editModeChanged.current) return;
+    const frame = requestAnimationFrame(() => {
+      const target = selectingField ? editHeading.current : editButton.current;
+      if (target) AccessibilityInfo.sendAccessibilityEvent?.(target, "focus");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectingField]);
+
+  const changeFieldSelection = (open: boolean) => {
+    editModeChanged.current = true;
+    setSelectingField(open);
+    if (open) previewScroll.current?.scrollTo({ y: 0, animated: false });
+  };
 
   /** 전체 검토 확인을 초안에 기록해 다음 저장 시 경고가 다시 막지 않도록 한다. */
   const confirmGlobalReview = () => {
@@ -206,6 +227,21 @@ export function QuickSchedulePreviewStep({
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
       >
+        {selectingField && (
+          <View style={styles.previewEditHeader}>
+            <Text ref={editHeading} accessibilityRole="header" style={[styles.previewEditHeading, { color: colors.textPrimary }]}>
+              수정할 항목
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="항목 수정 닫기"
+              onPress={() => changeFieldSelection(false)}
+              style={({ pressed }) => [styles.previewEditDone, pressed && styles.previewEditPressed]}
+            >
+              <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>닫기</Text>
+            </Pressable>
+          </View>
+        )}
         <View style={styles.previewTitleRow}>
           {getPreviewBadge("title") && (
             <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.previewTitleMetaRow}>
@@ -225,7 +261,7 @@ export function QuickSchedulePreviewStep({
             >
               <View style={styles.previewTitleValueRow}>
                 <Text numberOfLines={largeText ? undefined : 2} lineBreakStrategyIOS="hangul-word" style={[styles.previewTitleValue, largeText && styles.previewTitleValueLarge, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, "title")}</Text>
-                {editIcon}
+                {fieldChevron}
               </View>
             </Pressable>
             <Pressable
@@ -268,7 +304,7 @@ export function QuickSchedulePreviewStep({
           )}
           <View style={!largeText && styles.previewInfoCopy}>
             {!largeText && <Text style={[styles.previewLabel, { color: previewLabelColor }]}>일시</Text>}
-            <View testID="quick-schedule-preview-date-time" style={styles.previewDateTimeValue}>
+            <View testID="quick-schedule-preview-date-time" style={[styles.previewDateTimeValue, inlineDateTime && styles.previewDateTimeValueInline]}>
               {(["date", "time"] as const).map(field => (
                 <Pressable
                   key={field}
@@ -281,6 +317,7 @@ export function QuickSchedulePreviewStep({
                   accessibilityState={{ disabled: submitting }}
                   style={({ pressed }) => [
                     styles.previewInlineField,
+                    inlineDateTime && styles.previewInlineFieldCompact,
                     largeText && field === "time" && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: previewDividerColor },
                     { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 },
                   ]}
@@ -294,7 +331,7 @@ export function QuickSchedulePreviewStep({
                       {renderPreviewBadge(field)}
                     </View>
                   </View>
-                  {editIcon}
+                  {fieldChevron}
                 </Pressable>
               ))}
             </View>
@@ -316,7 +353,7 @@ export function QuickSchedulePreviewStep({
             <Text style={[styles.previewLabel, { color: previewLabelColor }]}>장소</Text>
             <View style={styles.previewInfoValueRow}><Text numberOfLines={largeText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.previewInfoValue, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, "location")}</Text>{renderPreviewBadge("location")}</View>
           </View>
-          {editIcon}
+          {fieldChevron}
         </Pressable>
 
         {destinationChanged && (
@@ -355,14 +392,14 @@ export function QuickSchedulePreviewStep({
                 accessibilityState={{ disabled: submitting }}
                 style={({ pressed }) => [styles.previewOptionalItem, field === "memo" && styles.previewOptionalItemTrailing, { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
               >
-                <View style={[styles.previewInfoIcon, { backgroundColor: previewIconBackground }]}>
-                  <Ionicons accessible={false} name={field === "notification" ? "notifications-outline" : "document-text-outline"} size={16} color={BLUE} />
+                <View style={[styles.previewInfoIcon, { backgroundColor: largeText ? previewIconBackground : colors.surface2 }]}>
+                  <Ionicons accessible={false} name={field === "notification" ? "notifications-outline" : "document-text-outline"} size={16} color={largeText ? BLUE : colors.textSecondary} />
                 </View>
                 <View style={styles.previewOptionalCopy}>
                   <Text style={[styles.previewLabel, { color: previewLabelColor }]}>{field === "notification" ? "출발 알림" : FIELD_LABEL[field]}</Text>
                   <View style={styles.previewOptionalValueRow}><Text numberOfLines={field === "memo" ? 2 : 1} style={[styles.previewOptionalValue, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, field)}</Text>{renderPreviewBadge(field)}</View>
                 </View>
-                {editIcon}
+                {fieldChevron}
               </Pressable>
             </React.Fragment>
           ))}
@@ -426,17 +463,19 @@ export function QuickSchedulePreviewStep({
           {SAVE_ERROR_MESSAGE}
         </Text>
       )}
-      <View testID="quick-schedule-preview-actions" style={[styles.previewButtons, largeText && styles.previewButtonsLarge]}>
+      <View testID="quick-schedule-preview-actions" style={[styles.previewButtons, !largeText && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: previewDividerColor }, largeText && styles.previewButtonsLarge]}>
         <Pressable
+          ref={editButton}
           testID="quick-schedule-preview-edit-button"
-          onPress={onEditSource}
+          onPress={selectingField ? onEditSource : () => changeFieldSelection(true)}
           disabled={submitting}
           accessibilityRole="button"
-          accessibilityLabel="입력 내용 수정"
+          accessibilityLabel={selectingField ? "입력 내용 수정" : "일정 수정"}
           accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [styles.secondaryButton, styles.previewSecondaryButton, largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: previewDividerColor, opacity: pressed ? 0.72 : submitting ? 0.42 : 1 }]}
+          style={({ pressed }) => [styles.secondaryButton, styles.previewSecondaryButton, styles.previewEditAction, largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: largeText ? previewDividerColor : "transparent", opacity: pressed ? 0.72 : submitting ? 0.42 : 1 }]}
         >
-          <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>입력 수정</Text>
+          {!selectingField && <Ionicons accessible={false} name="pencil-outline" size={16} color={colors.textSecondary} />}
+          <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>{selectingField ? "입력 수정" : "일정 수정"}</Text>
         </Pressable>
         <Pressable
           testID="quick-schedule-preview-primary-button"
@@ -457,6 +496,4 @@ export function QuickSchedulePreviewStep({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });

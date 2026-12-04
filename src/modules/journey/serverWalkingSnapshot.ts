@@ -134,6 +134,41 @@ export async function requestWalkingSnapshot(source: JourneyAuthenticationSource
     } finally { clearTimeout(timer); }
 }
 
+const pendingSavedWalks = new Map<string, Promise<WalkingSnapshot>>();
+const renewableWalkingErrors = new Set(['SNAPSHOT_NOT_FOUND', 'EXPIRED', 'OWNER_CHANGED', 'REVISION_CHANGED', 'SAVED_ROUTE_CHANGED']);
+
+/** Multiple mounted views of one saved route must not invalidate each other's pending admission. */
+export async function requestSavedRouteWalkingSnapshot(source: JourneyAuthenticationSource,
+    context: WalkingSnapshotContext): Promise<WalkingSnapshot> {
+    const identity = await source();
+    requireJourneyAuthenticationIdentity(identity, identity);
+    const key = JSON.stringify([identity.apiOrigin, identity.authMemberId, identity.loginGeneration,
+        context.scheduleId, context.routeRevision, context.routeFingerprint]);
+    let request = pendingSavedWalks.get(key);
+    if (!request) {
+        const ownedSource = async () => {
+            const current = await source();
+            requireJourneyAuthenticationIdentity(current, identity);
+            return current;
+        };
+        request = (async () => {
+            try {
+                const current = await requestWalkingSnapshot(ownedSource, context, 'current');
+                if (current) return current;
+            } catch (error) {
+                if (!(error instanceof Error) || !renewableWalkingErrors.has(error.message)) throw error;
+            }
+            const issued = await requestWalkingSnapshot(ownedSource, context, 'issue');
+            if (!issued) return fail();
+            return issued;
+        })().finally(() => pendingSavedWalks.delete(key));
+        pendingSavedWalks.set(key, request);
+    }
+    const value = await request;
+    requireJourneyAuthenticationIdentity(await source(), identity);
+    return value;
+}
+
 export const walkingSnapshotTrialCases = ['issue','current','replace','cancel','revision','logout','expire'] as const;
 export type WalkingSnapshotTrialCase = typeof walkingSnapshotTrialCases[number];
 export type WalkingSnapshotTrialSummary = {status: 'STORED'|'BLOCKED'; reason: string; walkCount: number; pointCount: number};

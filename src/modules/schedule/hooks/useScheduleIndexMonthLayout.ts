@@ -11,7 +11,6 @@ import {
   Easing as ReanimatedEasing,
   ReduceMotion,
   cancelAnimation as cancelReanimatedAnimation,
-  useAnimatedStyle,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -21,22 +20,25 @@ import {
 } from '../components/calendar/ScheduleCalendar';
 import {
   CALENDAR_DAY_HEIGHTS,
+  CALENDAR_SCOPE_FILTER_HEIGHT,
   getPrimaryPillWeekdayGap,
   showsStickyMonthTitle,
+  supportsMonthAgendaSheet,
   type CalendarViewMode,
 } from '../components/calendar/viewMode';
+import { getFloatingActionBarClearance } from '../components/shared/floatingActionBarLayout';
 import { shiftCalendarMonth } from '../calendarNavigation';
 import {
   DETAIL_MONTH_HEIGHT_MOTION,
   MONTH_AGENDA_MOTION,
   getCalendarMonthWeekCount,
   resolveDetailMonthPanelLayout,
+  resolveMonthGridAboveAgenda,
   resolveMonthAgendaViewportLayout,
   type MonthAgendaPanelKind,
 } from '../calendarMotion';
 
 const CALENDAR_TOOLBAR_HEIGHT = 56;
-const CALENDAR_CONTEXT_HEIGHT = 24;
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 const STICKY_WEEKDAY_HEADER_HEIGHT = 18;
 const STICKY_CALENDAR_HEADER_HEIGHT =
@@ -69,6 +71,7 @@ type UseScheduleIndexMonthLayoutParams = {
   detailMonthMotionActiveRef: MutableRefObject<boolean>;
   firstDay: 0 | 1;
   insetsTop: number;
+  insetsBottom: number;
   isDayTransitionActive: boolean;
   isMonthViewTransitionActive: boolean;
   isYearDepthTransitionActive: boolean;
@@ -95,10 +98,10 @@ type UseScheduleIndexMonthLayoutParams = {
 export function useScheduleIndexMonthLayout({
   calendarViewMode,
   detailMonthHeightMotionDuration,
-  detailMonthMotionActive,
   detailMonthMotionActiveRef,
   firstDay,
   insetsTop,
+  insetsBottom,
   isDayTransitionActive,
   isMonthViewTransitionActive,
   isYearDepthTransitionActive,
@@ -134,7 +137,7 @@ export function useScheduleIndexMonthLayout({
       const targetHeaderOffset =
         insetsTop +
         CALENDAR_TOOLBAR_HEIGHT +
-        CALENDAR_CONTEXT_HEIGHT +
+        CALENDAR_SCOPE_FILTER_HEIGHT +
         targetHeaderHeight;
       const fixedCalendarHeight =
         getFixedScheduleCalendarHeight({
@@ -152,13 +155,16 @@ export function useScheduleIndexMonthLayout({
           0,
           fixedCalendarHeight - weekCount * CALENDAR_DAY_HEIGHTS.detail,
         );
-        const detailLayout = resolveDetailMonthPanelLayout({
+        const metrics = {
           viewportHeight: fullCalendarHeight,
           fixedChromeHeight,
           weekCount,
           defaultDayHeight: CALENDAR_DAY_HEIGHTS.detail,
           prefersCompactGrid,
-        });
+        };
+        const detailLayout = supportsMonthAgendaSheet(fontScale, fullCalendarHeight)
+          ? resolveMonthGridAboveAgenda(metrics, getFloatingActionBarClearance(insetsBottom))
+          : resolveDetailMonthPanelLayout(metrics);
         panelCalendarHeight = detailLayout.calendarHeight;
         dayHeight = detailLayout.dayHeight;
       }
@@ -167,7 +173,7 @@ export function useScheduleIndexMonthLayout({
         fullCalendarHeight,
         panelCalendarHeight,
         expandedListTop:
-          insetsTop + CALENDAR_TOOLBAR_HEIGHT + CALENDAR_CONTEXT_HEIGHT,
+          insetsTop + CALENDAR_TOOLBAR_HEIGHT + CALENDAR_SCOPE_FILTER_HEIGHT,
       });
 
       return {
@@ -177,6 +183,8 @@ export function useScheduleIndexMonthLayout({
     },
     [
       firstDay,
+      fontScale,
+      insetsBottom,
       insetsTop,
       monthDisplayHeight,
       monthDisplayHeightRef,
@@ -246,26 +254,6 @@ export function useScheduleIndexMonthLayout({
     outputRange: [0, 0, 1],
     extrapolate: 'clamp',
   });
-  const monthCalendarAnimatedStyle = useAnimatedStyle(() => {
-    const height = monthCalendarAnimatedHeight.value;
-    return height > 0 ? { height } : {};
-  });
-  const monthAgendaSlotAnimatedStyle = useAnimatedStyle(() => {
-    const top = monthCalendarAnimatedHeight.value;
-    return {
-      top: Math.max(0, top),
-      opacity: top > 0 ? 1 : 0,
-    };
-  });
-  const monthCalendarTargetLayerStyle = useAnimatedStyle(() => {
-    const targetHeight = detailMonthMotionActive.value
-      ? monthCalendarAnimatedHeight.value
-      : monthCalendarTargetHeight.value;
-    if (targetHeight <= 0) return {};
-
-    return { height: targetHeight };
-  });
-
   /** 달력 컨테이너의 실측 높이를 저장하고 패널이 닫힌 상태의 기준 높이로 사용한다. */
   const handleMonthDisplayLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -360,11 +348,8 @@ export function useScheduleIndexMonthLayout({
     detailMonthPageLayouts,
     handleMonthDisplayLayout,
     monthAgendaPanelOpacity,
-    monthAgendaSlotAnimatedStyle,
     monthAgendaSwapIncomingOpacity,
     monthAgendaSwapOutgoingOpacity,
-    monthCalendarAnimatedStyle,
-    monthCalendarTargetLayerStyle,
     resolveMonthCalendarLayout,
   };
 }

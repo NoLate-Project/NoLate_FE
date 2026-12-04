@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Animated, type ViewStyle } from 'react-native';
 import {
+  CALENDAR_SCOPE_FILTER_HEIGHT,
   getPrimaryPillWeekdayGap,
   showsStickyMonthTitle as shouldShowStickyMonthTitle,
   type CalendarViewMode,
@@ -12,12 +13,10 @@ import type { ToolbarMenu } from './useScheduleIndexToolbarActions';
 type CalendarDepth = 'year' | 'month' | 'day';
 
 const CALENDAR_TOOLBAR_HEIGHT = 56;
-const CALENDAR_CONTEXT_HEIGHT = 24;
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 const STICKY_WEEKDAY_HEADER_HEIGHT = 18;
 const STICKY_CALENDAR_HEADER_HEIGHT =
   STICKY_MONTH_HEADER_HEIGHT + STICKY_WEEKDAY_HEADER_HEIGHT;
-const LIQUID_TOOLBAR_ACTIONS_WIDTH = 150;
 const SEARCH_FIELD_REVEAL_START_PROGRESS = 0.28;
 
 /** 보기 모드에 따라 고정 월 제목과 요일 행이 차지할 높이를 반환한다. */
@@ -48,7 +47,9 @@ type UseScheduleIndexToolbarPresentationParams = {
   monthCalendarTransitionProgress: Animated.Value;
   outgoingMonthAgendaPanelKind: MonthAgendaPanelKind | null;
   primaryPillVisible: boolean;
+  reduceMotionEnabled: boolean;
   retainedMonthAgendaPanelKind: MonthAgendaPanelKind;
+  collapsedLiquidToolbarWidth: number;
   searchHeaderTargetWidth: number;
   searchToolbarProgress: Animated.Value;
   textPrimaryColor: string;
@@ -86,7 +87,9 @@ export function useScheduleIndexToolbarPresentation({
   monthCalendarTransitionProgress,
   outgoingMonthAgendaPanelKind,
   primaryPillVisible,
+  reduceMotionEnabled,
   retainedMonthAgendaPanelKind,
+  collapsedLiquidToolbarWidth,
   searchHeaderTargetWidth,
   searchToolbarProgress,
   textPrimaryColor,
@@ -97,35 +100,37 @@ export function useScheduleIndexToolbarPresentation({
   yearOverviewClosing,
   yearOverviewVisible,
 }: UseScheduleIndexToolbarPresentationParams) {
-  const dropdownScaleX = toolbarDropdownProgress.interpolate({
+  const dropdownScaleX = reduceMotionEnabled ? 1 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.68, 1],
   });
-  const dropdownScaleY = toolbarDropdownProgress.interpolate({
+  const dropdownScaleY = reduceMotionEnabled ? 1 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.2, 1],
   });
-  const dropdownTranslateY = toolbarDropdownProgress.interpolate({
+  const dropdownTranslateY = reduceMotionEnabled ? 0 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [-4, 0],
   });
-  const viewDropdownScaleX = toolbarDropdownProgress.interpolate({
+  const viewDropdownScaleX = reduceMotionEnabled ? 1 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.92, 1],
   });
-  const viewDropdownScaleY = toolbarDropdownProgress.interpolate({
+  const viewDropdownScaleY = reduceMotionEnabled ? 1 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.86, 1],
   });
-  const viewDropdownTranslateY = toolbarDropdownProgress.interpolate({
+  const viewDropdownTranslateY = reduceMotionEnabled ? 0 : toolbarDropdownProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [-8, 0],
   });
-  const searchHeaderWidth = searchToolbarProgress.interpolate({
+  const searchHeaderWidth = reduceMotionEnabled
+    ? activeToolbarMenu === 'search' ? searchHeaderTargetWidth : collapsedLiquidToolbarWidth
+    : searchToolbarProgress.interpolate({
     inputRange: [0, 0.1, 1],
     outputRange: [
-      LIQUID_TOOLBAR_ACTIONS_WIDTH,
-      LIQUID_TOOLBAR_ACTIONS_WIDTH,
+      collapsedLiquidToolbarWidth,
+      collapsedLiquidToolbarWidth,
       searchHeaderTargetWidth,
     ],
   });
@@ -143,12 +148,12 @@ export function useScheduleIndexToolbarPresentation({
     outputRange: [0, 0, 1],
     extrapolate: 'clamp',
   });
-  const searchFieldContentTranslateX = searchToolbarProgress.interpolate({
+  const searchFieldContentTranslateX = reduceMotionEnabled ? 0 : searchToolbarProgress.interpolate({
     inputRange: [0, SEARCH_FIELD_REVEAL_START_PROGRESS, 1],
     outputRange: [6, 6, 0],
     extrapolate: 'clamp',
   });
-  const searchFieldContentTranslateY = searchToolbarProgress.interpolate({
+  const searchFieldContentTranslateY = reduceMotionEnabled ? 0 : searchToolbarProgress.interpolate({
     inputRange: [0, SEARCH_FIELD_REVEAL_START_PROGRESS, 1],
     outputRange: [3, 3, 0],
     extrapolate: 'clamp',
@@ -172,12 +177,6 @@ export function useScheduleIndexToolbarPresentation({
       }),
     [firstDay],
   );
-  const stickyCalendarHeaderPosition = useMemo<ViewStyle>(
-    () => ({
-      top: topInset + CALENDAR_TOOLBAR_HEIGHT + CALENDAR_CONTEXT_HEIGHT,
-    }),
-    [topInset],
-  );
   const showsStickyMonthTitle = shouldShowStickyMonthTitle(calendarViewMode);
   const primaryPillWeekdayGap = getPrimaryPillWeekdayGap(calendarViewMode);
   const reservedStickyCalendarHeaderHeight =
@@ -196,6 +195,17 @@ export function useScheduleIndexToolbarPresentation({
       isMonthToDayTransition ||
       isDayToMonthTransition) &&
     (!keyboardVisible || isFormOverlayVisible);
+  const calendarScopeFilterTop = topInset + CALENDAR_TOOLBAR_HEIGHT;
+  const calendarFilterInset = reservesStickyCalendarHeader
+    ? CALENDAR_SCOPE_FILTER_HEIGHT
+    : 0;
+  const stickyCalendarHeaderTop = calendarScopeFilterTop + calendarFilterInset;
+  const stickyCalendarHeaderPosition = useMemo<ViewStyle>(
+    () => ({ top: stickyCalendarHeaderTop }),
+    [stickyCalendarHeaderTop],
+  );
+  const showsCalendarScopeFilters = calendarDepth === 'month'
+    && !yearOverviewVisible && activeToolbarMenu === null;
   const isEnteringMonthCalendarFromExpandedList =
     isMonthViewTransitionActive &&
     calendarViewMode !== 'list' &&
@@ -226,11 +236,9 @@ export function useScheduleIndexToolbarPresentation({
   );
   const calendarHeaderOffset = useMemo(
     () =>
-      topInset +
-      CALENDAR_TOOLBAR_HEIGHT +
-      CALENDAR_CONTEXT_HEIGHT +
+      stickyCalendarHeaderTop +
       (reservesStickyCalendarHeader ? reservedStickyCalendarHeaderHeight : 0),
-    [topInset, reservedStickyCalendarHeaderHeight, reservesStickyCalendarHeader],
+    [stickyCalendarHeaderTop, reservedStickyCalendarHeaderHeight, reservesStickyCalendarHeader],
   );
   const stickyMonthTitle = `${Number(visibleMonth.slice(5, 7))}월`;
   const stickyMonthColorStyle = { color: textPrimaryColor };
@@ -256,6 +264,7 @@ export function useScheduleIndexToolbarPresentation({
   return {
     bottomBarHidden,
     calendarHeaderOffset,
+    calendarScopeFilterTop,
     calendarOverlayOwnsAccessibility,
     dropdownOpacity,
     dropdownScaleX,
@@ -272,6 +281,7 @@ export function useScheduleIndexToolbarPresentation({
     searchMorphSeedOpacity,
     searchMorphSeedScale,
     showsStickyCalendarHeader,
+    showsCalendarScopeFilters,
     showsStickyMonthTitle,
     stackBottomContentInset,
     stickyCalendarHeaderPosition,

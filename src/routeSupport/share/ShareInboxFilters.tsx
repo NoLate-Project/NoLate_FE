@@ -130,8 +130,7 @@ export function FilterSheet({
           <FilterGroup title="정렬" colors={colors}>
             <SortOption
               selected={draft.sort === 'upcoming'}
-              title={tab === 'schedule' ? '가까운 일정순' : '다음 일정순'}
-              description="다가오는 공유부터 표시"
+              title={tab === 'schedule' ? '일정 시작순' : '다음 일정순'}
               colors={colors}
               accent={accent}
               onPress={() =>
@@ -144,7 +143,6 @@ export function FilterSheet({
             <SortOption
               selected={draft.sort === 'recent'}
               title="최근 공유순"
-              description="새로 공유된 항목부터 표시"
               colors={colors}
               accent={accent}
               onPress={() =>
@@ -252,18 +250,16 @@ function SegmentControl({
   );
 }
 
-/** 정렬 기준 한 항목의 선택 상태와 설명을 표시합니다. */
+/** 정렬 기준과 선택 상태를 표시합니다. */
 function SortOption({
   selected,
   title,
-  description,
   colors,
   accent,
   onPress,
 }: {
   selected: boolean;
   title: string;
-  description: string;
   colors: AppColors;
   accent: string;
   onPress: () => void;
@@ -272,7 +268,6 @@ function SortOption({
     <Pressable
       accessible
       accessibilityLabel={title}
-      accessibilityHint={description}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       onPress={onPress}
@@ -281,9 +276,6 @@ function SortOption({
       <View style={styles.sortCopy}>
         <Text style={[styles.sortTitle, { color: colors.textPrimary }]}>
           {title}
-        </Text>
-        <Text style={[styles.sortDescription, { color: colors.textSecondary }]}>
-          {description}
         </Text>
       </View>
       <View

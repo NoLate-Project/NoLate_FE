@@ -619,7 +619,9 @@ export function useRoutePlannerSearchLifecycle({
                 lng: destinationLng,
               },
               travelMode,
-              travelMode === 'TRANSIT'
+              travelMode === 'CAR' && initial?.targetArrivalAt && !initial.requestedDepartureAt
+                ? { targetArrivalAt: new Date(initial.targetArrivalAt) }
+                : travelMode === 'TRANSIT' || travelMode === 'CAR'
                 ? { departureAt: requestedTransitDepartureAt }
                 : undefined,
             ),
@@ -685,6 +687,8 @@ export function useRoutePlannerSearchLifecycle({
     handoffRoute,
     handoffAlternatives,
     isHandoffRequestCurrent,
+    initial?.targetArrivalAt,
+    initial?.requestedDepartureAt,
     requestedTransitDepartureAt,
     selectedAlternativeIdRef,
     setAlternativesError,

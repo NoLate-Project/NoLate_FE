@@ -15,7 +15,8 @@ import type { TravelMode } from '../types';
 import { getBottomSheetSnapFromGesture, getBottomSheetSnapTarget, type BottomSheetSnap } from './bottomSheetLayout';
 import type { SelectedTransitMapStop } from './routeTransitMarkers';
 
-const BOTTOM_SHEET_EDGE_RESISTANCE = 0.28;
+// Lucian UX/UI Prompt #336 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#336
+const BOTTOM_SHEET_EDGE_RESISTANCE = 0.25;
 const BOTTOM_SHEET_EDGE_OVERSHOOT = 30;
 const HANDLE_MOVE_THRESHOLD = 6;
 const HANDLE_SNAP_THRESHOLD = 24;
@@ -118,7 +119,7 @@ export function useRoutePlannerBottomSheetController({
   }, [selectedAlternativeId, setSelectedTransitMapStop, travelMode]);
 
   const animateBottomSheetTo = useCallback(
-    (toValue: number) => {
+    (toValue: number, releaseVelocity = 0) => {
       if (reduceMotion) {
         pendingSnapTarget.current = undefined;
         bottomSheetTranslateY.stopAnimation();
@@ -129,9 +130,10 @@ export function useRoutePlannerBottomSheetController({
       Animated.spring(bottomSheetTranslateY, {
         toValue,
         useNativeDriver: true,
-        damping: 34,
-        stiffness: 190,
+        damping: 25,
+        stiffness: 320,
         mass: 1,
+        velocity: Math.max(-1600, Math.min(1600, releaseVelocity * 1000)),
         overshootClamping: true,
         restDisplacementThreshold: 0.35,
         restSpeedThreshold: 0.35,
@@ -161,12 +163,12 @@ export function useRoutePlannerBottomSheetController({
   );
 
   const snapBottomSheetTo = useCallback(
-    (snap: BottomSheetSnap) => {
+    (snap: BottomSheetSnap, releaseVelocity = 0) => {
       const target = getSnapTarget(snap);
       if (snap === 'hidden') {
         setBottomSheetSnap('hidden');
         setIsBottomSheetCollapsed(true);
-        animateBottomSheetTo(target);
+        animateBottomSheetTo(target, releaseVelocity);
         setIsBottomSheetHidden(true);
         return;
       }
@@ -175,7 +177,7 @@ export function useRoutePlannerBottomSheetController({
       }
       setBottomSheetSnap(snap);
       setIsBottomSheetCollapsed(snap !== 'expanded');
-      animateBottomSheetTo(target);
+      animateBottomSheetTo(target, releaseVelocity);
     },
     [
       animateBottomSheetTo,
@@ -239,7 +241,7 @@ export function useRoutePlannerBottomSheetController({
             return;
           }
           bottomSheetTranslateY.stopAnimation(current => {
-            snapBottomSheetTo(getSnapFromGesture(current, gestureState.vy));
+            snapBottomSheetTo(getSnapFromGesture(current, gestureState.vy), gestureState.vy);
           });
         },
         onPanResponderTerminate: () => snapBottomSheetTo(bottomSheetSnap),

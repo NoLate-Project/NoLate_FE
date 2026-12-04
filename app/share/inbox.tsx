@@ -390,7 +390,7 @@ function ShareInboxScreen() {
       if (revokingInvitationRef.current) return;
       Alert.alert(
         '공유 링크 비활성화',
-        '이 링크로는 더 이상 공유를 수락할 수 없어요. 비활성화할까요?',
+        '이 링크를 비활성화하면 새로 수락할 수 없어요.',
         [
           { text: '취소', style: 'cancel' },
           {
@@ -615,10 +615,7 @@ function ShareInboxScreen() {
           details: details.trim() || undefined,
         });
         if (mountedRef.current) setReportItem(null);
-        Alert.alert(
-          '신고가 접수됐어요',
-          '검토가 필요한 공유로 안전하게 접수했습니다.',
-        );
+        Alert.alert('신고가 접수됐어요');
       } catch (reportError) {
         Alert.alert('신고 접수 실패', getErrorMessage(reportError));
       } finally {

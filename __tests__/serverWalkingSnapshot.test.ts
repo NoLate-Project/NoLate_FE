@@ -1,4 +1,4 @@
-import {composeServerWalkingInput,parseWalkingSnapshot, requestWalkingContext,requestWalkingSnapshot,savedWalkingBaseJSON} from '../src/modules/journey/serverWalkingSnapshot';
+import {composeServerWalkingInput,parseWalkingSnapshot, requestWalkingContext,requestWalkingSnapshot,requestSavedRouteWalkingSnapshot,savedWalkingBaseJSON} from '../src/modules/journey/serverWalkingSnapshot';
 import {savedJourneyProviderFixture} from '../test-support/savedJourneyProviderFixture';
 import {savedJourneyProviderPreflight} from '../src/modules/journey/savedJourneyProviderPreflight';
 import {journeyAuthentication} from '../src/modules/journey/automaticJourneyAuthentication';
@@ -9,6 +9,19 @@ const now=1791792000000;
 const context={scheduleId:9001,routeRevision:1,routeFingerprint:'a'.repeat(64)};
 const identity={authMemberId:7,loginGeneration:0};
 const id='12345678-1234-1234-1234-123456789abc';
+test.each([null, 'SNAPSHOT_NOT_FOUND', 'EXPIRED'])('two screens reuse one admission contract (%s)', async missing => {
+    if (missing) fetchMock.mockResolvedValueOnce({ ok: false, text: async () => JSON.stringify({ success: false, errorCode: missing }) });
+    fetchMock.mockResolvedValue({ ok: true, text: async () => JSON.stringify({ success: true, data: data() }) });
+    const source = async () => auth();
+    const results = await Promise.all([requestSavedRouteWalkingSnapshot(source, context), requestSavedRouteWalkingSnapshot(source, context)]);
+    expect(results.map(result => result.snapshotId)).toEqual([id, id]);
+    expect(fetchMock.mock.calls.map(call => call[1].method)).toEqual(missing ? ['GET', 'POST'] : ['GET']);
+});
+test('an unreadable stored contract is not replaced during guidance entry', async () => {
+    fetchMock.mockResolvedValue({ ok: false, text: async () => JSON.stringify({ success: false, errorCode: 'STORED_SNAPSHOT_INVALID' }) });
+    await expect(requestSavedRouteWalkingSnapshot(async () => auth(), context)).rejects.toThrow('STORED_SNAPSHOT_INVALID');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+});
 const data=()=>({schemaVersion:1,snapshotId:id,memberId:7,scheduleId:9001,loginGeneration:0,routeRevision:1,
     routeFingerprint:'a'.repeat(64),issuedAtMs:now,expiresAtMs:now+300000,transitProvider:'odsay',walkProvider:'tmap',
     navigationReady:false,reason:'TRANSIT_ADMISSION_PENDING',walks:[0,2].map(legIndex=>({legIndex,provider:'tmap',

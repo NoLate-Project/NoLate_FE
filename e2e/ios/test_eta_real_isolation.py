@@ -13,6 +13,43 @@ spec.loader.exec_module(verifier)
 
 
 class RealIsolationVerifierTest(unittest.TestCase):
+    def test_direct_bus_requires_the_same_complete_accepted_route_in_public_status(self):
+        runner_spec = importlib.util.spec_from_file_location('bus_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
+        runner = importlib.util.module_from_spec(runner_spec)
+        runner_spec.loader.exec_module(runner)
+        road = {'provider': 'odsay', 'departureAt': '2026-11-30T08:15:00Z', 'arrivalAt': '2026-11-30T08:27:00Z',
+                'totalMinutes': 12, 'segments': [{'kind': 'WALK', 'walkingScope': 'ACCESS'},
+                    {'kind': 'BUS', 'lineName': '360', 'busRidePrediction': {
+                        'boardingAt': '2026-11-30T08:18:00Z', 'alightingAt': '2026-11-30T08:24:00Z'}},
+                    {'kind': 'WALK', 'walkingScope': 'EGRESS'}]}
+        basis = 'SAME_BUS_BOARDING_AND_ALIGHTING_REALTIME'
+        status = {'effectiveTransitRoute': road, 'routeChanged': False, 'transitTimingBasis': basis,
+                  'source': 'LIVE_PROVIDER', 'stale': False, 'failureReason': None,
+                  'recommendedDepartureAt': road['departureAt'], 'predictedArrivalAt': road['arrivalAt'], 'travelMinutes': 12}
+        worker = {**status, 'publicDirectSeoulBus': True, 'journeyProvider': 'odsay', 'targetArrivalAt': '2026-11-30T08:30:00Z',
+                  'effectiveSnapshot': {**status, 'accepted': True}}
+        runner.verify_direct_bus_status(worker, status)
+        for patch in ({'stale': True}, {'routeChanged': True}, {'effectiveTransitRoute': None},
+                      {'predictedArrivalAt': '2026-11-30T08:28:00Z'}, {'transitTimingBasis': 'TIMETABLE_ONLY'}):
+            with self.subTest(patch=patch), self.assertRaises(AssertionError):
+                runner.verify_direct_bus_status(worker, {**status, **patch})
+        with self.assertRaises(AssertionError):
+            runner.verify_direct_bus_status({**worker, 'targetArrivalAt': '2026-11-30T08:26:00Z'}, status)
+
+    def test_route_search_uses_the_same_departure_as_the_future_schedule(self):
+        runner_spec = importlib.util.spec_from_file_location('eta_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
+        runner = importlib.util.module_from_spec(runner_spec)
+        runner_spec.loader.exec_module(runner)
+        requested = '2026-11-19T21:20:00+09:00'
+        prepared = {'journeyProvider': 'odsay', 'comparisonRequestedDepartureAt': requested}
+        seed = {'provider': 'odsay', 'requestedDepartureAt': '2026-11-19T12:14:00Z',
+                'departureAt': '2026-11-19T12:20:00Z'}
+        # Even a matching output departure does not validate a different provider request.
+        with self.assertRaises(ValueError):
+            runner.verify_odsay_departure_input(requested, prepared, seed)
+        seed.update(requestedDepartureAt='2026-11-19T12:20:00Z', departureAt='2026-11-19T12:23:00Z')
+        self.assertEqual(runner.verify_odsay_departure_input(requested, prepared, seed), seed['requestedDepartureAt'])
+
     def test_saved_bus_departure_status_rejects_rounded_time_or_unproven_live_data(self):
         runner_spec = importlib.util.spec_from_file_location('bus_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
         runner = importlib.util.module_from_spec(runner_spec)
@@ -60,7 +97,13 @@ class RealIsolationVerifierTest(unittest.TestCase):
         for code in ('ENDPOINT_MISMATCH', 'NO_PATH', 'TIMEOUT'):
             self.assertFalse(runner.provider_error_requires_stop({'providerWire': [],
                 'walkingRefinement': {'failureCounts': {code: 1}}}))
-        self.assertTrue(runner.provider_error_requires_stop({'providerWire': [{'outcome': 'rate_limited'}]}))
+        for outcome in ('error', 'rate_limited', 'application_error', 'local_rate_limited'):
+            self.assertTrue(runner.provider_error_requires_stop({'providerWire': [{'outcome': outcome}]}))
+        for outcome in ('success', 'empty'):
+            self.assertFalse(runner.provider_error_requires_stop({'providerWire': [{'outcome': outcome}]}))
+        for outcome in ('http_error', 'timeout', 'invalid'):
+            self.assertTrue(runner.provider_error_requires_stop({'providerWire': [],
+                'journeyAdapterCalls': [{'provider': 'odsay_route', 'outcome': outcome}]}))
 
     def test_postdeparture_audit_keeps_recommendation_evidence_separate_from_live_success(self):
         runner_spec = importlib.util.spec_from_file_location('postdeparture_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
@@ -74,8 +117,32 @@ class RealIsolationVerifierTest(unittest.TestCase):
         self.assertTrue(partial['automaticAlarmStateAbsent'])
         self.assertFalse(partial['nativeAlarmDeliveryTested'])
         self.assertEqual(runner.postdeparture_audit(records, True)['result'], 'PASSED')
+        self.assertEqual(runner.postdeparture_audit(records, True, require_final_alighting=True)['result'], 'PARTIAL')
+        direct = [records[0], {**records[1], 'uiResult': 'PROVISIONAL_PASSED',
+                               'freshFinalAlighting': {'trainNumber': '2014'}}]
+        self.assertEqual(runner.postdeparture_audit(direct, True, require_final_alighting=True)['result'], 'PASSED')
+        direct[1]['uiResult'] = 'FALLBACK_PASSED_NOT_LIVE_CORRECTION'
+        self.assertEqual(runner.postdeparture_audit(direct, True, require_final_alighting=True)['result'], 'PARTIAL')
         changed = [records[0], {**records[1], 'recommendedDepartureAt': '2026-10-22T05:49:29+09:00'}]
         self.assertEqual(runner.postdeparture_audit(changed, True)['result'], 'PARTIAL')
+
+    def test_new_service_binding_has_an_explicit_gate_and_cannot_pass_original_train_verification(self):
+        runner_spec = importlib.util.spec_from_file_location('service_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
+        runner = importlib.util.module_from_spec(runner_spec)
+        runner_spec.loader.exec_module(runner)
+        first = {'recommendedDepartureAt': '2026-11-20T15:10:00+09:00', 'automaticAlarmStateCount': 0}
+        selected = {**first, 'uiResult': 'PROVISIONAL_PASSED', 'observedServiceConnection': {
+            'classification': 'TWO_ENDPOINT_ACTUAL_SERVICE_CONNECTION_NOT_TIMETABLE_ALIAS',
+            'services': [{'trainNumber': '3202', 'comparisonTimetableTrainNumber': '2202'}]}}
+        result = runner.postdeparture_audit([first, selected], False, require_observed_service_connection=True)
+        self.assertEqual(result['result'], 'PASSED')
+        self.assertTrue(result['observedServiceApiAndAppVerified'])
+        self.assertFalse(result['finalAlightingForecastVerified'])
+        self.assertFalse(result['physicalArrivalMeasured'])
+        self.assertEqual(runner.postdeparture_audit([first, selected], True, require_final_alighting=True)['result'], 'PARTIAL')
+        fallback = {**selected, 'uiResult': 'FALLBACK_PASSED_NOT_LIVE_CORRECTION'}
+        self.assertEqual(runner.postdeparture_audit([first, fallback], False,
+            require_observed_service_connection=True)['result'], 'PARTIAL')
 
     def test_postdeparture_status_separates_new_origin_failure_from_saved_plan(self):
         runner_spec = importlib.util.spec_from_file_location('split_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
@@ -97,6 +164,43 @@ class RealIsolationVerifierTest(unittest.TestCase):
         missing_diagnostic['originReplanDiagnostic'] = None
         with self.assertRaises(RuntimeError):
             runner.verify_postdeparture_status_split(worker, missing_diagnostic)
+        tracking_worker = dict(worker, source='SELECTED_ROUTE', providerFetchedAt=None,
+                               failureReason='TRANSIT_TRACKING_SAVED_ROUTE: tracking')
+        runner.verify_postdeparture_status_split(tracking_worker, missing_diagnostic)
+        with self.assertRaises(RuntimeError):
+            runner.verify_postdeparture_status_split(tracking_worker, public)
+        with self.assertRaises(RuntimeError):
+            runner.verify_postdeparture_status_split(dict(tracking_worker, providerFetchedAt='2026-11-27T12:00:00Z'), missing_diagnostic)
+        route = {'provider': 'odsay_route', 'count': 1}
+        before = {'journeyAdapterCalls': [route]}
+        after = dict(tracking_worker, journeyAdapterCalls=[route, {'provider': 'seoul_subway', 'count': 4}])
+        self.assertEqual(runner.verify_no_postdeparture_origin_search(before, after), 0)
+        with self.assertRaises(RuntimeError):
+            runner.verify_no_postdeparture_origin_search(before, dict(after, journeyAdapterCalls=[dict(route, count=2)]))
+        with self.assertRaises(RuntimeError):
+            runner.verify_no_postdeparture_origin_search({'journeyAdapterCalls': []}, after)
+
+    def test_planned_timing_warning_requires_this_worker_read_without_a_cached_arrival(self):
+        spec = importlib.util.spec_from_file_location('warning_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        at = '2026-11-18T04:17:40Z'
+        departure = '2026-11-18T04:17:28Z'
+        update = {'routeIdentity': 'plan', 'failure': 'EARLY_BOARDING_UNCONFIRMED', 'route': None}
+        diagnostic = {'travelMinutes': 65, 'source': 'SELECTED_ROUTE', 'stale': True, 'failureReason': None}
+        worker = dict(diagnostic, scheduleId=363, evaluatedAt=at, recommendedDepartureAt=departure,
+                      effectiveSnapshot={'inProgressPlannedRoute': {'identity': 'plan'}, 'plannedRouteUpdate': update})
+        public = dict(scheduleId=363, evaluatedAt=at, recommendedDepartureAt=departure, stale=True,
+                      plannedJourneyTimingFailureReason=update['failure'], originReplanDiagnostic=diagnostic,
+                      _isolationReadWindow={'startedAt': at, 'finishedAt': at})
+        runner.verify_planned_timing_failure(worker, public)
+        for key, wrong in (('plannedJourneyTimingFailureReason', None), ('plannedJourneyTimingFailureReason', 'TIMELINE_INCONSISTENT'),
+                           ('scheduleId', 364), ('evaluatedAt', departure), ('recommendedDepartureAt', at),
+                           ('_isolationReadWindow', {'startedAt': departure, 'finishedAt': at}),
+                           ('plannedJourneyArrivalPrediction', {'basis': 'LAST_ACCEPTED_PLAN'}),
+                           ('futureTimetablePrediction', {'arrivalAt': at}), ('effectiveTransitRoute', {'identity': 'plan'})):
+            with self.subTest(field=key), self.assertRaises(RuntimeError):
+                runner.verify_planned_timing_failure(worker, {**public, key: wrong})
 
     def test_explicit_comparison_appointment_only_changes_future_input(self):
         runner_spec = importlib.util.spec_from_file_location('comparison_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
@@ -156,16 +260,18 @@ class RealIsolationVerifierTest(unittest.TestCase):
 
     def test_rejected_real_route_uses_specific_warning_not_generic_fallback(self):
         expected = {
+            'ETA_SNAPSHOT_EXPIRED': '최신 교통 정보를 확인하지 못했어요',
             'TRANSIT_ON_TIME_ARRIVAL_UNAVAILABLE': '현재 확인된 경로로 정시 도착 불가',
             'TRANSIT_TRANSFER_MISSED': '환승 불가 · 경로 재확인 필요',
             'TRANSIT_ITINERARY_REFRESH_UNSUPPORTED': '재조회 미지원 · 경로 재선택 필요',
-            'TRANSIT_TRAIN_NOT_YET_OBSERVED': '미래 열차 실시간 미확인 · 시간표 예측 단계',
+            'TRANSIT_ROUTE_TIMING_ESTIMATE_ONLY': '도착시각을 확인하지 못했어요',
+            'TRANSIT_TRAIN_NOT_YET_OBSERVED': '열차의 실시간 도착 정보가 없어요',
         }
         for code, warning in expected.items():
             with self.subTest(code=code):
                 self.assertEqual(diagnostic_warning(code + ': safe reason'), warning)
-                self.assertNotEqual(diagnostic_warning(code), '저장 경로 기준')
-        self.assertEqual(diagnostic_warning('UNKNOWN: reason'), '운행시각 미확인 · 저장 경로 기준')
+                self.assertNotEqual(diagnostic_warning(code), '등록한 경로')
+        self.assertEqual(diagnostic_warning('UNKNOWN: reason'), '예상 출발')
 
     def test_consecutive_acceptance_cannot_count_separated_successes_or_missing_rounds(self):
         for statuses, expected in [
@@ -210,9 +316,9 @@ class RealIsolationVerifierTest(unittest.TestCase):
             'effectiveSnapshot': {'accepted': True, 'effectiveTransitRoute': {
                 'departureAt': '2026-10-12T04:00:26Z', 'arrivalAt': arrival,
                 'segments': [
-                    {'kind': 'WALK', 'walkingScope': 'ACCESS', 'durationMinutes': 2, 'walkingGeometry': {
+                    {'kind': 'WALK', 'sequence': 0, 'walkingScope': 'ACCESS', 'durationMinutes': 2, 'walkingGeometry': {
                         'from': {'lat': 37.65, 'lng': 127.06}}},
-                    {'kind': 'SUBWAY', 'rideTiming': {
+                    {'kind': 'SUBWAY', 'sequence': 1, 'rideTiming': {
                         'basis': 'FIRST_BOARDING_REALTIME_ADJUSTED_TIMETABLE',
                         'predictedBoardingAt': '2026-10-12T04:03:13Z',
                         'predictedArrivalAt': '2026-10-12T04:18:00Z',
@@ -220,7 +326,7 @@ class RealIsolationVerifierTest(unittest.TestCase):
                             'fromStationCode': '0411', 'toStationCode': '0433',
                             'directionCode': 'DOWN', 'serviceClass': 'LOCAL',
                             'serviceDate': '2026-10-12', 'trainNumber': '4012'}}},
-                    {'kind': 'WALK', 'walkingScope': 'EGRESS', 'durationMinutes': 3, 'walkingGeometry': {
+                    {'kind': 'WALK', 'sequence': 2, 'walkingScope': 'EGRESS', 'durationMinutes': 3, 'walkingGeometry': {
                         'to': {'lat': 37.48, 'lng': 126.93}}},
                 ]}}}
         export_spec = importlib.util.spec_from_file_location('comparison_export', Path(__file__).with_name('verify-eta-comparison.py'))
@@ -239,6 +345,25 @@ class RealIsolationVerifierTest(unittest.TestCase):
                 elif mutation == 'precision': changed['arrivalClockEvidence']['resolutionSeconds'] = 60
                 elif mutation == 'coordinate': changed['originBoundary'] = 'coordinate:37.5,127.0'
                 else: changed['realWorldAccuracyVerified'] = True
+                verifier.verify_comparison_export(worker, changed)
+
+        snapshot = worker['effectiveSnapshot']
+        route = snapshot['effectiveTransitRoute']
+        route.update(provider='odsay', identity='b' * 64)
+        ride = route['segments'][1]
+        ride.pop('rideTiming')
+        ride.update(kind='BUS', busRidePrediction={'boardingAt': '2026-10-12T04:03:13Z',
+            'alightingAt': '2026-10-12T04:18:00Z', 'sourceUpdatedAt': worker['evaluatedAt']})
+        snapshot['lastAcceptedSeoulBusJourney'] = {'routeIdentity': route['identity'], 'departureAt': route['departureAt'],
+            'rides': [{'sequence': 1, 'service': {'routeId': '100100585', 'direction': '서대문 방면',
+                'boarding': {'stationId': '100000111', 'arsId': '01011', 'order': 75},
+                'alighting': {'stationId': '100000222', 'arsId': '01012', 'order': 76}, 'vehicleKey': 'a' * 64}}]}
+        bus_export = exporter.worker_prediction(worker, 'synthetic-comparison-export-regression-bus')
+        self.assertEqual(verifier.verify_comparison_export(worker, bus_export)['result'], 'PASSED')
+        for field, value in {'from': '100000111:01011:74', 'vehicleKey': 'a' * 64, 'boardingClockKind': 'BOARDING'}.items():
+            with self.subTest(bus_field=field), self.assertRaises(AssertionError):
+                changed = copy.deepcopy(bus_export)
+                changed['rides'][0][field] = value
                 verifier.verify_comparison_export(worker, changed)
 
     def test_expired_future_preview_must_be_hidden_not_promoted(self):
@@ -343,6 +468,112 @@ class RealIsolationVerifierTest(unittest.TestCase):
         worker, public = self.sample()
         self.assertEqual(verifier.verify_values(worker, public)['sourceAgeSeconds'], 40)
         self.assertEqual(verifier.verify_values(worker, public)['walkingBoundaryAudit']['timingResult'], 'PASSED')
+
+    def test_mixed_eta_checks_bus_freshness_and_transfer_even_when_api_matches_worker(self):
+        from eta_planned_route_evidence import accepted_ride_labels, transfer_ride_labels
+
+        for bus_first in (True, False):
+            with self.subTest(bus_first=bus_first):
+                worker, public = self.sample()
+                worker['journeyProvider'] = 'odsay'
+                snapshot = worker['effectiveSnapshot']
+                route = snapshot['effectiveTransitRoute']
+                route['provider'] = 'odsay'
+                route['identity'] = 'b' * 64
+                for segment in route['segments']:
+                    if segment['kind'] == 'WALK':
+                        segment.update(durationMinutes=2, durationSeconds=None, walkingGeometry=None)
+                basis = 'FIRST_BOARDING_REALTIME_FUTURE_TIMETABLE' if bus_first else 'FIRST_BOARDING_REALTIME_TRANSFER_OBSERVED'
+                snapshot.update(transitTimingBasis=basis, transitRouteProvenance='SELECTED_ROUTE_PRESERVED', routeChanged=False)
+                bus = route['segments'][1 if bus_first else 3]
+                clocks = bus.pop('rideTiming')
+                source = '2026-10-08T01:59:20Z'
+                bus.update(kind='BUS', lineName='N37', fromName='첫 정류장', toName='다음 정류장', busRidePrediction={
+                    'boardingAt': clocks['predictedBoardingAt'], 'alightingAt': clocks['predictedArrivalAt'], 'sourceUpdatedAt': source})
+                if bus_first:
+                    snapshot['firstBoardingObservation'].update(provider='seoul-bus', trainNumber=None,
+                        stationName='첫 정류장', lineName='N37')
+                route['segments'][3]['transferTiming'] = {
+                    'walkingSeconds': 120, 'previousArrivalAt': '2026-10-08T02:44:00Z', 'boardingAt': '2026-10-08T02:50:00Z',
+                    'physicalReadyAt': '2026-10-08T02:46:00Z', 'confidenceReadyAt': '2026-10-08T02:47:00Z',
+                    'bufferSeconds': 0, 'requiredMarginSeconds': 60, 'confidenceMarginSeconds': 60, 'remainingSlackSeconds': 180}
+                public.update(effectiveTransitRoute=copy.deepcopy(route), transitTimingBasis=basis)
+                self.assertEqual(verifier.verify_values(worker, public)['walkingBoundaryAudit']['timingResult'], 'PASSED')
+                ride_label = accepted_ride_labels(route)[0 if bus_first else 1]
+                self.assertIn('승차 정류장 도착 예측 →', ride_label)
+                self.assertIn('하차 정류장 도착 예측', ride_label)
+                self.assertIn('환승 대기 약 4분', transfer_ride_labels(route)[0])
+                for fault in ('stale-bus', 'invalid-transfer', 'reported-as-departure'):
+                    changed = copy.deepcopy(worker)
+                    changed_route = changed['effectiveSnapshot']['effectiveTransitRoute']
+                    changed_bus = changed_route['segments'][bus['sequence']]['busRidePrediction']
+                    if fault == 'stale-bus':
+                        changed_bus['sourceUpdatedAt'] = '2026-10-08T01:59:14Z'
+                        if bus_first:
+                            changed['effectiveSnapshot']['firstBoardingObservation']['sourceUpdatedAt'] = changed_bus['sourceUpdatedAt']
+                    elif fault == 'invalid-transfer': changed_route['segments'][3]['transferTiming']['physicalReadyAt'] = '2026-10-08T02:46:01Z'
+                    else: changed_bus['reportedAlightingAt'] = changed_bus['alightingAt']
+                    with self.subTest(fault=fault), self.assertRaises(AssertionError):
+                        verifier.verify_values(changed, {**public, 'effectiveTransitRoute': changed_route})
+
+    def test_mixed_odsay_audit_rejects_a_different_bus_stop_from_the_provider_seed(self):
+        bus = {'sequence': 1, 'mode': 'BUS', 'from': {'name': '첫 정류장', 'providerStopId': 'a', 'localStopId': '100000111', 'arsId': '01011'},
+               'to': {'name': '다음 정류장', 'providerStopId': 'b', 'localStopId': '100000222', 'arsId': '01012'},
+               'line': {'name': 'N37', 'providerRouteId': '3211', 'localRouteId': '100100585'}}
+        train = {'sequence': 3, 'mode': 'SUBWAY', 'from': {'name': '사당', 'providerStopId': '226'},
+                 'to': {'name': '신림', 'providerStopId': '230'}, 'directionCode': 'DOWN',
+                 'line': {'name': '2호선', 'providerRouteId': '1000:2', 'seoulSubwayLine': 'LINE_2', 'serviceClass': 'LOCAL'}}
+        workers = [{'kind': leg['mode'], 'sequence': leg['sequence'], 'fromName': leg['from']['name'],
+                    'toName': leg['to']['name'], 'lineName': leg['line']['name']} for leg in (bus, train)]
+        workers[1]['rideTiming'] = {'timetable': {'line': 'LINE_2', 'directionCode': 'DOWN', 'serviceClass': 'LOCAL'}}
+        route = {'provider': 'odsay', 'identity': 'b' * 64, 'departureAt': '2026-10-08T02:00:00Z', 'segments': workers}
+        saved = {'provider': 'odsay', 'providerTimeBasis': 'route_estimate', 'routeInfo': {'provider': 'odsay'},
+                 'transitLegs': [{'kind': leg['mode'], 'startID': leg['from']['providerStopId'],
+                                  'endID': leg['to']['providerStopId'], 'providerRouteId': leg['line']['providerRouteId']}
+                                 for leg in (bus, train)]}
+        binding = {'routeIdentity': route['identity'], 'departureAt': route['departureAt'], 'rides': [{'sequence': 1,
+            'service': {'routeId': '100100585', 'boarding': {'stationId': '100000111', 'arsId': '01011'},
+                        'alighting': {'stationId': '100000222', 'arsId': '01012'}}}]}
+        seed = {'provider': 'odsay', 'legs': [bus, train]}
+        verifier.verify_odsay_selection(seed, saved, route, bus_binding=binding)
+        binding['rides'][0]['service']['boarding']['stationId'] = '100000333'
+        with self.assertRaises(AssertionError):
+            verifier.verify_odsay_selection(seed, saved, route, bus_binding=binding)
+
+    def test_accepted_early_transfer_needs_station_evidence_and_keeps_scheduled_alighting(self):
+        for fault in (None, 'stale', 'shifted_alighting', 'missing_station_clock', 'wrong_journey_basis', 'no_observation'):
+            worker, public = self.sample()
+            snap = worker['effectiveSnapshot']
+            snap['transitTimingBasis'] = public['transitTimingBasis'] = 'FIRST_BOARDING_REALTIME_TRANSFER_OBSERVED'
+            route = snap['effectiveTransitRoute']
+            first = route['segments'][1]['rideTiming']
+            first['timetable']['arrivalAt'] = '2026-10-08T02:06:00Z'
+            first['predictedArrivalAt'] = '2026-10-08T02:07:00Z'
+            ride = route['segments'][3]['rideTiming']
+            ride['timetable'].update(boardingAt='2026-10-08T02:13:00Z', arrivalAt='2026-10-08T02:20:00Z')
+            ride['predictedArrivalAt'] = ride['timetable']['arrivalAt']
+            worker['predictedArrivalAt'] = public['predictedArrivalAt'] = route['arrivalAt'] = '2026-10-08T02:22:00Z'
+            worker['travelMinutes'] = public['travelMinutes'] = route['totalMinutes'] = 22
+            ride.update(basis='TRANSFER_BOARDING_REALTIME_TIMETABLE_ALIGHTING',
+                        observationSourceUpdatedAt=worker['evaluatedAt'], predictedBoardingAt='2026-10-08T02:12:00Z')
+            ride['timetable']['boardingStationArrivalAt'] = '2026-10-08T02:12:30Z'
+            if fault == 'stale':
+                ride['observationSourceUpdatedAt'] = '2026-10-08T01:57:59Z'
+            elif fault == 'shifted_alighting':
+                ride['predictedArrivalAt'] = '2026-10-08T02:19:30Z'
+            elif fault == 'missing_station_clock':
+                del ride['timetable']['boardingStationArrivalAt']
+            elif fault == 'wrong_journey_basis':
+                snap['transitTimingBasis'] = public['transitTimingBasis'] = 'FIRST_BOARDING_REALTIME_FUTURE_TIMETABLE'
+            elif fault == 'no_observation':
+                ride.update(basis='TIMETABLE', observationSourceUpdatedAt=None, predictedBoardingAt=ride['timetable']['boardingAt'])
+            public['effectiveTransitRoute'] = copy.deepcopy(snap['effectiveTransitRoute'])
+            with self.subTest(fault=fault):
+                if fault is None:
+                    self.assertEqual(verifier.verify_values(worker, public)['rides'][1], ride)
+                else:
+                    with self.assertRaises((AssertionError, KeyError)):
+                        verifier.verify_values(worker, public)
 
     def test_first_live_shift_compares_station_arrivals_with_scheduled_dwell(self):
         worker, public = self.sample()
@@ -490,6 +721,24 @@ class RealIsolationVerifierTest(unittest.TestCase):
             else: p['failureReason'] = 'DIFFERENT'
             with self.subTest(change=change), self.assertRaises(AssertionError):
                 verifier.verify_diagnostic_values(w, p, seed, s)
+
+    def test_short_first_ride_preserves_odsay_stop_ids_and_rejects_other_corridors(self):
+        rides = [{'mode': 'SUBWAY', 'from': {'providerStopId': a, 'name': start},
+                  'to': {'providerStopId': b, 'name': end}, 'line': {'providerRouteId': line}}
+                 for a, b, start, end, line in [('431', '433', '동작', '사당', '1000:4'),
+                                                ('226', '230', '사당', '신림', '1000:2')]]
+        seed = {'provider': 'odsay', 'legs': rides}
+        selected = {'provider': 'odsay', 'routeInfo': {'provider': 'odsay'}, 'providerTimeBasis': 'route_estimate',
+                    'transitLegs': [{'kind': 'SUBWAY', 'startID': r['from']['providerStopId'],
+                                    'endID': r['to']['providerStopId'], 'providerRouteId': r['line']['providerRouteId']}
+                                   for r in rides]}
+        verifier.verify_odsay_selection(seed, selected)
+        for fault in ('changed-id', 'changed-station'):
+            bad_seed, bad_selected = copy.deepcopy(seed), copy.deepcopy(selected)
+            if fault == 'changed-id': bad_selected['transitLegs'][0]['startID'] = '411'
+            else: bad_seed['legs'][0]['from']['name'] = '서울'
+            with self.subTest(fault=fault), self.assertRaises(AssertionError):
+                verifier.verify_odsay_selection(bad_seed, bad_selected)
 
     def test_odsay_link_geometry_does_not_imply_exact_seconds_or_platform_coverage(self):
         worker, public = self.sample()

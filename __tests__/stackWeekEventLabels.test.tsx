@@ -60,10 +60,16 @@ function allDayItem(
 describe("StackWeekEventLabels", () => {
     let renderer: ReactTestRenderer | undefined;
 
+    beforeEach(() => {
+        jest.spyOn(require("react-native"), "useWindowDimensions")
+            .mockReturnValue({ width: 402, height: 874, scale: 3, fontScale: 1 });
+    });
+
     afterEach(() => {
         act(() => renderer?.unmount());
         renderer = undefined;
         mockThemeMode = "light";
+        jest.restoreAllMocks();
     });
 
     async function renderLabels(items: ScheduleItem[], eventTop = 52) {
@@ -102,7 +108,7 @@ describe("StackWeekEventLabels", () => {
         ))).toHaveLength(1);
         expect(root.findAllByType(View).filter((node) => (
             node.props.testID === "mock-stack-week-icon"
-        ))).toHaveLength(1);
+        ))).toHaveLength(0);
         const layer = root.findByProps({
             importantForAccessibility: "no-hide-descendants",
         });
@@ -131,6 +137,12 @@ describe("StackWeekEventLabels", () => {
         const title = root.findByProps({ testID: "stack-week-event-title" });
         expect(StyleSheet.flatten(title.props.style).color)
             .toBe(mode === "dark" ? "#ffffff" : "#111111");
+    });
+
+    test("큰 글씨 모드의 일정 아이콘은 유지한다", async () => {
+        jest.spyOn(require("react-native"), "useWindowDimensions")
+            .mockReturnValue({ width: 402, height: 874, scale: 3, fontScale: 1.5 });
+        const { root } = await renderLabels([allDayItem("range", "2026-07-14", "2026-07-16")]);
         const icon = root.findByProps({ testID: "mock-stack-week-icon" });
         expect(icon.props.name).toBe("bus-outline");
         expect(icon.props.size).toBe(10);

@@ -45,6 +45,8 @@ type Props = {
     detailMonthMotionActive?: SharedValue<boolean>;
     animatedCalendarHeight?: SharedValue<number>;
     animatedDayHeight?: SharedValue<number>;
+    monthAgendaFocus?: SharedValue<number>;
+    monthAgendaExpanded?: boolean;
     detailMonthPageLayouts?: DetailMonthPageLayouts;
     bottomContentInset?: number;
 };
@@ -77,6 +79,8 @@ function CalendarWrapper({
     detailMonthMotionActive,
     animatedCalendarHeight,
     animatedDayHeight,
+    monthAgendaFocus,
+    monthAgendaExpanded,
     detailMonthPageLayouts,
     bottomContentInset,
 }: Props) {
@@ -112,6 +116,8 @@ function CalendarWrapper({
                 detailMonthMotionActive={detailMonthMotionActive}
                 animatedCalendarHeight={animatedCalendarHeight}
                 animatedDayHeight={animatedDayHeight}
+                monthAgendaFocus={monthAgendaFocus}
+                monthAgendaExpanded={monthAgendaExpanded}
                 detailMonthPageLayouts={detailMonthPageLayouts}
                 bottomContentInset={bottomContentInset}
             />

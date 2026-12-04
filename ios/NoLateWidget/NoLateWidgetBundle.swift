@@ -5,5 +5,6 @@ import WidgetKit
 struct NoLateWidgetBundle: WidgetBundle {
   var body: some Widget {
     NoLateScheduleWidget()
+    NoLateQuickScheduleWidget()
   }
 }

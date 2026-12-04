@@ -16,8 +16,9 @@ import {
   type ScheduleDayDisplayProps,
 } from './useScheduleDayDisplayController';
 import { useScheduleDayTimelineContent } from './useScheduleDayTimelineContent';
+import { getCalendarTodayBadge } from './calendarTodayAccent';
 
-const CALENDAR_CONTEXT_HEIGHT = 24;
+const CALENDAR_CONTEXT_HEIGHT = 0;
 
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 
@@ -73,6 +74,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
   const controller = useScheduleDayDisplayController(props);
   const {
     colors,
+    mode,
     viewportWidth,
     daySwipeX,
     dayPagerProgress,
@@ -83,6 +85,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
     weekSchedulesByDay,
     multiDayColumns,
     accentColor,
+    usesDailyAgenda,
     isModeTransitionActive,
     stripSelectionOpacity,
     stripSelectionTranslateY,
@@ -90,8 +93,14 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
     modeBodyOpacity,
     modeBodyTranslateY,
     navigateToDayFromWeekStrip,
+    navigateWeek,
+    weekSwipeResponder,
     timelineSwipeResponder,
   } = controller;
+  const activeTodayBadge = usesDailyAgenda
+    ? getCalendarTodayBadge(mode, true)
+    : { backgroundColor: accentColor, textColor: '#ffffff' };
+  const idleTodayBadge = getCalendarTodayBadge(mode, false);
   const { nonSingleDayPanelContent, currentDayPanelContent, overlapSheet } =
     useScheduleDayTimelineContent(props, controller);
 
@@ -175,6 +184,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
       ]}
     >
       <Animated.View
+        {...weekSwipeResponder.panHandlers}
         style={[
           styles.dayWeekStrip,
           {
@@ -202,18 +212,28 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
             );
             const isToday = day.dateString === todayKey;
             const daySchedules = weekSchedulesByDay.get(day.dateString) ?? [];
-            const selectedFill = isToday ? accentColor : colors.selectedDayBg;
-            const selectedText = isToday ? '#ffffff' : colors.selectedDayText;
-            const unselectedText = isToday ? accentColor : colors.textPrimary;
+            const selectedFill = isToday ? activeTodayBadge.backgroundColor : colors.selectedDayBg;
+            const selectedText = isToday ? activeTodayBadge.textColor : colors.selectedDayText;
+            const unselectedText = isToday
+              ? usesDailyAgenda ? idleTodayBadge.textColor : accentColor
+              : colors.textPrimary;
 
             return (
               <Pressable
                 key={day.dateString}
                 onPress={() => navigateToDayFromWeekStrip(day.dateString)}
                 accessibilityRole="button"
-                accessibilityLabel={`${day.month}월 ${day.day}일 ${day.weekday}요일`}
+                accessibilityLabel={`${day.month}월 ${day.day}일 ${day.weekday}요일${isToday ? ', 오늘' : ''}${daySchedules.length ? `, 일정 ${daySchedules.length}개` : ''}`}
+                accessibilityState={{ selected: isSelected }}
                 accessibilityHint={isOtherVisibleDay ? '시간표에 함께 표시된 날짜' : undefined}
-                hitSlop={{ top: 8, right: 6, bottom: 8, left: 6 }}
+                accessibilityActions={isSelected ? [
+                  { name: 'previousWeek', label: '이전 주' },
+                  { name: 'nextWeek', label: '다음 주' },
+                ] : undefined}
+                onAccessibilityAction={({ nativeEvent }) => {
+                  if (nativeEvent.actionName === 'previousWeek') navigateWeek(-1);
+                  if (nativeEvent.actionName === 'nextWeek') navigateWeek(1);
+                }}
                 style={({ pressed }) => [
                   styles.dayWeekCell,
                   { opacity: pressed ? 0.58 : 1 },
@@ -242,6 +262,9 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                       borderColor: selectedFill,
                     },
                     isOtherVisibleDay && { backgroundColor: `${accentColor}24` },
+                    usesDailyAgenda && isToday && !isSelected && {
+                      backgroundColor: idleTodayBadge.backgroundColor,
+                    },
                     {
                       opacity: isNavigationEndpoint
                         ? 0
@@ -269,7 +292,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                   </Text>
                 </Animated.View>
                 <View pointerEvents="none" style={styles.dayWeekDots}>
-                  {!isSelected && isToday && daySchedules.length === 0 && (
+                  {!usesDailyAgenda && !isSelected && isToday && daySchedules.length === 0 && (
                     <View
                       style={[
                         styles.dayWeekDot,
@@ -310,11 +333,11 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                     {
                       backgroundColor:
                         dayNavigation.fromDay === todayKey
-                          ? accentColor
+                          ? activeTodayBadge.backgroundColor
                           : colors.selectedDayBg,
                       borderColor:
                         dayNavigation.fromDay === todayKey
-                          ? accentColor
+                          ? activeTodayBadge.backgroundColor
                           : colors.selectedDayBg,
                     },
                   ]}
@@ -326,7 +349,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                       {
                         color:
                           dayNavigation.fromDay === todayKey
-                            ? '#ffffff'
+                            ? activeTodayBadge.textColor
                             : colors.selectedDayText,
                       },
                     ]}
@@ -353,11 +376,11 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                     {
                       backgroundColor:
                         dayNavigation.targetDay === todayKey
-                          ? accentColor
+                          ? activeTodayBadge.backgroundColor
                           : colors.selectedDayBg,
                       borderColor:
                         dayNavigation.targetDay === todayKey
-                          ? accentColor
+                          ? activeTodayBadge.backgroundColor
                           : colors.selectedDayBg,
                     },
                   ]}
@@ -369,7 +392,7 @@ export function DayDisplay(props: ScheduleDayDisplayProps) {
                       {
                         color:
                           dayNavigation.targetDay === todayKey
-                            ? '#ffffff'
+                            ? activeTodayBadge.textColor
                             : colors.selectedDayText,
                       },
                     ]}

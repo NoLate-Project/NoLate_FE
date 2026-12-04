@@ -16,9 +16,10 @@ type Props = {
 };
 
 export function ScheduleRouteFacts({ labels, color, borderColor, largeText, compact }: Props) {
-  if (labels.length === 0) return null;
+  const visibleLabels = labels.filter(label => label !== '환승 0회');
+  if (visibleLabels.length === 0) return null;
   if (compact && !largeText) {
-    return <Text numberOfLines={1} style={[styles.improvedCompactFacts, { color }]}>{labels.join(' · ')}</Text>;
+    return <Text numberOfLines={1} style={[styles.improvedCompactFacts, { color }]}>{visibleLabels.join(' · ')}</Text>;
   }
 
   return (
@@ -26,7 +27,7 @@ export function ScheduleRouteFacts({ labels, color, borderColor, largeText, comp
       testID={compact ? 'compact-route-facts' : 'expanded-route-facts'}
       style={[styles.improvedRouteFacts, largeText && styles.improvedRouteFactsLarge]}
     >
-      {labels.map((label, index) => (
+      {visibleLabels.map((label, index) => (
         <React.Fragment key={label}>
           {!largeText && index > 0 && <View style={[styles.improvedRouteFactDivider, { backgroundColor: borderColor }]} />}
           <Text

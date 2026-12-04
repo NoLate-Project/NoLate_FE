@@ -29,6 +29,28 @@ describe("routingService", () => {
         invalidateRouteSearch(origin, destination, "BIKE");
     });
 
+    test("separates car arrival, second-specific departure and current-traffic forecasts", async () => {
+        const first = new Date("2026-12-02T08:30:05+09:00");
+        const later = new Date("2026-12-02T08:30:50+09:00");
+        jest.useFakeTimers().setSystemTime(first.getTime() - 60_000);
+        const road = { id: "car-api-0", mode: "CAR" as const, source: "api" as const,
+            pathCoords: [{ lat: 37.56661, lng: 126.978388 }, { lat: 37.497942, lng: 127.027621 }] };
+        for (const minutes of [41, 42, 43, 28]) mockedLegacyRouteSearch.mockResolvedValueOnce([{ ...road, minutes }]);
+        try {
+            const search = async (options: { departureAt?: Date; targetArrivalAt?: Date }) =>
+                (await getRouteAlternativeOptions(origin, destination, "CAR", options))[0].minutes;
+            expect(await search({ departureAt: first })).toBe(41);
+            expect(await search({ departureAt: first })).toBe(41);
+            expect(await search({ targetArrivalAt: first })).toBe(42);
+            expect(await search({ departureAt: later })).toBe(43);
+            jest.setSystemTime(first.getTime() + 1000);
+            expect(await search({ departureAt: first })).toBe(28);
+            expect(mockedLegacyRouteSearch).toHaveBeenCalledTimes(4);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test("returns only a renderable provider route with quality metadata", async () => {
         mockedLegacyRouteSearch.mockResolvedValue([
             {

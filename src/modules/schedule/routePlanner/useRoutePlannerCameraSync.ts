@@ -1,4 +1,6 @@
 import { useEffect, type MutableRefObject } from 'react';
+import { getHighSpeedRailCorridor } from '../../map/highSpeedRailCorridor';
+import { isFiniteRouteCoord } from '../../map/transitRouteGeometry';
 
 import type {
   RouteAlternativeOption,
@@ -517,6 +519,11 @@ export function useRoutePlannerCameraSync({
                 : segment.coordinates,
             ) ?? []
           : [];
+      const trainLegs = selectedAlternative?.transitLegs?.filter(leg => leg.kind === 'TRAIN') ?? [];
+      const trainFitPoints = trainLegs
+        .flatMap(leg => getHighSpeedRailCorridor(leg) ?? [leg.startCoord, leg.endCoord].filter(isFiniteRouteCoord))
+        .map(point => ({ latitude: point.lat, longitude: point.lng }));
+      const fitsTrainOverview = isRouteDetailMode && trainFitPoints.length > 0;
       const routePoints = segmentFitPoints.length
         ? [originPoint, ...segmentFitPoints, destinationPoint]
         : pathOverlayCoords?.length
@@ -534,6 +541,7 @@ export function useRoutePlannerCameraSync({
             destinationPoint,
           ]
         : [originPoint, destinationPoint];
+      routePoints.push(...trainFitPoints);
       const rawVisibleSheetTopY =
         isRouteDetailMode && !isBottomSheetHidden && bottomPanelHeight > 0
           ? Math.max(0, windowHeight - bottomPanelHeight + activeSheetOffset)
@@ -559,11 +567,12 @@ export function useRoutePlannerCameraSync({
           ? Math.min(1, availableRouteMapHeight / 450)
           : 1;
       const routeFitPadding = {
-        top: isRouteDetailMode
+        top: fitsTrainOverview ? Math.max(insets.top + 156, 208) : isRouteDetailMode
           ? routeHeaderReserveY + Math.round(ROUTE_ENDPOINT_PIN_TOP_HEADROOM * routeOverviewHeadroomScale)
           : routeHeaderReserveY,
-        bottom:
-          isRouteDetailMode && !isBottomSheetHidden
+        bottom: fitsTrainOverview && !isBottomSheetHidden
+          ? windowHeight - visibleSheetTopY + 54
+          : isRouteDetailMode && !isBottomSheetHidden
             ? Math.max(
                 192,
                 Math.round(

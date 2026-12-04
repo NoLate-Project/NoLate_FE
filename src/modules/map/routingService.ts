@@ -48,6 +48,7 @@ export class RouteSearchError extends Error {
 
 export type RouteSearchOptions = {
     forceRefresh?: boolean;
+    targetArrivalAt?: Date;
     departureAt?: Date;
     searchFutureService?: boolean;
 };
@@ -104,15 +105,16 @@ function buildRouteCacheKey(
     mode: TravelMode,
     departureAt?: Date
 ): string {
+    // TMAP binds predictions to a reference second. Once it passes, the adapter requests live traffic.
+    const datedSearch = departureAt && Number.isFinite(departureAt.getTime()) &&
+        (mode !== "CAR" || departureAt.getTime() > Date.now());
     return [
         mode,
         origin.lat.toFixed(6),
         origin.lng.toFixed(6),
         destination.lat.toFixed(6),
         destination.lng.toFixed(6),
-        departureAt && Number.isFinite(departureAt.getTime())
-            ? departureAt.toISOString().slice(0, 16)
-            : "now",
+        datedSearch ? departureAt.toISOString().slice(0, mode === "CAR" ? 19 : 16) : "now",
     ].join(":");
 }
 
@@ -329,8 +331,10 @@ export async function getRouteAlternativeOptions(
     const requestedDepartureAt = options.departureAt && Number.isFinite(options.departureAt.getTime())
         ? new Date(options.departureAt)
         : new Date();
-    const requestKey = buildRouteCacheKey(origin, destination, mode, options.departureAt);
-    const cacheKey = requestKey;
+    const targetArrivalAt = mode === "CAR" && options.targetArrivalAt && options.targetArrivalAt.getTime() > Date.now()
+        ? options.targetArrivalAt : undefined;
+    const cacheKey = buildRouteCacheKey(origin, destination, mode, targetArrivalAt ?? options.departureAt)
+        + (targetArrivalAt ? ":arrive" : "");
     const now = Date.now();
     const cached = routeCache.get(cacheKey);
     if (!options.forceRefresh && cached && cached.expiresAt > now
@@ -346,14 +350,14 @@ export async function getRouteAlternativeOptions(
         origin,
         destination,
         mode,
-        { departureAt }
+        targetArrivalAt ? { targetArrivalAt } : { departureAt }
     ).then((legacyOptions) => {
         const renderableOptions = legacyOptions.filter(isRenderableProviderRoute);
         if (mode === "TRANSIT" && renderableOptions.some((option) => option.provider !== "odsay")) {
             throw new RouteSearchError("PROVIDER_UNAVAILABLE", "ODsay 대중교통 경로를 확인할 수 없습니다. 다시 검색해 주세요.");
         }
         return renderableOptions
-            .map((option) => attachRouteQuality(option, origin, destination));
+            .map((option) => ({ ...attachRouteQuality(option, origin, destination), providerCheckedAt: new Date(now).toISOString() }));
     }).catch((error: unknown) => {
         // maasRP returns the documented no-data code even when the HTTP request succeeds.
         if (mode === "TRANSIT" && error instanceof OdsayApiError && error.providerCode === "400") return [];

@@ -1,3 +1,6 @@
+import { arrivalDeadline } from "./arrivalLead";
+import { newRouteArrivalLead } from "./arrivalLeadPreference";
+import { reconcileScheduleRouteTiming } from "./scheduleRouteTiming";
 import {
     createSchedule,
     type SchedulePayload,
@@ -11,7 +14,25 @@ import type { ScheduleItem } from "./types";
 export async function createScheduleForAddItem(
     payload: SchedulePayload,
 ): Promise<ScheduleItem> {
-    const item = await createSchedule(payload);
+    let registration = payload;
+    const route = payload.route;
+    const scheduledTravel = !payload.allDay && !payload.routeSetupRequired && payload.travelMinutes &&
+        (payload.travelMode === "CAR" || payload.travelMode === "TRANSIT");
+    if (scheduledTravel && (!route || (typeof route === "object" && !("arrivalLeadMinutes" in route)))) {
+        const lead = await newRouteArrivalLead(route);
+        const timing = reconcileScheduleRouteTiming({
+            route, travelMinutes: payload.travelMinutes, departAt: payload.departAt,
+            plannedArrivalAt: payload.startAt, nextArrivalAt: arrivalDeadline(payload.startAt, lead),
+        });
+        registration = {
+            ...payload,
+            departAt: timing.departAt,
+            travelMinutes: timing.travelMinutes ?? payload.travelMinutes,
+            route: { ...(timing.route && typeof timing.route === "object" ? timing.route : {}),
+                arrivalLeadMinutes: lead, departureCheckMode: "once" },
+        };
+    }
+    const item = await createSchedule(registration);
     await recoverDepartureAlarmsAfterMutation();
     return item;
 }

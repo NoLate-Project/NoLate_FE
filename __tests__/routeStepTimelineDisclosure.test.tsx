@@ -80,6 +80,71 @@ describe("RouteStepTimeline transit disclosure", () => {
         jest.restoreAllMocks();
     });
 
+    it("shows the verified exit with alighting and keeps the preview's planned clock beside it", async () => {
+        jest.spyOn(require("react-native"), "useWindowDimensions")
+            .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+        const subway = { ...routeInfo.steps[0], alightingName: "사당역", alightingExit: "8번 출구", durationMinutes: 16 };
+        await act(async () => {
+            renderer = TestRenderer.create(<RouteStepTimeline
+                routeInfo={{ ...routeInfo, steps: [subway, { id: "egress", type: "WALK", title: "도보", durationMinutes: 2 }] }}
+                compact inlineStationRail routePreview={{}} realtimeArrivalsEnabled={false}
+            />);
+        });
+        const root = renderer!.root;
+        const clock = root.findByProps({ testID: "route-step-alighting-clock-subway-leg" });
+        expect(StyleSheet.flatten(clock.parent?.props.style).position).toBe("relative");
+        const labels = root.findAllByType(Text).map(node => node.props.children);
+        expect(labels.filter(label => String(label).startsWith("8번 출구"))).toEqual(["8번 출구로 나가기"]);
+        expect(root.findByProps({ testID: "route-step-alighting-marker-subway-leg" })
+            .findByProps({ name: "arrow-down-outline" })).toBeDefined();
+    });
+
+    it("hides the planned origin clock under an actual departure summary and keeps the boarding clock", async () => {
+        jest.spyOn(require("react-native"), "useWindowDimensions")
+            .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+        await act(async () => {
+            renderer = TestRenderer.create(<RouteStepTimeline routeInfo={{ ...routeInfo, steps: [
+                { id: "origin", type: "ORIGIN", title: "서울역" },
+                { id: "access", type: "WALK", title: "도보", durationMinutes: 4 },
+                { ...routeInfo.steps[1], durationMinutes: 20 },
+            ] }} compact inlineStationRail routePreview={{ showActualDeparture: true }} realtimeArrivalsEnabled={false} />);
+        });
+        const labels = renderer!.root.findAllByType(Text).map(node => node.props.children);
+        expect(labels).not.toContain("11:24");
+        expect(labels).toContain("11:28");
+    });
+
+    it("attaches subway entrances and exits to the adjacent walks and shows the transfer position once", async () => {
+        const walk = { type: "WALK", title: "도보", durationMinutes: 2 } as const;
+        const subway = {
+            ...routeInfo.steps[0],
+            alightingName: "사당역",
+            directionName: "사당",
+            boardingExit: "2번 출구",
+            alightingExit: "8번 출구",
+            recommendedBoardingPosition: "4-2",
+            recommendedTransferPosition: "4-2",
+        };
+        await act(async () => {
+            renderer = TestRenderer.create(<RouteStepTimeline
+                routeInfo={{ ...routeInfo, steps: [
+                    { ...walk, id: "approach" }, subway, { ...walk, id: "egress" },
+                ] }} compact inlineStationRail realtimeArrivalsEnabled={false}
+            />);
+        });
+        const labels = renderer!.root.findAllByType(Text).map(node => node.props.children);
+        expect(labels.filter(label => /^2번 출구|^8번 출구|빠른 환승|추천 승차칸/u.test(String(label))))
+            .toEqual(["2번 출구로 진입", "빠른 환승 4-2", "8번 출구에서"]);
+        expect(labels.indexOf("사당역 하차")).toBeGreaterThan(-1);
+        expect(labels.indexOf("8번 출구에서")).toBeGreaterThan(labels.indexOf("사당역 하차"));
+        const accessibilityLabels = renderer!.root.findAllByProps({ accessible: true })
+            .map(node => node.props.accessibilityLabel);
+        expect(accessibilityLabels).toEqual(expect.arrayContaining([
+            expect.stringContaining("2번 출구로 진입"),
+            expect.stringMatching(/^8번 출구에서, 도보/u),
+        ]));
+    });
+
     it("shows the station count as a separate control and retains stop selection on the map", async () => {
         const onStepPress = jest.fn();
         const onPassStopPress = jest.fn();
@@ -106,6 +171,23 @@ describe("RouteStepTimeline transit disclosure", () => {
         expect(onStepPress).not.toHaveBeenCalled();
         act(() => renderer!.root.findByProps({ testID: "route-step-map-stop-subway-leg-1" }).props.onPress());
         expect(onPassStopPress).toHaveBeenCalledWith("subway-leg", 1);
+    });
+
+    it("shows exits beside alighting and omits planned clocks when following a route", async () => {
+        const walk = { id: "egress", type: "WALK", title: "도보", durationMinutes: 2, distanceMeters: 120 } as const;
+        const subway = { ...routeInfo.steps[0], alightingName: "사당역", alightingExit: "8번 출구", durationMinutes: 16 };
+        await act(async () => {
+            renderer = TestRenderer.create(<RouteStepTimeline routeInfo={{ ...routeInfo, steps: [subway, walk] }}
+                compact inlineStationRail locationOnly realtimeArrivalsEnabled={false} />);
+        });
+        const root = renderer!.root;
+        const labels = root.findAllByType(Text).flatMap(node => node.props.children).filter(child => typeof child === "string");
+        expect(labels.filter(label => String(label).startsWith("8번 출구"))).toEqual(["8번 출구로 나가기"]);
+        expect(labels.indexOf("8번 출구로 나가기")).toBe(labels.indexOf("사당역 하차") + 1);
+        expect(labels).toContain("도보 120m");
+        expect(labels).not.toContain("도보 120m · 2분");
+        expect(labels).not.toContain("11:24");
+        expect(root.findAllByProps({ testID: "route-step-alighting-clock-subway-leg" })).toHaveLength(0);
     });
 
     it("reveals the first stop without animation after Reduce Motion changes while mounted", async () => {
@@ -192,7 +274,7 @@ describe("RouteStepTimeline transit disclosure", () => {
         act(() => intermediate.props.onPress());
         expect(onPassStopPress).toHaveBeenCalledWith("subway-leg", 1);
         expect(root.findByProps({ testID: "route-step-alighting-marker-subway-leg" })
-            .findByProps({ name: "checkmark-outline" }).props.accessible).toBe(false);
+            .findByProps({ name: "exit-outline" }).props.accessible).toBe(false);
         expect(StyleSheet.flatten(
             root.findByProps({ testID: "route-step-alighting-connector-subway-leg" }).props.style,
         )).toMatchObject({ width: 5, backgroundColor: "#D1D5DB" });

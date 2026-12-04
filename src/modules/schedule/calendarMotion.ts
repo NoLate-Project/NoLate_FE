@@ -1,4 +1,4 @@
-import type { CalendarViewMode } from "./components/calendar/viewMode";
+import { MONTH_AGENDA_FIRST_ROW_HEIGHT, MONTH_AGENDA_GRID_GAP, MONTH_AGENDA_SHEET_HEADER_HEIGHT, type CalendarViewMode } from "./components/calendar/viewMode";
 import {
     CALENDAR_TRANSITION_DURATION_MS,
 } from "./calendarMotionBudget";
@@ -297,8 +297,8 @@ export function resolveCalendarPrimaryPillLayout(
 
 export type MonthAgendaPanelKind = "detail" | "list";
 export type MonthAgendaTransition = "enter" | "exit" | "swap" | "none";
-export type MonthAgendaGestureTarget = "stack" | "list";
-export type MonthAgendaSteppedTarget = "stack" | "detail" | "list";
+export type MonthAgendaGestureTarget = "collapse" | "expand";
+export type MonthAgendaSteppedTarget = "detail" | "list";
 
 export type MonthAgendaViewportLayout = {
     panelKind: MonthAgendaPanelKind | null;
@@ -326,11 +326,24 @@ export type DetailMonthPanelMetrics = {
     prefersCompactGrid?: boolean;
 };
 
+/** Leave the full month above the sheet when it is resting at the bottom. */
+export function resolveMonthGridAboveAgenda(
+    metrics: DetailMonthPanelMetrics,
+    bottomClearance: number,
+): DetailMonthPanelLayout {
+    const availableRows = metrics.viewportHeight - bottomClearance
+        - MONTH_AGENDA_SHEET_HEADER_HEIGHT - MONTH_AGENDA_FIRST_ROW_HEIGHT
+        - MONTH_AGENDA_GRID_GAP - metrics.fixedChromeHeight;
+    const dayHeight = Math.max(0, Math.min(metrics.defaultDayHeight, availableRows / metrics.weekCount));
+    const calendarHeight = metrics.fixedChromeHeight + metrics.weekCount * dayHeight;
+    return { calendarHeight, dayHeight, panelHeight: metrics.viewportHeight - calendarHeight };
+}
+
 /** 상세형은 빈 일정에서도 선택일 패널이 실제 월 화면의 45%를 차지한다. */
 export const DETAIL_MONTH_PANEL_LAYOUT = Object.freeze({
     minimumPanelRatio: 0.45,
     maximumCalendarRatio: 0.55,
-    compactCalendarRatio: 0.47,
+    compactCalendarRatio: 0.44,
     minimumCompactDayHeight: 44,
 });
 
@@ -435,16 +448,16 @@ export function getMonthAgendaGestureTarget(
     if (![dy, vy].every(Number.isFinite)) return null;
 
     if (Math.abs(dy) >= MONTH_AGENDA_GESTURE.distanceThreshold) {
-        return dy > 0 ? "stack" : "list";
+        return dy > 0 ? "collapse" : "expand";
     }
 
     if (Math.abs(vy) >= MONTH_AGENDA_GESTURE.velocityThreshold) {
-        return vy > 0 ? "stack" : "list";
+        return vy > 0 ? "collapse" : "expand";
     }
 
     const projectedDistance = dy + vy * MONTH_AGENDA_GESTURE.velocityProjection;
     if (Math.abs(projectedDistance) >= MONTH_AGENDA_GESTURE.distanceThreshold) {
-        return projectedDistance > 0 ? "stack" : "list";
+        return projectedDistance > 0 ? "collapse" : "expand";
     }
 
     return null;
@@ -464,10 +477,10 @@ export function getMonthAgendaSteppedTarget(
     if (!directionTarget) return null;
 
     if (panelKind === "detail") {
-        return directionTarget;
+        return directionTarget === "expand" ? "list" : null;
     }
 
-    return directionTarget === "stack" ? "detail" : null;
+    return directionTarget === "collapse" ? "detail" : null;
 }
 
 export function getMonthAgendaPanelKind(

@@ -19,6 +19,17 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewScrollContent: {
         paddingBottom: 4,
     },
+        previewEditHeader: {
+        minHeight: 44,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+    },
+        previewEditHeading: { fontSize: 14, fontWeight: "700", flexShrink: 1 },
+        previewEditDone: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+        previewEditPressed: { opacity: 0.65 },
+        previewEditAction: { flexDirection: "row", gap: 8 },
         previewSourceSection: {
         marginHorizontal: 2,
         borderTopWidth: StyleSheet.hairlineWidth,
@@ -152,6 +163,11 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewDateTimeValue: {
         flexDirection: "column",
     },
+        previewDateTimeValueInline: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        columnGap: 14,
+    },
         previewInlineField: {
         minWidth: 0,
         minHeight: 44,
@@ -164,6 +180,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         minWidth: 0,
         flexShrink: 1,
     },
+        previewInlineFieldCompact: { maxWidth: "100%", paddingVertical: 4 },
         previewInlineContent: {
         flexShrink: 1,
         minWidth: 0,

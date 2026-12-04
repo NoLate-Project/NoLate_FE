@@ -99,10 +99,49 @@ import {
     setCustomAlarmNotificationsModuleForTests,
 } from "../src/modules/notification/foregroundPush";
 import { ApiResponseError } from "../src/api/response";
+import { consumeDepartureGuidanceTap, departureGuidanceRoute } from "../src/modules/notification/customAlarmCapability";
 
 const FUTURE_ETA_EVENT_EXPIRY = "2099-08-04T01:05:00.000Z";
 
 describe("foreground departure alarm sync routing", () => {
+    it.each([
+        ["M0", true, "expo.modules.notifications.actions.DEFAULT", true],
+        ["M5", true, "expo.modules.notifications.actions.DEFAULT", false],
+        ["M0", false, "expo.modules.notifications.actions.DEFAULT", false],
+        ["M0", true, "nolate_custom_alarm_confirm_departure_action", false],
+    ] as const)("routes a %s tap only with native evidence (%s) and the body action %s", async (occurrence, verified, action, starts) => {
+        const scheduleId = starts ? "501" : verified ? "502" : "503";
+        const alarmId = `schedule:${scheduleId}:member:7`;
+        const deliveredAt = Date.now() - 7_321;
+        // The installed Expo iOS serializer returns fractional Unix seconds.
+        const response = { actionIdentifier: action, notification: { date: deliveredAt / 1000, request: {
+            identifier: "nolate.departure.00000000-0000-5000-8000-000000000501",
+            content: { data: { type: "NOLATE_CUSTOM_ALARM", isPreview: false, scheduleId, alarmId,
+                nativeAlarmId: `${alarmId}:occurrence:${occurrence}`, alarmGeneration: "2",
+                recipientMemberId: "7", occurrenceId: occurrence, actionEventKey: `key:${"a".repeat(64)}` } },
+        } } };
+        mockRecordNativeAlarmResponseFire.mockResolvedValue(verified);
+        setForegroundNotificationsModuleForTests(null);
+        setCustomAlarmNotificationsModuleForTests({
+            getLastNotificationResponse: () => response, clearLastNotificationResponse: jest.fn(),
+        } as never);
+        const open = jest.fn();
+        const cleanup = await configurePushNavigation(jest.fn(), jest.fn(), undefined, open);
+        expect(mockRecordNativeAlarmResponseFire).toHaveBeenCalledWith(response.notification.request.content.data, deliveredAt);
+        expect(open).toHaveBeenCalledTimes(1);
+        const route = departureGuidanceRoute(open.mock.calls[0][0]);
+        expect(Boolean(route)).toBe(starts);
+        if (route) {
+            expect(route.params.id).toBe(scheduleId);
+            const token = route.params.departureAlarmTap;
+            expect(consumeDepartureGuidanceTap(token, scheduleId, 8)).toBe(false);
+            expect(consumeDepartureGuidanceTap(token, "510", 7)).toBe(false);
+            expect(consumeDepartureGuidanceTap(token, scheduleId, 7)).toBe(true);
+            expect(consumeDepartureGuidanceTap(token, scheduleId, 7)).toBe(false);
+        }
+        expect(mockMarkScheduleDeparted).not.toHaveBeenCalled();
+        cleanup();
+    });
     beforeEach(() => {
         jest.clearAllMocks();
         mockMarkScheduleDeparted.mockResolvedValue({ id: "41" });
@@ -123,6 +162,55 @@ describe("foreground departure alarm sync routing", () => {
         mockActivateNativeAlarmFireJournal.mockResolvedValue({ sent: 1 });
         mockPresentForegroundDepartureReminder.mockResolvedValue("unsupported");
         setForegroundNotificationsModuleForTests(undefined);
+    });
+
+    it("starts the addressed schedule once when a fresh remote depart-now reminder is tapped", async () => {
+        const now = Date.now();
+        const data = {
+            type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "510", recipientMemberId: "7",
+            departureReminderDecision: "DEPART_NOW", departNow: "true", logicalEventKey: "key:" + "b".repeat(64),
+            recommendedDepartureAt: new Date(now - 55_000).toISOString(),
+            etaEventExpiresAt: new Date(now + 90_000).toISOString(),
+        };
+        const open = jest.fn();
+        const cleanup = await configurePushNavigation(open, jest.fn());
+        mockNotificationOpenedHandler?.({ data, messageId: "fcm-due" });
+        expect(open).toHaveBeenCalledWith("510", undefined, expect.any(String));
+        const id = open.mock.calls[0][2];
+        expect(consumeDepartureGuidanceTap(id, "510", 9)).toBe(false);
+        expect(consumeDepartureGuidanceTap(id, "511", 7)).toBe(false);
+        expect(consumeDepartureGuidanceTap(id, "510", 7)).toBe(true);
+        mockNotificationOpenedHandler?.({ data, messageId: "os-replay" });
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(consumeDepartureGuidanceTap(id, "510", 7)).toBe(false);
+        for (const replacement of [
+            { departureReminderDecision: "AFTER_DEPARTURE_3" }, { etaEventExpiresAt: new Date(now - 1).toISOString() },
+            { logicalEventKey: "" }, { recommendedDepartureAt: new Date(now + 60_000).toISOString() },
+        ]) {
+            mockNotificationOpenedHandler?.({ data: { ...data, ...replacement }, messageId: JSON.stringify(replacement) });
+            expect(open).toHaveBeenLastCalledWith("510");
+        }
+        cleanup();
+    });
+
+    it("leaves a warm snooze action to Expo when Firebase also reports a body tap", async () => {
+        const key = "key:" + "c".repeat(64);
+        const data = { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "19", recipientMemberId: "7",
+            departureReminderDecision: "DEPART_NOW", departNow: "true", logicalEventKey: key,
+            recommendedDepartureAt: new Date(Date.now() - 5_000).toISOString(),
+            etaEventExpiresAt: new Date(Date.now() + 60_000).toISOString() };
+        const getLast = jest.fn().mockReturnValue(null);
+        setForegroundNotificationsModuleForTests({
+            getLastNotificationResponse: getLast, addNotificationResponseReceivedListener: () => ({ remove: jest.fn() }),
+            setNotificationCategoryAsync: jest.fn(), setNotificationHandler: jest.fn(),
+        } as never);
+        const open = jest.fn();
+        const cleanup = await configurePushNavigation(open, jest.fn());
+        getLast.mockReturnValue({ actionIdentifier: "schedule_snooze_action",
+            notification: { request: { identifier: "expo", content: { data } } } });
+        mockNotificationOpenedHandler?.({ data, messageId: "firebase" });
+        expect(open).not.toHaveBeenCalled();
+        cleanup();
     });
 
     it("consumes even malformed reserved sync payloads without inbox presentation", async () => {

@@ -5,6 +5,15 @@ const COMPACT_LINE_WIDTH = 5;
 const COMPACT_BODY_BOTTOM_PADDING = 6;
 const ROW_DIVIDER_TOP_MARGIN = 12;
 const ALIGHTING_TIMED_MARKER_HEIGHT = 30;
+const INLINE_RAIL_WIDTH = 48;
+const INLINE_LINE_WIDTH = 6;
+const INLINE_MARKER_SIZE = 28;
+const INLINE_CLOCK_WIDTH = 42;
+const INLINE_BODY_BOTTOM_PADDING = 4;
+const INLINE_DIVIDER_TOP_MARGIN = 8;
+const INLINE_ALIGHTING_MARKER_HEIGHT = 28;
+const GUIDANCE_ALIGHTING_MARKER_SIZE = 24;
+const GUIDANCE_ALIGHTING_PADDING = 20;
 
 /** RouteStepTimeline 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
 const styles = StyleSheet.create({
@@ -18,8 +27,15 @@ const styles = StyleSheet.create({
     },
     guidanceCurrentRow: {
         ...StyleSheet.absoluteFillObject,
-        borderRadius: 8,
-        borderLeftWidth: 3,
+    },
+    currentLocationMarker: {
+        backgroundColor: "#FFFFFF",
+        borderColor: "#1468D4",
+        borderWidth: 2.5,
+    },
+    transferLocationMarker: {
+        position: "absolute",
+        top: 0,
     },
     item: {
         flexDirection: "row",
@@ -30,6 +46,20 @@ const styles = StyleSheet.create({
     },
     itemCompact: {
         paddingVertical: 1,
+    },
+    itemInline: {
+        paddingVertical: 0,
+        minHeight: 44,
+    },
+    itemWalkPreview: {
+        minHeight: 72,
+    },
+    itemWalkGuidance: {
+        minHeight: 88,
+    },
+    timedEndpointRow: {
+        // The clock is positioned below the endpoint; include it in the row's layout footprint.
+        minHeight: 56,
     },
     itemCompactFocused: {
         backgroundColor: "transparent",
@@ -84,6 +114,9 @@ const styles = StyleSheet.create({
     railCompact: {
         width: COMPACT_RAIL_WIDTH,
     },
+    railInline: {
+        width: INLINE_RAIL_WIDTH,
+    },
     dot: {
         width: 32,
         height: 32,
@@ -99,27 +132,9 @@ const styles = StyleSheet.create({
         borderRadius: 999,
         borderWidth: 1.5,
     },
-    originGlyphOuter: {
-        width: 17,
-        height: 17,
-        borderRadius: 999,
-        borderWidth: 4,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    originGlyphOuterCompact: {
-        width: 18,
-        height: 18,
-        borderWidth: 4,
-    },
-    originGlyphCore: {
-        width: 4,
-        height: 4,
-        borderRadius: 999,
-    },
-    originGlyphCoreCompact: {
-        width: 4,
-        height: 4,
+    dotInline: {
+        width: INLINE_MARKER_SIZE,
+        height: INLINE_MARKER_SIZE,
     },
     line: {
         width: 4,
@@ -134,6 +149,13 @@ const styles = StyleSheet.create({
         minHeight: 46,
         marginTop: 0,
     },
+    badgeInlineCompact: { flexShrink: 0 },
+    badgeTextInlineCompact: { lineHeight: 18, fontWeight: "700", textAlign: "center" },
+    lineCompactTight: { width: INLINE_LINE_WIDTH, minHeight: 16, borderRadius: 0 },
+    lineInlineTimed: { minHeight: 23 },
+    titleInlineCompact: { fontSize: 15, fontWeight: "600", lineHeight: 20 },
+    titleSuffixInlineCompact: { fontSize: 13, fontWeight: "400" },
+    descriptionInlineCompact: { fontSize: 13, fontWeight: "400", lineHeight: 18 },
     timelineClockBadge: {
         position: "absolute",
         top: 35,
@@ -152,6 +174,12 @@ const styles = StyleSheet.create({
         letterSpacing: 0,
         fontVariant: ["tabular-nums"],
     },
+    timelineClockBadgeTight: {
+        top: INLINE_MARKER_SIZE + 2,
+        minWidth: INLINE_CLOCK_WIDTH,
+        minHeight: 20,
+        paddingHorizontal: 4,
+    },
     timelineClockBadgeExpanded: {
         position: "relative",
         top: 0,
@@ -162,6 +190,13 @@ const styles = StyleSheet.create({
     },
     timelineClockBadgeInline: {
         marginBottom: 0,
+    },
+    timelineClockBesideTitle: {
+        position: "relative",
+        top: 0,
+        minWidth: 0,
+        paddingHorizontal: 6,
+        borderWidth: 0,
     },
     boardingHeading: {
         flexDirection: "row",
@@ -183,6 +218,10 @@ const styles = StyleSheet.create({
         paddingTop: 2,
         paddingBottom: COMPACT_BODY_BOTTOM_PADDING,
     },
+    bodyInline: {
+        paddingTop: 0,
+        paddingBottom: INLINE_BODY_BOTTOM_PADDING,
+    },
     titleRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -190,6 +229,9 @@ const styles = StyleSheet.create({
     },
     titleRowCompact: {
         gap: 8,
+    },
+    titleRowInline: {
+        minHeight: INLINE_MARKER_SIZE,
     },
     titleRowExpanded: {
         flexDirection: "column",
@@ -291,6 +333,9 @@ const styles = StyleSheet.create({
         alignItems: "stretch",
         gap: 5,
     },
+    rideInfoRowInline: {
+        marginTop: 0,
+    },
     rideInfoTextStack: {
         flex: 1,
         minWidth: 0,
@@ -304,27 +349,24 @@ const styles = StyleSheet.create({
         fontWeight: "800",
         letterSpacing: 0,
     },
-    boardingGuideRow: {
-        marginTop: 8,
-        marginRight: 4,
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 6,
+    rideGuideText: {
+        marginTop: 3,
+        fontSize: 13,
+        fontWeight: "500",
     },
-    boardingGuideChip: {
-        maxWidth: "100%",
-        minHeight: 28,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 7,
-        paddingHorizontal: 8,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
+    rideGuideTextInline: {
+        marginTop: 2,
+        lineHeight: 18,
     },
-    boardingGuideText: {
-        flexShrink: 1,
-        fontSize: 12,
-        fontWeight: "800",
+    inlineAlightingExit: {
+        marginTop: 4,
+        lineHeight: 18,
+        fontWeight: "600",
+    },
+    stationExitText: {
+        marginBottom: 2,
+        fontSize: 13,
+        fontWeight: "600",
     },
     rideActionRow: {
         flexDirection: "row",
@@ -369,16 +411,10 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(255,255,255,0.025)",
         gap: 9,
     },
-    trainArrivalRow: {
-        minHeight: 24,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-    },
-    busArrivalRow: {
+    arrivalRow: {
         minHeight: 30,
         flexDirection: "row",
-        alignItems: "center",
+        alignItems: "baseline",
         gap: 8,
     },
     arrivalRowExpanded: {
@@ -403,46 +439,37 @@ const styles = StyleSheet.create({
         letterSpacing: 0,
     },
     arrivalClockText: {
-        minWidth: 52,
-        fontSize: 17,
-        fontWeight: "900",
-        letterSpacing: 0,
+        fontSize: 13,
+        fontWeight: "500",
+        fontVariant: ["tabular-nums"],
     },
     arrivalWaitText: {
-        fontSize: 16,
-        fontWeight: "900",
+        minWidth: 57,
+        fontSize: 15,
+        fontWeight: "700",
         letterSpacing: 0,
         fontVariant: ["tabular-nums"],
     },
     arrivalMutedText: {
         flex: 1,
         minWidth: 0,
-        fontSize: 15,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
-    arrivalAttributeList: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-    },
-    arrivalAttributeBadge: {
-        minWidth: 32,
-        height: 22,
-        borderRadius: 999,
-        borderWidth: 1.2,
-        paddingHorizontal: 6,
-        alignItems: "center",
-        justifyContent: "center",
+        fontSize: 14,
+        fontWeight: "500",
     },
     arrivalAttributeText: {
         fontSize: 12,
-        fontWeight: "900",
+        fontWeight: "500",
     },
     itemDivider: {
         height: StyleSheet.hairlineWidth,
         marginTop: ROW_DIVIDER_TOP_MARGIN,
         marginRight: -2,
+    },
+    itemDividerInline: {
+        marginTop: INLINE_DIVIDER_TOP_MARGIN,
+    },
+    itemWalkDivider: {
+        marginTop: 32,
     },
     stopList: {
         marginTop: 14,
@@ -462,6 +489,14 @@ const styles = StyleSheet.create({
         alignItems: "center",
         gap: 8,
     },
+    inlineDisclosureTight: {
+        marginTop: 8,
+        paddingVertical: 8,
+    },
+    inlineDisclosureGuidance: {
+        minHeight: 52,
+        marginTop: 12,
+    },
     inlineDisclosureText: {
         flexShrink: 1,
         fontSize: 15,
@@ -473,28 +508,61 @@ const styles = StyleSheet.create({
     inlineStopRow: {
         paddingLeft: 0,
     },
+    inlineStopRowGuidance: {
+        minHeight: 52,
+    },
     inlineAlighting: {
         zIndex: 2,
         minHeight: 36,
         justifyContent: "center",
         paddingVertical: 6,
     },
+    inlineAlightingGuidance: {
+        minHeight: 72,
+        paddingVertical: GUIDANCE_ALIGHTING_PADDING,
+        justifyContent: "flex-start",
+        gap: 4,
+    },
+    inlineAlightingGuidanceTitle: {
+        lineHeight: GUIDANCE_ALIGHTING_MARKER_SIZE,
+    },
+    inlineAlightingHeading: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 8,
+    },
     inlineAlightingTimed: {
         minHeight: 52,
         justifyContent: "flex-start",
         paddingTop: 7,
     },
+    inlineAlightingTimedTight: {
+        minHeight: 48,
+        paddingTop: 6,
+    },
     inlineAlightingMarker: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
+        width: GUIDANCE_ALIGHTING_MARKER_SIZE,
+        height: GUIDANCE_ALIGHTING_MARKER_SIZE,
+        borderRadius: GUIDANCE_ALIGHTING_MARKER_SIZE / 2,
         borderWidth: 1,
         alignItems: "center",
         justifyContent: "center",
     },
+    inlineAlightingMarkerGuidance: {
+        borderWidth: 2,
+    },
     inlineAlightingRail: {
         bottom: undefined,
         height: ALIGHTING_TIMED_MARKER_HEIGHT,
+    },
+    inlineAlightingRailTight: {
+        height: INLINE_ALIGHTING_MARKER_HEIGHT,
+    },
+    inlineAlightingRailGuidance: {
+        top: GUIDANCE_ALIGHTING_PADDING,
+        bottom: undefined,
+        height: GUIDANCE_ALIGHTING_MARKER_SIZE,
     },
     inlineAlightingConnector: {
         position: "absolute",
@@ -508,9 +576,26 @@ const styles = StyleSheet.create({
     inlineAlightingConnectorTimed: {
         top: ALIGHTING_TIMED_MARKER_HEIGHT / 2,
     },
+    inlineAlightingConnectorTight: {
+        left: -(INLINE_RAIL_WIDTH + INLINE_LINE_WIDTH) / 2,
+        width: INLINE_LINE_WIDTH,
+        bottom: -(INLINE_BODY_BOTTOM_PADDING + INLINE_DIVIDER_TOP_MARGIN + StyleSheet.hairlineWidth),
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+    },
+    inlineAlightingConnectorTimedTight: {
+        top: INLINE_ALIGHTING_MARKER_HEIGHT / 2,
+    },
+    inlineAlightingConnectorGuidance: {
+        top: GUIDANCE_ALIGHTING_PADDING + GUIDANCE_ALIGHTING_MARKER_SIZE / 2,
+    },
     inlineAlightingClock: {
         top: 27,
         left: -52,
+    },
+    inlineAlightingClockTight: {
+        top: INLINE_ALIGHTING_MARKER_HEIGHT - 3,
+        left: -(INLINE_RAIL_WIDTH + INLINE_CLOCK_WIDTH) / 2,
     },
     inlineStopRail: {
         position: "absolute",
@@ -520,6 +605,9 @@ const styles = StyleSheet.create({
         width: 10,
         justifyContent: "center",
         alignItems: "center",
+    },
+    inlineStopRailTight: {
+        left: -(INLINE_RAIL_WIDTH + 10) / 2,
     },
     inlineStopDot: {
         marginTop: 0,

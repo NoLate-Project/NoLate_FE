@@ -80,6 +80,26 @@ final class NoLateJourneyEngineCoreTests: XCTestCase {
     XCTAssertEqual(core.snapshot.status, .active)
   }
 
+  func testCommittedRerouteKeepsDepartureActiveButNeedsFreshPositionAndNeverDepartsAgain() throws {
+    var original = try makeCore()
+    XCTAssertEqual(moveToDeparture(&original).map(\.type), [.departed])
+    let next = Core.Identity(sessionId: "rerouted", generation: 2, routeRevision: 3, epoch: 3)
+    var replaced = try Core(replacing: original, identity: next, route: route(), at: 1024, expiresAt: 2000)
+    XCTAssertEqual(replaced.snapshot.status, .active)
+    XCTAssertEqual(replaced.snapshot.reason, .restoredNeedsFreshLocation)
+    XCTAssertNil(replaced.snapshot.alongRouteMeters)
+    XCTAssertNil(replaced.snapshot.lastObservationAt)
+    XCTAssertEqual(replaced.snapshot.evidenceCount, 0)
+    let before = replaced.snapshot
+    XCTAssertTrue(replaced.ingest(observation(6, meters: 90, at: 1024), now: 1024).isEmpty)
+    XCTAssertEqual(replaced.snapshot, before, "The old session cannot move the new route")
+    XCTAssertTrue(replaced.ingest(observation(0, meters: 90, at: 1024, identity: next), now: 1024).isEmpty)
+    XCTAssertEqual(replaced.snapshot.status, .active)
+    XCTAssertNotNil(replaced.snapshot.lastObservationAt)
+    XCTAssertThrowsError(try Core(replacing: original, identity: identity, route: route(), at: 1024, expiresAt: 2000))
+    XCTAssertThrowsError(try Core(replacing: original, identity: next, route: route(), at: 1024, expiresAt: 2001))
+  }
+
   func testDistanceWithoutEnoughIndependentEvidenceCannotDepart() throws {
     var core = try makeCore()
     _ = core.ingest(observation(0, meters: 0), now: 1000)
@@ -132,6 +152,22 @@ final class NoLateJourneyEngineCoreTests: XCTestCase {
       events += core.ingest(observation(Int64(index), meters: Double(index / 4) * 15, at: 1000 + Double(index)), now: 1000 + Double(index))
     }
     XCTAssertEqual(events.map(\.type), [.departed])
+  }
+
+  func testSlowContinuousAccessWalkDetectsDepartureOnce() throws {
+    // The verified access path at Nowon covered 70.45 m in a planned 137 s.
+    for originWait in [0, 8] {
+      var core = try makeCore()
+      var events: [Core.Event] = []
+      let end = originWait + 137
+      for seconds in 0...end where seconds.isMultiple(of: 2) || seconds == end {
+        let time = 1000 + Double(seconds)
+        let meters = Double(max(0, seconds - originWait)) * 70.45 / 137
+        events += core.ingest(observation(Int64(seconds), meters: meters, at: time), now: time)
+      }
+      XCTAssertEqual(events.map(\.type), [.departed], "Initial wait of \(originWait) seconds")
+      XCTAssertEqual(core.snapshot.status, .active)
+    }
   }
 
   func testLongStationaryPauseResetsSustainedMovementEvidence() throws {

@@ -32,6 +32,7 @@ type NativeLiquidGlassIconButtonProps = ViewProps & {
     disabled?: boolean;
     colorScheme?: ViewModeGlassControlColorScheme;
     animatesContentChanges?: boolean;
+    clearSurface?: boolean;
     onPress?: (event: NativeSyntheticEvent<LiquidGlassIconButtonPressEvent>) => void;
 };
 
@@ -45,6 +46,7 @@ export type LiquidGlassIconButtonProps = ViewProps & {
     disabled?: boolean;
     colorScheme?: ViewModeGlassControlColorScheme;
     animatesContentChanges?: boolean;
+    clearSurface?: boolean;
     accessibilityLabel?: string;
     onPress?: () => void;
 };
@@ -82,6 +84,7 @@ const LiquidGlassIconButton = forwardRef<
     disabled = false,
     colorScheme = "dark",
     animatesContentChanges = true,
+    clearSurface = false,
     accessibilityLabel,
     onPress,
     style,
@@ -128,6 +131,7 @@ const LiquidGlassIconButton = forwardRef<
                 disabled={disabled}
                 colorScheme={colorScheme}
                 animatesContentChanges={animatesContentChanges}
+                clearSurface={clearSurface}
                 onPress={handlePress}
                 pointerEvents="none"
                 style={StyleSheet.absoluteFill}

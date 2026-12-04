@@ -110,12 +110,35 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(report['after'], {'meanAbsoluteErrorMinutes': 1.5, 'largeErrorCount': 0,
                                            'withinTwoMinutesCount': 1})
         self.assertEqual(report['samples'][0]['after']['appMinusNaverMinutes'], -1.5)
+        self.assertIsNone(report['samples'][0]['after']['routeClockDurationDifferenceMinutes'])
+        self.assertIsNone(report['samples'][0]['after']['routeClockComparison'][2]['mapMinute'])
+        after['rides'][0]['boardingAt'] = '2026-10-05T11:05:59Z'
+        naver['rides'][0]['publishedClockEvidence'] = {'boardingAt': 'Public boarding time on map'}
+        naver['departureAt'] = '2026-10-05T11:02:00Z'
+        naver['publishedClockEvidence'] = {'departureAt': 'Displayed walking departure'}
+        phase = comparison.paired_map_report({'samples': [sample]})['samples'][0]['after']
+        self.assertEqual(phase['routeClockDurationDifferenceMinutes'], 0)
+        checkpoints = phase['routeClockComparison']
+        self.assertEqual([(c['event'], c['appMinusMapMinutes']) for c in checkpoints],
+                         [('QUERY_DEPARTURE', 0), ('ROUTE_DEPARTURE', -2), ('RIDE_1_BOARDING', 0),
+                          ('RIDE_1_ALIGHTING', None), ('DESTINATION', -2)])
+        self.assertEqual(checkpoints[2]['changeInGapMinutes'], 2)
+        self.assertEqual(checkpoints[-1]['fromEvent'], 'RIDE_1_BOARDING')
+        self.assertEqual(checkpoints[-1]['changeInGapMinutes'], -2)
+        after['rides'][0]['boardingClockKind'] = 'STATION_ARRIVAL_PREDICTION'
+        checkpoints = comparison.paired_map_report({'samples': [sample]})['samples'][0]['after']['routeClockComparison']
+        self.assertEqual(checkpoints[-1]['fromEvent'], 'ROUTE_DEPARTURE')
+        naver['rides'][0]['boardingAt'] = '2026-10-05T11:05:01Z'
+        with self.assertRaisesRegex(ValueError, 'hidden seconds'):
+            comparison.paired_map_report({'samples': [sample]})
+        naver['rides'][0]['boardingAt'] = '2026-10-05T11:05:00Z'
         after['walkingBoundaryEvidence'][1]['stationInteriorCoverage'] = 'UNKNOWN'
         report = comparison.paired_map_report({'samples': [sample]})
         self.assertEqual(report['comparableCount'], 0)
         self.assertIsNone(report['before']['meanAbsoluteErrorMinutes'])
         self.assertIsNone(report['after']['largeErrorCount'])
         self.assertIn('WALKING_BOUNDARIES_UNCONFIRMED', report['samples'][0]['after']['exclusionReasons'])
+        self.assertIsNone(report['samples'][0]['after']['routeClockComparison'])
         sample['before'] = None
         report = comparison.paired_map_report({'samples': [sample]})
         self.assertEqual(report['candidateCount'], 1)
@@ -129,6 +152,67 @@ class ComparisonTest(unittest.TestCase):
         self.assertIn('ORIGINAL_COMPARISON_DEPARTURE_MISMATCH',
                       result['displayedDestinationComparison']['exclusionReasons'])
         self.assertIsNone(result['withinTwoMinutes'])
+
+    def test_destination_minute_distribution_counts_each_future_route_query_once(self):
+        cases = []
+        for idx, error in enumerate([0, 1, 2, 3, 4, 5, 6, 7, 8, 120]):
+            before, after, naver = (copy.deepcopy(item) for item in (self.left, self.left, self.right))
+            for item in (before, after, naver):
+                item['requestedCoordinateEvidence'] = {'origin': {'lat': 37.5, 'lng': 127.0 + idx / 1000},
+                                                       'destination': {'lat': 37.6, 'lng': 127.0}, 'evidence': 'test pins'}
+            naver['id'] = f'map-{idx}'
+            naver['displayedArrivalEvidence'] = {'scope': 'REQUESTED_DESTINATION', 'arrivalAt': naver['arrivalAt'], 'evidence': 'map clock'}
+            before['arrivalAt'] = (comparison.instant(naver['arrivalAt']) + comparison.dt.timedelta(minutes=error)).isoformat()
+            cases.append({'id': f'case-{idx}', 'before': before, 'after': after, 'naver': naver})
+        repeat = copy.deepcopy(cases[-1])
+        repeat['id'], repeat['naver']['id'] = 'repeat', 'map-repeat'
+        report = comparison.paired_map_report({'samples': [repeat, *cases]})
+        distribution = report['destinationMinuteDistribution']
+        self.assertEqual(distribution['distinctRouteQueryCount'], 10)
+        self.assertEqual(distribution['repeatCaptureIds'], ['repeat'])
+        self.assertEqual(distribution['before'], {'medianAbsoluteMinutes': 4.5, 'p90AbsoluteMinutes': 8, 'maximumAbsoluteMinutes': 120})
+        self.assertEqual(distribution['after']['p90AbsoluteMinutes'], 0)
+
+    def test_whole_journey_display_comparison_requires_every_walk_and_preserves_input_checks(self):
+        before, after, naver = copy.deepcopy(self.left), copy.deepcopy(self.left), self.right
+        after['id'] = 'app-after'
+        for item in (before, after, naver):
+            item['requestedCoordinateEvidence'] = {
+                'origin': {'lat': 37.65, 'lng': 127.06},
+                'destination': {'lat': 37.48, 'lng': 126.93}, 'evidence': 'captured inputs',
+            }
+            item['displayedArrivalEvidence'] = {'scope': 'REQUESTED_DESTINATION',
+                                                'arrivalAt': item['arrivalAt'], 'evidence': 'visible clock'}
+            item['walkingCoverageEvidence'] = [
+                {'scope': scope, 'included': True, 'evidence': 'visible whole-journey legs'}
+                for scope in ('ACCESS', 'EGRESS')]
+            del item['walkingBoundaryEvidence']
+        case = {'id': 'whole-trip', 'before': before, 'after': after, 'naver': naver}
+        document = {'walkingComparisonScope': 'WHOLE_JOURNEY', 'samples': [case]}
+        result = comparison.paired_map_report(document)
+        self.assertEqual(result['comparableCount'], 1)
+        self.assertFalse(result['stationInteriorAllocationVerified'])
+        self.assertFalse(result['realWorldAccuracyVerified'])
+        self.assertEqual(comparison.paired_map_report({'samples': [case]})['comparableCount'], 0)
+
+        for change in ('missing_egress', 'unknown_inclusion', 'missing_source', 'wrong_scope', 'different_pin', 'different_time'):
+            with self.subTest(change=change):
+                changed = copy.deepcopy(document)
+                candidate = changed['samples'][0]['after']
+                coverage = candidate['walkingCoverageEvidence']
+                if change == 'missing_egress':
+                    coverage.pop()
+                elif change == 'unknown_inclusion':
+                    coverage[-1]['included'] = None
+                elif change == 'missing_source':
+                    coverage[-1]['evidence'] = ''
+                elif change == 'wrong_scope':
+                    coverage[-1]['scope'] = 'TRANSFER'
+                elif change == 'different_pin':
+                    candidate['requestedCoordinateEvidence']['destination']['lat'] += 0.01
+                else:
+                    candidate['requestedDepartureAt'] = '2026-10-05T10:59:00Z'
+                self.assertEqual(comparison.paired_map_report(changed)['comparableCount'], 0)
 
     def test_same_station_names_or_nominal_endpoints_cannot_prove_walking_equality(self):
         for mutation in ('missing', 'unknown', 'nominal', 'no_evidence', 'omitted_egress'):
@@ -313,6 +397,114 @@ class ComparisonTest(unittest.TestCase):
         path = Path(__file__).parents[1] / 'evidence/2026-10-12-tmap-final-evaluation-3.json'
         return json.loads(path.read_text())
 
+    def mixed_worker_fixture(self, bus_first):
+        # Substitutes a synthetic bus for one of the rides to exercise both data shapes.
+        # This is not a mixed-route provider capture.
+        worker = self.recorded_worker()
+        snapshot = worker['effectiveSnapshot']
+        route = snapshot['effectiveTransitRoute']
+        route['provider'] = 'odsay'
+        index = 1 if bus_first else 3
+        timing = route['segments'][index].pop('rideTiming')
+        board, alight = timing['predictedBoardingAt'], timing['predictedArrivalAt']
+        board = comparison.instant(board) + comparison.dt.timedelta(milliseconds=250)
+        route['segments'][index].update(kind='BUS', busRidePrediction={
+            'boardingAt': board.isoformat(), 'alightingAt': alight, 'sourceUpdatedAt': worker['evaluatedAt']})
+        service = {'routeId': '100100585', 'direction': '서대문 방면', 'vehicleKey': 'a' * 64,
+                   'boarding': {'stationId': '100000111', 'arsId': '01011', 'order': 75},
+                   'alighting': {'stationId': '100000222', 'arsId': '01012', 'order': 76}}
+        snapshot['lastAcceptedSeoulBusJourney'] = {'routeIdentity': route['identity'],
+            'departureAt': route['departureAt'], 'rides': [{'sequence': index, 'service': service}]}
+        previous = comparison.instant(route['segments'][1]['busRidePrediction']['alightingAt'] if bus_first
+                                      else route['segments'][1]['rideTiming']['predictedArrivalAt'])
+        onward = comparison.instant(route['segments'][3]['rideTiming']['predictedBoardingAt']) if bus_first else board
+        walk = route['segments'][2]['durationSeconds']
+        ready = previous + comparison.dt.timedelta(seconds=walk)
+        route['segments'][3]['transferTiming'] = {'previousArrivalAt': previous.isoformat(),
+            'physicalReadyAt': ready.isoformat(), 'boardingAt': onward.isoformat(), 'walkingSeconds': walk,
+            'requiredMarginSeconds': 60, 'remainingSlackSeconds': 37}
+        return worker
+
+    def test_mixed_worker_export_keeps_public_stop_occurrences_and_separates_each_wait(self):
+        for bus_first in (True, False):
+            with self.subTest(bus_first=bus_first):
+                result = comparison.worker_prediction(self.mixed_worker_fixture(bus_first), 'synthetic-mixed-worker')
+                bus = result['rides'][0 if bus_first else 1]
+                self.assertEqual((bus['mode'], bus['line'], bus['from'], bus['to']),
+                                 ('BUS', 'SEOUL_BUS:100100585', '100000111:01011:75', '100000222:01012:76'))
+                self.assertIn('.250000', bus['boardingAt'])
+                self.assertEqual(bus['boardingClockKind'], 'STATION_ARRIVAL_PREDICTION')
+                self.assertNotIn('vehicleKey', json.dumps(result))
+                self.assertNotIn('a' * 64, json.dumps(result))
+                self.assertIsNone(comparison.train_identities(result))
+                budget = comparison.timeline_budget(result)
+                access = budget['providerAccessComponents']
+                self.assertEqual(access['walkingSeconds'], 111)
+                self.assertEqual(access['waitAfterWalkingSeconds'], 155.25 if bus_first else 155)
+                transfer, = budget['providerTransferComponents']
+                self.assertEqual(transfer['walkingSeconds'], 243)
+                self.assertEqual(transfer['waitAfterWalkingSeconds'], 97 if bus_first else 97.25)
+                self.assertEqual(transfer['remainingSlackSeconds'], 37)
+                self.assertEqual(transfer['waitEndsAt'], 'BOARDING' if bus_first else 'STATION_ARRIVAL_PREDICTION')
+
+    def test_mixed_worker_export_rejects_unbound_route_and_wrong_fractional_slack(self):
+        for field in ('routeIdentity', 'departureAt', 'sequence', 'stopOrder', 'slack'):
+            with self.subTest(field=field):
+                worker = self.mixed_worker_fixture(False)
+                snapshot = worker['effectiveSnapshot']
+                binding = snapshot['lastAcceptedSeoulBusJourney']
+                ride = binding['rides'][0]
+                if field == 'routeIdentity': binding['routeIdentity'] = 'b' * 64
+                elif field == 'departureAt': binding['departureAt'] = '2026-10-12T03:59:25Z'
+                elif field == 'sequence': ride['sequence'] = 1
+                elif field == 'stopOrder': ride['service']['boarding']['order'] = 76
+                else: snapshot['effectiveTransitRoute']['segments'][3]['transferTiming']['remainingSlackSeconds'] = 38
+                with self.assertRaises(ValueError):
+                    comparison.worker_prediction(worker, 'contradictory-bus-route')
+
+    def test_mixed_map_comparison_requires_exact_topology_and_does_not_identify_bus_vehicle(self):
+        prediction = comparison.worker_prediction(self.mixed_worker_fixture(False), 'synthetic-mixed-worker')
+        pins = {'origin': {'lat': 37.655, 'lng': 127.061}, 'destination': {'lat': 37.485, 'lng': 126.93},
+                'evidence': 'exact synthetic pins'}
+        prediction['requestedCoordinateEvidence'] = pins
+        prediction['observedAt'] = '2026-10-12T03:57:00Z'
+        prediction['walkingCoverageEvidence'] = [{'scope': scope, 'included': True, 'evidence': 'synthetic visible walk'}
+                                                for scope in ('ACCESS', 'TRANSFER', 'EGRESS')]
+        reference = copy.deepcopy(prediction)
+        reference.update(id='map-synthetic-mixed', kind='MAP_PREDICTION',
+                         displayedArrivalEvidence={'arrivalAt': '2026-10-12T05:07:00Z',
+                                                   'scope': 'REQUESTED_DESTINATION', 'evidence': 'synthetic map clock'})
+        reference['rides'][1].update(boardingClockKind='BOARDING', boardingAt='2026-10-12T04:57:00Z',
+                                     publishedClockEvidence={'boardingAt': 'synthetic shown boarding'})
+        strict = comparison.compare(prediction, reference)
+        self.assertIn('BUS_VEHICLE_IDENTITY_UNCONFIRMED', strict['exclusionReasons'])
+        self.assertIsNone(strict['rideDiagnostics'][1]['boardingDeltaSeconds'])
+        self.assertIsNone(strict['rideDiagnostics'][1]['rideDurationDeltaSeconds'])
+        paired = {'walkingComparisonScope': 'WHOLE_JOURNEY',
+                  'samples': [{'id': 'synthetic-trip', 'before': prediction, 'after': prediction, 'naver': reference}]}
+        report = comparison.paired_map_report(paired)
+        self.assertEqual(report['comparableCount'], 1)
+        self.assertIsNone(next(row for row in report['samples'][0]['after']['routeClockComparison']
+                               if row['event'] == 'RIDE_2_BOARDING')['appMinusMapMinutes'])
+        reference['rides'][1]['from'] = '100000111:01011:74'
+        report = comparison.paired_map_report(paired)
+        self.assertEqual(report['comparableCount'], 0)
+        self.assertIn('VISIBLE_ROUTE_TOPOLOGY_UNCONFIRMED', report['samples'][0]['after']['exclusionReasons'])
+
+    def test_mixed_walking_boundary_requires_the_same_ordered_bus_stop(self):
+        prediction = comparison.worker_prediction(self.mixed_worker_fixture(False), 'synthetic-mixed-worker')
+        bus = prediction['rides'][1]
+        access, transfer, egress = prediction['walkingBoundaryEvidence']
+        access.update(to={'kind': 'STATION_PLATFORM', 'id': 'platform-in'}, stationInteriorCoverage='INCLUDED_TO_PLATFORM')
+        transfer.update(**{'from': {'kind': 'STATION_PLATFORM', 'id': 'platform-out'},
+                           'to': {'kind': 'BUS_STOP', 'id': bus['from']},
+                           'stationInteriorCoverage': 'INCLUDED_TO_PLATFORM'})
+        egress.update(**{'from': {'kind': 'BUS_STOP', 'id': bus['to']}, 'stationInteriorCoverage': 'EXCLUDED'})
+        self.assertIsNotNone(comparison.walking_boundaries(prediction))
+        transfer['to']['id'] = '100000111:01011:74'
+        self.assertIsNone(comparison.walking_boundaries(prediction))
+        self.assertIsNone(comparison.walking_boundaries(prediction, require_platform_coverage=False))
+
     def test_worker_export_keeps_current_departure_separate_from_protected_alarm(self):
         worker = self.recorded_worker()
         worker['comparisonRequestedDepartureAt'] = worker['recommendedDepartureAt']
@@ -484,6 +676,33 @@ class ComparisonTest(unittest.TestCase):
                 result = comparison.worker_prediction(worker, 'recorded-worker-with-arrival-event')
                 self.assertEqual([ride['boardingClockKind'] for ride in result['rides']],
                                  ['STATION_ARRIVAL_PREDICTION', 'BOARDING'])
+
+    def test_planned_station_arrival_does_not_become_a_map_boarding_difference(self):
+        worker = self.recorded_worker()
+        timing = next(segment['rideTiming'] for segment in worker['effectiveSnapshot']['effectiveTransitRoute']['segments']
+                      if segment['kind'] == 'SUBWAY')
+        reference = comparison.worker_prediction(worker, 'station-clock')
+        public = reference['rides'][0]
+        public['boardingAt'] = comparison.instant(public['boardingAt']).replace(second=0, microsecond=0).isoformat()
+        public.update(boardingClockKind='BOARDING', publishedClockEvidence={'boardingAt': 'displayed boarding'})
+        reference['displayedArrivalEvidence'] = {'arrivalAt': comparison.instant(reference['arrivalAt']).replace(
+            second=0, microsecond=0).isoformat()}
+        for basis, flag, expected in (
+            ('PLANNED_RIDE_BOARDING_REALTIME', None, 'STATION_ARRIVAL_PREDICTION'),
+            ('PLANNED_RIDE_ALIGHTING_REALTIME', True, 'STATION_ARRIVAL_PREDICTION'),
+            ('PLANNED_RIDE_BASELINE', True, 'STATION_ARRIVAL_PREDICTION'),
+            ('PLANNED_RIDE_ALIGHTING_REALTIME', False, 'BOARDING'),
+            ('PLANNED_RIDE_BASELINE', None, 'BOARDING'),
+            ('TRANSFER_ALIGHTING_REALTIME', None, 'BOARDING'),
+            ('FUTURE_UNRECOGNIZED_BASIS', None, 'UNKNOWN'),
+        ):
+            with self.subTest(basis=basis, flag=flag):
+                timing.update(basis=basis, plannedBoardingIsStationArrival=flag)
+                app = comparison.worker_prediction(worker, 'station-clock')
+                self.assertEqual(app['rides'][0]['boardingClockKind'], expected)
+                clocks = comparison.paired_route_clocks(app, reference)
+                boarding = next(clock for clock in clocks if clock['event'] == 'RIDE_1_BOARDING')
+                self.assertEqual(boarding['appMinusMapMinutes'], 0 if expected == 'BOARDING' else None)
 
     def test_worker_distinguishes_walk_wait_and_unused_slack(self):
         worker = self.recorded_worker()

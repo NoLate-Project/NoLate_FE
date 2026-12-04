@@ -1,3 +1,6 @@
+import BrandedLoader from "../../ui/BrandedLoader";
+import { ROUTE_WALK_GLYPH_PNG_BASE64 } from "../../ui/routeWalkGlyphAsset";
+import { ROUTE_VEHICLE_GLYPH_PNG_BASE64 } from "./routeVehicleGlyphAssets";
 import nativeStyles from "./TmapNativeMapView.styles";
 import React, {
     forwardRef,
@@ -9,7 +12,6 @@ import React, {
     useState,
 } from "react";
 import {
-    ActivityIndicator,
     NativeSyntheticEvent,
     Platform,
     Pressable,
@@ -144,6 +146,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
         mapBaseDimOpacity = 0,
         routeFocusMode = false,
         nightModeEnabled = false,
+        showCompass,
         showLocationButton = true,
         showZoomControls = true,
         onTapMap,
@@ -231,7 +234,14 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
     const data = useMemo<Record<string, unknown>>(() => ({
         revision: nativeRevision,
         camera,
-        markers,
+        markers: markers.map(marker => {
+            if (marker.markerStyle === "walk") return { ...marker, walkGlyphPng: ROUTE_WALK_GLYPH_PNG_BASE64 };
+            if (Platform.OS === "android" && marker.stationVariant === "current-location"
+                && (marker.markerStyle === "bus" || marker.markerStyle === "subway")) {
+                return { ...marker, transportGlyphPng: ROUTE_VEHICLE_GLYPH_PNG_BASE64[marker.markerStyle] };
+            }
+            return marker;
+        }),
         pathOverlays,
         pathOverlayZoom,
         pathCoords,
@@ -243,6 +253,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
         routeOverlayScope,
         nightModeEnabled,
         routeFocusMode,
+        showCompass,
     }), [
         camera,
         clearRouteOverlays,
@@ -258,6 +269,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
         pathWidth,
         routeFocusMode,
         routeOverlayScope,
+        showCompass,
     ]);
 
     useEffect(() => {
@@ -337,6 +349,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
             longitude,
             zoom,
             metersPerPixel: resolvedMetersPerPixel,
+            pitchDegrees: finiteNumber(payload.pitchDegrees),
         };
         onCameraChanged?.(cameraState);
         if (lastZoomRef.current === undefined || Math.abs(lastZoomRef.current - zoom) >= 0.001) {
@@ -469,12 +482,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
                     accessibilityLiveRegion="polite"
                     style={[nativeStyles.loadingOverlay, { backgroundColor: fallbackBackgroundColor }]}
                 >
-                    {loadingContent ?? (
-                        <>
-                            <ActivityIndicator color="#2979FF" />
-                            <Text style={[nativeStyles.loadingText, { color: fallbackTextColor }]}>지도를 불러오는 중…</Text>
-                        </>
-                    )}
+                    {loadingContent ?? <BrandedLoader size="section" startup accessibilityLabel="지도 불러오는 중" />}
                 </View>
             ) : null}
             {!onLoadStateChange && runtimeErrorMessage && renderLoadError ? (

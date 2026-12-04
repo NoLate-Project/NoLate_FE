@@ -18,7 +18,7 @@ import type { CalendarViewMode } from '../components/calendar/viewMode';
 import type { MonthAgendaPanelKind } from '../calendarMotion';
 import { sanitizeCalendarTransitionError } from './scheduleIndexControllerModel';
 import { useImmediateNavigationTransition } from '../../performance/ImmediateNavigationTransition';
-import type { AgendaFocusTarget } from '../components/list/ScheduleAgendaViews';
+import type { AgendaFocusTarget, AgendaSheetDisclosure } from '../components/list/ScheduleAgendaViews';
 
 const MemoizedSelectedDayAgendaPanel = React.memo(SelectedDayAgendaPanel);
 const MemoizedMonthAgendaList = React.memo(MonthAgendaList);
@@ -45,8 +45,7 @@ type UseScheduleIndexBottomBarParams = {
   notificationUnreadCount: number;
   openAccountSettings: () => void;
   openCalendarScopeSelector: () => void;
-  openRouteSetupTarget: () => void;
-  routeSetupRequiredCount: number;
+  openRouteSetupTarget: (id: string) => void;
   scheduleCalendars: ScheduleCalendar[];
   scheduleError: string | null;
   scheduleLoading: boolean;
@@ -82,7 +81,6 @@ export function useScheduleIndexBottomBar({
   openAccountSettings,
   openCalendarScopeSelector,
   openRouteSetupTarget,
-  routeSetupRequiredCount,
   scheduleCalendars,
   scheduleError,
   scheduleLoading,
@@ -153,7 +151,6 @@ export function useScheduleIndexBottomBar({
     () => [
       {
         key: 'calendar-scope-selector',
-        label: '캘린더',
         icon: SCHEDULE_ICONS.calendar,
         accessibilityLabel: `현재 ${activeCalendarPresentation.title}, 캘린더 선택`,
         accessibilityState: { expanded: calendarScopeSelectorVisible },
@@ -161,7 +158,6 @@ export function useScheduleIndexBottomBar({
       },
       {
         key: 'notification-inbox-shortcut',
-        label: '알림',
         icon: SCHEDULE_ICONS.notifications,
         badgeCount: notificationUnreadCount,
         emphasized: notificationUnreadCount > 0,
@@ -173,7 +169,6 @@ export function useScheduleIndexBottomBar({
       },
       {
         key: 'share-inbox-shortcut',
-        label: '공유함',
         icon: SCHEDULE_ICONS.inbox,
         badgeCount: shareBadgeCount,
         emphasized: shareBadgeCount > 0,
@@ -185,7 +180,6 @@ export function useScheduleIndexBottomBar({
       },
       {
         key: 'account-settings-shortcut',
-        label: '프로필',
         icon: SCHEDULE_ICONS.account,
         accessibilityLabel: '내 정보 및 설정',
         onPress: openAccountSettings,
@@ -208,9 +202,10 @@ export function useScheduleIndexBottomBar({
    * 두 패널에 동일한 오류 정제·재시도·경로 설정 동작을 전달해 표시 방식만 달라진다.
    */
   const renderMonthAgendaPanelContent = useCallback(
-    (panelKind: MonthAgendaPanelKind) =>
+    (panelKind: MonthAgendaPanelKind, sheetDisclosure?: AgendaSheetDisclosure) =>
       panelKind === 'detail' ? (
         <MemoizedSelectedDayAgendaPanel
+          sheetDisclosure={sheetDisclosure}
           selectedDay={monthDisplaySelectedDay}
           savedItemId={savedEntry?.itemId}
           focusTarget={guidanceEntry}
@@ -225,7 +220,6 @@ export function useScheduleIndexBottomBar({
           returnHighlight={agendaReturnHighlight}
           getScheduleSwipeActions={getScheduleSwipeActions}
           onRequestScheduleActions={onRequestScheduleActions}
-          routeSetupRequiredCount={routeSetupRequiredCount}
           onOpenRouteSetup={openRouteSetupTarget}
           onRequestViewMode={handleCalendarViewModeChange}
         />
@@ -249,7 +243,6 @@ export function useScheduleIndexBottomBar({
           returnHighlight={agendaReturnHighlight}
           getScheduleSwipeActions={getScheduleSwipeActions}
           onRequestScheduleActions={onRequestScheduleActions}
-          routeSetupRequiredCount={routeSetupRequiredCount}
           onOpenRouteSetup={openRouteSetupTarget}
           onRequestViewMode={handleCalendarViewModeChange}
         />
@@ -275,7 +268,6 @@ export function useScheduleIndexBottomBar({
       openRouteSetupTarget,
       savedEntry,
       saveReturnVisible,
-      routeSetupRequiredCount,
       scheduleError,
     ],
   );
@@ -286,5 +278,6 @@ export function useScheduleIndexBottomBar({
     bottomLeftActions,
     bottomRightActions,
     renderMonthAgendaPanelContent,
+    agendaSheetRevealKey: guidanceEntry?.run ?? savedEntry?.itemId,
   };
 }

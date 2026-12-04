@@ -211,10 +211,12 @@ export function getMapRouteChoiceLabels(
 ): string[] {
   const choices = options.map(option => {
     const rides = (option.transitLegs ?? []).filter(leg => isTransitRideKind(leg.kind));
+    const train = rides.find(leg => leg.kind === 'TRAIN');
     return {
       category: getTransitRouteCategory(option),
       duration: option.transitServiceState === 'not_operating' ? '운행 종료' : formatRouteDuration(option.minutes),
       transfers: getNaverLikeRouteTransferCount(option),
+      trainLine: train && (findTransitRideLineLabel(train) ?? '기차'),
       lines: rides.map(findTransitRideLineLabel),
       boardingStops: rides.map(leg => leg.startName?.trim() || undefined),
       alightingStops: rides.map(leg => leg.endName?.trim() || undefined),
@@ -236,7 +238,9 @@ export function getMapRouteChoiceLabels(
     const alighting = lineIndex < 0 && !boarding ? choice.alightingStops[differentIndex('alightingStops')] : undefined;
     const stopDistinction = boarding ? `${boarding} 승차` : alighting ? `${alighting} 하차` : undefined;
     let distinction = distinguishingLine ?? stopDistinction;
-    if (category === 'SUBWAY') {
+    if (choice.trainLine) {
+      distinction = [choice.trainLine, stopDistinction].filter(Boolean).join(' · ');
+    } else if (category === 'SUBWAY') {
       const firstLine = choice.lines[0];
       if (!firstLine) {
         distinction = stopDistinction;

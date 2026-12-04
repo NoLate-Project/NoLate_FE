@@ -19,8 +19,8 @@ import Reanimated, {
 
 import { useTheme } from "../../../theme/ThemeContext";
 
-const SCAN_DURATION_MS = 1_400;
-const SCAN_BAND_HEIGHT = 48;
+const SCAN_DURATION_MS = 1_900;
+const SCAN_BAND_HEIGHT = 18;
 const DEFAULT_RADIUS = 20;
 
 type Props = {
@@ -41,7 +41,7 @@ export function shouldAnimatePhotoScan(
 
 export function resolvePhotoScanTranslateY(progress: number, frameHeight: number) {
     "worklet";
-    const normalizedProgress = Math.max(0, Math.min(1, progress));
+    const normalizedProgress = Math.max(0, Math.min(1, progress / 0.88));
     const safeHeight = Math.max(0, frameHeight);
 
     return -SCAN_BAND_HEIGHT
@@ -84,32 +84,21 @@ export default function QuickSchedulePhotoScanEffect({
         scanProgress.value = withRepeat(
             withTiming(1, {
                 duration: SCAN_DURATION_MS,
-                easing: Easing.inOut(Easing.cubic),
+                easing: Easing.linear,
             }),
             -1,
-            true
+            false
         );
 
         return () => cancelAnimation(scanProgress);
     }, [active, frameHeight, reduceMotionEnabled, scanProgress]);
 
     const scanBandAnimatedStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(scanProgress.value, [0, 0.06, 0.94, 1], [0, 1, 1, 0]),
+        opacity: interpolate(scanProgress.value, [0, 0.1, 0.76, 0.88, 1], [0, 1, 1, 0, 0]),
         transform: [{
             translateY: resolvePhotoScanTranslateY(scanProgress.value, frameHeight),
         }],
     }), [frameHeight]);
-
-    const scanRevealAnimatedStyle = useAnimatedStyle(() => ({
-        opacity: interpolate(scanProgress.value, [0, 0.18, 1], [0, 0.52, 0.16]),
-        transform: [{ scaleY: Math.max(0.001, scanProgress.value) }],
-    }), []);
-
-    const focusCornersAnimatedStyle = useAnimatedStyle(() => ({
-        opacity: reduceMotionEnabled
-            ? 0.78
-            : interpolate(scanProgress.value, [0, 0.5, 1], [0.66, 1, 0.66]),
-    }), [reduceMotionEnabled]);
 
     const handleLayout = (event: LayoutChangeEvent) => {
         const nextHeight = Math.max(0, event.nativeEvent.layout.height);
@@ -142,21 +131,7 @@ export default function QuickSchedulePhotoScanEffect({
                         style={[styles.tint, { backgroundColor: palette.tint }]}
                     />
 
-                    {!reduceMotionEnabled && (
-                        <Reanimated.View
-                            testID="quick-schedule-photo-scan-reveal"
-                            style={[
-                                styles.scanReveal,
-                                { backgroundColor: palette.reveal },
-                                scanRevealAnimatedStyle,
-                            ]}
-                        />
-                    )}
-
-                    <Reanimated.View
-                        testID="quick-schedule-photo-scan-corners"
-                        style={[styles.focusCorners, focusCornersAnimatedStyle]}
-                    >
+                    <View testID="quick-schedule-photo-scan-corners" style={styles.focusCorners}>
                         <View
                             style={[
                                 styles.focusCorner,
@@ -185,7 +160,7 @@ export default function QuickSchedulePhotoScanEffect({
                                 { borderColor: palette.frame },
                             ]}
                         />
-                    </Reanimated.View>
+                    </View>
 
                     {!reduceMotionEnabled && (
                         <Reanimated.View
@@ -195,19 +170,8 @@ export default function QuickSchedulePhotoScanEffect({
                                 scanBandAnimatedStyle,
                             ]}
                         >
-                            <View style={[styles.scanGlowFar, { backgroundColor: palette.glowFar }]} />
-                            <View style={[styles.scanGlowWide, { backgroundColor: palette.glowWide }]} />
-                            <View style={[styles.scanGlowNear, { backgroundColor: palette.glowNear }]} />
-                            <View
-                                style={[
-                                    styles.scanLine,
-                                    {
-                                        backgroundColor: palette.line,
-                                        shadowColor: palette.line,
-                                    },
-                                ]}
-                            />
-                            <View style={[styles.scanLineCore, { backgroundColor: palette.lineCore }]} />
+                            <View style={[styles.scanTrail, { backgroundColor: palette.trail }]} />
+                            <View style={[styles.scanLine, { backgroundColor: palette.line }]} />
                         </Reanimated.View>
                     )}
                 </View>
@@ -217,25 +181,17 @@ export default function QuickSchedulePhotoScanEffect({
 }
 
 const DARK_PALETTE = {
-    tint: "rgba(4, 13, 24, 0.12)",
-    reveal: "rgba(63, 183, 255, 0.12)",
-    frame: "rgba(126, 236, 255, 0.86)",
-    glowFar: "rgba(74, 183, 255, 0.06)",
-    glowWide: "rgba(96, 215, 255, 0.13)",
-    glowNear: "rgba(126, 236, 255, 0.30)",
-    line: "#8CEBFF",
-    lineCore: "rgba(255,255,255,0.92)",
+    tint: "rgba(6, 17, 37, 0.12)",
+    frame: "#B7D3FF",
+    trail: "rgba(85, 148, 255, 0.17)",
+    line: "#75ADFF",
 };
 
 const LIGHT_PALETTE = {
-    tint: "rgba(20, 83, 166, 0.045)",
-    reveal: "rgba(36, 107, 254, 0.085)",
-    frame: "rgba(112, 225, 255, 0.92)",
-    glowFar: "rgba(36, 107, 254, 0.05)",
-    glowWide: "rgba(54, 155, 255, 0.12)",
-    glowNear: "rgba(94, 215, 247, 0.28)",
-    line: "#5ED7F7",
-    lineCore: "rgba(255,255,255,0.94)",
+    tint: "rgba(23, 88, 200, 0.055)",
+    frame: "#4C85E8",
+    trail: "rgba(36, 107, 254, 0.14)",
+    line: "#246BFE",
 };
 
 const styles = StyleSheet.create({
@@ -250,18 +206,14 @@ const styles = StyleSheet.create({
     tint: {
         ...StyleSheet.absoluteFillObject,
     },
-    scanReveal: {
-        ...StyleSheet.absoluteFillObject,
-        transformOrigin: [0, 0, 0],
-    },
     focusCorners: {
         ...StyleSheet.absoluteFillObject,
         zIndex: 2,
     },
     focusCorner: {
         position: "absolute",
-        width: 22,
-        height: 22,
+        width: 17,
+        height: 17,
     },
     focusCornerTopLeft: {
         top: 8,
@@ -294,53 +246,19 @@ const styles = StyleSheet.create({
     scanBand: {
         position: "absolute",
         top: 0,
-        right: 0,
-        left: 0,
+        right: 6,
+        left: 6,
         height: SCAN_BAND_HEIGHT,
-        justifyContent: "center",
+        justifyContent: "flex-end",
         zIndex: 1,
     },
-    scanGlowFar: {
-        position: "absolute",
-        top: 2,
-        right: 0,
-        left: 0,
-        height: 44,
-        borderRadius: 22,
-    },
-    scanGlowWide: {
-        position: "absolute",
-        top: 12,
-        right: 0,
-        left: 0,
-        height: 24,
-        borderRadius: 12,
-    },
-    scanGlowNear: {
-        position: "absolute",
-        top: 19.5,
-        right: 0,
-        left: 0,
-        height: 9,
-        borderRadius: 4.5,
+    scanTrail: {
+        ...StyleSheet.absoluteFillObject,
+        borderTopLeftRadius: 6,
+        borderTopRightRadius: 6,
     },
     scanLine: {
-        position: "absolute",
-        top: 23,
-        alignSelf: "stretch",
-        right: 0,
-        left: 0,
         height: 2,
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.85,
-        shadowRadius: 8,
-    },
-    scanLineCore: {
-        position: "absolute",
-        top: 24,
-        right: 0,
-        left: 0,
-        alignSelf: "stretch",
-        height: StyleSheet.hairlineWidth,
+        borderRadius: 1,
     },
 });

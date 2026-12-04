@@ -30,8 +30,9 @@ describe("calendar import navigation", () => {
         expect(shouldConsumeCalendarImportHardwareBack({ busy: false, canGoBack: false })).toBe(false);
     });
 
-    test("첫 큐레이션 완료 뒤에는 제품 온보딩으로, 프로필 재설정 뒤에는 일정으로 이동한다", () => {
+    test("가져오기 완료는 캘린더, 첫 가져오기 건너뛰기는 제품 안내로 이어진다", () => {
         expect(getCalendarImportCompletionRoute(false)).toBe("/onboarding/product-tour");
+        expect(getCalendarImportCompletionRoute(false, true)).toBe("/schedule");
         expect(getCalendarImportCompletionRoute(true)).toBe("/schedule");
     });
 });
