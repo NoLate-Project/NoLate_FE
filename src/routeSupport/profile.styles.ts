@@ -216,7 +216,6 @@ const styles = StyleSheet.create({
     compactCalendarEmpty: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
     compactCalendarEmptyText: { flex: 1, fontSize: 14 },
     compactImportText: { flex: 0, fontSize: 13, fontWeight: "500" },
-    compactThemeHeading: { paddingTop: 16 },
     compactSettingsList: { gap: 0 },
     compactSettingRow: { minHeight: 52, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth },
     compactSettingTitle: { fontSize: 15, fontWeight: "400" },
@@ -327,15 +326,6 @@ const styles = StyleSheet.create({
     usageItemSpacing: {
         marginTop: 13,
     },
-    settingsCard: {
-        borderWidth: 1,
-        borderRadius: 18,
-        minHeight: 72,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        alignItems: "stretch",
-        gap: 12,
-    },
     settingsList: {
         gap: 10,
     },
@@ -350,20 +340,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 14,
-    },
-    appSettingRowContent: {
-        flex: 1,
-        minWidth: 0,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-    },
-    appSettingIcon: {
-        width: 38,
-        height: 38,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
     },
     calendarConnectionCard: {
         borderWidth: 1,
@@ -505,14 +481,6 @@ const styles = StyleSheet.create({
         marginTop: 4,
         fontSize: 12,
         fontWeight: "700",
-    },
-    settingSwitchWrap: {
-        width: "100%",
-        minHeight: 48,
-        justifyContent: "center",
-    },
-    settingSwitch: {
-        width: "100%",
     },
     signOutButton: {
         minHeight: 52,

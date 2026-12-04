@@ -25,6 +25,7 @@ export type PushNavigationTarget =
         kind: "scheduleDetail";
         scheduleId: string;
         guidanceSession?: string;
+        departureAlarmTap?: string;
     }
     | {
         kind: "shareInbox";

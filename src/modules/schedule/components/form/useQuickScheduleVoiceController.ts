@@ -21,8 +21,6 @@ import {
 import {
   LIVE_SPEECH_MIN_SESSION_DURATION_MILLIS,
   LIVE_SPEECH_TOTAL_DURATION_MILLIS,
-  appendVoiceMeterHistory,
-  createVoiceMeterHistory,
   limitRecognitionAlternatives,
   limitRecognizedText,
   normalizeVoiceMetering,
@@ -65,7 +63,7 @@ export function useQuickScheduleVoiceController({
   const [voiceInputIssue, setVoiceInputIssue] = useState<"permission" | "service" | null>(null);
   const [isVoiceRecording, setIsVoiceRecording] = useState(false);
   const [isVoiceFinalizing, setIsVoiceFinalizing] = useState(false);
-  const [voiceMeterHistory, setVoiceMeterHistory] = useState(() => createVoiceMeterHistory(0));
+  const [voiceMeterLevel, setVoiceMeterLevel] = useState(0);
   const audioRecordingRef = useRef<Audio.Recording | null>(null);
   const recordingCleanupPromiseRef = useRef<Promise<string | null> | null>(null);
   const liveSpeechSessionIdRef = useRef<string | null>(null);
@@ -117,7 +115,7 @@ export function useQuickScheduleVoiceController({
     setVoiceInputIssue(null);
     setIsVoiceRecording(false);
     setIsVoiceFinalizing(false);
-    setVoiceMeterHistory(createVoiceMeterHistory());
+    setVoiceMeterLevel(0);
   }, [clearVoiceTimer, invalidateVoiceOperations]);
 
   /** 활성 녹음·실시간 인식을 중지하고 요청 시 완성된 녹음 URI를 보존한다. */
@@ -136,7 +134,7 @@ export function useQuickScheduleVoiceController({
     clearVoiceTimer();
     setIsVoiceRecording(false);
     if (!preserveRecording) setIsVoiceFinalizing(false);
-    setVoiceMeterHistory(createVoiceMeterHistory());
+    setVoiceMeterLevel(0);
     if (!preserveRecording) {
       voiceDurationMillisRef.current = 0;
       voiceTranscriptRef.current = "";
@@ -206,7 +204,7 @@ export function useQuickScheduleVoiceController({
     });
     const levelSubscription = addLiveSpeechLevelListener(event => {
       if (!belongsToActiveSession(event.sessionId)) return;
-      setVoiceMeterHistory(current => appendVoiceMeterHistory(current, Math.max(event.rms, event.peak * 0.72)));
+      setVoiceMeterLevel(Math.max(event.rms, event.peak * 0.72));
       if (event.elapsedMillis !== undefined) {
         const duration = Math.min(LIVE_SPEECH_TOTAL_DURATION_MILLIS, liveSpeechBaseDurationMillisRef.current + event.elapsedMillis);
         voiceDurationMillisRef.current = duration;
@@ -238,7 +236,7 @@ export function useQuickScheduleVoiceController({
         }
         liveSpeechCaptureActiveRef.current = false;
         liveSpeechCaptureStartedAtRef.current = 0;
-        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterHistory(createVoiceMeterHistory());
+        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterLevel(0);
         setVoiceStatusMessage(event.state === "failed" ? event.message ?? "음성을 인식하지 못했습니다. 다시 말해 주세요." : "");
       }
     });
@@ -298,7 +296,7 @@ export function useQuickScheduleVoiceController({
       if (liveSpeechSessionIdRef.current === requestedSessionId) liveSpeechSessionIdRef.current = null;
       liveSpeechStartingRef.current = false; liveSpeechCaptureActiveRef.current = false; liveSpeechCaptureStartedAtRef.current = 0;
       if (!mountedRef.current || !visibleRef.current || closingRef.current) return;
-      setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterHistory(createVoiceMeterHistory());
+      setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterLevel(0);
       const message = error instanceof Error ? error.message : "음성 입력을 시작하지 못했어요.";
       setVoiceStatusMessage(message); Alert.alert("음성 입력을 시작하지 못했어요", message);
     }
@@ -318,7 +316,7 @@ export function useQuickScheduleVoiceController({
     const startIsCurrent = () => liveSpeechOperationRef.current === operation && liveSpeechStartingRef.current && mountedRef.current && visibleRef.current && !closingRef.current;
     const pendingCleanup = recordingCleanupPromiseRef.current;
     if (pendingCleanup) { setVoiceStatusMessage("이전 음성 입력을 마무리하고 있어요."); await pendingCleanup.catch(() => undefined); if (!startIsCurrent()) return; }
-    Keyboard.dismiss(); setInputMode("voice"); setVoiceStatusMessage(""); setVoiceMeterHistory(createVoiceMeterHistory()); clearVoiceTimer();
+    Keyboard.dismiss(); setInputMode("voice"); setVoiceStatusMessage(""); setVoiceMeterLevel(0); clearVoiceTimer();
     try {
       const permission = await Audio.requestPermissionsAsync();
       if (!startIsCurrent()) return;
@@ -357,7 +355,7 @@ export function useQuickScheduleVoiceController({
         if (liveSpeechOperationRef.current !== operation) return;
         liveSpeechStartingRef.current = false;
         if (!mountedRef.current || !visibleRef.current || closingRef.current) return;
-        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterHistory(createVoiceMeterHistory());
+        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterLevel(0);
         const message = error instanceof Error ? error.message : "음성 입력을 준비하지 못했어요.";
         setVoiceStatusMessage(`${message} 아래 입력칸에 직접 입력할 수 있어요.`); Alert.alert("음성 인식 확인 실패", message);
       }
@@ -402,15 +400,16 @@ export function useQuickScheduleVoiceController({
       voiceTimerRef.current = setInterval(() => {
         const activeRecorder = audioRecordingRef.current; if (!activeRecorder) return;
         activeRecorder.getStatusAsync().then(status => {
+          if (audioRecordingRef.current !== activeRecorder) return;
           if ("durationMillis" in status) setVoiceDurationMillis(status.durationMillis ?? 0);
           const level = normalizeVoiceMetering(status.metering);
-          if (level !== null) setVoiceMeterHistory(current => appendVoiceMeterHistory(current, level));
+          if (level !== null) setVoiceMeterLevel(level);
         }).catch(() => undefined);
       }, 110);
     } catch (error) {
       await discardPreparedRecorder(); if (!startIsCurrent()) return;
       audioRecordingRef.current = null; liveSpeechStartingRef.current = false; clearVoiceTimer();
-      setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterHistory(createVoiceMeterHistory());
+      setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterLevel(0);
       console.warn("[QuickSchedule] Voice recording failed to start.", error);
       Alert.alert("녹음 시작 실패", "음성 녹음을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
@@ -450,7 +449,7 @@ export function useQuickScheduleVoiceController({
         if (liveSpeechSessionIdRef.current === sessionId) liveSpeechSessionIdRef.current = null;
         liveSpeechStartingRef.current = false;
         if (!mountedRef.current || !visibleRef.current || closingRef.current) return;
-        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterHistory(createVoiceMeterHistory());
+        setIsVoiceRecording(false); setIsVoiceFinalizing(false); setVoiceMeterLevel(0);
       }
       return;
     }
@@ -503,7 +502,7 @@ export function useQuickScheduleVoiceController({
     stopVoiceRecording,
     updateVoiceTranscript,
     voiceDurationMillis,
-    voiceMeterHistory,
+    voiceMeterLevel,
     voiceInputIssue,
     voiceRecognitionAlternatives,
     voiceRecognitionConfidence,

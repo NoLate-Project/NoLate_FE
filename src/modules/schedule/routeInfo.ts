@@ -48,6 +48,7 @@ export interface RouteStep {
         startAt: string;
         endAt: string;
         movementSeconds: number;
+        timetableRide?: true;
         firstBoardingIntervalSeconds?: number;
         transferWaitSeconds?: number;
         startsWithStationArrivalPrediction?: true;
@@ -55,7 +56,7 @@ export interface RouteStep {
         endsWithReportedStationArrival?: true;
         provisionalPlan?: true;
     };
-    scheduledRide?: { boardingAt: string; arrivalAt: string };
+    scheduledRide?: { boardingAt: string; arrivalAt: string; trainNumber?: string };
     alightingName?: string;
     intercityService?: IntercityRideService;
     journeyPhase?: TransitLegDetail["journeyPhase"];
@@ -77,6 +78,7 @@ export interface RouteStep {
     directionCode?: "UP" | "DOWN";
     boardingPlatform?: string;
     boardingExit?: string;
+    alightingExit?: string;
     recommendedBoardingPosition?: string;
     recommendedTransferPosition?: string;
     passStops?: RoutePassStop[];
@@ -97,7 +99,7 @@ export function hasRenderableRouteStepGeometry(step: RouteStep, pointCount: numb
 export interface RouteInfo {
     /** Only the schedule detail presentation sets this on an in-memory copy. */
     matchedTimeline?: true;
-    matchedTimelineBasis?: "PLANNED" | "TIMETABLE" | "PENDING_TRANSFER";
+    matchedTimelineBasis?: "PLANNED" | "TIMETABLE" | "PENDING_TRANSFER" | "UNVERIFIED_PLAN";
     intercityJourney?: IntercityJourney;
     id: string;
     /** 시간표와 경로를 제공한 공급자. 기존 저장 데이터 호환을 위해 선택값으로 유지한다. */
@@ -119,6 +121,8 @@ export interface RouteInfo {
     timeBasis: "provider_schedule" | "estimated" | "anchored_journey";
     /** 이전 ODsay 예상시각과 실제 시간표 연동 데이터를 구분하는 명시적 근거. */
     providerTimeBasis?: "route_estimate" | "timetable";
+    /** Appointment used when an immediate ODsay departure already misses the target. */
+    lateEstimateTargetAt?: string;
     /** Keeps an observed bus estimate tied to the selected appointment when it is reopened. */
     busPreviewObservation?: { sourceUpdatedAt: string; targetArrivalAt?: string };
     steps: RouteStep[];
@@ -480,7 +484,7 @@ function buildRideStep(
 ): RouteStep {
     const type = isTransitRideKind(leg.kind) ? leg.kind : "UNKNOWN";
     const hasLineGeometry = hasTransitLegLineGeometry(leg);
-    const lineName = type === "SUBWAY"
+    const lineName = type === "SUBWAY" || type === "TRAIN"
         ? findTransitRideLineLabel(leg)
         : compactTransitLineLabel(leg.lineName) ?? compactTransitLineLabel(leg.label) ?? leg.lineName ?? leg.label;
     const lineColor = type === "BUS"
@@ -520,11 +524,13 @@ function buildRideStep(
         stationCount: leg.stationCount,
         lineName,
         lineColor,
-        badgeText: isIntercityRideKind(type) ? [transitModeLabel(type), lineName].filter(Boolean).join(" · ") : lineName,
+        badgeText: type === "TRAIN" ? lineName ?? fallbackKind
+            : isIntercityRideKind(type) ? [transitModeLabel(type), lineName].filter(Boolean).join(" · ") : lineName,
         directionName: leg.directionName,
         directionCode: leg.directionCode,
         boardingPlatform: leg.boardingPlatform,
         boardingExit: leg.boardingExit,
+        alightingExit: leg.alightingExit,
         recommendedBoardingPosition: leg.recommendedBoardingPosition,
         recommendedTransferPosition: leg.recommendedTransferPosition,
         passStops,
@@ -674,6 +680,17 @@ function buildRouteSteps(
         });
     }
 
+    const exit = timetable?.exitWalk;
+    if (exit && legs.at(-1)?.kind === "SUBWAY") {
+        steps.push({
+            id: "odsay-exit-walk",
+            type: "WALK",
+            title: "목적지까지 도보",
+            durationMinutes: Math.ceil(exit.seconds / 60),
+            durationSeconds: exit.seconds,
+            distanceMeters: exit.distanceMeters,
+        });
+    }
     steps.push({
         id: "destination",
         type: "DESTINATION",
@@ -727,8 +744,8 @@ export function buildRouteInfoFromAlternative(
     const first = legs[0], last = legs[legs.length - 1];
     const accessDelta = timetablePreview?.entranceWalk && (first?.kind === "SUBWAY" || isFiniteNumber(first?.distanceMeters))
         ? timetablePreview.entranceWalk.distanceMeters - (first?.kind === "WALK" ? first.distanceMeters ?? 0 : 0) : 0;
-    const exitDelta = timetablePreview?.exitWalk && last?.kind === "WALK" && isFiniteNumber(last.distanceMeters)
-        ? timetablePreview.exitWalk.distanceMeters - last.distanceMeters : 0;
+    const exitDelta = timetablePreview?.exitWalk && (last?.kind === "SUBWAY" || last?.kind === "WALK" && isFiniteNumber(last.distanceMeters))
+        ? timetablePreview.exitWalk.distanceMeters - (last.kind === "WALK" ? last.distanceMeters ?? 0 : 0) : 0;
     const walkingDelta = accessDelta + exitDelta;
     return {
         id: option.id || `route-${routeIndex}`,

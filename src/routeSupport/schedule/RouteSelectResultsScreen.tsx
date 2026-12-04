@@ -19,11 +19,10 @@ import { DottedWalkingRail } from "../../modules/schedule/components/route/Dotte
 import { DisclosureChevron } from "../../modules/schedule/components/route/RouteStepTimeline.helpers";
 import IntercityTimetableSheet from "../../modules/schedule/components/route/IntercityTimetableSheet";
 import { isIntercityBusKind, isIntercityRideKind, isTransitRideKind, transitModeLabel } from "../../modules/map/transitModes";
-import { getTransitRouteSummaryAccessibilityLabel } from "../../modules/schedule/transitRouteProgress";
+import { getTransitRideLineLabel, getTransitRouteSummaryAccessibilityLabel } from "../../modules/schedule/transitRouteProgress";
 import type { TransitLegDetail, RouteAlternativeOption } from "../../modules/map/tmapApiCore";
 import { TRAVEL_MODE_META } from "../../modules/schedule/travelMode";
 import { routeColorForWhiteIcon } from "../../modules/schedule/routeColorContrast";
-import { shouldShowRequiredMapAttribution } from "../../modules/map/routingService";
 import {
     buildRouteInfoFromAlternative,
     formatRouteDuration as formatRouteInfoDuration,
@@ -47,6 +46,7 @@ import {
     buildRouteDropdownSummaryItems,
     buildRouteMetricChips,
     buildRouteProgressSegments,
+    findTrainTimetableLegs,
     formatCurrentRouteNoticeTime,
     formatRouteTimeFare,
     formatScheduleRouteNoticeTime,
@@ -54,6 +54,10 @@ import {
 } from "./routeSelectRouteModel";
 import type { RouteSelectController } from "./useRouteSelectController";
 import type { RoutePointTarget } from "../../modules/schedule/routePointSelection";
+import type { IntercityService } from "../../api/intercityTimetable";
+import { isKtxService, koreaServiceDate } from "../../modules/schedule/intercityTimetableModel";
+import { loadTrainTimetableQuery, type TrainTimetableQuery } from "../../modules/schedule/trainTimetableStations";
+import RouteTrainTimetablePreview from "./RouteTrainTimetablePreview";
 
 const MAP_OPEN_ERROR = "지도를 열지 못했어요. 다시 시도해 주세요.";
 
@@ -71,16 +75,35 @@ type RouteSelectResultsScreenProps = {
     pointEditReturn?: { target: RoutePointTarget; scrollY: number };
 };
 
+type TimetableLeg = {
+    leg: TransitLegDetail; option: RouteAlternativeOption; legIndex: number;
+    quickTrain?: boolean; ktx?: boolean; query?: TrainTimetableQuery; booking?: IntercityService; canConnect?: boolean;
+};
+
 /** 출발지·도착지 입력과 이동수단별 경로 대안, 상세 펼침 및 저장 동작을 표시한다. */
 export function RouteSelectResultsScreen({
     controller,
     onEditPoint,
     pointEditReturn,
 }: RouteSelectResultsScreenProps) {
-    const [timetableLeg, setTimetableLeg] = React.useState<{ leg: TransitLegDetail; option: RouteAlternativeOption; legIndex: number }>();
+    const [timetableLeg, setTimetableLeg] = React.useState<TimetableLeg>();
     const [timetableVisible, setTimetableVisible] = React.useState(false);
+    const [trainExpansion, setTrainExpansion] = React.useState<{ routeId: string; expanded: boolean }>();
     const timetableReturnId = React.useRef<string | undefined>(undefined);
     const timetableTrigger = React.useRef<React.ElementRef<typeof Pressable>>(null);
+    const trainRequests = React.useRef(new Map<string, { time: number; result: ReturnType<typeof loadTrainTimetableQuery> }>());
+    const loadTrainQuery = React.useCallback((leg: TransitLegDetail, date: string) => {
+        const pointKey = (point: TransitLegDetail['startCoord']) => point && [point.lat.toFixed(4), point.lng.toFixed(4)];
+        const key = JSON.stringify([date, leg.startName, pointKey(leg.startCoord), leg.endName, pointKey(leg.endCoord)]);
+        const cached = trainRequests.current.get(key);
+        if (cached && Date.now() - cached.time < 120_000) return cached.result;
+        const result = loadTrainTimetableQuery(leg, date);
+        trainRequests.current.set(key, { time: Date.now(), result });
+        void result.then(query => {
+            if (query?.services?.status !== 'AVAILABLE' && trainRequests.current.get(key)?.result === result) trainRequests.current.delete(key);
+        });
+        return result;
+    }, []);
     const selectedCandidateHeader = React.useRef<React.ElementRef<typeof Pressable>>(null);
     const selectedCandidateMapButton = React.useRef<React.ElementRef<typeof Pressable>>(null);
     const { fontScale, height } = useWindowDimensions();
@@ -141,7 +164,6 @@ export function RouteSelectResultsScreen({
         handleSearchChange,
         swapPlaces,
         retryRouteSearch,
-        openRouteAttribution,
         failedMapRouteId,
         openMapForOption,
         routeMapPending,
@@ -152,6 +174,13 @@ export function RouteSelectResultsScreen({
     } = controller;
     const restoredScrollY = pointEditReturn?.scrollY ?? mapReturnScrollY;
     const largeRouteText = fontScale > 1.35;
+    const trainDate = hasExplicitDeparture ? routeDepartureAt : routeTargetArrivalAt ?? routeDepartureAt;
+    const trainServiceDate = koreaServiceDate(trainDate);
+    const openTimetable = (target: TimetableLeg) => {
+        if (timetableLeg) return;
+        setTimetableLeg(target);
+        setTimetableVisible(true);
+    };
     React.useEffect(() => {
         if (!largeRouteText && failedMapRouteId) AccessibilityInfo.announceForAccessibility(MAP_OPEN_ERROR);
     }, [failedMapRouteId, largeRouteText]);
@@ -162,11 +191,11 @@ export function RouteSelectResultsScreen({
     const [mapReturnHighlight] = React.useState(() => new Animated.Value(mapReturnCandidateId ? 1 : 0));
     React.useEffect(() => () => mapReturnHighlight.stopAnimation(), [mapReturnHighlight]);
     const sharedDurationEstimate = sharesTransitDurationEstimate(visibleRouteAlternatives);
-    const routeTimeBasis = hasExplicitDeparture ? "출발" : routeScheduleBased ? "일정" : "현재 시간";
+    const routeTimeBasis = hasExplicitDeparture ? "출발" : routeScheduleBased ? "도착" : "현재 시간";
     const routeReferenceTime = hasExplicitDeparture
         ? formatScheduleRouteNoticeTime(routeDepartureAt)
         : routeScheduleBased && routeTargetArrivalAt
-        ? `${formatScheduleRouteNoticeTime(routeTargetArrivalAt)} 도착`
+        ? formatScheduleRouteNoticeTime(routeTargetArrivalAt)
         : formatCurrentRouteNoticeTime(routeDepartureAt);
     const showWalkingRoutes = () => {
         revealWalkResult.current = largeRouteText;
@@ -284,8 +313,14 @@ export function RouteSelectResultsScreen({
             {timetableLeg && <IntercityTimetableSheet importedTicket={importedTicket} visible={timetableVisible}
                 kind={timetableLeg.leg.kind as "TRAIN" | "EXPRESS_BUS" | "INTERCITY_BUS" | "COACH"}
                 departureName={timetableLeg.leg.startName} arrivalName={timetableLeg.leg.endName}
-                date={routeDepartureAt ?? new Date()} targetArrivalAt={routeTargetArrivalAt} dark={isDark}
-                onSelect={async (selection, isCurrent) => {
+                quickTrainRoute={timetableLeg.quickTrain ? timetableLeg.leg : undefined}
+                initialTrainQuery={timetableLeg.query}
+                initialBookingService={timetableLeg.booking}
+                bookingMode={timetableLeg.quickTrain}
+                initialKtxOnly={timetableLeg.booking ? isKtxService(timetableLeg.booking.grade) : timetableLeg.ktx}
+                date={timetableLeg.quickTrain ? trainDate : routeDepartureAt}
+                targetArrivalAt={routeTargetArrivalAt} dark={isDark}
+                onSelect={timetableLeg.canConnect === false ? undefined : async (selection, isCurrent) => {
                     const connectedId = await applyIntercityService(timetableLeg.option, timetableLeg.legIndex, selection, isCurrent);
                     if (isCurrent()) timetableReturnId.current = connectedId;
                 }}
@@ -303,9 +338,6 @@ export function RouteSelectResultsScreen({
                     </Pressable>
                     <View style={styles.headerTitleWrap}>
                         <Text style={[styles.headerTitle, { color: routeUi.textPrimary }]}>이동 경로</Text>
-                        <Text style={[styles.headerSubtitle, { color: routeUi.textSecondary }]}>
-                            출발지와 도착지를 입력하고 경로를 선택하세요
-                        </Text>
                     </View>
                     {!returnsToScheduleDraft && <Pressable
                         onPress={goToScheduleList}
@@ -453,11 +485,13 @@ export function RouteSelectResultsScreen({
                     <View
                         style={[styles.transitFilterRow, largeRouteText && styles.transitFilterRowWrapped, { borderBottomColor: routeUi.border }]}
                     >
-                        {TRANSIT_FILTER_ITEMS.map((item) => {
+                        {TRANSIT_FILTER_ITEMS.filter(item => item.key !== "TRAIN" || (!largeRouteText && transitFilterCounts.TRAIN > 0)).map((item) => {
                             const selected = transitRouteFilter === item.key;
                             const count = transitFilterCounts[item.key];
                             const disabled = item.key !== "ALL" && count === 0;
-                            const label = item.key === "ALL" ? item.label : `${item.label} ${count}`;
+                            const categoryLabel = item.key === "MIXED" && !largeRouteText && transitFilterCounts.TRAIN > 0
+                                ? "복합" : item.label;
+                            const label = item.key === "ALL" ? categoryLabel : `${categoryLabel} ${count}`;
                             return (
                                 <AnimatedTransitFilterButton
                                     reduceMotion={reduceMotion}
@@ -483,14 +517,13 @@ export function RouteSelectResultsScreen({
                         <View style={styles.currentRouteNotice}>
                             {largeRouteText ? (
                                 <Text lineBreakStrategyIOS="hangul-word" style={[styles.currentRouteNoticeText, styles.currentRouteNoticeExpanded, { color: routeUi.textSecondary }]}>
-                                    {`${routeTimeBasis} ${routeReferenceTime} 기준`}
+                                    {`${routeTimeBasis} ${routeReferenceTime}`}
                                 </Text>
                             ) : (
                                 <>
                                     <View style={styles.currentRouteTimeGroup}>
                                         <Text style={[styles.currentRouteNoticeText, { color: routeUi.textDisabled }]}>{routeTimeBasis}</Text>
                                         <Text style={[styles.currentRouteNoticeTimeText, { color: routeUi.accentBlue }]}>{routeReferenceTime}</Text>
-                                        <Text style={[styles.currentRouteNoticeText, { color: routeUi.textDisabled }]}>기준</Text>
                                     </View>
                                     <View accessibilityLabel="추천 경로순" style={styles.currentRouteSortGroup}>
                                         <Text style={[styles.currentRouteSortText, { color: routeUi.textSecondary }]}>추천 경로순</Text>
@@ -540,7 +573,7 @@ export function RouteSelectResultsScreen({
                                 variant="route"
                                 accessibilityLabel="경로를 계산하고 있어요"
                             />
-                            <Text style={[styles.emptyText, { color: routeUi.textSecondary }]}>경로 계산 중...</Text>
+                            <Text style={[styles.emptyText, { color: routeUi.textSecondary }]}>경로 찾는 중</Text>
                         </View>
                     )}
 
@@ -562,7 +595,7 @@ export function RouteSelectResultsScreen({
                     {hasRouteCoords && !routeLoading && !showTransitRecovery && !routeError && visibleRouteAlternatives.length === 0 && (
                         <View style={[styles.emptyCard, { backgroundColor: routeUi.surface, borderColor: routeUi.border }]}>
                             <Text style={[styles.emptyText, { color: routeUi.textSecondary }]}>
-                                선택한 교통수단에 해당하는 경로가 없습니다.
+                                선택한 교통수단으로 갈 수 있는 경로가 없어요.
                             </Text>
                         </View>
                     )}
@@ -600,8 +633,32 @@ export function RouteSelectResultsScreen({
                             destinationText
                         );
                         const hasDetails = dropdownSummaryItems.length > 0;
-                        const detailsExpanded = selected && hasDetails && collapsedCandidateId !== option.id;
-                        const routeBoardingSummary = !detailsExpanded && rideCount < 3
+                        const trains = !importedTicket && !largeRouteText && !routeLoading ? findTrainTimetableLegs(option) : [];
+                        const detailsExpanded = selected && hasDetails && (trains.length
+                            ? trainExpansion?.routeId === option.id
+                                ? trainExpansion.expanded : restoredExpandedCandidateId === option.id && !interactedWithCandidates.current
+                            : collapsedCandidateId !== option.id);
+                        const trainRows = trains.map(train => (
+                            <RouteTrainTimetablePreview
+                                key={`${trainServiceDate}:${train.legIndex}`}
+                                leg={train.leg}
+                                date={trainServiceDate}
+                                earliestDeparture={hasExplicitDeparture ? routeDepartureAt.getTime() : 0}
+                                deadline={routeTargetArrivalAt?.getTime()}
+                                ktxOnly={train.ktx}
+                                colors={routeUi}
+                                showIcon={!detailsExpanded}
+                                buttonRef={timetableLeg?.option.id === option.id && timetableLeg.legIndex === train.legIndex ? timetableTrigger : undefined}
+                                load={loadTrainQuery}
+                                onOpen={(query, booking) => openTimetable({ ...train, quickTrain: true, query, booking })}
+                            />
+                        ));
+                        const compactTrainRoute = trains.length > 0 && !detailsExpanded;
+                        const trainAccessLegs = compactTrainRoute ? (option.transitLegs ?? [])
+                            .slice(0, trains[0].legIndex)
+                            .filter(leg => isTransitRideKind(leg.kind)) : [];
+                        const trainAccess = trainAccessLegs.map(leg => getTransitRideLineLabel(leg) || transitModeLabel(leg.kind)).join(" → ");
+                        const routeBoardingSummary = !detailsExpanded && !compactTrainRoute && rideCount < 3
                             ? buildRouteBoardingSummary(option, originText)
                             : undefined;
                         const routeLegSummary = !detailsExpanded && progressSegments.length > 0
@@ -612,9 +669,14 @@ export function RouteSelectResultsScreen({
                             interactedWithCandidates.current = true;
                             if (!reduceMotion) configureRouteExpansionAnimation();
                             if (selected) {
+                                if (trains.length) {
+                                    setTrainExpansion({ routeId: option.id, expanded: !detailsExpanded });
+                                    return;
+                                }
                                 setCollapsedCandidateId(detailsExpanded ? option.id : undefined);
                                 return;
                             }
+                            setTrainExpansion(trains.length ? { routeId: option.id, expanded: true } : undefined);
                             setCollapsedCandidateId(undefined);
                             setSelectedRouteId(option.id);
                         };
@@ -688,7 +750,7 @@ export function RouteSelectResultsScreen({
                                                     {routeMetricChips.map(metric => metric.label).join(" · ")}
                                                 </Text>
                                             ))}
-                                            {progressSegments.length > 0 && !detailsExpanded && (
+                                            {progressSegments.length > 0 && !detailsExpanded && !compactTrainRoute && (
                                                 <AnimatedRouteExpansion
                                                     variant="summary"
                                                     reduceMotion={reduceMotion}
@@ -703,6 +765,15 @@ export function RouteSelectResultsScreen({
                                                         alignedSummary
                                                     />
                                                 </AnimatedRouteExpansion>
+                                            )}
+                                            {!!trainAccess && (
+                                                <View style={styles.routeBoardingSummaryRow}>
+                                                    <Ionicons name={getRouteDropdownIcon(trainAccessLegs[0].kind)} size={16} color={routeUi.textSecondary} />
+                                                    <Text numberOfLines={1} lineBreakStrategyIOS="hangul-word"
+                                                        style={[styles.routeBoardingSummaryText, { color: routeUi.textSecondary }]}>
+                                                        {trainAccess}
+                                                    </Text>
+                                                </View>
                                             )}
                                             {!!routeBoardingSummary && (
                                                 <View style={styles.routeBoardingSummaryRow}>
@@ -729,6 +800,8 @@ export function RouteSelectResultsScreen({
                                         >
                                             <View style={styles.routeDropdownSummaryList}>
                                                 {dropdownSummaryItems.map((summary, summaryIndex) => {
+                                                    const trainIndex = summary.kind === "TRAIN"
+                                                        ? trains.findIndex(train => train.legIndex === summary.legIndex) : -1;
                                                     const walkingTransfer = summary.kind === "TRANSFER";
                                                     const isRide = isTransitRideKind(summary.kind);
                                                     const itemColor = summary.color ??
@@ -766,7 +839,9 @@ export function RouteSelectResultsScreen({
                                                                 )}
                                                                 </>}
                                                             </View>
-                                                            <View style={styles.routeDropdownStepTextWrap}>
+                                                            {trainIndex >= 0
+                                                                ? trainRows[trainIndex]
+                                                                : <View style={styles.routeDropdownStepTextWrap}>
                                                                 <Text
                                                                     numberOfLines={largeRouteText ? undefined : 1}
                                                                     lineBreakStrategyIOS="hangul-word"
@@ -789,41 +864,25 @@ export function RouteSelectResultsScreen({
                                                                         {summary.subtitle}
                                                                     </Text>
                                                                 )}
-                                                            </View>
+                                                            </View>}
                                                         </View>
                                                     );
                                                 })}
                                             </View>
                                         </AnimatedRouteExpansion>
                                     )}
-                                    {selected && option.transitLegs?.filter(leg => isIntercityRideKind(leg.kind)).map((leg, index) => (
+                                    {!detailsExpanded && trainRows}
+                                    {selected && (!trains.length || detailsExpanded) && option.transitLegs?.filter(leg => isIntercityRideKind(leg.kind) && !trains.some(train => train.leg === leg)).map((leg, index) => (
                                         <Pressable key={`timetable-${index}`} accessibilityRole="button"
                                             ref={timetableLeg?.option.id === option.id && timetableLeg.leg === leg ? timetableTrigger : undefined}
                                             accessibilityLabel={`${transitModeLabel(leg.kind)} 운행 시간표 조회`}
-                                            onPress={() => {
-                                                if (timetableLeg) return;
-                                                setTimetableLeg({ leg, option, legIndex: option.transitLegs!.indexOf(leg) });
-                                                setTimetableVisible(true);
-                                            }}
+                                            onPress={() => openTimetable({ leg, option, legIndex: option.transitLegs!.indexOf(leg) })}
                                             style={[styles.routeCardSecondaryButton, { backgroundColor: routeUi.surface, borderColor: routeUi.border }]}>
                                             <Text style={[styles.routeCardSecondaryButtonText, { color: routeUi.textPrimary }]}>
                                                 {transitModeLabel(leg.kind)} 운행 시간표 · {leg.startName} → {leg.endName}
                                             </Text>
                                         </Pressable>
                                     ))}
-                                    {shouldShowRequiredMapAttribution(option) && !!option.attributionText && !!option.attributionUrl && (
-                                        <Pressable
-                                            accessibilityRole="link"
-                                            accessibilityLabel={`${option.attributionText} 지도 정보 열기`}
-                                            onPress={() => openRouteAttribution(option)}
-                                            style={[styles.routeAttributionLink, { borderTopColor: routeUi.border }]}
-                                        >
-                                            <Text style={[styles.routeAttributionText, { color: routeUi.textSecondary }]}>
-                                                {option.attributionText} · 지도 수정
-                                            </Text>
-                                            <Ionicons name="open-outline" size={13} color={routeUi.textSecondary} />
-                                        </Pressable>
-                                    )}
 									{selected && (
                                         <View
                                             style={[
@@ -834,7 +893,7 @@ export function RouteSelectResultsScreen({
                                         >
                                             <Pressable
                                                 ref={selectedCandidateMapButton}
-                                                onPress={() => openMapForOption(option, currentScrollY.current)}
+                                                onPress={() => openMapForOption(option, currentScrollY.current, hasDetails && !detailsExpanded)}
                                                 disabled={routeMapPending}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={routeMapPending ? "경로 지도를 여는 중" : "지도에서 경로 보기"}

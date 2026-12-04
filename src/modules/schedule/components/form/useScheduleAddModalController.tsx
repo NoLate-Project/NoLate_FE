@@ -1,3 +1,4 @@
+import { newRouteArrivalLead } from "../../arrivalLeadPreference";
 import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -320,7 +321,7 @@ export function useScheduleAddModalController({
   ]);
 
   // 현재 입력한 장소와 일정 시작 시각을 경로 선택 화면에 그대로 전달한다.
-  const openRoutePlanner = useCallback(() => {
+  const openRoutePlanner = useCallback(async (preferTransit = false) => {
     if (submitInFlightRef.current) return;
     // 파서 목적지를 좌표로 보강하던 느린 응답이 사용자가 경로 화면에서
     // 직접 고른 장소를 뒤늦게 덮지 못하도록 먼저 무효화한다.
@@ -356,7 +357,7 @@ export function useScheduleAddModalController({
       { ...buildScheduleRoutePlannerInitial({
         origin: nextOrigin,
         destination: nextDestination,
-        travelMode,
+        travelMode: preferTransit && !route ? 'TRANSIT' : travelMode,
         travelMinutes,
         departureAt: departAt,
         route,
@@ -365,7 +366,7 @@ export function useScheduleAddModalController({
             ? `${nextOrigin.name} → ${nextDestination.name}`
             : nextDestination?.name ?? nextOrigin?.name,
         targetArrivalAt,
-      }), returnToScheduleDraft: true },
+      }), arrivalLeadMinutes: await newRouteArrivalLead(route), returnToScheduleDraft: true },
     );
 
     Keyboard.dismiss();

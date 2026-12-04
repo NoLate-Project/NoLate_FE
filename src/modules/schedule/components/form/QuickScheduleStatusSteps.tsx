@@ -10,8 +10,6 @@ import {
   BLUE,
   EXPANDED_CARD_RADIUS,
   QUICK_ANALYSIS_MOTION,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 } from "./quickScheduleModalModel";
 
 type StatusColors = {
@@ -103,11 +101,7 @@ export function QuickScheduleErrorStep({
               {retainedInput}
             </Text>
           </View>
-        ) : (
-          <Text style={[recoveryStyles.input, { color: colors.textSecondary }]}>
-            다시 시도하거나 입력을 확인해 주세요.
-          </Text>
-        )}
+        ) : null}
       </ScrollView>
       <View style={recoveryStyles.actions}>
         <Pressable
@@ -216,6 +210,4 @@ const savedStyles = StyleSheet.create({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });

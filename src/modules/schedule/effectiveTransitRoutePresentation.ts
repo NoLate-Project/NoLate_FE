@@ -19,6 +19,8 @@ export type ScheduleDetailDepartureTiming = {
 
 export type EffectiveTransitRoutePresentation = {
     guidanceTitle: string;
+    basisLabel?: string;
+    clockSummary?: string;
     summary: string;
     itinerary: string;
     compactSummary?: string;
@@ -61,29 +63,37 @@ export function isPendingTransitTransfer(status: ScheduleDepartureStatus | null 
     return status?.plannedJourneyTimingFailureReason === "TRANSFER_FORECAST_PENDING";
 }
 
+export function needsTransitConnectionRecheck(status: ScheduleDepartureStatus): boolean {
+    return ["TRANSFER_RECONNECTION_UNAVAILABLE", "TRAIN_STILL_BEFORE_TRANSFER",
+        "EARLY_BOARDING_UNCONFIRMED", "TIMELINE_INCONSISTENT"].includes(status.plannedJourneyTimingFailureReason ?? "");
+}
+
 /** 출발 뒤의 계획 여정은 실제 탑승 확인이 아니며 출발 알람의 정상 ETA와 섞지 않는다. */
 export function buildPlannedJourneyArrivalPresentation(
     status: ScheduleDepartureStatus | null | undefined,
     nowMs: number,
+    targetAt?: string | null,
 ): EffectiveTransitRoutePresentation | undefined {
     if (isPendingTransitTransfer(status)) {
         return {
-            guidanceTitle: "계획 경로 기준",
+            guidanceTitle: "선택한 경로",
             summary: "환승 버스 도착정보 확인 중",
             compactSummary: "환승 버스 확인 중",
             itinerary: "버스 도착정보가 확인되면 예상 도착시각을 갱신해요",
             mapNote: MAP_SAVED_ROUTE_NOTE,
         };
     }
-    if (status && ["TRANSFER_RECONNECTION_UNAVAILABLE", "EARLY_BOARDING_UNCONFIRMED", "TIMELINE_INCONSISTENT"]
-        .includes(status.plannedJourneyTimingFailureReason ?? "")) {
+    if (status && needsTransitConnectionRecheck(status)) {
         const earlyBoarding = status.plannedJourneyTimingFailureReason === "EARLY_BOARDING_UNCONFIRMED";
+        const stillBeforeTransfer = status.plannedJourneyTimingFailureReason === "TRAIN_STILL_BEFORE_TRANSFER";
+        const itinerary = earlyBoarding ? "열차가 예상보다 일찍 도착해 계획대로 탈 수 있을지 확인하고 있어요"
+            : stillBeforeTransfer ? "열차가 환승역에 늦게 도착할 것으로 보여 다음 편을 확인하고 있어요"
+                : "관측된 하차 시각으로 다음 편을 연결하지 못했어요";
         return {
             guidanceTitle: "계획 경로 재확인 필요",
             summary: earlyBoarding ? "승차 시각을 확인하고 있어요" : "환승 시각을 확인하고 있어요",
             compactSummary: earlyBoarding ? "승차 재확인 필요" : "환승 재확인 필요",
-            itinerary: earlyBoarding ? "열차가 예상보다 일찍 도착해 계획대로 탈 수 있을지 확인하고 있어요"
-                : "관측된 하차 시각으로 다음 편을 연결하지 못했어요",
+            itinerary,
             waitMeta: "실제 탑승·환승 여부는 확인하지 못했어요. 출발 알림 시각은 바뀌지 않아요",
             mapNote: MAP_SAVED_ROUTE_NOTE,
         };
@@ -106,8 +116,6 @@ export function buildPlannedJourneyArrivalPresentation(
         const sourceMaxAgeMs = finalRideReported ? MAX_REPORTED_ARRIVAL_AGE_MS : freshnessMs;
         if (!source || source.getTime() > nowMs + 5_000 || nowMs - source.getTime() > sourceMaxAgeMs) return undefined;
     }
-    const arrivalClock = formatClock(prediction.predictedArrivalAt, status.timeZone);
-    if (!arrivalClock) return undefined;
     const observed = prediction.basis === "MATCHED_TRAIN_REALTIME";
     const selectedService = prediction.basis === "OBSERVED_SERVICE_CONNECTION";
     const updated = prediction.basis === "MATCHED_RIDE_AND_ONWARD_TIMETABLE" || selectedService || busObserved || finalRideReported;
@@ -116,16 +124,25 @@ export function buildPlannedJourneyArrivalPresentation(
     if (route && !hasRoute) return undefined;
     if (updated && !hasRoute) return undefined;
     if (selectedService && !route?.segments.some(segment => segment.rideTiming?.observedService)) return undefined;
+    const departureClock = route && formatClock(route.departureAt, status.timeZone);
+    const timetable = prediction.basis === "LAST_ACCEPTED_PLAN" && route?.provider === "odsay" &&
+        hasOnlyTimetableRides(route, status.timeZone);
+    const basisLabel = timetable ? "운행 시간표 · 탑승 미확인"
+        : prediction.basis === "LAST_ACCEPTED_PLAN" ? "선택한 경로 · 탑승 미확인" : "운행 정보 반영 · 탑승 미확인";
+    const target = parseDate(targetAt);
+    const arrivalSummary = formatArrivalSummary(arrival, target, status.timeZone);
     return {
-        guidanceTitle: "계획 경로 기준 · 잠정 도착",
-        summary: `${arrivalClock} 도착 예상${hasRoute && route ? ` · 총 ${Math.ceil(route.totalMinutes)}분` : ""}`,
-        compactSummary: `${arrivalClock} 도착 예상 · 탑승 미확인`,
+        guidanceTitle: timetable ? "시간표로 본 도착 시각" : "선택한 경로의 예상 도착",
+        basisLabel,
+        clockSummary: departureClock ? `${departureClock} 경로 출발 · ${arrivalSummary}` : arrivalSummary,
+        summary: `${arrivalSummary}${hasRoute && route ? ` · 총 ${Math.ceil(route.totalMinutes)}분` : ""}`,
+        compactSummary: `${arrivalSummary} · ${basisLabel}`,
         itinerary: hasRoute && route ? itineraryLabel(route, true, status.timeZone) : observed
             ? "같은 환승 열차의 신선한 관측을 반영했어요. 다른 구간은 계획 시각이에요"
             : "마지막으로 확인한 경로의 계획 도착시각이에요",
         waitMeta: (finalRideReported ? `${finalBusReported ? "하차 정류장" : "하차역"} 도착 보고와 남은 도보를 반영했어요. ` :
             updated && route?.segments.some(segment => segment.transferTiming) ? "환승 도보와 승차 여유를 반영했어요. " :
-            prediction.basis === "LAST_ACCEPTED_PLAN" && hasRoute ? "도착시각은 이전 계획을 기준으로 해요. " : "") +
+            prediction.basis === "LAST_ACCEPTED_PLAN" && hasRoute && !timetable ? "전에 확인한 경로로 예상했어요. " : "") +
             "실제 탑승·환승 여부는 확인하지 못했어요. 출발 알림 시각은 바뀌지 않아요",
         mapNote: MAP_SAVED_ROUTE_NOTE,
     };
@@ -152,9 +169,11 @@ export function getDisplayedPlannedTransitRoute(
     const finalRideReported = finalBusReported || finalTrainReported;
     const railBusConnection = prediction.basis === "MATCHED_TRAIN_AND_BUS_REALTIME";
     const freshnessMs = busObserved || railBusConnection ? MAX_SEOUL_BUS_FORECAST_AGE_MS : 120_000;
+    // A confirmed early departure can retain a server plan whose rail journey starts later.
     if (!presented || !departure || !arrival || (!baseline && (!source || source.getTime() > nowMs + 5_000 ||
         nowMs - source.getTime() > (finalRideReported ? MAX_REPORTED_ARRIVAL_AGE_MS : freshnessMs))) || presented.getTime() > nowMs + 5_000 ||
-        nowMs - presented.getTime() > (baseline ? 300_000 : freshnessMs) || departure.getTime() > nowMs + 5_000 ||
+        nowMs - presented.getTime() > (baseline ? 300_000 : freshnessMs) || (!baseline && departure.getTime() > nowMs + 5_000) ||
+        arrival <= departure ||
         arrival.getTime() <= nowMs || arrival.getTime() !== parseDate(prediction.predictedArrivalAt)?.getTime() ||
         !isPositiveMinute(route.totalMinutes) || !Array.isArray(route.segments) || !route.segments.length) return undefined;
     const rides = route.segments.filter(segment => segment.kind !== "WALK").sort((a, b) => a.sequence - b.sequence);
@@ -284,12 +303,12 @@ function formatLocalClock(parsed: Date, includeSeconds: boolean): string {
 }
 
 function formatClock(
-    value: string | null | undefined,
+    value: string | Date | null | undefined,
     timeZone: string | null | undefined,
     includeSeconds = false,
 ): string | undefined {
-    const parsed = parseDate(value);
-    if (!parsed) return undefined;
+    const parsed = value instanceof Date ? value : parseDate(value);
+    if (!parsed || !Number.isFinite(parsed.getTime())) return undefined;
 
     if (timeZone) {
         try {
@@ -307,6 +326,8 @@ function formatClock(
 
     return formatLocalClock(parsed, includeSeconds);
 }
+
+export { formatClock as formatTransitForecastClock };
 
 /**
  * Only accepted provider snapshots may replace the schedule's saved ETA.
@@ -335,10 +356,13 @@ export function resolveAcceptedDepartureStatus(
     return getFreshDepartureTiming(candidate) ? candidate : undefined;
 }
 
-/**
- * A participant's inspected plan is a hard presentation boundary. Current-member
- * live status must never fill missing timing in another participant's plan.
- */
+export function hasEvaluatedDepartureJob(status?: ScheduleDepartureStatus | null): boolean {
+    const evaluated = parseDate(status?.evaluatedAt);
+    const due = parseDate(status?.etaRefreshDueAt);
+    return Boolean(evaluated && due && due >= evaluated);
+}
+
+/** An inspected participant's plan must never inherit the current member's timing. */
 export function resolveScheduleDetailDepartureTiming({
     status,
     savedRecommendedDepartureAt,
@@ -369,20 +393,20 @@ export function resolveScheduleDetailDepartureTiming({
 
     const fresh = getFreshDepartureTiming(status);
     const trackingPlan = status?.plannedJourneyArrivalPrediction || status?.plannedJourneyTimingFailureReason;
+    const hasEvaluatedJob = hasEvaluatedDepartureJob(status);
     const protectedDeparture = !fresh && status?.stale &&
-        (status.failureReason || status.originReplanDiagnostic || trackingPlan)
+        (status.failureReason || status.originReplanDiagnostic || trackingPlan || hasEvaluatedJob)
         ? parseDate(status.recommendedDepartureAt) : undefined;
-    // The provisional arrival refers to the already accepted plan and its original departure.
-    const inProgressDeparture = trackingPlan ? protectedDeparture : undefined;
+    // An evaluated job supplies the protected reminder clock independently of the saved route estimate.
+    // This also applies when the calculated arrival was withheld. Keep legacy estimate-only responses conservative.
+    const protectedJobDeparture = trackingPlan || hasEvaluatedJob ? protectedDeparture : undefined;
     const savedDeparture = (status?.stale ? parseDate(status.savedRouteEstimatedDepartureAt) : undefined)
         ?? savedRecommendedDepartureAt;
-    // The backend validates schedule/route ownership and returns the protected job time.
-    // A failure may keep an earlier departure, but can never delay the saved departure
-    // or supply a new duration/arrival pair. Another participant's plan is handled above.
+    // An older response without the job's evaluation boundary can only bring a saved departure forward.
     const preserveEarlier = protectedDeparture && savedDeparture &&
         Number.isFinite(savedDeparture.getTime()) && protectedDeparture < savedDeparture;
     return {
-        recommendedDepartureAt: fresh?.recommendedDepartureAt ?? inProgressDeparture ??
+        recommendedDepartureAt: fresh?.recommendedDepartureAt ?? protectedJobDeparture ??
             (preserveEarlier ? protectedDeparture : savedDeparture),
         travelMinutes: fresh?.travelMinutes ?? (
             isPositiveMinute(savedTravelMinutes) ? savedTravelMinutes : undefined
@@ -690,17 +714,28 @@ function segmentLabel(segment: EffectiveTransitRouteSegment, showMinutes: boolea
     return [line, places, direction, firstInterval, transferWaitLabel, duration, walkingDistance, ride].filter(Boolean).join(" · ");
 }
 
-function itineraryLabel(route: EffectiveTransitRoute, showMinutes: boolean, timeZone?: string | null,
-                        firstInterval = showMinutes && Array.isArray(route.segments) ? firstTransitBoardingInterval(route) : undefined): string {
+export function transitLegDescriptions(route: EffectiveTransitRoute, showMinutes: boolean, timeZone?: string | null,
+                        firstInterval = showMinutes && Array.isArray(route.segments) ? firstTransitBoardingInterval(route) : undefined): string[] {
     const segments = Array.isArray(route.segments) ? [...route.segments].sort((a, b) => a.sequence - b.sequence) : [];
-    const labels = segments.map((segment, index) => segmentLabel(segment, showMinutes, timeZone,
+    return segments.map((segment, index) => segmentLabel(segment, showMinutes, timeZone,
         showMinutes || segment.transferTiming ? transitTransferWaitSeconds(segments, index) : undefined,
         segment.sequence === firstInterval?.sequence ? firstInterval.seconds : undefined))
         .filter(Boolean);
+}
 
-    return labels.length > 0
-        ? labels.join("  →  ")
-        : "현재 확인된 대체 대중교통 경로로 안내해요.";
+function itineraryLabel(...args: Parameters<typeof transitLegDescriptions>): string {
+    return transitLegDescriptions(...args).join("  →  ") || "현재 확인된 대체 대중교통 경로로 안내해요.";
+}
+
+export function isTimetableRide(segment: EffectiveTransitRouteSegment, timeZone?: string | null): boolean {
+    const timing = segment.rideTiming;
+    return segment.kind === "SUBWAY" && timing?.basis === "TIMETABLE" && !timing.observationSourceUpdatedAt &&
+        !timing.boardingObservationSourceUpdatedAt && !timing.reportedAlightingAt && Boolean(rideTimingLabel(segment, timeZone));
+}
+
+export function hasOnlyTimetableRides(route: EffectiveTransitRoute, timeZone?: string | null): boolean {
+    const rides = route.segments.filter(segment => segment.kind !== "WALK");
+    return rides.length > 0 && rides.every(segment => isTimetableRide(segment, timeZone));
 }
 
 export function getDisplayedFutureTimetableRoute(
@@ -710,28 +745,87 @@ export function getDisplayedFutureTimetableRoute(
     const route = status?.futureTimetablePrediction;
     const staleObservation = status?.failureReason?.startsWith("TRANSIT_ARRIVAL_SOURCE_STALE:") === true;
     const unobservedTrain = status?.failureReason?.startsWith("TRANSIT_TRAIN_NOT_YET_OBSERVED:") === true;
+    const outsideLiveWindow = status?.failureReason?.startsWith("TRANSIT_ARRIVAL_OUT_OF_HORIZON:") === true;
+    const rateLimited = status?.failureReason?.startsWith("TRANSIT_ARRIVAL_RATE_LIMITED:") === true;
     const departure = parseDate(route?.departureAt);
     const arrival = parseDate(route?.arrivalAt);
     if (!status || !route || status.stale !== true || status.source !== "TIMETABLE_PROVIDER" ||
-        (!staleObservation && !unobservedTrain) ||
+        (!staleObservation && !unobservedTrain && !outsideLiveWindow && !rateLimited) ||
         !Number.isFinite(nowMs) || !departure || !arrival || departure.getTime() < nowMs || arrival <= departure ||
         !isPositiveMinute(route.totalMinutes) || !Array.isArray(route.segments) || !route.segments.length) return undefined;
-    const rides = route.segments.filter(segment => segment.kind !== "WALK");
-    if (!rides.length || !rides.every(segment => segment.rideTiming?.basis === "TIMETABLE" &&
-        rideTimingLabel(segment, status.timeZone))) return undefined;
-    return route;
+    return hasOnlyTimetableRides(route, status.timeZone) ? route : undefined;
 }
 
 export function getFutureTimetableArrivalSummary(
     status: ScheduleDepartureStatus | null | undefined,
     nowMs = Date.now(),
 ): string | undefined {
+    if (status?.source === "SELECTED_ROUTE" && status.stale &&
+        status.failureReason?.startsWith("SELECTED_ROUTE_SNAPSHOT:")) {
+        const departure = parseDate(status.recommendedDepartureAt);
+        const arrival = parseDate(status.savedTimetableArrivalAt);
+        if (!departure || !arrival || !Number.isFinite(nowMs) || departure.getTime() < nowMs || arrival <= departure) {
+            return undefined;
+        }
+        const clock = formatClock(status.savedTimetableArrivalAt, status.timeZone);
+        return clock ? `${clock} 도착 예상 · 등록할 때 본 시간표` : undefined;
+    }
     const route = getDisplayedFutureTimetableRoute(status, nowMs);
     const arrival = route && formatClock(route.arrivalAt, status?.timeZone);
     if (!arrival) return undefined;
     const routeLabel = status?.futureTimetableRouteProvenance === "SELECTED_ROUTE_PRESERVED" ? ""
         : status?.futureTimetableRouteProvenance === "ODSAY_ALTERNATIVE_ROUTE" ? "대안 경로 " : "조회 경로 ";
-    return `${routeLabel}${arrival} 도착 예상 · 시간표 기준`;
+    return `${routeLabel}${arrival} 도착 예상 · 운행 시간표`;
+}
+
+export function getProviderArrivalSummary(status: ScheduleDepartureStatus | null | undefined,
+    mode: "TRANSIT" | "CAR", targetAt: string, nowMs: number): string | undefined {
+    if (!status) return undefined;
+    const usesRegistrationEstimate = status.source === "SELECTED_ROUTE"
+        ? status.failureReason?.startsWith("SELECTED_ROUTE_SNAPSHOT:") || status.failureReason?.startsWith("TRANSIT_ROUTE_TIMING_ESTIMATE_ONLY:")
+        : status.source === "TIMETABLE_PROVIDER" && status.failureReason?.startsWith("TRANSIT_ARRIVAL_RATE_LIMITED:");
+    if (mode === "TRANSIT" && status.stale && usesRegistrationEstimate && status.savedRouteEstimatedArrivalAt &&
+        !status.predictedArrivalAt && !status.futureTimetablePrediction && !status.plannedJourneyArrivalPrediction) {
+        const arrival = parseDate(status.savedRouteEstimatedArrivalAt);
+        const target = parseDate(targetAt);
+        const departure = parseDate(status.recommendedDepartureAt);
+        if (arrival && target && departure && departure < target && target < arrival && nowMs < target.getTime()) {
+            return `${formatArrivalSummary(arrival, target, status.timeZone)} · 등록한 경로`;
+        }
+    }
+    const savedDrivingRoute = mode === "CAR" && status.source === "SELECTED_ROUTE" && status.stale &&
+        status.failureReason?.startsWith("SELECTED_ROUTE_SNAPSHOT:") === true;
+    const reducedBuffer = mode === "TRANSIT" && status.onTimeArrivalPossible === true &&
+        status.failureReason?.startsWith("TRANSIT_ARRIVAL_BUFFER_REDUCED:") &&
+        (status.source === "LIVE_PROVIDER" || status.source === "TIMETABLE_PROVIDER");
+    if (status.source !== "LIVE_PROVIDER" && !savedDrivingRoute && !reducedBuffer) return undefined;
+    const lateTransit = mode === "TRANSIT" && status.onTimeArrivalPossible === false &&
+        status.failureReason?.startsWith("TRANSIT_ON_TIME_ARRIVAL_UNAVAILABLE:");
+    if (!savedDrivingRoute && !lateTransit && !reducedBuffer && !getFreshDepartureTiming(status)) return undefined;
+    const arrival = parseDate(status.predictedArrivalAt);
+    const target = parseDate(targetAt);
+    if (!arrival || !target || arrival.getTime() <= nowMs) return undefined;
+    if (savedDrivingRoute && target.getTime() <= nowMs) return undefined;
+    const delay = arrival.getTime() - target.getTime();
+    if (status.onTimeArrivalPossible !== (delay <= 0)) return undefined;
+    if (delay <= 0 && mode !== "CAR" && !reducedBuffer) return undefined;
+    const summary = formatArrivalSummary(arrival, target, status.timeZone);
+    return savedDrivingRoute ? `${summary} · 등록한 경로` : summary;
+}
+
+function formatArrivalSummary(arrival: Date, appointment: Date | undefined, timeZone?: string | null): string {
+    const arrivalClock = formatClock(arrival, timeZone);
+    if (!appointment || arrival <= appointment) return `${arrivalClock} 도착 예상`;
+    const dateOptions: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" };
+    let dates: Intl.DateTimeFormat;
+    try {
+        dates = new Intl.DateTimeFormat("ko-KR", { ...dateOptions, timeZone: timeZone ?? undefined });
+    } catch {
+        dates = new Intl.DateTimeFormat("ko-KR", dateOptions);
+    }
+    const arrivalDay = dates.format(arrival);
+    const datePrefix = arrivalDay === dates.format(appointment) ? "" : `${arrivalDay} `;
+    return `${datePrefix}${arrivalClock} 도착 예상 · 약속 ${formatClock(appointment, timeZone)}`;
 }
 
 /** Fresh timing applies to unchanged routes too; neither timing case replaces saved geometry. */
@@ -770,10 +864,13 @@ export function buildEffectiveTransitRoutePresentation(
 
     return {
         guidanceTitle: sameRoute ? "현재 보정 여정" : "실시간 추천 경로",
+        basisLabel: status.transitTimingBasis === "TIMETABLE_ONLY" ? "운행 시간표"
+            : status.source === "LIVE_PROVIDER" ? "실시간 정보 반영" : "경로에서 예상한 시간",
+        clockSummary: clockRange,
         summary: [clockRange, totalMinutes ? `총 ${totalMinutes}` : undefined]
             .filter(Boolean)
             .join(" · "),
-        ...(hasEarlierAlarm && arrivalAt ? { compactSummary: `${arrivalAt} 도착 예상` } : {}),
+        ...(arrivalAt ? { compactSummary: `${arrivalAt} 도착 예상` } : {}),
         itinerary: itineraryLabel(route, sameRoute, status.timeZone, firstInterval),
         waitMeta: [
             !firstInterval && isPositiveMinute(status.firstBoardingWaitMinutes)

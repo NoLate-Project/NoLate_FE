@@ -47,6 +47,19 @@ class AutomaticDeliveryVerifierTest(unittest.TestCase):
         value['journeyTimingTrace']['events'][0]['arrivalAt'] = '2026-10-13T04:01:00Z'
         self.assertIsNone(runner.next_observation_window(value, now))
 
+    def test_observation_wait_does_not_skip_the_departure_boundary(self):
+        value = evaluation()
+        value.update(failureReason='TRANSIT_TRAIN_NOT_YET_OBSERVED: fixture',
+                     targetArrivalAt='2026-11-30T12:26:00Z', journeyTimingTrace={'events': [{
+                         'method': 'enrich', 'arrivalAt': '2026-11-30T12:17:43Z',
+                         'legs': [{'mode': 'SUBWAY', 'timetable': {'boardingAt': '2026-11-30T11:17:00Z'}}]}]})
+        now = dt.datetime.fromisoformat('2026-11-30T11:09:18+00:00')
+        for departure, may_wait in [('11:10:00', False), ('11:11:00', False), ('11:12:00', True)]:
+            with self.subTest(departure=departure):
+                value['recommendedDepartureAt'] = f'2026-11-30T{departure}Z'
+                self.assertEqual(dt.datetime.fromisoformat('2026-11-30T11:11:00+00:00') if may_wait else None,
+                                 runner.next_observation_window(value, now))
+
     def test_actual_saved_coordinates_provider_and_transfer_are_required(self):
         route = {'provider': 'tmap', 'transitLegs': [
             {'kind': 'SUBWAY', 'lineName': '수도권4호선', 'startName': '노원', 'endName': '사당'},

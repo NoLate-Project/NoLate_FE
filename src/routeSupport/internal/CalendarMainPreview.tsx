@@ -7,28 +7,33 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
 import CalendarWrapper from '../../modules/schedule/components/calendar/CalendarWrapper';
 import LiquidCalendarMenuPrototype from '../../modules/schedule/components/calendar/LiquidCalendarMenuPrototype';
 import LiquidGlassIconButton from '../../modules/schedule/components/calendar/LiquidGlassIconButton';
 import { type DetailMonthPageLayouts } from '../../modules/schedule/components/calendar/ScheduleCalendar';
+import { CALENDAR_CONTENT_BOTTOM_PADDING, CALENDAR_HEADER_SPACING, DETAIL_MONTH_GRID_HORIZONTAL_PADDING } from '../../modules/schedule/components/calendar/scheduleCalendarModel';
 import {
-  AGENDA_WEEK_HEIGHT,
+  CALENDAR_DAY_HEIGHTS,
+  MONTH_AGENDA_GRID_GAP,
   getPrimaryPillWeekdayGap,
+  supportsMonthAgendaSheet,
   usesMonthInPrimaryPill,
-  type CalendarViewModePreference,
+  type CalendarViewMode,
 } from '../../modules/schedule/components/calendar/viewMode';
 import {
   MonthAgendaList,
   SelectedDayAgendaPanel,
 } from '../../modules/schedule/components/list/ScheduleAgendaViews';
 import GlobalFloatingActionBar from '../../modules/schedule/components/shared/GlobalFloatingActionBar';
+import { getFloatingActionBarClearance } from '../../modules/schedule/components/shared/floatingActionBarLayout';
 import { SCHEDULE_ICONS } from '../../modules/schedule/components/shared/ScheduleIcon';
 import {
   getCalendarMonthWeekCount,
   resolveCalendarPrimaryPillLayout,
   resolveDetailMonthPanelLayout,
+  resolveMonthGridAboveAgenda,
 } from '../../modules/schedule/calendarMotion';
 import { useTheme } from '../../modules/theme/ThemeContext';
 import CalendarSearchResults from '../../modules/schedule/components/list/CalendarSearchResults';
@@ -139,7 +144,7 @@ export default function CalendarMainPreview({
   scenario = 'normal',
   searchPreview = false,
 }: {
-  initialMode?: CalendarViewModePreference;
+  initialMode?: Exclude<CalendarViewMode, 'week'>;
   scenario?: 'normal' | 'stress' | 'empty' | 'error' | 'dense';
   searchPreview?: boolean;
 }) {
@@ -150,7 +155,8 @@ export default function CalendarMainPreview({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState(initialMode);
-  const [weekExpanded, setWeekExpanded] = useState(false);
+  const [agendaExpanded, setAgendaExpanded] = useState(false);
+  const agendaFocus = useDerivedValue<number>(() => agendaExpanded ? 1 : 0);
   const [selectedDay, setSelectedDay] = useState(DAY);
   const [visibleMonth, setVisibleMonth] = useState(DAY);
   const fixtureItems = useMemo(
@@ -182,28 +188,27 @@ export default function CalendarMainPreview({
   );
   const headerOffset =
     insets.top + 56 + 24 + 18 + getPrimaryPillWeekdayGap('detail');
-  const layout = useMemo(
-    () =>
-      resolveDetailMonthPanelLayout({
-        viewportHeight: height,
-        fixedChromeHeight: headerOffset + 26,
-        weekCount: getCalendarMonthWeekCount(selectedDay, 0),
-        defaultDayHeight: 72,
-      }),
-    [headerOffset, height, selectedDay],
-  );
+  const usesAgendaSheet = supportsMonthAgendaSheet(fontScale, height);
+  const agendaBottom = getFloatingActionBarClearance(insets.bottom);
+  const resolvePreviewGrid = React.useCallback((weekCount: number) => {
+    const metrics = {
+      viewportHeight: height,
+      fixedChromeHeight: headerOffset + CALENDAR_HEADER_SPACING + CALENDAR_CONTENT_BOTTOM_PADDING,
+      weekCount,
+      defaultDayHeight: CALENDAR_DAY_HEIGHTS.detail,
+    };
+    return usesAgendaSheet
+      ? resolveMonthGridAboveAgenda(metrics, agendaBottom)
+      : resolveDetailMonthPanelLayout(metrics);
+  }, [agendaBottom, headerOffset, height, usesAgendaSheet]);
+  const layout = useMemo(() => resolvePreviewGrid(getCalendarMonthWeekCount(selectedDay, 0)), [resolvePreviewGrid, selectedDay]);
   const calendarHeight = useSharedValue(layout.calendarHeight);
   const dayHeight = useSharedValue(layout.dayHeight);
   const detailMonthPageLayouts = useMemo<DetailMonthPageLayouts>(() => {
     const byWeekCount = Object.fromEntries(
       [4, 5, 6].map(weekCount => [
         weekCount,
-        resolveDetailMonthPanelLayout({
-          viewportHeight: height,
-          fixedChromeHeight: headerOffset + 26,
-          weekCount,
-          defaultDayHeight: 72,
-        }),
+        resolvePreviewGrid(weekCount),
       ]),
     );
     return {
@@ -212,7 +217,7 @@ export default function CalendarMainPreview({
       current: layout,
       next: layout,
     };
-  }, [headerOffset, height, layout]);
+  }, [layout, resolvePreviewGrid]);
   const showPreviewMessage = (message: string) => () =>
     Alert.alert(message, '검토용 일정이며 저장되지 않습니다.');
   const agendaProps = {
@@ -288,7 +293,7 @@ export default function CalendarMainPreview({
         </>
       ) : viewMode === 'detail' ? (
         <>
-          <View style={{ height: weekExpanded ? headerOffset + AGENDA_WEEK_HEIGHT : layout.calendarHeight }}>
+          <View style={{ height: layout.calendarHeight }}>
             <CalendarWrapper
               selectedDay={selectedDay}
               focusedMonth={selectedDay}
@@ -297,7 +302,6 @@ export default function CalendarMainPreview({
                 scenario === 'dense' ? denseCalendarDays : undefined
               }
               viewMode="detail"
-              agendaWeekOnly={weekExpanded}
               firstDay={0}
               scrollRequest={0}
               onSelectDay={setSelectedDay}
@@ -306,10 +310,20 @@ export default function CalendarMainPreview({
               headerOffset={headerOffset}
               animatedCalendarHeight={calendarHeight}
               animatedDayHeight={dayHeight}
+              monthAgendaFocus={usesAgendaSheet ? agendaFocus : undefined}
+              monthAgendaExpanded={usesAgendaSheet && agendaExpanded}
               detailMonthPageLayouts={detailMonthPageLayouts}
             />
           </View>
-          <SelectedDayAgendaPanel {...agendaProps} selectedDay={selectedDay} weekDisclosure={{ expanded: weekExpanded, onChange: setWeekExpanded }} />
+          <View style={usesAgendaSheet ? {
+            position: 'absolute', left: 0, right: 0, bottom: 0,
+            top: agendaExpanded
+              ? headerOffset + CALENDAR_HEADER_SPACING + layout.dayHeight + MONTH_AGENDA_GRID_GAP
+              : layout.calendarHeight + MONTH_AGENDA_GRID_GAP,
+          } : { flex: 1 }}>
+            <SelectedDayAgendaPanel {...agendaProps} selectedDay={selectedDay}
+              sheetDisclosure={usesAgendaSheet ? { expanded: agendaExpanded, onChange: setAgendaExpanded } : undefined} />
+          </View>
           <View
             pointerEvents="none"
             style={[styles.weekdays, { top: headerOffset - 18 }]}
@@ -339,6 +353,7 @@ export default function CalendarMainPreview({
           buttonWidth={primaryPillWidth}
           buttonHeight={44}
           colorScheme={mode}
+          clearSurface
           onPress={showPreviewMessage('연도 보기')}
           accessibilityLabel="2026년 전체 월 보기"
           style={[styles.primaryPill, { width: primaryPillWidth }]}
@@ -448,8 +463,8 @@ const styles = StyleSheet.create({
   menu: { position: 'absolute', right: 16, height: 400, zIndex: 71 },
   weekdays: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: DETAIL_MONTH_GRID_HORIZONTAL_PADDING,
+    right: DETAIL_MONTH_GRID_HORIZONTAL_PADDING,
     height: 18,
     flexDirection: 'row',
   },

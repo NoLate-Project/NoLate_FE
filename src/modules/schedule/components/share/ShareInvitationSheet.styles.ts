@@ -39,8 +39,12 @@ const styles = StyleSheet.create({
         gap: 12,
         paddingBottom: 14,
     },
+    scheduleHeader: {
+        alignItems: "flex-start",
+        paddingBottom: 18,
+    },
     modeSegment: {
-        height: 42,
+        height: 50,
         borderRadius: 10,
         padding: 3,
         flexDirection: "row",
@@ -101,9 +105,9 @@ const styles = StyleSheet.create({
         letterSpacing: 0,
     },
     closeButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
     },
@@ -140,6 +144,11 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: "800",
         letterSpacing: 0,
+    },
+    schedulePermissionOption: {
+        minHeight: 60,
+        justifyContent: "center",
+        borderRadius: 12,
     },
     permissionDescription: {
         marginTop: 7,

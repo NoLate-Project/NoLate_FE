@@ -1,4 +1,5 @@
-import { getRouteEndpointMarkerPresentation } from "../src/modules/map/routeMarkerPresentation";
+import { buildWalkingRouteMarkers, getRouteEndpointMarkerPresentation, overlapsCurrentLocation } from "../src/modules/map/routeMarkerPresentation";
+import type { TmapMarker } from "../src/modules/map/tmapMapViewCore";
 
 const origin = { lat: 37.5547, lng: 126.9706 };
 const nearbyDestination = { lat: 37.5624, lng: 126.9769 };
@@ -35,4 +36,30 @@ describe("route endpoint marker presentation", () => {
             markerScale: 1,
         });
     });
+});
+
+it("shows a walking glyph on the actual route when there is room between the route pins", () => {
+    const path = { id: "access", legIndex: 0, coords: [
+        { latitude: 37.5547, longitude: 126.9706 },
+        { latitude: 37.5547, longitude: 126.9736 },
+    ] };
+    const pins: TmapMarker[] = path.coords.map((point, index) => ({
+        ...point, id: `pin-${index}`, displayType: "pin",
+    }));
+
+    expect(buildWalkingRouteMarkers([path], pins, 13)).toEqual([]);
+    const [marker] = buildWalkingRouteMarkers([path], pins, 17);
+    expect(marker).toMatchObject({ id: "walk-marker-access", markerStyle: "walk", displayType: "station", caption: "도보" });
+    expect(marker.latitude).toBeCloseTo(37.5547, 7);
+    expect(marker.longitude).toBeCloseTo(126.9721, 7);
+    expect(buildWalkingRouteMarkers([path], [...pins, { ...marker, id: "subway", markerStyle: "subway" }], 17)).toEqual([]);
+});
+
+it("reserves room for the live location while retaining route endpoints and distant labels", () => {
+    const position = { latitude: origin.lat, longitude: origin.lng };
+    const nearby: TmapMarker = { id: "nearby-label", latitude: origin.lat, longitude: origin.lng + 0.0001, displayType: "routeLabel" };
+    expect(overlapsCurrentLocation(nearby, position, 16)).toBe(true);
+    expect(overlapsCurrentLocation({ ...nearby, displayType: "station", stationVariant: "compact" }, position, 16)).toBe(true);
+    expect(overlapsCurrentLocation({ ...nearby, displayType: "pin" }, position, 16)).toBe(false);
+    expect(overlapsCurrentLocation({ ...nearby, longitude: nearbyDestination.lng }, position, 16)).toBe(false);
 });

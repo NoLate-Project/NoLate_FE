@@ -109,7 +109,7 @@ enum NoLateAutomaticGuidanceProjection {
       walk.phase == "FINAL_WALK", let at = walk.observedAt, let until = walk.validUntil, let along = walk.along,
       let length = session.finalWalk?.route.length, [at,until,along,length].allSatisfy(\.isFinite),
       at >= core.armedAt, at <= now, now < until, until <= at + 15,
-      length >= 70, along >= 0, along <= length,
+      length >= (session.finalWalk?.route.isShortSubwayExit == true ? 35 : 70), along >= 0, along <= length,
       let walkIndex = session.finalWalk?.route.walkingLegIndex,
       walkIndex == session.routeLegs.count - 1, walkIndex > 1,
       session.routeLegs[walkIndex].kind == "WALK", ["BUS", "SUBWAY"].contains(session.routeLegs[walkIndex - 1].kind) {

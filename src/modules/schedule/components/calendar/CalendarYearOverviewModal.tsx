@@ -23,7 +23,7 @@ import {
     getCalendarYearScheduleDensityPresentation,
     type CalendarYearScheduleCounts,
 } from "./calendarYearScheduleDensity";
-import { getCalendarTodayAccent } from "./calendarTodayAccent";
+import { getCalendarTodayAccent, getCalendarTodayBadge } from "./calendarTodayAccent";
 import type { CalendarDatePoint } from "./CalendarYearDateHandoff";
 
 type Props = {
@@ -85,6 +85,7 @@ type YearMonthPreviewProps = {
     selectedDayBg: string;
     selectedDayText: string;
     borderColor: string;
+    selectedMonthSurface: string;
     markerAnimationKey?: number;
     mode: "light" | "dark";
     scheduleCountsByDate: CalendarYearScheduleCounts;
@@ -109,6 +110,7 @@ const YearMonthPreview = React.memo(function YearMonthPreview({
     selectedDayBg,
     selectedDayText,
     borderColor,
+    selectedMonthSurface,
     markerAnimationKey,
     mode,
     scheduleCountsByDate,
@@ -165,7 +167,7 @@ const YearMonthPreview = React.memo(function YearMonthPreview({
         && todayDay !== null
         && selectedDay === todayDay;
     const selectedMonthTint = standard
-        ? (mode === "dark" ? "#263B5C" : "#EEF4FF")
+        ? selectedMonthSurface
         : (mode === "dark" ? "#9ABEFF20" : "#286AFF12");
 
     return (
@@ -236,15 +238,18 @@ const YearMonthPreview = React.memo(function YearMonthPreview({
                         standard
                     );
                     const showDensity = density !== null && !isSelectedDay && !isToday;
+                    const todayBadge = standard
+                        ? getCalendarTodayBadge(mode, isSelectedDay)
+                        : { backgroundColor: todayAccentColor, textColor: "#ffffff" };
                     const badgeFill = isToday
-                        ? todayAccentColor
+                        ? todayBadge.backgroundColor
                         : isSelectedDay
                             ? selectedDayBg
                             : showDensity
                                 ? density.backgroundColor
                                 : "transparent";
                     const badgeTextColor = isToday
-                        ? "#ffffff"
+                        ? todayBadge.textColor
                         : isSelectedDay
                             ? selectedDayText
                             : showDensity
@@ -275,10 +280,6 @@ const YearMonthPreview = React.memo(function YearMonthPreview({
                                     {isSelectedDay && markerAnimationKey !== undefined && (
                                         <Animated.View key={markerAnimationKey} entering={selectedMarkerEntry}
                                             style={[styles.selectedMarkerFill, standard && styles.standardDayBadge, { backgroundColor: badgeFill }]} />
-                                    )}
-                                    {standard && isToday && isSelectedDay && (
-                                        <View pointerEvents="none"
-                                            style={[styles.standardTodaySelectedOutline, { borderColor: selectedDayBg }]} />
                                     )}
                                     <Text
                                         maxFontSizeMultiplier={dayFontScale}
@@ -332,7 +333,7 @@ function CalendarYearOverviewModal({
     const calendarAccentColor = !standard
         ? (mode === "dark" ? "#ff453a" : "#ff3b30")
         : (mode === "dark" ? "#ff9ca4" : "#aa3a3d");
-    const todayAccentColor = standard ? "#205DD1" : getCalendarTodayAccent(mode);
+    const todayAccentColor = getCalendarTodayAccent(mode);
     const dateInk = standard ? (mode === "dark" ? "#EEF3FC" : "#172131") : colors.textPrimary;
     const dateSurface = standard ? (mode === "dark" ? "#1A222F" : "#FFFFFF") : colors.selectedDayText;
     const gridBorder = standard ? (mode === "dark" ? "#374458" : "#E8EBEF") : colors.border;
@@ -534,7 +535,7 @@ function CalendarYearOverviewModal({
                 ]}
             >
                 {visibleYears.map((sectionYear) => {
-                    const sectionYearColor = sectionYear === currentYear
+                    const sectionYearColor = !standard && sectionYear === currentYear
                         ? calendarAccentColor
                         : colors.textPrimary;
 
@@ -554,6 +555,7 @@ function CalendarYearOverviewModal({
                         >
                             <View style={[styles.yearHeader, { borderBottomColor: colors.border }]}>
                                 <Text
+                                    accessibilityRole="header"
                                     maxFontSizeMultiplier={1.45}
                                     style={[
                                         styles.yearTitle,
@@ -601,6 +603,7 @@ function CalendarYearOverviewModal({
                                             selectedDayBg={standard ? dateInk : colors.selectedDayBg}
                                             selectedDayText={dateSurface}
                                             borderColor={gridBorder}
+                                            selectedMonthSurface={colors.surface2}
                                             markerAnimationKey={visible && !reduceMotionEnabled && isSelectedMonth ? presentationRequest : undefined}
                                             mode={mode}
                                             scheduleCountsByDate={scheduleCountsByDate}

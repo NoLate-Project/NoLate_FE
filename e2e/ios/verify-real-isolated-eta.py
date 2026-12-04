@@ -162,16 +162,18 @@ def verify_diagnostic_values(worker, public, seed, selected):
             'acceptedEtaVerified': False, 'stationInteriorCoverageVerified': False}
 
 
-def verify_odsay_selection(seed, selected, route=None, *, bus_binding=None):
+def verify_odsay_selection(seed, selected, route=None, *, bus_binding=None, direct_bus=False):
     assert seed['provider'] == selected['provider'] == selected['routeInfo']['provider'] == 'odsay'
     assert selected['providerTimeBasis'] == 'route_estimate'
     rides = [leg for leg in seed['legs'] if leg['mode'] != 'WALK']
     saved = [leg for leg in selected['transitLegs'] if leg['kind'] != 'WALK']
-    assert len(rides) == len(saved) == 2
+    assert len(rides) == len(saved) == (1 if direct_bus else 2)
     modes = [leg['mode'] for leg in rides]
     assert modes == [leg['kind'] for leg in saved]
+    if direct_bus:
+        assert modes == ['BUS'] and rides[0]['line']['name'] == '360'
     if 'BUS' in modes:
-        assert modes in (['BUS', 'SUBWAY'], ['SUBWAY', 'BUS']) and route is not None and bus_binding
+        assert (direct_bus or modes in (['BUS', 'SUBWAY'], ['SUBWAY', 'BUS'])) and route is not None and bus_binding
         bus, = (leg for leg in rides if leg['mode'] == 'BUS')
         bound, = bus_binding['rides']
         assert bus_binding['routeIdentity'] == route['identity'] and bus_binding['departureAt'] == route['departureAt']

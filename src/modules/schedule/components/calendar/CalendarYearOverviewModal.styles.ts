@@ -108,13 +108,7 @@ const styles = StyleSheet.create({
         borderRadius: 10.5,
     },
     selectedMarkerFill: { ...StyleSheet.absoluteFillObject, borderRadius: 99 },
-    standardDayBadge: { borderRadius: 4 },
-    standardTodaySelectedOutline: {
-        ...StyleSheet.absoluteFillObject,
-        margin: -1.5,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 5,
-    },
+    standardDayBadge: { borderRadius: 8 },
     dayText: {
         fontSize: 10,
         fontWeight: "600",

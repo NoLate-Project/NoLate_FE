@@ -87,12 +87,13 @@ export function ScheduleDetailBackground({
     routeSaveConfirmed,
     canRetryRouteSave,
     retryRouteSave,
-    scheduleRangeLabel,
     secondaryText,
     setMemoSheetVisible,
     sheetBorder,
+    sheetMaxHeight,
     sheetMinHeight,
     sheetMode,
+    sheetTranslateY,
     showWholeRoute,
     shouldRenderMap,
     showTopRouteBar,
@@ -106,6 +107,14 @@ export function ScheduleDetailBackground({
     backgroundColor: isDark ? '#20242C' : '#FFFFFF',
     borderColor: sheetBorder,
   };
+  const useStandardRouteControls = fontScale <= 1.35;
+  const useMapIconButtons = presentation.navigationMode && useStandardRouteControls;
+  const compactSheetPosition = { bottom: sheetMinHeight + MAP_ACTION_SHEET_GAP };
+  const followingSheetPosition = {
+    bottom: sheetMaxHeight + MAP_ACTION_SHEET_GAP,
+    transform: [{ translateY: sheetTranslateY }],
+  };
+  const mapActionPosition = useMapIconButtons ? followingSheetPosition : compactSheetPosition;
   const mapActionFontSize = Math.round(12 * Math.min(fontScale, 1.65));
   const mapActionText = {
     color: primaryText,
@@ -168,6 +177,7 @@ export function ScheduleDetailBackground({
             nightModeEnabled={mode === 'dark'}
             showLocationButton={false}
             showZoomControls={false}
+            showCompass={!presentation.navigationMode}
             onMarkerPress={handleMapMarkerPress}
             onCameraChanged={handleMapCameraChanged}
             onZoomChanged={handleMapZoomChanged}
@@ -193,7 +203,7 @@ export function ScheduleDetailBackground({
                     : travelPlanStatusLabel(needsFirstRoute ? 'NOT_CONFIGURED' : travelPlanStatus),
                   actionLabel:
                     canRetryRouteSave ? '다시 시도'
-                      : travelPlanStatus === 'READY' && !needsFirstRoute ? '수정' : '설정',
+                      : travelPlanStatus === 'READY' && !needsFirstRoute ? '수정' : '경로 설정',
                   pending: routeSavePending,
                   confirmed: routeSaveConfirmed && !routeSavePending && !canRetryRouteSave,
                   onPress: canRetryRouteSave ? retryRouteSave : openCurrentRoutePlanner,
@@ -290,9 +300,6 @@ export function ScheduleDetailBackground({
                 />
               </View>
               <View style={styles.scheduleOnlyCopy}>
-                <Text style={[styles.scheduleOnlyDate, { color: primaryText }]}>
-                  {scheduleRangeLabel}
-                </Text>
                 <View style={styles.scheduleOnlyCategoryRow}>
                   <View
                     style={[
@@ -304,7 +311,7 @@ export function ScheduleDetailBackground({
                     numberOfLines={1}
                     style={[
                       styles.scheduleOnlyCategoryText,
-                      { color: secondaryText },
+                      { color: primaryText },
                     ]}
                   >
                     {item.category.title}
@@ -328,7 +335,7 @@ export function ScheduleDetailBackground({
       )}
 
       {mapReady ? (
-        <View pointerEvents="box-none" style={[styles.mapActionStack, { bottom: sheetMinHeight + MAP_ACTION_SHEET_GAP }]}>
+        <Animated.View pointerEvents="box-none" style={[styles.mapActionStack, mapActionPosition]}>
           {sheetMode === 'compact' && hasFocusedMapLocation && (
             <Pressable
               testID="schedule-route-map-overview"
@@ -337,6 +344,7 @@ export function ScheduleDetailBackground({
               accessibilityLabel="지도에서 전체 경로 보기"
               style={({ pressed }) => [
                 styles.mapActionButton,
+                useMapIconButtons && styles.mapIconButton,
                 mapActionSurface,
                 { opacity: pressed ? 0.72 : 1 },
               ]}
@@ -344,12 +352,13 @@ export function ScheduleDetailBackground({
               <Reanimated.View entering={overviewButtonEntrance} pointerEvents="none">
                 <Ionicons name="map-outline" size={18} color={topCardAccentText} />
               </Reanimated.View>
-              <Text allowFontScaling={false} style={[styles.mapActionButtonText, mapActionText]}>
+              {!useMapIconButtons && <Text allowFontScaling={false} style={[styles.mapActionButtonText, mapActionText]}>
                 전체 경로
-              </Text>
+              </Text>}
             </Pressable>
           )}
           <Pressable
+            testID="schedule-route-map-location"
             onPress={moveToCurrentLocation}
             disabled={currentLocationPending}
             accessibilityRole="button"
@@ -362,6 +371,7 @@ export function ScheduleDetailBackground({
             }}
             style={({ pressed }) => [
               styles.mapActionButton,
+              useMapIconButtons && styles.mapIconButton,
               mapActionSurface,
               { opacity: pressed || currentLocationPending ? 0.72 : 1 },
             ]}
@@ -371,55 +381,50 @@ export function ScheduleDetailBackground({
             ) : (
               <Ionicons name="locate-outline" size={19} color={topCardAccentText} />
             )}
-            <Text
+            {!useMapIconButtons && <Text
               allowFontScaling={false}
               style={[styles.mapActionButtonText, mapActionText]}
             >
               내 위치
-            </Text>
+            </Text>}
           </Pressable>
-        </View>
+        </Animated.View>
       ) : null}
 
       {!isPlainSchedule && notesText ? (
-        <Pressable
-          testID="schedule-memo-trigger"
-          onPress={() => setMemoSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="일정 메모 보기"
-          accessibilityHint="메모 시트를 아래에서 엽니다"
-          style={({ pressed }) => [
-            styles.mapActionButton,
-            styles.memoButton,
-            mapActionSurface,
-            {
-              bottom: sheetMinHeight + MAP_ACTION_SHEET_GAP,
-              opacity: pressed ? 0.72 : 1,
-            },
-          ]}
+        <Animated.View pointerEvents="box-none"
+          style={[styles.memoButton, useStandardRouteControls ? followingSheetPosition : compactSheetPosition]}
         >
-          {showMemoHighlight && (
-            <Animated.View
-              testID="schedule-detail-edit-highlight-memo"
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFillObject, styles.memoHighlight, {
-                backgroundColor: topCardAccentText,
-                opacity: memoHighlight,
-              }]}
-            />
-          )}
-          <Ionicons
-            name="document-text-outline"
-            size={18}
-            color={topCardAccentText}
-          />
-          <Text allowFontScaling={false} style={[styles.mapActionButtonText, mapActionText]}>
-            메모
-          </Text>
-          <Ionicons name="chevron-up-outline" size={14} color={secondaryText} />
-        </Pressable>
+          <Pressable
+            testID="schedule-memo-trigger"
+            onPress={() => setMemoSheetVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="일정 메모 보기"
+            style={({ pressed }) => [
+              styles.mapActionButton,
+              mapActionSurface,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            {showMemoHighlight && (
+              <Animated.View
+                testID="schedule-detail-edit-highlight-memo"
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={[StyleSheet.absoluteFillObject, styles.memoHighlight, {
+                  backgroundColor: topCardAccentText,
+                  opacity: memoHighlight,
+                }]}
+              />
+            )}
+            <Ionicons name="document-text-outline" size={18} color={topCardAccentText} />
+            <Text allowFontScaling={false} style={[styles.mapActionButtonText, mapActionText]}>
+              메모
+            </Text>
+            {!useStandardRouteControls && <Ionicons name="chevron-up-outline" size={14} color={secondaryText} />}
+          </Pressable>
+        </Animated.View>
       ) : null}
 
 

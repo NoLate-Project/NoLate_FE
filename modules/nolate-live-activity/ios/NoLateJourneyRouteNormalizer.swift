@@ -227,8 +227,10 @@ enum NoLateJourneyRouteNormalizer {
       coordinates.append(.init(latitude: coordinate.latitude, longitude: coordinate.longitude))
     }
     let bus = prepareBusApproach(input, summary: summary, walking: coordinates, synthetic: synthetic)
+    let stationStart = saved && (summary.legs[0].geometryLengthMeters ?? .infinity) < NoLateJourneyEngineCore.Policy().minimumDepartureMeters
     return PreparedWalkingRoute(routeRevision: summary.routeRevision, context: summary.context,
-      route: .init(coordinates: coordinates, provenance: synthetic ? .syntheticReplay : .verifiedWalkingPath), summary: summary,
+      route: .init(coordinates: coordinates, provenance: synthetic ? .syntheticReplay : .verifiedWalkingPath,
+        waitsForSubwayBoarding: stationStart ? true : nil), summary: summary,
       busRoute: bus.0, busUnavailableReason: bus.1,
       guidanceLegs: NoLateGuidanceRouteLayoutPolicy.budgeted(summary.legs.map { leg in
         let continuous: Bool
@@ -254,7 +256,7 @@ enum NoLateJourneyRouteNormalizer {
           durationMinutes: NoLateGuidanceRouteLayoutPolicy.number(input.legs[leg.index].display?.durationMinutes, maximum: 1440),
           distanceMeters: NoLateGuidanceRouteLayoutPolicy.number(input.legs[leg.index].display?.distanceMeters, maximum: 10_000_000),
           alightingStopName: continuous && leg.stopSequenceUsable && leg.directionExplicit ? NoLateGuidanceRouteLayoutPolicy.safeName(input.legs[leg.index].stops.last?.name) : nil)
-      }), indoorTransferIndices:Set(input.legs.indices.filter { usesIndoorTransfer(input,legIndex:$0) }))
+      }), indoorTransferIndices:Set(input.legs.indices.filter { indoorTransferGeometry(input, legIndex: $0) != nil }))
   }
 
   private static func prepareBusApproach(_ input: Input, summary: Summary,
@@ -326,18 +328,27 @@ enum NoLateJourneyRouteNormalizer {
   static func subwayTrack(json: String, proof: OfficialSubwayAdmission?, route: NoLateJourneySubwayRideCore.Route) -> SubwayTrack? {
     guard let proof, proof.subwayLegIndex == route.legIndex,
       let input = try? JSONDecoder().decode(Input.self, from: Data(json.utf8)), proof.matches(input) else { return nil }
-    let leg = input.legs[route.legIndex]
+    let stops = input.legs[route.legIndex].stops
+    guard stops.count == route.stations.count, zip(stops, route.stations).allSatisfy({ saved, live in
+      saved.routingStationId == live.routingId && saved.coordinate?.latitude == live.coordinate.latitude
+        && saved.coordinate?.longitude == live.coordinate.longitude
+    }) else { return nil }
+    return subwayTrack(input: input, proof: proof)
+  }
+
+  static func subwayTrack(input: Input, proof: OfficialSubwayAdmission) -> SubwayTrack? {
+    guard proof.matches(input) else { return nil }
+    let leg = input.legs[proof.subwayLegIndex]
     let geometry = evaluateGeometry(leg, provider: input.provider, collapseAdjacentTransitVertices: true)
     let stopErrors = evaluateStops(leg, geometry: geometry, provider: input.provider).filter {
       !($0 == "STATION_COUNT_MISMATCH_OR_MISSING" && leg.declaredStationCount == nil && proof.stationCount == leg.stops.count - 1)
     }
     guard geometry.usable, stopErrors.isEmpty,
-      leg.stops.count == route.stations.count, geometry.coordinates.count > leg.stops.count,
+      geometry.coordinates.count > leg.stops.count,
       zip(geometry.coordinates,geometry.coordinates.dropFirst()).allSatisfy({ distance($0,$1) <= 300 }) else { return nil }
     var anchors: [Double] = []
-    for (saved, official) in zip(leg.stops,route.stations) {
-      guard let p = saved.coordinate, p.latitude == official.coordinate.latitude, p.longitude == official.coordinate.longitude,
-        saved.routingStationId == official.routingId,
+    for saved in leg.stops {
+      guard let p = saved.coordinate,
         let best = segmentProjections(p, onto: geometry.coordinates).min(by: { $0.cross < $1.cross }), best.cross <= 25,
         anchors.last.map({ best.along - $0 >= 100 }) ?? true else { return nil }
       anchors.append(best.along)
@@ -366,16 +377,19 @@ enum NoLateJourneyRouteNormalizer {
     var summaries: [LegSummary] = []
     for leg in input.legs {
       let busProof = buses.first { $0.busLegIndex == leg.index }
-      let geometry = evaluateGeometry(leg, provider: input.provider,
-        walkingPath: snapshotWalkingPath(input, legIndex:leg.index),
-        collapseAdjacentTransitVertices: busProof != nil)
+      let trainProof = trains.first { $0.subwayLegIndex == leg.index }
+      let geometry = indoorTransferGeometry(input, legIndex: leg.index) ?? evaluateGeometry(leg, provider: input.provider,
+        walkingPath: input.walkingSnapshot?.walks.first(where: { $0.legIndex == leg.index })?.coordinates,
+        collapseAdjacentTransitVertices: busProof != nil || trainProof != nil)
       var reasons = geometry.reasons
       let ride = leg.kind == "BUS" || leg.kind == "SUBWAY"
       let direction = explicit(leg.directionName) || leg.directionCode == "UP" || leg.directionCode == "DOWN" || busProof != nil
       let stopsUsable: Bool
       if ride {
+        let missingCountConfirmed = trainProof != nil && leg.declaredStationCount == nil
+          && trainProof?.stationCount == leg.stops.count - 1
         let stopReasons = evaluateStops(leg, geometry: geometry, provider: input.provider)
-            .filter { busProof == nil || $0 != "STATION_COUNT_MISMATCH_OR_MISSING" }
+            .filter { $0 != "STATION_COUNT_MISMATCH_OR_MISSING" || (busProof == nil && !missingCountConfirmed) }
         stopsUsable = stopReasons.isEmpty
         reasons += stopReasons
         if !direction { reasons.append("DIRECTION_NOT_EXPLICIT") }
@@ -397,7 +411,16 @@ enum NoLateJourneyRouteNormalizer {
     if first.kind != "WALK" { routeReasons.append("FIRST_LEG_NOT_WALK") }
     if !summaries[0].geometryUsable { routeReasons.append("FIRST_WALK_GEOMETRY_UNUSABLE") }
     if let length = summaries[0].geometryLengthMeters {
-      if length < 70 { routeReasons.append("FIRST_WALK_TOO_SHORT") }
+      if length < NoLateJourneyEngineCore.Policy().minimumDepartureMeters {
+        // The pedestrian path can end almost immediately at a subway entrance.
+        // Only a saved, provider-routed access near the same boarding station may
+        // wait for passenger/train correlation instead of detecting a 70 m walk.
+        if summaries[0].geometryUsable, input.walkingSnapshot != nil, input.legs.count >= 3,
+          input.legs[1].kind == "SUBWAY", let origin = input.origin, let station = input.legs[1].stops.first?.coordinate,
+          distance(origin, station) <= staticGeometryEndpointToleranceMeters {
+          if !trains.contains(where: { $0.subwayLegIndex == 1 }) { routeReasons.append("STATION_BOARDING_VERIFICATION_REQUIRED") }
+        } else { routeReasons.append("FIRST_WALK_TOO_SHORT") }
+      }
       if length > 100_000 { routeReasons.append("FIRST_WALK_TOO_LONG") }
     }
     return Summary(
@@ -501,9 +524,9 @@ enum NoLateJourneyRouteNormalizer {
   // and provenance. All other walks retain the server pedestrian snapshot when available.
   private static func snapshotWalkingPath(_ input: Input, legIndex: Int) -> [Coordinate]? {
     guard let fallback = input.walkingSnapshot?.walks.first(where: { $0.legIndex == legIndex }) else { return nil }
-    return usesIndoorTransfer(input,legIndex:legIndex) ? nil : fallback.coordinates
+    return indoorTransferGeometry(input, legIndex: legIndex) == nil ? fallback.coordinates : nil
   }
-  private static func usesIndoorTransfer(_ input: Input, legIndex: Int) -> Bool {
+  private static func indoorTransferGeometry(_ input: Input, legIndex: Int) -> Geometry? {
     let leg = input.legs[legIndex]
     guard input.context == "SAVED_ROUTE", input.provider == "odsay", input.source == "api",
       legIndex > 0, legIndex + 1 < input.legs.count, legIndex % 2 == 0,
@@ -516,9 +539,10 @@ enum NoLateJourneyRouteNormalizer {
       let start = leg.start, let end = leg.end, let first = leg.coordinates.first ?? nil, let last = leg.coordinates.last ?? nil,
       [from,to,start,end].allSatisfy(valid),
       distance(first,from) <= 25, distance(last,to) <= 25,
-      distance(first,start) <= 25, distance(last,end) <= 25 else { return false }
-    let raw = evaluateGeometry(leg,provider:input.provider)
-    return raw.usable && raw.length.map { (1...10_000).contains($0) } == true
+      distance(first,start) <= 25, distance(last,end) <= 25 else { return nil }
+    let raw = evaluateGeometry(leg, provider: input.provider, stationTransfer: true)
+    guard raw.usable, let length = raw.length, (1...10_000).contains(length) else { return nil }
+    return raw
   }
 
   private static func transferStationName(_ raw: String?) -> String? {
@@ -528,7 +552,7 @@ enum NoLateJourneyRouteNormalizer {
     return normalized.isEmpty ? nil : normalized
   }
   private static func evaluateGeometry(_ leg: Leg, provider: String, walkingPath: [Coordinate]? = nil,
-    collapseAdjacentTransitVertices: Bool = false) -> Geometry {
+    collapseAdjacentTransitVertices: Bool = false, stationTransfer: Bool = false) -> Geometry {
     var reasons: [String] = []
     let trustedSources = leg.kind == "WALK"
       ? ["WALK_STEPS_LINESTRING", "WALK_PASS_SHAPE_LINESTRING"]
@@ -576,7 +600,7 @@ enum NoLateJourneyRouteNormalizer {
       }
     } else { reasons.append("LEG_ENDPOINT_INVALID_OR_MISSING") }
     if !reasons.contains("GEOMETRY_DUPLICATE_COORDINATE") {
-      if let ambiguity = geometryAmbiguity(coordinates) { reasons.append(ambiguity) }
+      if let ambiguity = geometryAmbiguity(coordinates, stationTransfer: stationTransfer) { reasons.append(ambiguity) }
     }
     return Geometry(coordinates: coordinates, length: length.isFinite ? length : nil, reasons: unique(reasons))
   }
@@ -629,14 +653,20 @@ enum NoLateJourneyRouteNormalizer {
     return unique(reasons)
   }
 
-  private static func geometryAmbiguity(_ coordinates: [Coordinate]) -> String? {
+  private static func geometryAmbiguity(_ coordinates: [Coordinate], stationTransfer: Bool) -> String? {
     if coordinates.count >= 3 {
       for index in 1..<(coordinates.count - 1) {
         let before = vector(from: coordinates[index - 1], to: coordinates[index])
         let after = vector(from: coordinates[index], to: coordinates[index + 1])
-        let denominator = hypot(before.0, before.1) * hypot(after.0, after.1)
+        let incoming = hypot(before.0, before.1), outgoing = hypot(after.0, after.1)
+        let denominator = incoming * outgoing
         if denominator > 0, (before.0 * after.0 + before.1 * after.1) / denominator < -0.8 {
-          return "GEOMETRY_BACKTRACKING"
+          // A station landing can turn sharply without retracing the preceding corridor.
+          // Only distinguish arms shorter than one 8 m walking evidence step. Require
+          // more than 1 m lateral separation, then still check every nonadjacent crossing.
+          let shorterArm = min(incoming, outgoing)
+          let lateralGap = abs(before.0 * after.1 - before.1 * after.0) / max(incoming, outgoing)
+          if !stationTransfer || shorterArm >= 8 || lateralGap <= 1 { return "GEOMETRY_BACKTRACKING" }
         }
       }
     }

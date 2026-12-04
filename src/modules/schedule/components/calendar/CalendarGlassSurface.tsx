@@ -32,7 +32,7 @@ type Props = ViewProps & {
     clear?: boolean;
     prominent?: boolean;
     variant?: LiquidGlassVariant;
-    tone?: "default" | "flat" | "softGlass" | "menuLiquid" | "solidCard";
+    tone?: "default" | "flat" | "softGlass" | "menuLiquid" | "solidCard" | "clearPill";
     glow?: boolean;
     forceColorScheme?: "dark" | "light";
 };
@@ -212,6 +212,34 @@ export default function CalendarGlassSurface({
             subscription?.remove?.();
         };
     }, []);
+
+    if (tone === "clearPill") {
+        const dark = effectiveMode === "dark";
+        const pillStyle = [
+            styles.surface,
+            styles.clipped,
+            style,
+            {
+                borderWidth: 0.5,
+                borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.10)",
+                backgroundColor: reduceTransparency
+                    ? (dark ? "#212121" : "#F5F5F5")
+                    : (dark ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.025)"),
+            },
+        ];
+        const ClearGlass = !reduceTransparency ? glassEffect?.GlassView : undefined;
+        return ClearGlass ? (
+            <ClearGlass
+                {...viewProps}
+                colorScheme={effectiveMode}
+                glassEffectStyle="clear"
+                isInteractive={interactive}
+                style={pillStyle}
+            >
+                {children}
+            </ClearGlass>
+        ) : <View {...viewProps} style={pillStyle}>{children}</View>;
+    }
 
     if (nativeGlassAvailable && glassEffect) {
         const { GlassView } = glassEffect;

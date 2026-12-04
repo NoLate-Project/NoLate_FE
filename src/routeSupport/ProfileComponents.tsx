@@ -106,8 +106,8 @@ export function ProfileLoadingView({ colors, dark }: { colors: ReturnType<typeof
     return (
         <ProfileRouteAccessibilityRoot style={[styles.root, { backgroundColor: colors.background }]}>
             <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
-            <BrandedLoadingState fill size="full" variant="auth" accessibilityLabel="내 프로필을 불러오고 있어요"
-                title="내 프로필을 불러오고 있어요" caption="계정과 캘린더 연결 상태를 확인하고 있어요" />
+            <BrandedLoadingState fill size="full" variant="auth" accessibilityLabel="프로필을 불러오는 중"
+                title="프로필을 불러오는 중" />
         </ProfileRouteAccessibilityRoot>
     );
 }

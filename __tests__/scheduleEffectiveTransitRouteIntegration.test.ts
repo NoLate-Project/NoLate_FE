@@ -106,7 +106,7 @@ describe('schedule detail effective transit route integration', () => {
       'isInspectingTravelPlan: Boolean(inspectedTravelPlan)',
     );
     expect(presentationSource).toContain(
-      "typeof savedDisplayTravelMinutes === 'number'",
+      "typeof displayedRouteMinutes === 'number'",
     );
     expect(presentationSource).toContain(
       "typeof currentTravelMinutes === 'number'",
@@ -115,10 +115,10 @@ describe('schedule detail effective transit route integration', () => {
       'buildEffectiveTransitRoutePresentation(departureStatus)',
     );
     expect(routePresentationSource).toContain('effectiveTransitRoutePresentation.guidanceTitle');
-    expect(routePresentationSource).toContain('!effectiveTransitRoutePresentation && routeProgressSegments.length > 0');
+    expect(routePresentationSource).toContain('showRouteBar && routeProgressSegments.length > 0');
     expect(presentationSource).toContain('저장 경로 · ${savedTravelText}');
     expect(routePresentationSource).toContain(
-      'effectiveTransitRoutePresentation.mapNote',
+      '지도에는 저장한 경로가 표시돼요',
     );
     expect(scheduleDetailSources).not.toContain(
       'displayRoute = departureStatus',

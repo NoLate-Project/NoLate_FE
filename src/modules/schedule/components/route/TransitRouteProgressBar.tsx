@@ -2,6 +2,7 @@ import { Ionicons as ExpoIonicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import RouteWalkGlyph from "../../../../ui/RouteWalkGlyph";
 
 import {
     getTransitRouteSegmentAccessibilityLabel,
@@ -49,11 +50,17 @@ function routeMarkerCaptionWidth(label: string, fontScale: number, preferOneLine
 }
 
 function getSegmentIcon(kind: TransitRouteProgressSegment["kind"]): IoniconName {
-    if (kind === "WALK" || kind === "TRANSFER") return "walk-outline";
     if (kind === "BUS" || kind === "EXPRESS_BUS" || kind === "INTERCITY_BUS" || kind === "COACH") return "bus-outline";
     if (kind === "SUBWAY" || kind === "TRAIN") return "train-outline";
     if (kind === "WAIT") return "time-outline";
     return "navigate-outline";
+}
+
+function SegmentIcon({ kind, size }: { kind: TransitRouteProgressSegment["kind"]; size: number }) {
+    if (kind === "WALK" || kind === "TRANSFER") {
+        return <RouteWalkGlyph size={size} color="#FFFFFF" />;
+    }
+    return <Ionicons name={getSegmentIcon(kind)} size={size} color="#FFFFFF" />;
 }
 
 function getAccessibilityLabel(segments: TransitRouteProgressSegment[]): string {
@@ -237,7 +244,7 @@ export default function TransitRouteProgressBar({
                                             backgroundColor: segment.isRide ? color : isDark ? "#465365" : "#58677A",
                                         },
                                     ]}>
-                                        <Ionicons name={getSegmentIcon(segment.kind)} size={13} color="#FFFFFF" />
+                                        <SegmentIcon kind={segment.kind} size={13} />
                                         {selected && (
                                             <Animated.View pointerEvents="none" style={[styles.routeMarkerFocus, markerFocusStyle]} />
                                         )}
@@ -313,7 +320,7 @@ export default function TransitRouteProgressBar({
                                 />
                             )}
                             <View style={[styles.summaryLegMarker, { backgroundColor: routeColorForWhiteIcon(segment.color) }]}>
-                                <Ionicons name={getSegmentIcon(segment.kind)} size={16} color="#FFFFFF" />
+                                <SegmentIcon kind={segment.kind} size={16} />
                             </View>
                             <Text maxFontSizeMultiplier={1.65} style={[styles.summaryLegText, { color: ink }]}>
                                 {largeSummaryLabels
@@ -433,7 +440,7 @@ export default function TransitRouteProgressBar({
                                             },
                                         ]}
                                     >
-                                        <Ionicons name={getSegmentIcon(segment.kind)} size={15} color="#FFFFFF" />
+                                        <SegmentIcon kind={segment.kind} size={15} />
                                     </View>
                                 )}
                                 {showLabel && (

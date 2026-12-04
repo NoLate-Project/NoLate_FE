@@ -129,6 +129,9 @@ describe("ODsay multimodal transit parser", () => {
                             wayCode: 2,
                             door: "1-1",
                             startExitNo: "4",
+                            startExitX: "126.97263",
+                            startExitY: "37.55471",
+                            endExitNo: "3-1",
                             graph: "126.9726 37.5547|126.9816 37.4768",
                             lane: [{ name: "수도권 4호선", subwayCode: 4, subwayCityCode: 1000 }],
                             passStopList: {
@@ -193,6 +196,8 @@ describe("ODsay multimodal transit parser", () => {
             startID: "426",
             endID: "433",
             boardingExit: "4번 출구",
+            boardingExitCoord: {lat: 37.55471, lng: 126.97263},
+            alightingExit: "3-1번 출구",
             recommendedBoardingPosition: "1-1",
             recommendedTransferPosition: "1-1",
             pathCoordsIsExact: true,

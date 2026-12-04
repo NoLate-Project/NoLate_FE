@@ -2,6 +2,7 @@ import {
     filterTransitConnectorRequestsForSuccessfulWalks,
     getTransitStopAccessLink,
     getTransitWalkAccessLink,
+    hasRailLineGeometry,
     joinTerminalWalkPathEndpoint,
     joinWalkPathEndpoint,
     repairLegacyOdsayWalkPath,
@@ -12,9 +13,33 @@ import {
     stitchTransitWalkPathToAnchors,
     TRANSIT_CONNECTOR_POLICY,
 } from "../src/modules/map/transitRouteGeometry";
+import type { TransitLegDetail } from "../src/modules/map/tmapApi";
+import { getHighSpeedRailCorridor } from "../src/modules/map/highSpeedRailCorridor";
 
 describe("transit route geometry", () => {
     const stop = { latitude: 37.555956, longitude: 126.972275 };
+
+    it("uses the mapped high-speed corridor for matching stations with an endpoint-only train path", () => {
+        const startCoord = { lat: 37.485544, lng: 127.104375 };
+        const endCoord = { lat: 35.115209, lng: 129.042217 };
+        const leg: TransitLegDetail = {
+            kind: "TRAIN", label: "KTX", startName: "수서", endName: "부산역", startCoord, endCoord,
+            pathCoords: [startCoord, endCoord], pathCoordsIsExact: true,
+        };
+        expect(hasRailLineGeometry(leg)).toBe(false);
+        const corridor = getHighSpeedRailCorridor(leg);
+        expect(corridor!.length).toBeGreaterThan(100);
+        expect(corridor!.some(point => Math.abs(point.lat - 35.55) < 0.06 && Math.abs(point.lng - 129.14) < 0.06)).toBe(true);
+        expect(getHighSpeedRailCorridor({ ...leg, startName: "부산", endName: "수서", startCoord: endCoord, endCoord: startCoord }))
+            .toEqual([...corridor!].reverse());
+        expect(getHighSpeedRailCorridor({ ...leg, startName: "서울", label: "KTX" })).toBeUndefined();
+        expect(getHighSpeedRailCorridor({ ...leg, startCoord: { lat: 37.55, lng: 126.97 } })).toBeUndefined();
+        expect(getHighSpeedRailCorridor({ ...leg, label: "무궁화" })).toBeUndefined();
+
+        const shapedLeg = { ...leg, pathCoords: [startCoord, { lat: 36.39, lng: 127.32 }, endCoord] };
+        expect(hasRailLineGeometry(shapedLeg)).toBe(true);
+        expect(getHighSpeedRailCorridor(shapedLeg)).toBeUndefined();
+    });
 
     it("uses the route anchor only when it is close to the physical stop", () => {
         const routeAnchor = { latitude: 37.55597, longitude: 126.97229 };

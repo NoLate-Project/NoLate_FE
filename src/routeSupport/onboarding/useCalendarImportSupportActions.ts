@@ -218,7 +218,7 @@ export function useCalendarImportSupportActions(
       await persistCurationCompletion();
       scanAttemptRef.current += 1;
       discardSceneReturn('/onboarding/calendar-import');
-      const completionRoute = getCalendarImportCompletionRoute(isManagementEntry);
+      const completionRoute = getCalendarImportCompletionRoute(isManagementEntry, step === 'complete');
       if (completionRoute === '/schedule') {
         // Reveal the calendar the user was browsing, including its selected date and scroll.
         router.dismissTo(completionRoute);

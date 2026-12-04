@@ -7,18 +7,22 @@ import { Dimensions, Platform, Text } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import IntercityTimetableSheet from '../src/modules/schedule/components/route/IntercityTimetableSheet';
 import { getIntercityCities, getIntercityServices, getIntercityStops } from '../src/api/intercityTimetable';
+import { reverseGeocodeToAddress } from '../src/modules/map/tmapApi';
 import type { IntercitySelection } from '../src/modules/schedule/intercityJourney';
 import type { ImportedTrainTicket } from '../src/modules/schedule/importedTicket';
+import type { IntercityService } from '../src/api/intercityTimetable';
+import type { TrainTimetableQuery } from '../src/modules/schedule/trainTimetableStations';
 jest.mock('../src/api/intercityTimetable', () => ({ getIntercityCities: jest.fn(), getIntercityServices: jest.fn(), getIntercityStops: jest.fn() }));
+jest.mock('../src/modules/map/tmapApi', () => ({ reverseGeocodeToAddress: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-const service = { id: 'tago:test', kind: 'TRAIN', departureId: 'NATH30000', arrivalId: 'NATH20438', departureName: '수서', arrivalName: '공주', departureAt: '2099-10-13T12:20+09:00', arrivalAt: '2099-10-13T13:18+09:00', serviceDate: '2099-10-13', grade: 'KTX', trainNumber: '123', timingBasis: 'TIMETABLE', bookingStatus: 'UNCONFIRMED' };
+const service = { id: 'tago:test', kind: 'TRAIN', departureId: 'NATH30000', arrivalId: 'NATH20438', departureName: '수서', arrivalName: '공주', departureAt: '2099-10-13T12:20+09:00', arrivalAt: '2099-10-13T13:18+09:00', serviceDate: '2099-10-13', grade: 'KTX', trainNumber: '123', timingBasis: 'TIMETABLE', bookingStatus: 'UNCONFIRMED' } satisfies IntercityService;
 const page = (items: unknown[]) => ({ status: 'AVAILABLE', items, page: 1, hasMore: false, source: 'TAGO', fetchedAt: new Date().toISOString() });
 beforeEach(() => {
   jest.clearAllMocks();
   (getIntercityCities as jest.Mock).mockResolvedValue(page([
     { code: '11', name: '서울특별시' }, { code: '44', name: '충청남도' },
   ]));
-  (getIntercityStops as jest.Mock).mockResolvedValueOnce(page([{ id: 'NATH30000', name: '수서' }])).mockResolvedValueOnce(page([{ id: 'NATH20438', name: '공주' }]));
+  (getIntercityStops as jest.Mock).mockReset().mockResolvedValueOnce(page([{ id: 'NATH30000', name: '수서' }])).mockResolvedValueOnce(page([{ id: 'NATH20438', name: '공주' }]));
   (getIntercityServices as jest.Mock).mockResolvedValue(page([service]));
 });
 afterEach(() => jest.restoreAllMocks());
@@ -58,6 +62,96 @@ async function choose(onSelect: (selection: IntercitySelection, isCurrent: () =>
   await press(view, '12:20 123 운행편 선택');
   return { view, close };
 }
+test('the address-result shortcut prefills matched public station IDs and starts with KTX results', async () => {
+  jest.mocked(reverseGeocodeToAddress).mockResolvedValueOnce('서울 송파구').mockResolvedValueOnce('충남 공주시');
+  const srt = { ...service, id: 'srt', grade: 'SRT', trainNumber: '615' };
+  jest.mocked(getIntercityServices).mockResolvedValueOnce({ ...page([service, srt]), items: [service, srt] } as Awaited<ReturnType<typeof getIntercityServices>>);
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = TestRenderer.create(<IntercityTimetableSheet kind="TRAIN" date={new Date('2099-10-13T00:00:00+09:00')}
+      quickTrainRoute={{ kind: 'TRAIN', label: 'KTX', startName: '수서역', endName: '공주역 [KTX 정차역]',
+        startCoord: { lat: 37.48, lng: 127.1 }, endCoord: { lat: 36.53, lng: 127.04 } }}
+      initialKtxOnly dark={false} onClose={jest.fn()} onSelect={jest.fn()} />);
+  });
+  expect(jest.mocked(getIntercityStops)).toHaveBeenCalledWith({ kind: 'TRAIN', cityCode: '44', query: '공주' });
+  expect(get(view, '출발 수서')).toBeTruthy();
+  expect(get(view, '도착 공주')).toBeTruthy();
+  await press(view, '시간표 조회');
+  expect(getIntercityServices).toHaveBeenCalledWith({
+    kind: 'TRAIN', departureId: 'NATH30000', arrivalId: 'NATH20438', date: '2099-10-13', page: 1,
+  });
+  expect(get(view, '12:20 123 운행편 선택')).toBeTruthy();
+  expect(() => get(view, '12:20 615 운행편 선택')).toThrow();
+  await act(async () => {
+    view.root.findAll(node => node.props.accessibilityRole === 'tab' && typeof node.props.onPress === 'function')[0].props.onPress();
+  });
+  expect(get(view, '12:20 615 운행편 선택')).toBeTruthy();
+  await act(async () => view.unmount());
+});
+test('booking attaches the original timetable only after confirmation and looks up all train grades by default', async () => {
+  const getDimensions = Dimensions.get.bind(Dimensions);
+  jest.spyOn(Dimensions, 'get').mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
+  const select = jest.fn();
+  const seededAt = new Date().toISOString();
+  const next = { ...service, id: 'next', trainNumber: '177', departureAt: '2099-10-13T13:20+09:00', arrivalAt: '2099-10-13T14:18+09:00' };
+  const morning = { ...service, id: 'morning', grade: '무궁화호', trainNumber: '1301', departureAt: '2099-10-13T06:20+09:00', arrivalAt: '2099-10-13T09:18+09:00' };
+  const evening = { ...service, id: 'evening', grade: 'ITX-새마을', trainNumber: '1015', departureAt: '2099-10-13T20:20+09:00', arrivalAt: '2099-10-14T00:18+09:00' };
+  const initialTrainQuery: TrainTimetableQuery = { date: service.serviceDate, stations: {
+    status: 'AVAILABLE', cities: [], departure: { stop: { id: service.departureId, name: '수서' }, city: { code: '11', name: '서울' }, query: '수서' },
+    arrival: { stop: { id: service.arrivalId, name: '공주' }, city: { code: '44', name: '충남' }, query: '공주' },
+  }, services: { status: 'AVAILABLE', items: [service], page: 1, hasMore: false, source: 'TAGO', fetchedAt: seededAt } };
+  jest.mocked(getIntercityServices).mockResolvedValueOnce({
+    ...page([]), items: [morning, service, next, evening], status: 'AVAILABLE', source: 'TAGO',
+  });
+  let view!: ReactTestRenderer;
+  await act(async () => {
+    view = TestRenderer.create(<IntercityTimetableSheet kind="TRAIN" date={new Date(service.departureAt)}
+      quickTrainRoute={{ kind: 'TRAIN', label: 'KTX', startName: '수서역', endName: '공주역' }}
+      initialTrainQuery={initialTrainQuery} initialBookingService={service} bookingMode initialKtxOnly
+      dark={false} onClose={jest.fn()} onSelect={select} />);
+  });
+  expect(get(view, '출발 수서')).toBeTruthy();
+  expect(get(view, '도착 공주')).toBeTruthy();
+  expect(get(view, '코레일 공식 예매 열기')).toBeTruthy();
+  expect(getIntercityCities).not.toHaveBeenCalled();
+  await press(view, '일정에 연결');
+  expect(select).not.toHaveBeenCalled();
+  await press(view, '같은 승하차 장소입니다');
+  await press(view, '이 운행편으로 경로 연결');
+  expect(select).toHaveBeenCalledWith(expect.objectContaining({ service, fetchedAt: seededAt }), expect.any(Function));
+  select.mockClear();
+  await press(view, '운행편 선택 취소');
+  await press(view, '시간표 조회');
+  expect(getIntercityServices).toHaveBeenCalledWith({ kind: 'TRAIN', departureId: service.departureId, arrivalId: service.arrivalId, date: service.serviceDate, page: 1 });
+  const [allTab, ktxTab] = view.root.findAll(node => node.props.accessibilityRole === 'tab' && typeof node.props.onPress === 'function');
+  expect(allTab.props.accessibilityState.selected).toBe(true);
+  expect(get(view, '06:20 1301 운행편 선택')).toBeTruthy();
+  expect(get(view, '20:20 1015 운행편 선택')).toBeTruthy();
+  await act(async () => ktxTab.props.onPress());
+  expect(ktxTab.props.accessibilityState.selected).toBe(true);
+  expect(() => get(view, '06:20 1301 운행편 선택')).toThrow();
+  expect(() => get(view, '20:20 1015 운행편 선택')).toThrow();
+  await press(view, '출발 시간, 하루 전체');
+  await press(view, '20시 이후 출발');
+  expect(view.root.findAllByType(Text).some(node => node.props.children === '조건에 맞는 열차가 없어요')).toBe(true);
+  await press(view, '필터 초기화');
+  expect(allTab.props.accessibilityState.selected).toBe(true);
+  expect(get(view, '06:20 1301 운행편 선택')).toBeTruthy();
+  await press(view, '출발 시간, 하루 전체');
+  await press(view, '20시 이후 출발');
+  expect(() => get(view, '06:20 1301 운행편 선택')).toThrow();
+  expect(get(view, '20:20 1015 운행편 선택').props.accessibilityHint).toContain('10월 14일 도착');
+  expect(get(view, '20:20 1015 코레일 예매')).toBeTruthy();
+  await press(view, '출발 시간, 20시 이후');
+  await press(view, '하루 전체 출발');
+  expect(getIntercityServices).toHaveBeenCalledTimes(1);
+  await press(view, '13:20 177 운행편 선택');
+  const selectedText = view.root.findByProps({ testID: 'train-booking-selected-service' }).findAllByType(Text)
+    .map(node => node.props.children);
+  expect(selectedText).toContain('KTX · 177편');
+  expect(select).not.toHaveBeenCalled();
+  await act(async () => view.unmount());
+});
 test('only upcoming rides reaching the terminal by the deadline are initially shown, including a ride arriving exactly at midnight', async () => {
   jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2099-10-13T09:00+09:00'));
   const atMidnight = { ...service, id: 'midnight', trainNumber: '456', departureAt: '2099-10-13T23:00+09:00', arrivalAt: '2099-10-14T00:00+09:00' };
@@ -256,7 +350,7 @@ test('changes the Korean service day only when the calendar selection is applied
 test('explains an unsupported intercity bus date once and keeps both terminals selected', async () => {
   const getDimensions = Dimensions.get.bind(Dimensions);
   jest.spyOn(Dimensions, 'get').mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
-  const policy = '시외버스 시간표는 오늘 운행편만 조회할 수 있어요.';
+  const policy = '시외버스는 오늘 운행편만 조회할 수 있어요.';
   const providerMessage = '시외버스 공공 시간표는 당일 배차만 제공합니다. 다른 날짜는 예매처에서 확인해 주세요.';
   jest.mocked(getIntercityStops).mockReset()
     .mockResolvedValueOnce({ ...page([]), status: 'AVAILABLE', source: 'TAGO', items: [{ id: 'NAI1', name: '인천공항T2' }] })

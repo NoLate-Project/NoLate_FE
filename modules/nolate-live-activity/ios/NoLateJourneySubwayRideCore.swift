@@ -1,5 +1,77 @@
 import Foundation
 
+/// Measures leaving the scheduled origin. This evidence never identifies a train or confirms boarding.
+struct NoLateStationDepartureTrace: Sendable {
+  typealias Engine = NoLateJourneyEngineCore
+  let identity: Engine.Identity
+  let track: NoLateJourneyRouteNormalizer.SubwayTrack
+  let station: Engine.Coordinate
+  private var last: (at: Double, along: Double)?
+  private var anchor: Double?
+  private var countedAlong = 0.0
+  private var movingSince: Double?
+  private var lastForwardAt: Double?
+  private var forwardFixes = 0
+  private(set) var departedAt: Double?
+  private(set) var confirmedSequence: Int64?
+
+  init?(json: String, binding: NoLateJourneyAutomaticSession.Binding, engine: Engine) {
+    guard engine.snapshot.route.waitsForSubwayBoarding == true,
+      binding.syncScope == "AUTHENTICATED", binding.savedRouteValidated == true, binding.guidanceEnabled == true,
+      let proof = binding.subwayProof(at: 1),
+      let input = try? JSONDecoder().decode(NoLateJourneyRouteNormalizer.Input.self, from: Data(json.utf8)),
+      let track = NoLateJourneyRouteNormalizer.subwayTrack(input: input, proof: proof),
+      let origin = input.legs[1].stops.first?.coordinate else { return nil }
+    self.identity = engine.snapshot.identity
+    self.track = track
+    self.station = .init(latitude: origin.latitude, longitude: origin.longitude)
+  }
+
+  mutating func ingest(_ fix: Engine.Observation, armedAt: Double, now: Double) {
+    guard departedAt == nil, fix.identity == identity else { return }
+    guard fix.source == .realLocation, now.isFinite, fix.observedAt >= armedAt,
+      fix.observedAt <= now, now - fix.observedAt < 12, (0...20).contains(fix.horizontalAccuracyMeters),
+      fix.coordinate.latitude.isFinite, fix.coordinate.longitude.isFinite,
+      let projection = track.project(fix), let originAlong = track.stopsAlong.first else { reset(); return }
+    let along = projection.along - originAlong
+    if let previous = last {
+      let elapsed = fix.observedAt - previous.at
+      guard elapsed > 0 else { return }
+      guard elapsed <= 15, along >= countedAlong - 10,
+        abs(along - previous.along) <= min(200, 40 * elapsed + fix.horizontalAccuracyMeters) else { reset(); return }
+    }
+    if let at = lastForwardAt, fix.observedAt - at > 15 {
+      movingSince = nil
+      forwardFixes = 0
+    }
+    if anchor == nil {
+      guard abs(along) + fix.horizontalAccuracyMeters <= 40,
+        NoLateJourneySubwayRideCore.distance(fix.coordinate, station) + fix.horizontalAccuracyMeters <= 40 else { return }
+      anchor = along
+      countedAlong = along
+    } else if along - countedAlong >= 10 {
+      movingSince = movingSince ?? fix.observedAt
+      lastForwardAt = fix.observedAt
+      forwardFixes += 1
+      countedAlong = along
+      if let start = movingSince, let anchor, forwardFixes >= 3,
+        fix.observedAt - start >= 8, along - anchor - fix.horizontalAccuracyMeters >= 100 {
+        departedAt = start
+        confirmedSequence = fix.sequence
+      }
+    }
+    last = (fix.observedAt, along)
+  }
+
+  private mutating func reset() {
+    last = nil
+    anchor = nil
+    movingSince = nil
+    lastForwardAt = nil
+    forwardFixes = 0
+  }
+}
+
 /// Native passenger evidence, separate from the provider's train position. Memory only.
 /// Underground GPS loss MUST NOT advance a passenger marker from the train clock alone.
 struct NoLateJourneySubwayRideCore: Sendable {
@@ -59,6 +131,7 @@ struct NoLateJourneySubwayRideCore: Sendable {
   private var candidate: String?
   private var candidateSource: Double?
   private var departedAt: Double?
+  var confirmedDepartureAt: Double? { snapshot.boardingConfirmed ? departedAt : nil }
   private var association: String?
   private var confirmedIndex: Int?
   private var lastNow: Double?
@@ -261,9 +334,13 @@ struct NoLateJourneySubwaySeparationCore: Sendable {
       fix.coordinate.latitude.isFinite, (-90...90).contains(fix.coordinate.latitude),
       fix.coordinate.longitude.isFinite, (-180...180).contains(fix.coordinate.longitude),
       let projection = E.project(fix.coordinate,onto:walk.path),
-      projection.crossTrackMeters + fix.horizontalAccuracyMeters <= 25,
       projection.alongRouteMeters <= 65 else { reset("PASSENGER_EXIT_LOCATION_UNRELIABLE"); return }
     let along = projection.alongRouteMeters
+    let onPath = projection.crossTrackMeters + fix.horizontalAccuracyMeters <= 25
+    let beforePath = walk.isShortSubwayExit && firstAt == nil
+    guard onPath || (beforePath && along <= 15 && projection.crossTrackMeters + fix.horizontalAccuracyMeters <= 75) else {
+      reset("PASSENGER_EXIT_LOCATION_UNRELIABLE"); return
+    }
     if anchorUntil == nil {
       guard let subway, subway.phase == "RIDING", subway.boardingConfirmed,
         subway.currentStopIndex == route.stations.count - 1,
@@ -272,10 +349,10 @@ struct NoLateJourneySubwaySeparationCore: Sendable {
         NoLateJourneySubwayRideCore.distance(target,fix.coordinate) + fix.horizontalAccuracyMeters <= 50,
         along <= 15 else { reset("CONFIRMED_TARGET_SUBWAY_RIDE_REQUIRED"); return }
       anchorUntil = now + 90
-      firstAt = fix.observedAt; firstAlong = along
+      if onPath { firstAt = fix.observedAt; firstAlong = along }
       lastAt = fix.observedAt; lastAlong = along; lastCoordinate = fix.coordinate; countedAlong = along
       snapshot.status = "COLLECTING"; snapshot.reason = "CONTINUOUS_STATION_EXIT_REQUIRED"
-      snapshot.evidenceCount = 1; snapshot.validUntil = min(until,now + 15)
+      snapshot.evidenceCount = onPath ? 1 : 0; snapshot.validUntil = min(until,now + 15)
       return
     }
     guard let anchorUntil, now < anchorUntil,
@@ -288,6 +365,12 @@ struct NoLateJourneySubwaySeparationCore: Sendable {
       reset("PASSENGER_EXIT_MOVEMENT_UNRELIABLE"); return
     }
     self.lastAt = fix.observedAt; self.lastAlong = along; self.lastCoordinate = fix.coordinate
+    if firstAt == nil {
+      guard along <= 15 else { reset("PASSENGER_EXIT_MOVEMENT_UNRELIABLE"); return }
+      if onPath { firstAt = fix.observedAt; firstAlong = along; countedAlong = along; snapshot.evidenceCount = 1 }
+      snapshot.validUntil = min(anchorUntil,fix.observedAt + 15)
+      return
+    }
     if along - (countedAlong ?? along) >= 6 {
       countedAlong = along; snapshot.evidenceCount = min(1000,snapshot.evidenceCount + 1)
     }
@@ -296,6 +379,8 @@ struct NoLateJourneySubwaySeparationCore: Sendable {
       along - (firstAlong ?? along) - fix.horizontalAccuracyMeters >= 16 {
       snapshot.status = "SEPARATION_OBSERVED"
       snapshot.reason = "CONFIRMED_SUBWAY_EXIT_ON_WALK_PATH"
+      snapshot.subwayWalkOriginAlong = firstAlong
+      snapshot.subwayWalkObservedAt = fix.observedAt
       snapshot.validUntil = min(anchorUntil,fix.observedAt + 15)
     } else {
       snapshot.status = "COLLECTING"

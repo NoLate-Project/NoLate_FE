@@ -10,12 +10,14 @@ export function RouteSheetOverview({ minutes, fallback, departureClock, departur
     : fallback;
   return <View testID="route-sheet-overview" style={styles.root}>
     <View style={styles.row}>
-      {duration ? <Text accessibilityRole="header" style={[styles.duration, { color: primary }]}>{duration}</Text> : null}
+      {duration ? <Text testID="route-sheet-overview-duration" accessibilityRole="header"
+        style={[styles.duration, { color: primary }]}>{duration}</Text> : null}
       <Text testID="route-sheet-overview-departure" style={[styles.meta, { color: secondary }]}>
-      {[departureDate, `${departureClock} ${departed ? '출발' : '출발 예정'}`].filter(Boolean).join(' · ')}
+      {[departureDate, `${departed ? '실제 ' : ''}${departureClock} ${departed ? '출발' : '출발 예정'}`].filter(Boolean).join(' · ')}
       </Text>
     </View>
-    {warning && <Text accessibilityLiveRegion="polite" style={[styles.meta, { color: secondary }]}>{warning}</Text>}
+    {warning && <Text testID="route-sheet-overview-status" accessibilityLiveRegion="polite"
+      style={[styles.meta, { color: secondary }]}>{warning}</Text>}
   </View>;
 }
 

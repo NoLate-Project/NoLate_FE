@@ -1,8 +1,10 @@
 import { isIntercityRideKind, isTransitRideKind, transitModeLabel } from "../../../map/transitModes";
+import { ROUTE_START_ICON_COLOR, ROUTE_WALK_ICON_COLOR } from "../../../map/routeMarkerPresentation";
 import styles from "./RouteStepTimeline.styles";
+import RouteArrivalBoard, { ARRIVAL_DETAIL_LIMIT } from "./RouteArrivalBoard";
 import { RouteBusBoardingContext } from './RouteBusBoardingContext';
 import { DottedWalkingRail } from './DottedWalkingRail';
-import { routeColorForCaption, routeColorForWhiteIcon, routeColorInk } from '../../routeColorContrast';
+import { routeColorForWhiteIcon, routeColorInk } from '../../routeColorContrast';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     Platform,
@@ -27,6 +29,7 @@ import {
     getRouteStepColor,
     firstBoardingIntervalLabel,
     formatRouteDurationSeconds,
+    formatRouteDuration,
     rideMovementDurationLabel,
     isOdsayTimetableRouteInfo,
     roundRouteArrivalMinute,
@@ -35,12 +38,13 @@ import {
 } from "../../routeInfo";
 import {
     buildArrivalLookupKey,
-    buildBoardingGuideItems,
+    getBoardingPositionLabel,
     buildRideDescription,
     buildStepTitle,
     configureRouteStepDisclosureAnimation,
     DisclosureChevron,
     formatArrivalClock,
+    navigationRidePlan,
     getArrivalClockText,
     getArrivalDirectionText,
     getArrivalDetailsText,
@@ -48,7 +52,8 @@ import {
     getArrivalUpdatedAt,
     getArrivalWaitText,
     getPointLabel,
-    getStationArrivalExpiry,
+    getNextStationArrivalChange,
+    getStationArrivalOrder,
     getTransferWalkDestination,
     isDisplayableStationArrival,
     Ionicons,
@@ -80,14 +85,14 @@ async function loadArrivals(requests: ArrivalLookup[]) {
                     nodeId: request.nodeId,
                     stationName: request.stationName,
                     routeName: request.routeName,
-                    limit: 2,
+                    limit: ARRIVAL_DETAIL_LIMIT,
                 })
                 : await getSubwayArrivals({
                     stationName: request.stationName,
                     lineName: request.lineName,
                     directionName: request.directionName,
                     directionCode: request.directionCode,
-                    limit: 3,
+                    limit: ARRIVAL_DETAIL_LIMIT,
                 });
             return [
                 step.id,
@@ -110,6 +115,8 @@ export default function RouteStepTimeline({
     selectedStopRowRef,
     canShowPassStopOnMap,
     onPassStopPress,
+    canShowAlightingOnMap,
+    onAlightingPress,
     preserveStopDisclosureOnLegFocus = false,
     showLegFocus = false,
     allowEndpointPress = false,
@@ -119,9 +126,13 @@ export default function RouteStepTimeline({
     initialExpandedStepId,
     compact = false,
     inlineStationRail = false,
+    locationOnly = false,
+    hidePlanningClocks = false,
+    routePreview,
     busBoardingScroll,
     realtimeArrivalsEnabled = true,
     realtimeArrivalsActive = true,
+    firstArrivalStepIndex = 0,
     showEstimatedClockHeading = false,
     currentGuidance,
     currentGuidanceRowRef,
@@ -130,39 +141,43 @@ export default function RouteStepTimeline({
     const { fontScale } = useWindowDimensions();
     const stackTimelineText = compact && fontScale > 1.35;
     const tightInlineRail = compact && inlineStationRail && !stackTimelineText;
+    const previewTimeline = tightInlineRail && routePreview !== undefined;
+    const spacedTimeline = tightInlineRail && (locationOnly || previewTimeline);
     const reduceMotion = useSystemReduceMotion();
     const { colors, mode } = useTheme();
     const isDark = forceDark ?? mode === "dark";
     const primaryColor = primaryTextColor ?? colors.textPrimary;
     const secondaryColor = secondaryTextColor ?? colors.textSecondary;
     const neutralRailColor = isDark ? "#3A404A" : "#D1D5DB";
+    const walkingRailColor = tightInlineRail ? (isDark ? "#778598" : "#8493A7") : neutralRailColor;
     const [expandedStepIds, setExpandedStepIds] = useState<Set<string>>(() => (
         initialExpandedStepId ? new Set([initialExpandedStepId]) : new Set()
     ));
     const requestedStopReveal = useRef<string | null>(null);
     const firstStopRow = useRef<View | null>(null);
     const boardingRows = useRef(new Map<string, View>());
+    const [expandedArrivalKey, setExpandedArrivalKey] = useState<string>();
     const [arrivalByStepId, setArrivalByStepId] = useState<Record<string, TransitArrivalInfo[]>>({});
     const [arrivalStateByStepId, setArrivalStateByStepId] = useState<Record<string, TransitArrivalLoadState>>({});
     const [arrivalUpdatedAtByStepId, setArrivalUpdatedAtByStepId] = useState<Record<string, string>>({});
     const [, updateArrivalClock] = useState(0);
-    const arrivalLookupKey = useMemo(() => buildArrivalLookupKey(routeInfo.steps), [routeInfo.steps]);
+    const arrivalSteps = useMemo(() => routeInfo.steps.slice(firstArrivalStepIndex), [routeInfo.steps, firstArrivalStepIndex]);
+    const arrivalLookupKey = useMemo(() => buildArrivalLookupKey(arrivalSteps), [arrivalSteps]);
     const arrivalCacheKey = useRef<string | undefined>(undefined);
     const pendingArrivals = useRef(new Map<string, ReturnType<typeof loadArrivals>>());
     const pendingTransferTimeline = routeInfo.matchedTimelineBasis === "PENDING_TRANSFER";
     const arrivalLookupEnabled = realtimeArrivalsEnabled && !pendingTransferTimeline;
     const canShowCachedArrivals = compact && arrivalLookupEnabled && arrivalCacheKey.current === arrivalLookupKey;
     const arrivalNow = Date.now();
-    const nextStatusExpiry = canShowCachedArrivals && realtimeArrivalsActive
+    const nextArrivalChange = canShowCachedArrivals && realtimeArrivalsActive
         ? Math.min(...Object.values(arrivalByStepId).flat()
-            .map(arrival => getStationArrivalExpiry(arrival, arrivalNow))
-            .filter(expiry => expiry >= arrivalNow))
+            .map(arrival => getNextStationArrivalChange(arrival, arrivalNow)))
         : Infinity;
     useEffect(() => {
-        if (!Number.isFinite(nextStatusExpiry)) return;
-        const timer = setTimeout(() => updateArrivalClock(tick => tick + 1), Math.max(1, nextStatusExpiry - Date.now() + 1));
+        if (!Number.isFinite(nextArrivalChange)) return;
+        const timer = setTimeout(() => updateArrivalClock(tick => tick + 1), Math.max(1, nextArrivalChange - Date.now()));
         return () => clearTimeout(timer);
-    }, [nextStatusExpiry]);
+    }, [nextArrivalChange]);
     let runningOffsetSeconds = 0;
     let offsetKnown = true;
     const stepOffsets = routeInfo.steps.map((step) => {
@@ -180,22 +195,25 @@ export default function RouteStepTimeline({
         }
         return { start, end: offsetKnown ? runningOffsetSeconds : undefined };
     });
+    const hasDrivingSteps = routeInfo.steps.some(step => step.type === "DRIVE");
+    const hasOnlyEndpoints = routeInfo.steps.every(step => step.type === "ORIGIN" || step.type === "DESTINATION");
     const usesOdsayTimetable = routeInfo.provider === "odsay" && routeInfo.timeBasis === "provider_schedule" &&
         routeInfo.providerTimeBasis === "timetable";
     const hasExactTimeline = routeInfo.matchedTimeline || usesOdsayTimetable;
     const scheduleSourceLabel = routeInfo.matchedTimelineBasis === "TIMETABLE" ? "실시간 미확인 시간표"
-        : pendingTransferTimeline ? "계획 경로 시각"
+        : pendingTransferTimeline || routeInfo.matchedTimelineBasis === "UNVERIFIED_PLAN" ? "계획 경로 시각"
         : routeInfo.matchedTimelineBasis === "PLANNED" ? "계획 경로의 잠정 시각" : routeInfo.matchedTimeline ? "현재 보정 여정" : routeInfo.intercityJourney ? (routeInfo.intercityJourney.service.timingBasis === "TICKET" ? "입력한 운행 시각 · 앞뒤 이동 예상" : "운행 시간표 · 앞뒤 이동 예상") : routeInfo.timeBasis === "provider_schedule"
         ? "운행 시간표"
-        : "경로 예상 시간";
-    const hasEstimatedClocks = compact &&
+        : "경로 예상 시각";
+    const showsPlanningClocks = !locationOnly && !hidePlanningClocks;
+    const hasEstimatedClocks = compact && showsPlanningClocks &&
         routeInfo.timeBasis === "estimated" && !routeInfo.matchedTimeline && !routeInfo.intercityJourney &&
         routeInfo.steps.length > 0 && Boolean(formatArrivalClock(routeInfo.departureTime, 0));
     const labelsEstimatedClocks = hasEstimatedClocks && showEstimatedClockHeading;
-    const arrivalRequests = useMemo(() => routeInfo.steps
+    const arrivalRequests = useMemo(() => arrivalSteps
         .map((step) => ({ step, request: getArrivalRequest(step) }))
         .filter((item): item is ArrivalLookup => !!item.request),
-    [routeInfo.steps]);
+    [arrivalSteps]);
     const latestArrivalRequests = useRef(arrivalRequests);
     useEffect(() => {
         latestArrivalRequests.current = arrivalRequests;
@@ -329,11 +347,30 @@ export default function RouteStepTimeline({
                     {estimatedClockHeading}
                 </Text>
             )}
-            {routeInfo.steps.map((step, index) => {
-                // App planning margins are not provider movement legs. Keep original
-                // indices and offsets so legacy saved boarding/arrival clocks stay fixed.
-                if (step.journeyPhase === "BUFFER") return null;
+            {routeInfo.steps.flatMap((step, index) =>
+                // Keep original indices so legacy saved boarding and arrival clocks stay fixed.
+                step.journeyPhase === "BUFFER" || (
+                    step.type === "DRIVE" && step.title === "도착" && !step.durationSeconds && !step.durationMinutes
+                    && !step.distanceMeters && routeInfo.steps[index + 1]?.type === "DESTINATION"
+                ) ? [] : [{ step, index }],
+            ).map(({ step, index }, visibleIndex, visibleSteps) => {
                 const isLast = index === routeInfo.steps.length - 1;
+                const previousStep = visibleSteps[visibleIndex - 1]?.step;
+                const nextStep = visibleSteps[visibleIndex + 1]?.step;
+                const spacedWalkRow = tightInlineRail && (
+                    (step.type === "ORIGIN" && nextStep?.type === "WALK") ||
+                    step.type === "WALK" || step.type === "TRANSFER"
+                );
+                const alightingSurface = isDark ? "#181D25" : "#F6F8FA";
+                const walkExit = step.type === "WALK" && previousStep?.type === "SUBWAY" &&
+                    !((locationOnly || previewTimeline) && previousStep.alightingName) ? previousStep.alightingExit : undefined;
+                const walkEntrance = step.type === "WALK" && nextStep?.type === "SUBWAY" ? nextStep.boardingExit : undefined;
+                const walkExitLabel = walkExit && `${walkExit}에서`;
+                const walkEntranceLabel = walkEntrance && `${walkEntrance}로 진입`;
+                const boardingEntrance = step.type === "SUBWAY" && previousStep?.type === "WALK" ? undefined : step.boardingExit;
+                const alightingExit = step.type === "SUBWAY" &&
+                    (nextStep?.type !== "WALK" || ((locationOnly || previewTimeline) && step.alightingName)) ? step.alightingExit : undefined;
+                const alightingExitLabel = alightingExit && (locationOnly || previewTimeline ? `${alightingExit}로 나가기` : alightingExit);
                 const stepColor = getRouteStepColor(step);
                 const selected = selectedStepId === step.id;
                 const current = currentGuidance?.stepId === step.id && !['ORIGIN', 'DESTINATION'].includes(step.type);
@@ -357,7 +394,7 @@ export default function RouteStepTimeline({
                 ].filter(Boolean).join(" · ") || undefined : undefined;
                 const stopSummaryParts = [
                     typeof step.stationCount === "number" && `${step.stationCount}${step.type === "BUS" ? "개 정류장" : "정거장"}`,
-                    rideDuration,
+                    !locationOnly && rideDuration,
                 ].filter(Boolean);
                 const lastStopName = step.passStops?.at(-1)?.name;
                 const alightingStop = compact && inlineStationRail && hasBadge && step.alightingName
@@ -374,21 +411,25 @@ export default function RouteStepTimeline({
                     ).join(" · ")
                     : rideDescription;
                 const displayedBoardingDescription = compact && intercityRide && alightingName
-                    ? boardingDescription?.split(" · ").filter(part => !/^시간표\s/u.test(part)).join(" · ")
+                    ? [...new Set(boardingDescription?.split(" · ").filter(part => !/^시간표\s/u.test(part))
+                        .map(part => part === `${step.durationMinutes}분` ? formatRouteDuration(step.durationMinutes) : part))].join(" · ")
                     : boardingDescription;
                 const directionHint = hasBadge ? getRouteStepDirectionHint(step, rideDescription) : undefined;
                 const rideDirectionLabel = directionHint && !isAlightingHint(directionHint) && !boardingDescription?.split(" · ").includes(directionHint)
                     ? directionHint : undefined;
-                const boardingGuideItems = hasBadge ? buildBoardingGuideItems(step) : [];
+                const boardingPosition = hasBadge ? getBoardingPositionLabel(step) : undefined;
                 const waitsForConnection = pendingTransferTimeline && step.type === "BUS";
-                const arrivalRequest = arrivalLookupEnabled && hasBadge
+                const arrivalDetailKey = `${routeInfo.id}:${arrivalLookupKey}:${step.id}`;
+                const arrivalRequest = arrivalLookupEnabled && hasBadge && index >= firstArrivalStepIndex
                     ? getArrivalRequest(step)
                     : undefined;
-                const arrivals = hasBadge && canShowCachedArrivals ? arrivalByStepId[step.id] ?? [] : [];
-                const realtimeArrivals = arrivals.filter(arrival => isDisplayableStationArrival(arrival, arrivalNow));
+                const arrivals = arrivalRequest && canShowCachedArrivals ? arrivalByStepId[step.id] ?? [] : [];
+                const realtimeArrivals = arrivals
+                    .filter(arrival => arrival.realtime !== false && isDisplayableStationArrival(arrival, arrivalNow))
+                    .sort((a, b) => getStationArrivalOrder(a, arrivalNow) - getStationArrivalOrder(b, arrivalNow));
                 const allArrivalsPassed = arrivals.length > 0 && realtimeArrivals.length === 0;
-                const arrivalState = hasBadge && canShowCachedArrivals ? arrivalStateByStepId[step.id] : undefined;
-                const arrivalUpdatedAt = hasBadge && canShowCachedArrivals ? arrivalUpdatedAtByStepId[step.id] : undefined;
+                const arrivalState = arrivalRequest && canShowCachedArrivals ? arrivalStateByStepId[step.id] : undefined;
+                const arrivalUpdatedAt = arrivalRequest && canShowCachedArrivals ? arrivalUpdatedAtByStepId[step.id] : undefined;
                 const arrivalPresentation = getTransitArrivalPresentation({
                     hasRequest: !!arrivalRequest,
                     loadState: arrivalState,
@@ -403,22 +444,26 @@ export default function RouteStepTimeline({
                 const exactClock = step.type === "ORIGIN" ? routeInfo.departureTime
                     : step.type === "DESTINATION" ? scheduledArrivalClock
                     : routeInfo.matchedTimeline ? step.matchedTimeline?.startAt : step.scheduledRide?.boardingAt;
-                const timelineClockText = !compact ? undefined : hasExactTimeline
+                const useRouteArrival = step.type === "DESTINATION" && (hasDrivingSteps || hasOnlyEndpoints);
+                const timelineClockText = !compact || !showsPlanningClocks ? undefined : hasExactTimeline || useRouteArrival
                     ? exactClock ? formatArrivalClock(exactClock, 0) : undefined
                     : stepStartOffsetSeconds === undefined ? undefined
                         : formatArrivalClock(routeInfo.departureTime, stepStartOffsetSeconds / 60);
                 const endOffset = stepOffsets[index].end;
                 const exactAlighting = routeInfo.matchedTimeline ? step.matchedTimeline?.endAt : step.scheduledRide?.arrivalAt;
                 const transferWaitSeconds = matched?.transferWaitSeconds;
-                const boardingIntervalLabel = firstBoardingIntervalLabel(matched?.firstBoardingIntervalSeconds,
+                const boardingIntervalLabel = !locationOnly && (firstBoardingIntervalLabel(matched?.firstBoardingIntervalSeconds,
                     matched?.startsWithStationArrivalPrediction, step.type === "BUS" ? "BUS" : "SUBWAY") ?? (typeof transferWaitSeconds === "number" &&
                     transferWaitSeconds > 0 && Number.isFinite(transferWaitSeconds)
-                    ? `환승 대기 예상 ${formatRouteDurationSeconds(transferWaitSeconds)}` : undefined);
-                const alightingClock = !alightingName ? undefined : hasExactTimeline
+                    ? `환승 대기 예상 ${formatRouteDurationSeconds(transferWaitSeconds)}` : undefined));
+                const alightingClock = !alightingName || !showsPlanningClocks ? undefined : hasExactTimeline
                     ? exactAlighting && formatArrivalClock(exactAlighting, 0)
                     : endOffset === undefined ? undefined : formatArrivalClock(routeInfo.departureTime, endOffset / 60);
                 const reportedAlighting = matched?.endsWithReportedStationArrival === true;
                 const reportedAlightingLabel = step.type === "BUS" ? "하차 정류장 도착 보고" : "하차역 도착 보고";
+                const alightingTitle = `${alightingName} ${reportedAlighting ? reportedAlightingLabel : "하차"}`;
+                const hasAlightingMapAction = !!onAlightingPress && canShowAlightingOnMap?.(step.id) === true;
+                const AlightingRow = hasAlightingMapAction ? Pressable : View;
                 const estimatedAlightingLabel = step.type === "BUS" && matched ? "하차 정류장 도착 예측" : "예상 하차";
                 const alightingClockLabel = hasExactTimeline && alightingClock
                     ? `${alightingClock} ${reportedAlighting ? reportedAlightingLabel : estimatedAlightingLabel}` : undefined;
@@ -427,40 +472,43 @@ export default function RouteStepTimeline({
                 previousAlightingClock = alightingClock;
                 const usesScheduledClock = compact && !!timelineClockText
                     && !arrivalPresentation.showArrivalCard && !arrivalPresentation.showLoadingIcon;
-                const scheduledClockBasis = `${scheduleSourceLabel} 기준`;
-                const arrivalInlineMessage = waitsForConnection ? undefined : usesScheduledClock
+                const usesPlainEstimate = inlineStationRail && compact && !routeInfo.matchedTimeline && !routeInfo.intercityJourney
+                    && routeInfo.timeBasis === "estimated" && usesScheduledClock
+                    && !["error", "empty"].includes(arrivalState ?? "");
+                const arrivalInlineMessage = waitsForConnection || usesPlainEstimate || index < firstArrivalStepIndex ? undefined : usesScheduledClock
                     ? labelsEstimatedClocks
                         ? (arrivalRequest && !showSharedArrivalNotice ? arrivalPresentation.inlineMessage : undefined)
                         : arrivalRequest && (allArrivalsPassed || arrivalState === "error" || arrivalState === "empty")
-                        ? `${arrivalPresentation.inlineMessage} ${scheduledClockBasis}이에요.`
-                        : scheduledClockBasis
-                    : getTransitArrivalInlineMessage(arrivalPresentation, timelineClockText, scheduleSourceLabel);
+                        ? [scheduleSourceLabel, arrivalPresentation.inlineMessage].filter(Boolean).join(" · ")
+                        : scheduleSourceLabel
+                    : (locationOnly ? navigationRidePlan(routeInfo, step) : undefined)
+                        ?? getTransitArrivalInlineMessage(arrivalPresentation, timelineClockText, scheduleSourceLabel);
                 const arrivalStatusLabel = getTransitArrivalStatusLabel(arrivalPresentation, timelineClockText);
                 const arrivalUpdatedClock = arrivalUpdatedAt ? formatArrivalClock(arrivalUpdatedAt, 0) : undefined;
-                const inlineArrivalContext = [
-                    arrivalPresentation.statusLabel === "실시간" ? "현재 정류장 도착" : "도착 정보 갱신 지연",
-                    arrivalUpdatedClock ? `${arrivalUpdatedClock} 갱신` : arrivalPresentation.freshnessLabel,
-                ].filter(Boolean).join(" · ");
-                const arrivalWaitColor = arrivalPresentation.statusLabel === "갱신 지연"
+                const arrivalWaitColor = (label: string) => arrivalPresentation.statusLabel === "갱신 지연"
                     ? secondaryColor
-                    : isDark ? "#FF8C86" : "#B42318";
+                    : label === "곧 도착" || label === "도착" ? (isDark ? "#FF8C86" : "#B42318") : primaryColor;
                 const prioritizeStops = expanded && !inlineStops && stackTimelineText && Boolean(onRevealFirstStop);
                 const transferDestination = compact ? getTransferWalkDestination(routeInfo.steps, index) : undefined;
                 const walkingTransfer = compact &&
                     (Boolean(transferDestination) || step.type === "TRANSFER");
-                const alightingIntoTransfer = !!alightingName &&
-                    !!getTransferWalkDestination(routeInfo.steps, index + 1);
-                const stepTitle = buildStepTitle(step, transferDestination ? "환승 도보" : undefined);
+                const alightingIntoWalk = !!alightingName && (
+                    !!getTransferWalkDestination(routeInfo.steps, index + 1) ||
+                    (tightInlineRail && (nextStep?.type === "WALK" || nextStep?.type === "TRANSFER"))
+                );
+                const stepTitle = buildStepTitle(step, transferDestination ? "환승 도보" : undefined, !locationOnly);
                 const lineBadgeText = intercityRide ? modeLabel : step.badgeText ?? step.lineName ?? modeLabel;
                 const showsLineBadge = hasBadge && (!compact || stepTitle !== lineBadgeText);
                 const fullStepName = stepDisplayNames?.[step.id];
                 const bareLineName = step.type === "SUBWAY" ? fullStepName?.replace(/^수도권\s*/u, "") : fullStepName;
                 const repeatsLineName = hasBadge && bareLineName?.replace(/\s+/gu, "") === lineBadgeText.replace(/\s+/gu, "");
                 const showsFullStepName = !!fullStepName && (fontScale > 1.35 || !repeatsLineName);
-                const stepDescription = transferDestination ?? buildStepDescription(step, stepTitle);
+                const stepDescription = transferDestination ?? buildStepDescription(step, stepTitle, !locationOnly);
                 const firstStopIsBoarding = prioritizeStops && step.passStops?.[0]?.name.trim() === stepTitle.trim();
                 const combineClockAndLine = stackTimelineText && showsLineBadge && !!timelineClockText;
-                const shouldShowTimelineClock = !!timelineClockText && !repeatsAlightingClock && (
+                const hidesPlannedOriginClock = previewTimeline && step.type === "ORIGIN" &&
+                    (routePreview?.showActualDeparture || timelineClockText === routePreview?.summaryDepartureClock);
+                const shouldShowTimelineClock = !!timelineClockText && !repeatsAlightingClock && !hidesPlannedOriginClock && (
                     step.type !== "WALK" ||
                     (index > 1 && !isLast)
                 );
@@ -475,17 +523,22 @@ export default function RouteStepTimeline({
                         : hasEstimatedClocks ? `예상 ${timelineClockText}` : timelineClockText
                     : undefined;
                 const isWalkStep = step.type === "WALK";
+                const dottedRail = walkingTransfer || (tightInlineRail && (
+                    isWalkStep || (step.type === "ORIGIN" && nextStep?.type === "WALK")
+                ));
+                const routeIconFill = isWalkStep ? ROUTE_WALK_ICON_COLOR
+                    : step.type === "ORIGIN" ? ROUTE_START_ICON_COLOR : undefined;
                 const isPointStep = step.type === "ORIGIN" || step.type === "DESTINATION";
                 const isTransitStep = isTransitRideKind(step.type);
                 const isColoredMovementStep = isTransitStep || step.type === "DRIVE" || step.type === "BIKE";
                 const transitBadgeColor = compact && isTransitStep ? routeColorForWhiteIcon(stepColor) : stepColor;
-                const iconBackgroundColor = compact
+                const iconBackgroundColor = routeIconFill ?? (compact
                     ? (isColoredMovementStep ? transitBadgeColor : isDark ? "#1C2028" : "#F8FAFC")
-                    : (isDark ? "#15181E" : "#F8FAFC");
-                const iconBorderColor = isPointStep || isWalkStep
+                    : (isDark ? "#15181E" : "#F8FAFC"));
+                const iconBorderColor = routeIconFill ?? (isPointStep
                     ? (isDark ? "rgba(255,255,255,0.18)" : "#E5E7EB")
-                    : transitBadgeColor;
-                const iconColor = isPointStep
+                    : transitBadgeColor);
+                const iconColor = routeIconFill ? "#FFFFFF" : isPointStep
                     ? stepColor
                     : compact && isTransitStep
                         ? "#FFFFFF"
@@ -499,9 +552,11 @@ export default function RouteStepTimeline({
                 const clockBadge = shouldShowTimelineClock ? (
                     <View style={[
                         styles.timelineClockBadge,
+                        tightInlineRail && styles.timelineClockBadgeTight,
                         stackTimelineText && styles.timelineClockBadgeExpanded,
                         combineClockAndLine && styles.timelineClockBadgeInline,
                         { backgroundColor: isDark ? "#22252C" : "#F8FAFC", borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" },
+                        previewTimeline && [styles.timelineClockBesideTitle, { backgroundColor: isDark ? "#2B3748" : "#E8EEF5" }],
                     ]}>
                         <Text
                             numberOfLines={1}
@@ -571,7 +626,8 @@ export default function RouteStepTimeline({
                                         requestedStopReveal.current = null;
                                         onRevealFirstStop?.(firstStopRow.current, !reduceMotion, boardingRows.current.get(step.id));
                                     } : undefined}
-                                    style={[styles.stopRow, inlineStops && styles.inlineStopRow, mapAction && styles.stopRowMapAction]}
+                                    style={[styles.stopRow, inlineStops && styles.inlineStopRow, mapAction && styles.stopRowMapAction,
+                                        inlineStops && spacedTimeline && styles.inlineStopRowGuidance]}
                                 >
                                     {stopSelected && (
                                         <View
@@ -582,7 +638,9 @@ export default function RouteStepTimeline({
                                             }]}
                                         />
                                     )}
-                                    <View pointerEvents="none" style={inlineStops ? styles.inlineStopRail : styles.stopRail}>
+                                    <View pointerEvents="none" style={inlineStops
+                                        ? [styles.inlineStopRail, tightInlineRail && styles.inlineStopRailTight]
+                                        : styles.stopRail}>
                                         <View
                                             style={[
                                                 styles.stopDot,
@@ -629,24 +687,46 @@ export default function RouteStepTimeline({
                         })}
                     </StopList>
                 );
+                const alightingClockBadge = alightingClock ? (
+                    <View style={[
+                        styles.timelineClockBadge,
+                        tightInlineRail && styles.timelineClockBadgeTight,
+                        stackTimelineText ? styles.timelineClockBadgeExpanded : styles.inlineAlightingClock,
+                        tightInlineRail && styles.inlineAlightingClockTight,
+                        { backgroundColor: isDark ? "#22252C" : "#F8FAFC", borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" },
+                        previewTimeline && [styles.timelineClockBesideTitle, { left: 0, backgroundColor: isDark ? "#2B3748" : "#E8EEF5" }],
+                    ]}>
+                        <Text
+                            testID={`route-step-alighting-clock-${step.id}`}
+                            accessibilityLabel={reportedAlighting || (step.type === "BUS" && matched) ? alightingClockLabel
+                                : `${routeInfo.timeBasis === "provider_schedule" ? "시간표" : "예상"} 하차 ${alightingClock}`}
+                            maxFontSizeMultiplier={stackTimelineText ? undefined : 1.3}
+                            style={[styles.timelineClockText, tightInlineRail && styles.badgeTextInlineCompact, { color: isDark ? "#D7D7DA" : "#374151" }]}
+                        >
+                            {alightingClock}
+                        </Text>
+                    </View>
+                ) : null;
                 const TitleRow = inlineStops && stepPressEnabled ? Pressable : View;
                 const content = (
                     <>
-                        <View style={[styles.rail, compact && styles.railCompact]}>
+                        <View style={[styles.rail, compact && styles.railCompact, tightInlineRail && styles.railInline]}>
                             {current ? (
                                 <View
                                     testID={`journey-current-step-${step.id}`}
                                     pointerEvents="none"
                                     accessibilityElementsHidden
                                     importantForAccessibility="no-hide-descendants"
-                                    style={[styles.dot, styles.currentLocationMarker, walkingTransfer && styles.transferLocationMarker]}
+                                    style={[styles.dot, styles.currentLocationMarker, tightInlineRail && styles.dotInline,
+                                        walkingTransfer && styles.transferLocationMarker]}
                                 >
-                                    <Ionicons accessible={false} name="navigate-outline" size={18} color="#1468D4" />
+                                    <Ionicons accessible={false} name="radio-button-on-outline" size={18} color="#1468D4" />
                                 </View>
-                            ) : !walkingTransfer && <View
+                            ) : (!walkingTransfer || isWalkStep) && <View
                                 style={[
                                     styles.dot,
                                     compact && styles.dotCompact,
+                                    tightInlineRail && styles.dotInline,
                                     {
                                         backgroundColor: iconBackgroundColor,
                                         borderColor: iconBorderColor,
@@ -657,35 +737,38 @@ export default function RouteStepTimeline({
                                     type={step.type}
                                     isWaiting={false}
                                     color={iconColor}
-                                    compact={compact}
                                 />
                             </View>}
-                            {!stackTimelineText && clockBadge}
+                            {!stackTimelineText && !previewTimeline && clockBadge}
                             {!isLast && (
                                 <View
                                     style={[
                                         styles.line,
                                         compact && styles.lineCompact,
                                         tightInlineRail && styles.lineCompactTight,
+                                        tightInlineRail && shouldShowTimelineClock && !previewTimeline && styles.lineInlineTimed,
                                         {
-                                            backgroundColor: walkingTransfer ? "transparent" :
+                                            backgroundColor: dottedRail ? "transparent" :
                                                 step.type === "WALK" || step.type === "ORIGIN" || step.type === "DESTINATION"
                                                 ? neutralRailColor
                                                 : stepColor,
                                         },
                                     ]}
                                 >
-                                    {walkingTransfer && <DottedWalkingRail color={neutralRailColor} />}
+                                    {dottedRail && <DottedWalkingRail color={walkingRailColor} compact={tightInlineRail} />}
                                 </View>
                             )}
                         </View>
-                        <View style={[styles.body, compact && styles.bodyCompact]}>
+                        <View style={[styles.body, compact && styles.bodyCompact, tightInlineRail && styles.bodyInline]}>
                             {combineClockAndLine ? (
                                 <View testID={`route-step-boarding-heading-${step.id}`} style={[styles.boardingHeading, expandable && !inlineStops && styles.boardingHeadingWithDisclosure]}>
                                     {clockBadge}
                                     {lineBadge}
                                 </View>
                             ) : stackTimelineText && clockBadge}
+                            {!!walkExitLabel && (
+                                <Text style={[styles.stationExitText, { color: secondaryColor }]}>{walkExitLabel}</Text>
+                            )}
                             {!firstStopIsBoarding && <TitleRow
                                 testID={inlineStops ? `route-step-row-${step.id}` : undefined}
                                 accessibilityRole={inlineStops && stepPressEnabled ? "button" : undefined}
@@ -697,9 +780,11 @@ export default function RouteStepTimeline({
                                         current ? "현재 구간" : undefined].filter(Boolean).join(" ")
                                     : undefined}
                                 onPress={inlineStops && stepPressEnabled ? () => onStepPress?.(step) : undefined}
+                                hitSlop={tightInlineRail && inlineStops && stepPressEnabled ? { bottom: 16 } : undefined}
                                 style={[
                                     styles.titleRow,
                                     compact && styles.titleRowCompact,
+                                    tightInlineRail && styles.titleRowInline,
                                     stackTimelineText && styles.titleRowExpanded,
                                     expandable && !inlineStops && (!stackTimelineText || !clockBadge) && styles.titleRowWithDisclosure,
                                 ]}
@@ -726,6 +811,7 @@ export default function RouteStepTimeline({
                                         <Text style={[styles.titleSuffix, tightInlineRail && styles.titleSuffixInlineCompact, { color: secondaryColor }]}> 승차</Text>
                                     )}
                                 </Text>
+                                {previewTimeline && clockBadge}
                             </TitleRow>}
                             {showsFullStepName && <Text testID={`route-step-full-name-${step.id}`}
                                 style={[styles.description, { color: primaryColor }]}>{fullStepName}</Text>}
@@ -741,7 +827,8 @@ export default function RouteStepTimeline({
                             {prioritizeStops && stopList}
                             {compact && hasBadge && (
                                 <>
-                                    <View style={[styles.rideInfoRow, stackTimelineText && styles.rideInfoRowExpanded]}>
+                                    <View style={[styles.rideInfoRow, stackTimelineText && styles.rideInfoRowExpanded,
+                                        tightInlineRail && styles.rideInfoRowInline]}>
                                         <View style={[styles.rideInfoTextStack, stackTimelineText && styles.rideInfoTextStackExpanded]}>
                                             {!!stationArrivalLabel && (
                                                 <Text style={[styles.rideAssistText, { color: secondaryColor }]}>{stationArrivalLabel}</Text>
@@ -756,13 +843,17 @@ export default function RouteStepTimeline({
                                                     {rideDirectionLabel}
                                                 </Text>
                                             )}
+                                            {[boardingPosition, step.boardingPlatform, boardingEntrance && `${boardingEntrance}로 진입`].filter(Boolean).map((hint) => (
+                                                <Text key={hint} lineBreakStrategyIOS="hangul-word" style={[styles.rideGuideText,
+                                                    tightInlineRail && styles.rideGuideTextInline, { color: secondaryColor }]}>{hint}</Text>
+                                            ))}
                                             {!!boardingIntervalLabel && (
                                                 <Text style={[styles.rideAssistText, { color: secondaryColor }]}>
                                                     {boardingIntervalLabel}
                                                 </Text>
                                             )}
                                         </View>
-                                        {!waitsForConnection && !usesScheduledClock && (!inlineStationRail || stackTimelineText || !arrivalPresentation.showArrivalCard) && <View style={[styles.rideActionStack, stackTimelineText && styles.rideActionStackExpanded]}>
+                                        {arrivalRequest && !waitsForConnection && !usesScheduledClock && (!inlineStationRail || stackTimelineText || !arrivalPresentation.showArrivalCard) && <View style={[styles.rideActionStack, stackTimelineText && styles.rideActionStackExpanded]}>
                                             <View style={styles.rideActionRow}>
                                                 <View style={[styles.rideActionChip, { borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" }]}>
                                                     <Text style={[styles.rideActionText, { color: primaryColor }]}>
@@ -777,98 +868,58 @@ export default function RouteStepTimeline({
                                             )}
                                         </View>}
                                     </View>
-                                    {boardingGuideItems.length > 0 && (
-                                        <View style={styles.boardingGuideRow}>
-                                            {boardingGuideItems.map((item) => (
-                                                <View
-                                                    key={`${step.id}-${item.key}`}
-                                                    style={[
-                                                        styles.boardingGuideChip,
-                                                        { borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" },
-                                                    ]}
-                                                >
-                                                    <Ionicons name={item.icon} size={13} color={stepColor} />
-                                                    <Text
-                                                        numberOfLines={stackTimelineText ? undefined : 1}
-                                                        lineBreakStrategyIOS="hangul-word"
-                                                        style={[styles.boardingGuideText, { color: primaryColor }]}
-                                                    >
-                                                        {item.label}
-                                                    </Text>
-                                                </View>
-                                            ))}
-                                        </View>
-                                    )}
-                                    {inlineStationRail && !stackTimelineText && arrivalPresentation.showArrivalCard && (
-                                        <Text testID={`route-step-live-context-${step.id}`} style={[styles.inlineArrivalContext, { color: secondaryColor }]}>
-                                            {inlineArrivalContext}
-                                        </Text>
-                                    )}
-                                    {arrivalPresentation.showArrivalCard ? (
+                                    {arrivalPresentation.showArrivalCard ? (tightInlineRail && arrivalRequest ? (
+                                        <RouteArrivalBoard
+                                            key={arrivalDetailKey}
+                                            stepId={step.id}
+                                            kind={arrivalRequest.kind}
+                                            arrivals={realtimeArrivals}
+                                            now={arrivalNow}
+                                            updatedClock={arrivalUpdatedClock}
+                                            inline={locationOnly || previewTimeline}
+                                            delayed={arrivalPresentation.statusLabel === "갱신 지연"}
+                                            dark={isDark}
+                                            ink={primaryColor}
+                                            muted={secondaryColor}
+                                            reduceMotion={reduceMotion}
+                                            expanded={expandedArrivalKey === arrivalDetailKey}
+                                            onToggle={() => setExpandedArrivalKey(current => current === arrivalDetailKey ? undefined : arrivalDetailKey)}
+                                        />
+                                    ) : (
                                         <Reanimated.View
                                             entering={arrivalCardEntrance}
-                                            style={[styles.arrivalCard, inlineStationRail && !stackTimelineText && styles.inlineArrivalCard, { borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" }]}
+                                            style={[styles.arrivalCard, { borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" }]}
                                         >
-                                        {step.type === "BUS" ? (
-                                            <>
-                                                {realtimeArrivals.slice(0, 2).map((arrival, arrivalIndex) => {
-                                                    const attributeLabels = getTransitArrivalAttributeLabels(arrival);
-                                                    const details = getArrivalDetailsText(arrival);
-                                                    return (
-                                                        <View key={`${step.id}-bus-arrival-${arrivalIndex}`} style={[styles.busArrivalRow, stackTimelineText && styles.arrivalRowExpanded]}>
-                                                            <Text style={[styles.arrivalWaitText, { color: arrivalWaitColor }]}>
-                                                                {getArrivalWaitText(arrival, arrivalNow)}
-                                                            </Text>
-                                                            {details ? (
-                                                                <Text numberOfLines={stackTimelineText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.arrivalMutedText, stackTimelineText && styles.arrivalDirectionExpanded, { color: secondaryColor }]}>
-                                                                    {details}
-                                                                </Text>
-                                                            ) : null}
-                                                            {attributeLabels.length > 0 && (
-                                                                <View style={styles.arrivalAttributeList}>
-                                                                    {attributeLabels.map((label) => (
-                                                                        <View key={label} style={[styles.arrivalAttributeBadge, { borderColor: stepColor }]}>
-                                                                            <Text style={[styles.arrivalAttributeText, tightInlineRail && styles.badgeTextInlineCompact, { color: tightInlineRail ? routeColorForCaption(stepColor, isDark) : stepColor }]}>{label}</Text>
-                                                                        </View>
-                                                                    ))}
-                                                                </View>
-                                                            )}
-                                                        </View>
-                                                    );
-                                                })}
-                                            </>
-                                        ) : (
-                                            realtimeArrivals.slice(0, 3).map((arrival, arrivalIndex) => {
-                                                const attributeLabels = getTransitArrivalAttributeLabels(arrival);
-                                                const arrivalClock = getArrivalClockText(arrival);
+                                            {realtimeArrivals.slice(0, step.type === "BUS" ? 2 : 3).map((arrival, arrivalIndex) => {
+                                                const wait = getArrivalWaitText(arrival, arrivalNow);
+                                                const clock = step.type === "SUBWAY" ? getArrivalClockText(arrival) : undefined;
+                                                const direction = step.type === "BUS"
+                                                    ? getArrivalDetailsText(arrival, inlineStationRail)
+                                                    : getArrivalDirectionText(arrival, directionHint?.replace(/\s*방면$/u, "행"), tightInlineRail);
+                                                const attributes = getTransitArrivalAttributeLabels(arrival);
                                                 return (
-                                                    <View key={`${step.id}-arrival-${arrivalIndex}`} style={[styles.trainArrivalRow, stackTimelineText && styles.arrivalRowExpanded]}>
-                                                        {arrivalClock && (
-                                                            <Text style={[styles.arrivalClockText, { color: primaryColor }]}>
-                                                                {arrivalClock}
+                                                    <View key={`${step.id}-arrival-${arrivalIndex}`}
+                                                        style={[styles.arrivalRow, stackTimelineText && styles.arrivalRowExpanded]}>
+                                                        <Text style={[styles.arrivalWaitText, { color: arrivalWaitColor(wait) }]}>
+                                                            {wait}
+                                                        </Text>
+                                                        {!!clock && <Text style={[styles.arrivalClockText, { color: secondaryColor }]}>{clock}</Text>}
+                                                        {!!direction && (
+                                                            <Text numberOfLines={stackTimelineText ? undefined : 1} lineBreakStrategyIOS="hangul-word"
+                                                                style={[styles.arrivalMutedText, stackTimelineText && styles.arrivalDirectionExpanded, { color: primaryColor }]}>
+                                                                {direction}
                                                             </Text>
                                                         )}
-                                                        <Text style={[styles.arrivalWaitText, { color: arrivalWaitColor }]}>
-                                                            {getArrivalWaitText(arrival, arrivalNow)}
-                                                        </Text>
-                                                        <Text numberOfLines={stackTimelineText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.arrivalMutedText, stackTimelineText && styles.arrivalDirectionExpanded, { color: secondaryColor }]}>
-                                                            {getArrivalDirectionText(arrival, directionHint?.replace(/\s*방면$/u, "행"))}
-                                                        </Text>
-                                                        {attributeLabels.length > 0 && (
-                                                            <View style={styles.arrivalAttributeList}>
-                                                                {attributeLabels.map((label) => (
-                                                                    <View key={label} style={[styles.arrivalAttributeBadge, { borderColor: stepColor }]}>
-                                                                        <Text style={[styles.arrivalAttributeText, tightInlineRail && styles.badgeTextInlineCompact, { color: tightInlineRail ? routeColorForCaption(stepColor, isDark) : stepColor }]}>{label}</Text>
-                                                                    </View>
-                                                                ))}
-                                                            </View>
-                                                        )}
+                                                        {attributes.map(label => (
+                                                            <Text key={label} style={[styles.arrivalAttributeText, { color: secondaryColor }]}>
+                                                                {label}
+                                                            </Text>
+                                                        ))}
                                                     </View>
                                                 );
-                                            })
-                                        )}
+                                            })}
                                         </Reanimated.View>
-                                    ) : arrivalInlineMessage ? (
+                                    )) : arrivalInlineMessage ? (
                                         <View style={styles.arrivalInlineRow}>
                                             {arrivalPresentation.showLoadingIcon ? <LoadingIndicator size="inline" delayMs={150} /> : <Ionicons
                                                 name="information-circle-outline"
@@ -887,6 +938,10 @@ export default function RouteStepTimeline({
                                     {stepDescription}
                                 </Text>
                             )}
+                            {!!walkEntranceLabel && (
+                                <Text style={[styles.rideGuideText, tightInlineRail && styles.rideGuideTextInline,
+                                    { color: secondaryColor }]}>{walkEntranceLabel}</Text>
+                            )}
                             {inlineStops && firstVisibleStopIndex !== -1 && (
                                 <Pressable
                                     testID={`route-step-disclosure-${step.id}`}
@@ -894,7 +949,8 @@ export default function RouteStepTimeline({
                                     accessibilityLabel={`${disclosureLabel}, ${stopSummary}`}
                                     accessibilityState={{ expanded }}
                                     onPress={() => toggleStepDisclosure(step, true)}
-                                    style={({ pressed }) => [styles.inlineDisclosure, {
+                                    style={({ pressed }) => [styles.inlineDisclosure, tightInlineRail && styles.inlineDisclosureTight,
+                                        spacedTimeline && styles.inlineDisclosureGuidance, {
                                         borderTopColor: isDark ? "#353D49" : "#E5E7EB",
                                         opacity: pressed ? 0.64 : 1,
                                     }]}
@@ -908,7 +964,18 @@ export default function RouteStepTimeline({
                             )}
                             {!prioritizeStops && stopList}
                             {alightingName && (
-                                <View style={[styles.inlineAlighting, alightingClock && styles.inlineAlightingTimed]}>
+                                <AlightingRow
+                                    testID={hasAlightingMapAction ? `route-step-map-alighting-${step.id}` : undefined}
+                                    accessible={hasAlightingMapAction || locationOnly || undefined}
+                                    accessibilityRole={hasAlightingMapAction ? "button" : undefined}
+                                    accessibilityHint={hasAlightingMapAction ? "지도에서 하차 위치를 표시합니다" : undefined}
+                                    accessibilityLabel={hasAlightingMapAction || locationOnly ? [alightingTitle, alightingExitLabel].filter(Boolean).join(", ") : undefined}
+                                    onPress={hasAlightingMapAction ? () => onAlightingPress?.(step.id) : undefined}
+                                    style={[styles.inlineAlighting, !spacedTimeline && alightingClock && styles.inlineAlightingTimed,
+                                        !spacedTimeline && tightInlineRail && alightingClock && styles.inlineAlightingTimedTight,
+                                        hasAlightingMapAction && styles.stopRowMapAction,
+                                        spacedTimeline && styles.inlineAlightingGuidance]}
+                                >
                                     {!isLast && (
                                         <View
                                             testID={`route-step-alighting-connector-${step.id}`}
@@ -916,46 +983,56 @@ export default function RouteStepTimeline({
                                             style={[
                                                 styles.inlineAlightingConnector,
                                                 alightingClock && !stackTimelineText && styles.inlineAlightingConnectorTimed,
-                                                { backgroundColor: alightingIntoTransfer
-                                                    ? isDark ? "#181D25" : "#F6F8FA"
+                                                tightInlineRail && styles.inlineAlightingConnectorTight,
+                                                tightInlineRail && alightingClock && styles.inlineAlightingConnectorTimedTight,
+                                                spacedTimeline && styles.inlineAlightingConnectorGuidance,
+                                                { backgroundColor: alightingIntoWalk
+                                                    ? alightingSurface
                                                     : neutralRailColor },
                                             ]}
                                         >
-                                            {alightingIntoTransfer && <DottedWalkingRail color={neutralRailColor} />}
+                                            {alightingIntoWalk && <DottedWalkingRail color={walkingRailColor} compact={tightInlineRail} />}
                                         </View>
                                     )}
-                                    <View pointerEvents="none" style={[styles.inlineStopRail, alightingClock && !stackTimelineText && styles.inlineAlightingRail]}>
+                                    <View pointerEvents="none" style={[styles.inlineStopRail,
+                                        tightInlineRail && styles.inlineStopRailTight,
+                                        alightingClock && !stackTimelineText && styles.inlineAlightingRail,
+                                        tightInlineRail && alightingClock && styles.inlineAlightingRailTight,
+                                        spacedTimeline && styles.inlineAlightingRailGuidance]}>
                                         <View testID={`route-step-alighting-marker-${step.id}`}
-                                            style={[styles.inlineAlightingMarker, { backgroundColor: isDark ? "#2B3748" : "#E6EDF6", borderColor: isDark ? "#181D25" : "#F6F8FA" }]}>
-                                            <Ionicons accessible={false} name={alightingIntoTransfer ? "walk-outline" : "checkmark-outline"} size={14} color={isDark ? "#F5F7FA" : "#334155"} />
+                                            style={[styles.inlineAlightingMarker, { backgroundColor: isDark ? "#2B3748" : "#E6EDF6", borderColor: alightingSurface },
+                                                spacedTimeline && [styles.inlineAlightingMarkerGuidance,
+                                                    { backgroundColor: alightingSurface, borderColor: transitBadgeColor }]]}>
+                                            <Ionicons accessible={false}
+                                                name={spacedTimeline ? "arrow-down-outline" : "exit-outline"}
+                                                size={15} color={isDark ? "#F5F7FA" : "#334155"} />
                                         </View>
                                     </View>
-                                    <Text style={[styles.inlineDisclosureText, { color: primaryColor }]}>
-                                        {`${alightingName} ${reportedAlighting ? reportedAlightingLabel : "하차"}`}
-                                    </Text>
-                                    {alightingClock && (
-                                        <View style={[
-                                            styles.timelineClockBadge,
-                                            stackTimelineText ? styles.timelineClockBadgeExpanded : styles.inlineAlightingClock,
-                                            { backgroundColor: isDark ? "#22252C" : "#F8FAFC", borderColor: isDark ? "rgba(255,255,255,0.16)" : "#D1D5DB" },
-                                        ]}>
-                                            <Text
-                                                testID={`route-step-alighting-clock-${step.id}`}
-                                                accessibilityLabel={reportedAlighting || (step.type === "BUS" && matched) ? alightingClockLabel
-                                                    : `${routeInfo.timeBasis === "provider_schedule" ? "시간표" : "예상"} 하차 ${alightingClock}`}
-                                                maxFontSizeMultiplier={stackTimelineText ? undefined : 1.3}
-                                                style={[styles.timelineClockText, tightInlineRail && styles.badgeTextInlineCompact, { color: isDark ? "#D7D7DA" : "#374151" }]}
-                                            >
-                                                {alightingClock}
-                                            </Text>
-                                        </View>
+                                    <View style={previewTimeline || hasAlightingMapAction ? styles.inlineAlightingHeading : undefined}>
+                                        <Text style={[styles.inlineDisclosureText, spacedTimeline && styles.inlineAlightingGuidanceTitle,
+                                            hasAlightingMapAction && { flexShrink: 1 }, { color: primaryColor }]}>
+                                            {alightingTitle}
+                                        </Text>
+                                        {previewTimeline && alightingClockBadge}
+                                        {hasAlightingMapAction && <View style={styles.stopMapIcon} pointerEvents="none">
+                                            <Ionicons accessible={false} name="location-outline" size={18} color={secondaryColor} />
+                                        </View>}
+                                    </View>
+                                    {!!alightingExitLabel && (
+                                        <Text style={[styles.rideGuideText, { color: secondaryColor },
+                                            spacedTimeline && [styles.inlineAlightingExit, { color: primaryColor }]]}>
+                                            {alightingExitLabel}
+                                        </Text>
                                     )}
-                                </View>
+                                    {!previewTimeline && alightingClockBadge}
+                                </AlightingRow>
                             )}
                             {compact && !isLast && (
                                 <View
                                     style={[
                                         styles.itemDivider,
+                                        tightInlineRail && styles.itemDividerInline,
+                                        spacedWalkRow && styles.itemWalkDivider,
                                         { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB" },
                                     ]}
                                 />
@@ -980,10 +1057,16 @@ export default function RouteStepTimeline({
                     : [
                         isTransitRideKind(step.type) ? transitModeLabel(step.type) : undefined,
                         isTransitStep ? stepDisplayNames?.[step.id] ?? step.badgeText ?? step.lineName : undefined,
+                        walkExitLabel,
                         stepTitle,
                         hasBadge ? rideDescription : stepDescription,
+                        walkEntranceLabel,
+                        compact ? boardingPosition : undefined,
+                        compact ? step.boardingPlatform : undefined,
+                        compact && boardingEntrance ? `${boardingEntrance}로 진입` : undefined,
                         clockAccessibilityLabel,
                         alightingClockLabel,
+                        alightingName ? alightingExitLabel : undefined,
                         compact ? boardingIntervalLabel : undefined,
                         compact && hasBadge && !arrivalPresentation.showArrivalCard ? arrivalInlineMessage : undefined,
                         arrivalPresentation.showArrivalCard ? arrivalStatusLabel : undefined,
@@ -991,7 +1074,7 @@ export default function RouteStepTimeline({
                         ...(arrivalPresentation.showArrivalCard
                             ? realtimeArrivals.slice(0, step.type === "BUS" ? 2 : 3).map(arrival => [
                                 getArrivalWaitText(arrival, arrivalNow),
-                                step.type === "BUS" ? getArrivalDetailsText(arrival) : getArrivalDirectionText(arrival),
+                                step.type === "BUS" ? getArrivalDetailsText(arrival, inlineStationRail) : getArrivalDirectionText(arrival),
                                 ...getTransitArrivalAttributeLabels(arrival),
                             ].filter(Boolean).join(" · "))
                             : []),
@@ -1011,6 +1094,8 @@ export default function RouteStepTimeline({
                         style={[
                             styles.item,
                             compact && styles.itemCompact,
+                            tightInlineRail && styles.itemInline,
+                            spacedWalkRow && (spacedTimeline ? styles.itemWalkGuidance : styles.itemWalkPreview),
                             tightInlineRail && isLast && !!clockBadge && styles.timedEndpointRow,
                             selectedStyle,
                         ]}

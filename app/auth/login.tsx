@@ -290,7 +290,7 @@ export default function Login() {
                 setPendingSocialProfile(null);
                 Alert.alert(
                     "가입은 완료됐어요",
-                    "자동 로그인만 완료하지 못했어요. 같은 간편 로그인 버튼을 다시 눌러 로그인해 주세요.",
+                    "가입에 사용한 간편 로그인으로 다시 로그인해 주세요.",
                 );
                 return;
             }

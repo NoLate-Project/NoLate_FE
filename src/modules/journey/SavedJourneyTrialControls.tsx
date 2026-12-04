@@ -8,17 +8,18 @@ import { currentJourneyAuthentication } from "./automaticJourneyAuthentication";
 import { getAutomaticJourneyTrialBinding } from './automaticJourneyTrial';
 import { supportsSavedTransitLegs } from './savedJourneyEntry';
 import { savedJourneyProviderPreflight } from './savedJourneyProviderPreflight';
-import {composeServerWalkingInput,requestWalkingContext,requestWalkingSnapshot,savedWalkingBaseJSON} from './serverWalkingSnapshot';
+import {composeServerWalkingInput,requestWalkingContext,requestSavedRouteWalkingSnapshot,savedWalkingBaseJSON} from './serverWalkingSnapshot';
 import { JourneyNavigationOptions } from './JourneyNavigationOptions';
 import {JourneyNoticeControls} from './JourneyNoticeControls';
 import {journeyNoticeAvailability} from './journeyNoticeAvailability';
 import {isAutomaticJourneyDevelopment} from './automaticJourney';
 import {presentSavedJourneyGuidance} from './savedJourneyGuidance';
+import LoadingIndicator from '../../ui/LoadingIndicator';
 
 export type SavedDepartureRequest = { scope: string; signal: AbortSignal; claimed: boolean };
 
 /** Opt-in saved-route entry. Native and server independently enforce execution and account ownership. */
-export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authenticatedSchedule, showDiagnostics=false, autoPrepareRoute=false, departureRequest, navigationMenu, statusShownInRouteHeader=false, onTrialEnded, isDark=false }: {
+export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authenticatedSchedule, showDiagnostics=false, autoPrepareRoute=false, departureRequest, navigationMenu, statusShownInRouteHeader=false, onOpenSettings, onRequestStart, onReplan, onTrialEnded, isDark=false }: {
     input: JourneyRouteInput | null; savedRoute?: unknown; authenticatedSchedule?: { scheduleId: string; memberId: number };
     /** Internal simulator screen only: bounded, coordinate/token-free runtime reasons. */
     showDiagnostics?: boolean;
@@ -28,6 +29,11 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
     navigationMenu?: { open: boolean; close: () => void };
     /** The active route header already announces the current guidance stage. */
     statusShownInRouteHeader?: boolean;
+    onOpenSettings?: () => void;
+    /** Product entry has one explicit start action; mount and deep links never grant intent. */
+    onRequestStart?: () => void;
+    /** A rejected saved route returns to actual route selection, never a fake running state. */
+    onReplan?: () => void;
     /** Reports the end of this screen's owned guidance session. */
     onTrialEnded?: (outcome: { status: 'STOPPED' | 'EXPIRED'; reason: string }) => void;
     isDark?: boolean;
@@ -109,7 +115,7 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
         connectionBusy.current=true;const revision=connectionRevision.current;setConnecting(true);setConnectionError(false);setConnected(null);
         try {
             const context=await requestWalkingContext(source,Number(scheduleId));
-            const value=await requestWalkingSnapshot(source,context,'issue');if(!value)throw new Error();
+            const value=await requestSavedRouteWalkingSnapshot(source,context);
             const prepared=composeServerWalkingInput(baseInput,value);
             if(revision===connectionRevision.current)setConnected(prepared);
         } catch {if(revision===connectionRevision.current)setConnectionError(true);}
@@ -144,11 +150,16 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
             departureRequest.claimed = true;
             return;
         }
+        if (autoPrepareRoute && ownedSchedule && !checkingCheckpoint && connected?.walkingSnapshot
+            && Date.now() >= connected.walkingSnapshot.expiresAtMs) {
+            void connectWalking();
+            return;
+        }
         if (!autoPrepareRoute || !ownedSchedule || !connected || connectionError || issue || checkingCheckpoint ||
             !trial.canStartSelectedRoute || noticeBusy.current) return;
         departureRequest.claimed = true;
         void trial.startFromDeparture(departureRequest.signal);
-    }, [departureRequest, autoPrepareRoute, ownedSchedule, connected, issue, checkingCheckpoint, connectionError,
+    }, [departureRequest, autoPrepareRoute, ownedSchedule, connected, connectWalking, issue, checkingCheckpoint, connectionError,
         snapshot?.checkpointAvailable, checkpointState, trial, noticePending]);
     const action = (id: string, label: string, disabled: boolean, callback: () => unknown) => <Pressable
         testID={`saved-detail-${id}`} accessibilityRole="button" accessibilityLabel={label}
@@ -174,18 +185,19 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
         && (!trial.sync.rerouteState || trial.sync.rerouteState === 'IDLE');
     const issues = [trial.errorCode, snapshot?.lastErrorCode, trial.sync.errorCode];
     const applicable = (trial.running && !ownRunning ? [trial.errorCode] : issues).filter((code): code is string =>
-        typeof code === 'string' && code.length > 0 && !(ownRunning && displayed?.fresh && code === 'LOCATION_TEMPORARILY_UNAVAILABLE')
+        typeof code === 'string' && code.length > 0 && !(ownRunning && (snapshot?.status === 'ARMED' || displayed?.fresh) && code === 'LOCATION_TEMPORARILY_UNAVAILABLE')
         && !(recovered && code === 'AUTOMATIC_SERVER_UNAVAILABLE'));
     const issueCode = applicable.find(code => !['AUTOMATIC_SERVER_UNAVAILABLE', 'SAVED_ROUTE_VALIDATION_UNAVAILABLE',
         'LOCATION_TEMPORARILY_UNAVAILABLE'].includes(code)) ?? applicable[0];
     const issueMessage = issueCode ? guidanceIssueMessage(issueCode, ownRunning, trial.sync.status === 'RETRY_WAIT') : null;
     if (endedHere) {
+        if (statusShownInRouteHeader && snapshot?.status !== 'EXPIRED') return null;
         return <View testID="saved-detail-controls" style={styles.root}>
             {!statusShownInRouteHeader && <Text testID="saved-detail-guidance-heading" accessibilityRole="header"
                 style={[styles.heading, isDark && styles.headingDark]}>{heading}</Text>}
             {!statusShownInRouteHeader && <Text style={descriptionStyle}>저장한 경로는 계속 볼 수 있어요.</Text>}
             {snapshot?.status === 'EXPIRED' && <Text style={descriptionStyle}>
-                이용 시간이 끝났어요. 다시 안내받으려면 경로를 새로 연결해 주세요.
+                길안내 시간이 끝났어요. 경로를 다시 설정하면 안내를 시작할 수 있어요.
             </Text>}
         </View>;
     }
@@ -194,7 +206,7 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
         const checkpointMessage = trial.savedCheckpoint ? null
             : checkpointState === 'CURRENT' ? '다른 일정의 안내가 남아 있어요. 해당 일정에서 안내를 확인해 주세요.'
             : checkpointState === 'BLOCKED' || checkpointState === 'WAITING'
-                ? '이전 안내 상태를 확인하지 못했어요. 저장한 경로는 계속 볼 수 있어요.'
+                ? '이전 안내 상태를 확인하지 못했어요.'
                 : '이전 안내 상태를 확인하고 있어요.';
         return <View testID="saved-detail-controls" style={styles.root}>
             <Text accessibilityRole="header" style={[styles.heading, isDark && styles.headingDark]}>이전 위치 안내</Text>
@@ -203,11 +215,13 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
                 <Pressable testID="saved-detail-restore-consent" accessibilityRole="checkbox"
                     accessibilityLabel={resumeConsent} accessibilityState={{ checked: trial.consented, disabled: !trial.canConsentToSavedRestore }}
                     disabled={!trial.canConsentToSavedRestore} onPress={() => trial.setConsented(!trial.consented)} style={styles.consent}>
-                    <Text style={descriptionStyle}>{trial.consented ? '☑' : '☐'} {resumeConsent}</Text>
+                    <Ionicons name={trial.consented ? 'checkbox-outline' : 'square-outline'} size={20}
+                        color={isDark ? '#BCC8D7' : '#475569'} accessible={false}/>
+                    <Text style={descriptionStyle}>{resumeConsent}</Text>
                 </Pressable>
                 {action('restore', '위치 안내 이어가기', !trial.canRestoreSaved, trial.restoreSaved)}
                 {trial.errorCode && <Text accessibilityLiveRegion="polite" style={descriptionStyle}>
-                    안내를 이어가지 못했어요. 저장한 경로는 계속 볼 수 있어요.
+                    안내를 이어가지 못했어요. 다시 시도해 주세요.
                 </Text>}
             </>}
         </View>;
@@ -229,11 +243,43 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
             {!connecting && action('connect-walking', '도보 경로 다시 시도', trial.pending, connectWalking)}
         </View>;
     }
-    if (departureRequest && !departureRequest.signal.aborted && !trial.running && !connectionError && !trial.errorCode
-        && snapshot?.enabled && (!trial.assessment || trial.eligible) && (!departureRequest.claimed || trial.pending)
-        && (!issue || canConnectWalking && (connecting || !connected && !autoConnectionKey.current))) {
-        return <View testID="saved-detail-starting" style={styles.root}>
-            <Text style={descriptionStyle} accessibilityLiveRegion="polite">저장한 경로를 확인하고 있어요.</Text>
+    if (autoPrepareRoute && !trial.running && connected && canConnectWalking && issue) {
+        return <View testID="saved-detail-controls" style={styles.root}>
+            <Text accessibilityLiveRegion="polite" style={descriptionStyle}>경로를 다시 확인해야 해요.</Text>
+            {action('reconnect-walking', '다시 시도', trial.pending || noticePending, () => {
+                if (departureRequest && !departureRequest.signal.aborted) departureRequest.claimed = false;
+                return connectWalking();
+            })}
+        </View>;
+    }
+    if (onRequestStart && !trial.running && !endedHere) {
+        const requested = !!departureRequest && !departureRequest.signal.aborted;
+        const rejectedRoute = (requested && !!connected && !trial.pending && trial.assessmentRejected) ||
+            ['SAVED_SESSION_VALIDATION_REJECTED', 'SAVED_SESSION_VALIDATION_EXPIRED',
+            'AUTOMATIC_SERVER_REJECTED'].includes(issueCode ?? '');
+        const failure = rejectedRoute ? '이 경로로 안내할 수 없어요.'
+            : issueMessage ?? (snapshot?.enabled === false ? '이 기기에서는 길안내를 시작할 수 없어요.' : null);
+        const replan = rejectedRoute && onReplan;
+        return <View testID="saved-detail-direct-start" style={styles.root}>
+            {failure ? <View testID="saved-detail-start-recovery" style={styles.recoveryRow}>
+                <Text testID="saved-detail-runtime-error" accessibilityLiveRegion="polite"
+                    style={[descriptionStyle, styles.recoveryMessage]}>
+                    {failure}
+                </Text>
+                {(replan || requested) && <Pressable testID={replan ? 'saved-detail-replan' : 'saved-detail-retry-departure'}
+                    accessibilityRole="button" accessibilityLabel={replan ? '다른 경로 찾기' : '길안내 다시 시도'}
+                    disabled={!replan && !trial.canStartSelectedRoute}
+                    accessibilityState={{disabled: !replan && !trial.canStartSelectedRoute}}
+                    onPress={() => replan ? replan() : trial.canStartSelectedRoute && trial.startFromDeparture(departureRequest!.signal)}
+                    style={({pressed}) => [styles.recoveryAction, {opacity: pressed ? 0.6 : !replan && !trial.canStartSelectedRoute ? 0.4 : 1}]}>
+                    <Text style={[styles.checksLabel, isDark && styles.checksLabelDark]}>{replan ? '다른 경로' : '재시도'}</Text>
+                    <Ionicons accessible={false} name={replan ? 'chevron-forward-outline' : 'refresh-outline'} size={16}
+                        color={isDark ? '#78B4FF' : '#1264C7'}/>
+                </Pressable>}
+            </View> : requested ? <View testID="saved-detail-starting" style={styles.starting} accessibilityLiveRegion="polite">
+                <LoadingIndicator size="inline"/>
+                <Text style={descriptionStyle}>길안내 시작 중</Text>
+            </View> : action('start-direct', '길안내 시작', trial.pending || !!issue, onRequestStart)}
         </View>;
     }
     return <View testID="saved-detail-controls" style={ownRunning && navigationMenu && statusShownInRouteHeader ? styles.inlineControls : styles.root}>
@@ -246,8 +292,8 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
         </Text>}
         {!trial.running&&(!autoPrepareRoute||!connected)&&canConnectWalking&&
             action('connect-walking',connecting?'도보 경로 준비 중':'도보 경로 준비',connecting||trial.pending,connectWalking)}
-        {connected&&!(statusShownInRouteHeader&&ownRunning)&&<Text testID="saved-detail-walking-connected" style={descriptionStyle}>{ownRunning?'도보 경로로 안내 중이에요':'도보 경로 준비 완료'}</Text>}
-        {connected&&!ownRunning&&<Text style={descriptionStyle}>{connected.walkingSnapshot?.schemaVersion===4
+        {connected&&!onOpenSettings&&!(statusShownInRouteHeader&&ownRunning)&&<Text testID="saved-detail-walking-connected" style={descriptionStyle}>{ownRunning?'도보 경로로 안내 중이에요':'도보 경로 준비 완료'}</Text>}
+        {connected&&!ownRunning&&!onOpenSettings&&<Text style={descriptionStyle}>{connected.walkingSnapshot?.schemaVersion===4
             ?'5분 안에 시작해 주세요 · 안내는 최대 2시간 동안 제공돼요.'
             :connected.walkingSnapshot?.schemaVersion===3
             ?'5분 안에 시작해 주세요 · 이 경로의 안내는 최대 10분이에요.'
@@ -258,12 +304,22 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
         {!trial.running && issue && !(autoPrepareRoute && connecting) && <Text style={descriptionStyle} testID="saved-detail-unsupported">{issue}</Text>}
         {trial.running && !ownRunning && <Text style={descriptionStyle} testID="saved-detail-other-session">다른 경로의 안내를 먼저 종료해 주세요.</Text>}
         {!trial.running && !issue && !connecting && <>
-            <JourneyNoticeControls compact isDark={isDark} running={trial.running} pending={trial.pending} refresh={trial.refresh}
-                selectedMode={trial.snapshot?.guidanceNoticeMode} permission={trial.snapshot?.guidanceNoticePermission} onPendingChange={noticePendingChanged}/>
+            {onOpenSettings ? <Pressable testID="saved-detail-settings" accessibilityRole="button" accessibilityLabel="길안내 설정"
+                onPress={onOpenSettings} disabled={trial.pending || noticePending}
+                accessibilityState={{disabled: trial.pending || noticePending}}
+                style={styles.preparationSettings}>
+                <Ionicons name="options-outline" size={18} color={isDark ? '#BCC8D7' : '#475569'}/>
+                <Text style={descriptionStyle}>안내 설정</Text>
+                <Ionicons name="chevron-forward-outline" size={16} color={isDark ? '#BCC8D7' : '#475569'}/>
+            </Pressable> : <JourneyNoticeControls compact isDark={isDark} running={trial.running} pending={trial.pending} refresh={trial.refresh}
+                selectedMode={trial.snapshot?.guidanceNoticeMode} permission={trial.snapshot?.guidanceNoticePermission} onPendingChange={noticePendingChanged}/>}
             {(!autoPrepareRoute || !trial.eligible) && action('assess', '경로 확인', !trial.canAssess, trial.assess)}
             <Pressable testID="saved-detail-consent" accessibilityRole="checkbox" accessibilityLabel={consentLabel}
                 disabled={trial.pending || noticePending || !trial.eligible} accessibilityState={{ checked: trial.consented, disabled: trial.pending || noticePending || !trial.eligible }}
-                onPress={() => {if(!noticeBusy.current&&!trial.pending&&trial.eligible)trial.setConsented(!trial.consented);}} style={styles.consent}><Text style={descriptionStyle}>{trial.consented ? '☑' : '☐'} {consentLabel}</Text></Pressable>
+                onPress={() => {if(!noticeBusy.current&&!trial.pending&&trial.eligible)trial.setConsented(!trial.consented);}} style={styles.consent}>
+                <Ionicons name={trial.consented ? 'checkbox-outline' : 'square-outline'} size={20}
+                    color={isDark ? '#BCC8D7' : '#475569'} accessible={false}/>
+                <Text style={descriptionStyle}>{consentLabel}</Text></Pressable>
             {action('prepare', '길안내 시작', !trial.canPrepare, trial.prepare)}
         </>}
         {ownRunning && navigationMenu?.open && snapshot?.sessionId && <JourneyNavigationOptions dark={isDark}
@@ -327,7 +383,7 @@ export function SavedJourneyTrialControls({ input:baseInput, savedRoute, authent
 function guidanceIssueMessage(code: string, running: boolean, retrying: boolean): string {
     switch (code) {
         case 'SAVED_ROUTE_VALIDATION_UNAVAILABLE':
-            return '저장된 경로를 다시 확인하고 있어요. 네트워크 연결을 확인해 주세요.';
+            return '저장한 경로를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.';
         case 'AUTOMATIC_SERVER_UNAVAILABLE':
             if (retrying) return '서버에 연결하지 못했어요. 다시 연결하고 있어요.';
             return running ? '안내 정보를 갱신하지 못했어요. 네트워크 연결을 확인해 주세요.'
@@ -335,11 +391,11 @@ function guidanceIssueMessage(code: string, running: boolean, retrying: boolean)
         case 'LOCATION_PERMISSION_DENIED':
             return '설정에서 NoLate의 위치 접근을 허용해 주세요.';
         case 'LOCATION_TEMPORARILY_UNAVAILABLE':
-            return '현재 위치를 확인하고 있어요.';
+            return '현재 위치를 찾지 못했어요. 위치 서비스가 켜져 있는지 확인해 주세요.';
         case 'SAVED_SESSION_VALIDATION_REJECTED':
         case 'SAVED_SESSION_VALIDATION_EXPIRED':
         case 'AUTOMATIC_SERVER_REJECTED':
-            return '저장된 경로의 안내 상태를 확인할 수 없어요. 일정에서 경로를 다시 확인해 주세요.';
+            return '저장한 길안내를 확인하지 못했어요. 일정에서 경로를 다시 선택해 주세요.';
         case 'AUTOMATIC_AUTH_LIFETIME_INSUFFICIENT':
             return running ? '안내를 계속하려면 로그인을 갱신해 주세요.'
                 : '로그인을 갱신한 뒤 다시 준비해 주세요. 위치 안내는 시작하지 않았어요.';
@@ -359,6 +415,11 @@ function guidanceIssueMessage(code: string, running: boolean, retrying: boolean)
 const headingEntrance = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const styles = StyleSheet.create({ root: { gap: 8, paddingVertical: 10 },
     inlineControls: { gap: 8 },
+    recoveryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+    recoveryMessage: { flex: 1, lineHeight: 19 },
+    recoveryAction: { minHeight: 44, minWidth: 80, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+    starting: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    preparationSettings: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
     heading: { color: '#111827', fontSize: 17, fontWeight: '700' }, headingDark: { color: '#F3F4F6' },
     explanation: { color: '#475569', fontSize: 13 }, explanationDark: { color: '#BCC8D7' },
     checksToggle: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -374,4 +435,4 @@ const styles = StyleSheet.create({ root: { gap: 8, paddingVertical: 10 },
     stopButtonDark: { borderColor: '#52657A' },
     stopLabel: { color: '#52657A', fontSize: 13, fontWeight: '600' },
     stopLabelDark: { color: '#D5E6F8' },
-    disabled: { backgroundColor: '#A8B8CC' }, label: { color: 'white', fontWeight: '600' }, consent: { paddingVertical: 12 } });
+    disabled: { backgroundColor: '#A8B8CC' }, label: { color: 'white', fontWeight: '600' }, consent: { minHeight: 48, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8 } });

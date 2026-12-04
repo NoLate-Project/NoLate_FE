@@ -28,11 +28,6 @@ const baseStyles = {
         fontWeight: "900",
         lineHeight: 25,
     },
-    headerSubtitle: {
-        marginTop: 1,
-        fontSize: 12,
-        fontWeight: "600",
-    },
     headerScheduleButton: {
         minWidth: 64,
         height: 42,

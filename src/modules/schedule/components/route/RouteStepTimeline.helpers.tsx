@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, LayoutAnimation, View } from 'react-native';
 
 import type { TransitArrivalInfo } from '../../../../api/transitArrivals';
+import RouteWalkGlyph from '../../../../ui/RouteWalkGlyph';
 import {
   formatRouteDistance,
   formatRouteDurationSeconds,
@@ -12,7 +13,6 @@ import {
 } from '../../routeInfo';
 import { getBusArrivalStationIdentifiers, type BusArrivalStationIdentifiers } from '../../transitArrivalIdentifiers';
 import { formatTransferBoardingTarget, isIntercityRideKind, isTransitRideKind } from '../../../map/transitModes';
-import styles from './RouteStepTimeline.styles';
 import type { BusBoardingScroll } from './RouteBusBoardingContext';
 
 /** 경로 단계의 제목·아이콘·실시간 도착정보 표시 규칙과 작은 UI 조각을 모읍니다. */
@@ -100,6 +100,8 @@ export type RouteStepTimelineProps = {
   selectedStopRowRef?: React.Ref<View>;
   canShowPassStopOnMap?: (stepId: string, stopIndex: number) => boolean;
   onPassStopPress?: (stepId: string, stopIndex: number) => void;
+  canShowAlightingOnMap?: (stepId: string) => boolean;
+  onAlightingPress?: (stepId: string) => void;
   preserveStopDisclosureOnLegFocus?: boolean;
   showLegFocus?: boolean;
   allowEndpointPress?: boolean;
@@ -109,9 +111,13 @@ export type RouteStepTimelineProps = {
   initialExpandedStepId?: string;
   compact?: boolean;
   inlineStationRail?: boolean;
+  locationOnly?: boolean;
+  hidePlanningClocks?: boolean;
+  routePreview?: { summaryDepartureClock?: string; showActualDeparture?: boolean };
   busBoardingScroll?: BusBoardingScroll & { surface: string; border: string };
   realtimeArrivalsEnabled?: boolean;
   realtimeArrivalsActive?: boolean;
+  firstArrivalStepIndex?: number;
   showEstimatedClockHeading?: boolean;
   currentGuidance?: { stepId: string };
   currentGuidanceRowRef?: React.RefObject<View | null>;
@@ -135,67 +141,41 @@ export type ArrivalRequest =
 
 /** 경로 단계 종류와 환승 여부에 맞는 Ionicons 이름을 선택합니다. */
 function getStepIcon(type: RouteStepType): IoniconName {
-  if (type === 'DESTINATION') return 'location';
-  if (type === 'WALK') return 'walk-outline';
+  if (type === 'ORIGIN') return 'radio-button-on-outline';
+  if (type === 'DESTINATION') return 'location-outline';
   if (type === 'TRANSFER') return 'swap-horizontal-outline';
   if (type === 'SUBWAY' || type === 'TRAIN') return 'train-outline';
   if (type === 'BUS' || type === 'INTERCITY_BUS' || type === 'EXPRESS_BUS' || type === 'COACH') return 'bus-outline';
   if (type === 'UNKNOWN') return 'help-circle-outline';
   if (type === 'DRIVE') return 'car-outline';
   if (type === 'BIKE') return 'bicycle-outline';
-  return 'swap-horizontal';
-}
-
-/** 경로 단계 아이콘 종류에 맞는 시각적 크기를 반환합니다. */
-function getStepIconSize(type: RouteStepType, compact: boolean): number {
-  if (type === 'DESTINATION') return compact ? 20 : 20;
-  if (type === 'WALK') return compact ? 19 : 19;
-  return compact ? 20 : 18;
+  return 'swap-horizontal-outline';
 }
 
 /** 경로 단계의 이동 수단 아이콘을 색상·크기 정책에 맞춰 렌더링합니다. */
 export function StepIconGlyph({
   type,
   color,
-  compact,
   isWaiting,
 }: {
   type: RouteStepType;
   color: string;
-  compact: boolean;
   isWaiting?: boolean;
 }) {
-  if (type === 'ORIGIN') {
-    return (
-      <View
-        style={[
-          styles.originGlyphOuter,
-          compact && styles.originGlyphOuterCompact,
-          { borderColor: color },
-        ]}
-      >
-        <View
-          style={[
-            styles.originGlyphCore,
-            compact && styles.originGlyphCoreCompact,
-            { backgroundColor: color },
-          ]}
-        />
-      </View>
-    );
+  if (type === 'WALK' && !isWaiting) {
+    return <RouteWalkGlyph size={20} color={color} />;
   }
-
   return (
     <Ionicons
       name={isWaiting ? 'time-outline' : getStepIcon(type)}
-      size={getStepIconSize(type, compact)}
+      size={20}
       color={color}
     />
   );
 }
 
 /** 경로 단계의 노선, 승하차 지점, 이동 설명을 조합해 대표 제목을 만듭니다. */
-export function buildStepTitle(step: RouteStep, walkingLabel = '도보'): string {
+export function buildStepTitle(step: RouteStep, walkingLabel = '도보', showDuration = true): string {
   if (step.type !== 'WALK') {
     const badge = step.badgeText ?? step.lineName;
     const withoutBadge =
@@ -206,7 +186,7 @@ export function buildStepTitle(step: RouteStep, walkingLabel = '도보'): string
     return stripStopAction(withoutLegacyDestination) || stripStopAction(step.title) || badge || withoutBadge;
   }
   if (step.title.trim() !== '도보') return step.title;
-  const summary = walkingMetrics(step).join(' · ');
+  const summary = walkingMetrics(step, showDuration).join(' · ');
   return summary ? `${walkingLabel} ${summary}` : walkingLabel;
 }
 
@@ -214,13 +194,12 @@ export function stripStopAction(name: string): string {
   return name.trim().replace(/(?:^|\s)(?:승차|하차)$/u, '').trimEnd();
 }
 
-function walkingMetrics(step: RouteStep): string[] {
+function walkingMetrics(step: RouteStep, showDuration = true): string[] {
   const verifiedSeconds = step.matchedTimeline?.movementSeconds;
-  return [
-    formatRouteDistance(step.distanceMeters),
-    verifiedSeconds !== undefined ? formatRouteDurationSeconds(verifiedSeconds)
-      : typeof step.durationMinutes === 'number' ? `${step.durationMinutes}분` : undefined,
-  ].filter((item): item is string => item !== undefined);
+  const duration = verifiedSeconds !== undefined ? formatRouteDurationSeconds(verifiedSeconds)
+    : typeof step.durationMinutes === 'number' ? `${step.durationMinutes}분` : undefined;
+  return [formatRouteDistance(step.distanceMeters), showDuration ? duration : undefined]
+    .filter((item): item is string => item !== undefined);
 }
 
 /** 승차 구간 사이에서 다음 승차 직전의 도보에만 환승 정보를 표시합니다. */
@@ -239,10 +218,10 @@ export function getTransferWalkDestination(steps: readonly RouteStep[], index: n
 }
 
 /** 제목에 이미 있는 도보·대기 시간과 거리만 설명에서 제외합니다. */
-export function buildStepDescription(step: RouteStep, title: string): string | undefined {
+export function buildStepDescription(step: RouteStep, title: string, showDuration = true): string | undefined {
   if (!step.description || (step.type !== 'WALK' && step.journeyPhase !== 'BUFFER')) return step.description;
   const titleTokens = new Set(title.split(/[\s·(),]+/u));
-  const repeatedMetrics = new Set(walkingMetrics(step).filter(metric => titleTokens.has(metric)));
+  const repeatedMetrics = new Set(walkingMetrics(step).filter(metric => !showDuration || titleTokens.has(metric)));
   return step.description.split('·')
     .map(part => part.trim())
     .filter(part => part && !repeatedMetrics.has(part))
@@ -256,37 +235,12 @@ export function getPointLabel(type: RouteStepType): string | undefined {
   return undefined;
 }
 
-/** 승차 단계의 탑승 위치·방면·정거장 정보를 안내 항목 목록으로 구성합니다. */
-export function buildBoardingGuideItems(
-  step: RouteStep,
-): Array<{ key: string; icon: IoniconName; label: string }> {
-  const items: Array<{ key: string; icon: IoniconName; label: string }> = [];
-  if (step.boardingExit) {
-    items.push({ key: 'exit', icon: 'exit-outline', label: step.boardingExit });
-  }
-  if (step.boardingPlatform) {
-    items.push({
-      key: 'platform',
-      icon: 'business-outline',
-      label: step.boardingPlatform,
-    });
-  }
+export function getBoardingPositionLabel(step: RouteStep): string | undefined {
   const transferPosition = step.recommendedTransferPosition?.trim();
+  if (transferPosition) return `빠른 환승 ${transferPosition}`;
+
   const boardingPosition = step.recommendedBoardingPosition?.trim();
-  if (transferPosition) {
-    items.push({
-      key: 'transfer-position',
-      icon: 'swap-horizontal-outline',
-      label: `추천 승차칸 ${transferPosition} · 환승 최적 위치`,
-    });
-  } else if (boardingPosition) {
-    items.push({
-      key: 'boarding-position',
-      icon: 'compass-outline',
-      label: `추천 승차칸 ${boardingPosition}`,
-    });
-  }
-  return items;
+  return boardingPosition ? `추천 승차칸 ${boardingPosition}` : undefined;
 }
 
 /** 버스·지하철 이동 단계의 정거장 수와 하차 정보를 한 줄 설명으로 만듭니다. */
@@ -326,6 +280,18 @@ export function formatArrivalClock(
   const hours = String(next.getHours()).padStart(2, '0');
   const minutes = String(next.getMinutes()).padStart(2, '0');
   return `${hours}:${minutes}`;
+}
+
+export function navigationRidePlan(route: RouteInfo, step: RouteStep): string | undefined {
+  if (route.provider !== 'odsay' || !route.matchedTimeline ||
+      (step.type !== 'SUBWAY' && step.type !== 'BUS')) return undefined;
+  const basis = route.matchedTimelineBasis;
+  const times = step.matchedTimeline;
+  if ((basis !== 'TIMETABLE' && basis !== 'PLANNED') || !times ||
+      !(Date.parse(times.endAt) > Date.parse(times.startAt))) return undefined;
+  const board = formatArrivalClock(times.startAt, 0);
+  const alight = formatArrivalClock(times.endAt, 0);
+  return `${basis === 'TIMETABLE' || times.timetableRide ? '시간표' : '계획'} 기준 · ${board} 승차 · ${alight} 하차`;
 }
 
 /** 경로 단계에서 도착 정보 조회에 사용할 노선 식별 레이블을 추출합니다. */
@@ -425,18 +391,40 @@ export function isDisplayableStationArrival(arrival: TransitArrivalInfo, now: nu
   return now <= getStationArrivalExpiry(arrival, now);
 }
 
-/** 도착 예정 초를 분·초 기반의 짧은 대기 문구로 변환합니다. */
+const IMMINENT_ARRIVAL_SECONDS = 120;
+
+function remainingArrivalSeconds(arrival: TransitArrivalInfo, now: number): number | undefined {
+  const expected = getExpectedArrivalTime(arrival);
+  return expected === undefined ? getReportedWaitSeconds(arrival) : (expected - now) / 1000;
+}
+
+export function getStationArrivalOrder(arrival: TransitArrivalInfo, now: number): number {
+  if (arrival.arrivalStatus === 'ARRIVED') return -Infinity;
+  return remainingArrivalSeconds(arrival, now)
+    ?? (arrival.arrivalStatus === 'APPROACHING' ? 0 : Infinity);
+}
+
+/** Wake at the threshold even if the provider has not sent another update. */
+export function getNextStationArrivalChange(arrival: TransitArrivalInfo, now: number): number {
+  const expiry = getStationArrivalExpiry(arrival, now);
+  if (expiry < now) return Infinity;
+  if (arrival.arrivalStatus === 'ARRIVED') return expiry + 1;
+  const expected = getExpectedArrivalTime(arrival);
+  const seconds = remainingArrivalSeconds(arrival, now);
+  if (expected === undefined || seconds === undefined || seconds <= IMMINENT_ARRIVAL_SECONDS) return expiry + 1;
+  const nextMinute = expected - (Math.ceil(seconds / 60) - 1) * 60_000;
+  return Math.min(expiry + 1, nextMinute);
+}
+
 export function getArrivalWaitText(arrival: TransitArrivalInfo, now = Date.now()): string {
   if (arrival.arrivalStatus === 'ARRIVED') return '도착';
   if (arrival.arrivalStatus === 'DEPARTED') return '출발';
-  const expected = getExpectedArrivalTime(arrival);
-  if (expected !== undefined && expected < now) return '예정 시각 지남';
-  if (arrival.arrivalStatus === 'APPROACHING') return arrival.kind === 'BUS' ? '곧 도착' : '곧';
-  const waitSeconds = expected === undefined ? getReportedWaitSeconds(arrival) : (expected - now) / 1000;
-  if (waitSeconds !== undefined) {
-    const minutes = Math.ceil(waitSeconds / 60);
-    return minutes <= 0 ? '곧' : `${minutes}분`;
+  const seconds = remainingArrivalSeconds(arrival, now);
+  if (seconds !== undefined) {
+    if (seconds < 0) return '예정 시각 지남';
+    return seconds <= IMMINENT_ARRIVAL_SECONDS ? '곧 도착' : `${Math.ceil(seconds / 60)}분`;
   }
+  if (arrival.arrivalStatus === 'APPROACHING') return '곧 도착';
   return arrival.arrivalMessage?.trim() || '도착 예정';
 }
 
@@ -450,8 +438,24 @@ export function getArrivalClockText(arrival: TransitArrivalInfo): string | undef
   return `${hours}:${minutes}`;
 }
 
+export function getStationArrivalDestination(arrival: TransitArrivalInfo): string {
+  const destination = arrival.destinationName?.trim();
+  if (!destination) return arrival.direction?.trim() ?? '';
+  return /(?:행|방향|방면)$/u.test(destination) ? destination : destination + '행';
+}
+
+export function getStationArrivalProgress(arrival: TransitArrivalInfo): string | undefined {
+  if (arrival.arrivalStatus === 'ARRIVED' || arrival.arrivalStatus === 'DEPARTED') return undefined;
+  const stops = arrival.remainingStops;
+  if (typeof stops === 'number' && Number.isInteger(stops) && stops > 0) {
+    return stops + (arrival.kind === 'SUBWAY' ? '개 역 전' : '개 정류장 전');
+  }
+  if (arrival.arrivalStatus === 'PREVIOUS_STOP') return arrival.arrivalStatusLabel?.trim() || undefined;
+  return undefined;
+}
+
 /** 도착 정보의 방면·종점 데이터를 중복 없이 조합한 안내 문구로 만듭니다. */
-export function getArrivalDetailsText(arrival: TransitArrivalInfo): string {
+export function getArrivalDetailsText(arrival: TransitArrivalInfo, concise = false): string {
   const chunks: string[] = [];
   const destinationName = arrival.destinationName?.trim();
   if (destinationName) chunks.push(`${destinationName}행`);
@@ -470,7 +474,7 @@ export function getArrivalDetailsText(arrival: TransitArrivalInfo): string {
   if (
     arrival.arrivalStatusLabel?.trim() &&
     (arrival.arrivalStatus === 'PREVIOUS_STOP' ||
-      arrival.arrivalStatus === 'IN_TRANSIT')
+      arrival.arrivalStatus === 'IN_TRANSIT' && !concise)
   ) {
     chunks.push(arrival.arrivalStatusLabel.trim());
   }
@@ -480,13 +484,15 @@ export function getArrivalDetailsText(arrival: TransitArrivalInfo): string {
     ((arrival.lowFloor && vehicleType.includes('저상')) ||
       (arrival.express &&
         (vehicleType.includes('급행') || vehicleType.includes('특급'))));
-  if (vehicleType && !vehicleTypeAlreadyBadged) chunks.push(vehicleType);
+  const genericVehicleType = vehicleType === '일반' || vehicleType === '일반 열차' || vehicleType === '일반 버스';
+  if (vehicleType && !vehicleTypeAlreadyBadged && !(concise && genericVehicleType)) chunks.push(vehicleType);
 
   return Array.from(new Set(chunks)).join(' · ');
 }
 
-export function getArrivalDirectionText(arrival: TransitArrivalInfo, fallback?: string): string {
-  return getArrivalDetailsText(arrival) || arrival.arrivalMessage?.trim() || fallback || '도착 예정';
+export function getArrivalDirectionText(arrival: TransitArrivalInfo, fallback?: string, concise = false): string {
+  const details = getArrivalDetailsText(arrival, concise);
+  return concise ? details || fallback || '' : details || arrival.arrivalMessage?.trim() || fallback || '도착 예정';
 }
 
 /** 도착 정보 응답 목록에서 가장 최근 갱신 시각을 찾아 반환합니다. */

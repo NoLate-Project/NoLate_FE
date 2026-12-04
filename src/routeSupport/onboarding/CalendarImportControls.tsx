@@ -312,13 +312,13 @@ export function PrimaryButton({
       </Text>
       {loading ? (
         <BrandedLoader size="inline" accessibilityLabel={label} />
-      ) : (
+      ) : !disabled ? (
         <Ionicons accessible={false} importantForAccessibility="no"
           name="arrow-forward-outline"
           size={18}
-          color={disabled ? colors.textDisabled : '#FFFFFF'}
+          color="#FFFFFF"
         />
-      )}
+      ) : null}
     </Pressable>
   );
 }

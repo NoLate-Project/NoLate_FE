@@ -59,26 +59,25 @@ function JourneyNavigationHeader({ presentation, mapState, onRetryMap }: Schedul
   const reduceMotion = useSystemReduceMotion();
   const {
     goBack, guidanceEndedHandoff, insets, isDark, item, navigationEnd, navigationReconciling, primaryText, secondaryText,
-    routeDurationLabel, setRouteHeaderHeight, sheetBorder, sheetMode, topCardAccentText,
+    setRouteHeaderHeight, sheetBorder, sheetMode, topCardAccentText,
   } = presentation;
   const input = React.useMemo(() => buildSavedJourneyInput(item.route, item.origin, item.destination),
     [item.route, item.origin, item.destination]);
-  const { snapshot, stage } = useSavedJourneyGuidanceView(input, String(item.id));
+  const { snapshot } = useSavedJourneyGuidanceView(input, String(item.id));
   const active = snapshot?.status === 'ACTIVE';
   const armed = snapshot?.status === 'ARMED';
   const ended = !active && !armed &&
     (navigationEnd?.scheduleId === String(item.id) || guidanceEndedHandoff);
   const arrived = navigationEnd?.scheduleId === String(item.id) && navigationEnd.reason === 'DESTINATION_ARRIVED';
   const expanded = sheetMode === 'expanded';
-  const title = ended ? arrived ? '목적지에 도착했어요' : '위치 안내가 끝났어요'
-    : stage?.title ?? (active ? '현재 위치를 확인 중이에요' : '출발 전');
-  const action = ended ? '저장한 경로는 계속 볼 수 있어요'
-    : stage?.action ?? (active ? '위치가 확인되면 안내를 이어가요' : '안내를 준비하고 이동하면 출발을 감지해요');
   const mapProblem = mapState === 'error' || mapState === 'unavailable';
   const rideCount = input?.legs.filter(leg => leg.kind === 'BUS' || leg.kind === 'SUBWAY').length ?? 0;
-  // This is the saved route's planned duration, never a live remaining-time claim.
-  const summary = [presentation.routeProgressSegments?.filter(segment => segment.isRide).map(segment => segment.lineLabel).filter(Boolean).join(' → '), (routeDurationLabel && routeDurationLabel !== '미설정' ? `예정 ${routeDurationLabel}` : '대중교통'),
-    rideCount > 1 ? `환승 ${rideCount - 1}회` : undefined].filter(Boolean).join(' · ');
+  const primaryRide = input?.legs.find(leg => leg.kind === 'BUS' || leg.kind === 'SUBWAY');
+  const routeLines = presentation.routeProgressSegments?.filter(segment => segment.isRide)
+    .map(segment => segment.lineLabel).filter(Boolean).join(' → ');
+  const summary = routeLines || '대중교통';
+  const summaryAccessibility = ['대중교통 길안내', routeLines,
+    rideCount > 1 ? `환승 ${rideCount - 1}회` : rideCount === 1 ? '환승 없음' : undefined].filter(Boolean).join(', ');
   const surface = { backgroundColor: isDark ? '#20242C' : '#FFFFFF', borderColor: sheetBorder };
   return <Reanimated.View entering={reduceMotion ? undefined : FadeIn.duration(220).reduceMotion(ReduceMotion.System)}
     pointerEvents="box-none"
@@ -91,28 +90,29 @@ function JourneyNavigationHeader({ presentation, mapState, onRetryMap }: Schedul
           <Ionicons name="chevron-back-outline" size={22} color={primaryText} />
         </Pressable>
         {<>
-          <View style={[navigationHeaderStyles.statePill,
+          {!ended && (active || navigationReconciling) && <View style={[navigationHeaderStyles.statePill,
             { backgroundColor: isDark ? '#183C70' : '#E7F0FF', borderColor: sheetBorder }]}>
             <Text testID="schedule-navigation-state" accessibilityRole="header"
               style={[navigationHeaderStyles.state, { color: topCardAccentText }]}>
-              {ended ? '안내 종료' : navigationReconciling ? '상태 확인 중' : active ? '안내 중' : armed ? '출발 대기' : '안내 준비'}
+              {navigationReconciling ? '상태 확인 중' : active ? '안내 중' : '안내 준비'}
             </Text>
-          </View>
-          <View style={[navigationHeaderStyles.summaryPill, surface]}>
-            <Text testID="schedule-navigation-route-summary" style={[navigationHeaderStyles.summary, { color: primaryText }]}
-              accessibilityLabel={`대중교통 길안내, ${summary}${rideCount === 1 ? ' · 환승 없음' : ''}`}
+          </View>}
+          <View testID="schedule-navigation-route-chip" accessible accessibilityLabel={summaryAccessibility}
+            style={[navigationHeaderStyles.summaryPill, surface]}>
+            <Ionicons accessible={false} name={primaryRide?.kind === 'SUBWAY' ? 'train-outline' : primaryRide ? 'bus-outline' : 'navigate-outline'}
+              size={16} color={topCardAccentText}/>
+            <Text testID="schedule-navigation-route-summary" accessible={false} numberOfLines={1}
+              style={[navigationHeaderStyles.summary, { color: primaryText }]}
               lineBreakStrategyIOS="hangul-word">{summary}</Text>
           </View>
         </>}
       </View>
-      {!expanded && ended && <Reanimated.View key={`${title}:${action}`}
+      {!expanded && ended && arrived && <Reanimated.View
         entering={reduceMotion ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
         testID="schedule-navigation-next-step" style={[navigationHeaderStyles.step, surface]}
         accessibilityLiveRegion="polite">
         <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={2}
-          style={[navigationHeaderStyles.title, { color: primaryText }]}>{title}</Text>
-        <Text numberOfLines={2} maxFontSizeMultiplier={2}
-          style={[navigationHeaderStyles.action, { color: secondaryText }]}>{action}</Text>
+          style={[navigationHeaderStyles.title, { color: primaryText }]}>목적지에 도착했어요</Text>
       </Reanimated.View>}
       {mapProblem && <View style={[navigationHeaderStyles.mapProblem, surface]}>
         <Text style={[navigationHeaderStyles.action, { color: secondaryText }]}>지도를 불러오지 못했어요</Text>
@@ -168,10 +168,12 @@ export function ScheduleDetailHeader({
     routeTitle,
     scheduleRangeLabel,
     displayDestination,
+    displayTravelMode,
     secondaryText,
     setRouteHeaderHeight,
     setShareSheetVisible,
     sheetBorder,
+    sheetMode,
     showTopRouteBar,
     topCardAccentText,
     topCardControlBg,
@@ -220,6 +222,8 @@ export function ScheduleDetailHeader({
     />
     : null;
   const largeRouteHeader = !isPlainSchedule && usesLargeRouteHeader;
+  const expandedTransitPreview = displayTravelMode === 'TRANSIT' && hasDetailedRoute
+    && sheetMode === 'expanded';
   const headerFontScale = Math.min(fontScale, LARGE_HEADER_FONT_MULTIPLIER);
   const largeTitleFontSize = Math.round(17 * headerFontScale);
   const largeDurationFontSize = Math.round(11 * headerFontScale);
@@ -274,12 +278,14 @@ export function ScheduleDetailHeader({
   ) : null;
   const routeBar = showTopRouteBar && !largeRouteHeader ? (
     <View style={styles.compactRouteHeaderContext}>
-      <Text numberOfLines={1} style={[styles.compactRouteHeaderDate, { color: secondaryText }]}>{scheduleRangeLabel}</Text>
-      <View style={styles.compactRouteHeaderDestination}>
+      <Text numberOfLines={1} style={[styles.compactRouteHeaderDate, { color: secondaryText }]}>
+        {expandedTransitPreview ? `${scheduleRangeLabel} 일정` : scheduleRangeLabel}
+      </Text>
+      {!expandedTransitPreview && <View style={styles.compactRouteHeaderDestination}>
         {renderHighlight("route")}
         <Text testID="schedule-detail-route-name" numberOfLines={1} accessibilityLabel={routeTitle}
           style={[styles.compactRouteHeaderPlace, { color: secondaryText }]}>{displayDestination?.name ?? routeTitle}</Text>
-      </View>
+      </View>}
     </View>
   ) : showTopRouteBar ? (
     <View style={[
@@ -381,6 +387,7 @@ export function ScheduleDetailHeader({
                     accessibilityLabel="일정 공유"
                     style={({ pressed }) => [
                       styles.topHeaderIconButton,
+                      !largeRouteHeader && styles.topHeaderLabeledShareButton,
                       {
                         backgroundColor: pressed
                           ? topCardControlBg
@@ -391,9 +398,13 @@ export function ScheduleDetailHeader({
                   >
                     <Ionicons
                       name="share-social-outline"
-                      size={20}
+                      size={largeRouteHeader ? 20 : 17}
                       color={primaryText}
+                      accessible={false}
                     />
+                    {!largeRouteHeader && (
+                      <Text style={[styles.topHeaderShareLabel, { color: primaryText }]}>공유</Text>
+                    )}
                   </Pressable>
                 ) : null}
                 {canEditSchedule ? (
@@ -500,15 +511,15 @@ const titleRowLayout = { flex: 1, minWidth: 0 } as const;
 const titleTextLayout = { flex: 0 } as const;
 const navigationHeaderStyles = StyleSheet.create({
   overlay: { paddingHorizontal: 16, paddingBottom: 8 },
-  row: { minHeight: 44, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center', justifyContent: 'center' },
-  statePill: { minHeight: 44, paddingHorizontal: 13, paddingVertical: 12, borderRadius: 22,
+  statePill: { minHeight: 32, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center', flexShrink: 1 },
   state: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  summaryPill: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 13, paddingVertical: 12,
-    borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
-  summary: { fontSize: 13, fontWeight: '600', lineHeight: 20 },
+  summaryPill: { flexShrink: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 10, paddingVertical: 6,
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
+  summary: { flexShrink: 1, fontSize: 14, fontWeight: '600', lineHeight: 20 },
   step: { marginTop: 8, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth, gap: 3 },
   title: { fontSize: 19, lineHeight: 26, fontWeight: '700' },

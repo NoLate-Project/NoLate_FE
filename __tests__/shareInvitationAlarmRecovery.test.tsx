@@ -4,6 +4,7 @@ import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 const mockAcceptShareInvitation = jest.fn();
 const mockGetShareInbox = jest.fn();
+const mockGetSchedule = jest.fn();
 const mockRecoverDepartureAlarmsAfterMutation = jest.fn();
 const mockRouterReplace = jest.fn();
 const mockRouterDismissTo = jest.fn();
@@ -31,6 +32,7 @@ jest.mock("../src/api/scheduleSharing", () => ({
         mockAcceptShareInvitation(...args),
     getShareInbox: () => mockGetShareInbox(),
 }));
+jest.mock("../src/api/schedule", () => ({ getSchedule: (id: string) => mockGetSchedule(id) }));
 jest.mock("../src/modules/auth/AuthContext", () => ({
     useAuth: () => ({
         isAuthenticated: mockIsAuthenticated,
@@ -72,6 +74,7 @@ describe("share invitation departure-alarm recovery", () => {
         jest.clearAllMocks();
         mockIsAuthenticated = true;
         mockGetShareInbox.mockResolvedValue({ receivedShares: [] });
+        mockGetSchedule.mockRejectedValue(new Error("Schedule detail unavailable"));
         mockSearchParams.token = "abcdefghijklmnop";
         delete mockSearchParams.autoAccept;
         mockRecoverDepartureAlarmsAfterMutation.mockResolvedValue(undefined);
@@ -105,6 +108,11 @@ describe("share invitation departure-alarm recovery", () => {
     });
 
     it("awaits one recovery after invitation acceptance succeeds", async () => {
+        mockGetSchedule.mockResolvedValue({
+            id: "41", title: "팀 디자인 회의", locationName: "성수역 회의실",
+            startAt: "2026-12-08T14:00:00", endAt: "2026-12-08T15:00:00",
+            category: { id: "1", title: "업무", color: "#205CC6" },
+        });
         mockAcceptShareInvitation.mockResolvedValue({
             scheduleTitle: "  팀 디자인 회의  ",
             invitation: {
@@ -133,6 +141,7 @@ describe("share invitation departure-alarm recovery", () => {
             await Promise.resolve();
         });
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "공유함에서 보기" })).toHaveLength(0);
+        expect(mockGetSchedule).not.toHaveBeenCalled();
         await act(async () => {
             await renderer!.root
                 .findByProps({ accessibilityLabel: "공유 초대 수락" })
@@ -140,6 +149,10 @@ describe("share invitation departure-alarm recovery", () => {
         });
 
         expect(mockAcceptShareInvitation).toHaveBeenCalledWith("abcdefghijklmnop");
+        expect(mockGetSchedule).toHaveBeenCalledWith("41");
+        const summary = renderer!.root.findByProps({ testID: "shared-schedule-summary" });
+        expect(summary.findAllByProps({ children: "성수역 회의실" }).length).toBeGreaterThan(0);
+        expect(summary.findAllByProps({ children: "2026년 12월 8일 (화) · 오후 2:00 – 3:00" }).length).toBeGreaterThan(0);
         expect(mockRecoverDepartureAlarmsAfterMutation).toHaveBeenCalledTimes(1);
         expect(mockAcceptShareInvitation.mock.invocationCallOrder[0])
             .toBeLessThan(mockRecoverDepartureAlarmsAfterMutation.mock.invocationCallOrder[0]);
@@ -435,11 +448,8 @@ describe("share invitation departure-alarm recovery", () => {
         const retry = renderer!.root.findByProps({ accessibilityLabel: "다시 시도" });
         expect(retry.props.disabled).toBe(false);
         expect(renderer!.root.findAllByProps({
-            accessibilityRole: "header", children: "초대를 수락하지 못했어요",
+            accessibilityRole: "header", accessibilityLiveRegion: "polite", children: "초대를 수락하지 못했어요",
         }).length).toBeGreaterThan(0);
-        expect(renderer!.root.findByProps({
-            accessibilityRole: "alert",
-        })).toBeTruthy();
         await act(async () => { await retry.props.onPress(); });
         expect(mockAcceptShareInvitation).toHaveBeenCalledTimes(2);
     });

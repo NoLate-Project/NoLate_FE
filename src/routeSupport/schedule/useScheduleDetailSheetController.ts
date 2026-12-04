@@ -30,6 +30,7 @@ type ScheduleDetailSheetControllerOptions = {
   bottomInset: number;
   previewEnabled: boolean;
   guidanceNavigation?: boolean;
+  savedTransitPreview?: boolean;
   inspectingCompanion?: boolean;
   initialSheetMode: SheetSnapMode;
   initialParticipantsExpanded: boolean;
@@ -44,6 +45,7 @@ export function useScheduleDetailSheetController({
   bottomInset,
   previewEnabled,
   guidanceNavigation = false,
+  savedTransitPreview = false,
   inspectingCompanion = false,
   initialSheetMode,
   initialParticipantsExpanded,
@@ -66,14 +68,16 @@ export function useScheduleDetailSheetController({
       : { height, statusClearance });
   }, []);
   const largeRouteHeader = fontScale > 1.35;
-  // During guidance the map is the primary surface, including when the route
-  // details are expanded. The details remain scrollable inside the opaque sheet.
-  const guidanceHeightLimit = guidanceNavigation && !largeRouteHeader
-    ? Math.max(320, Math.round(windowHeight * 0.54))
-    : baseSheetHeights.maxHeight;
+  // Expanded guidance reserves room for the walking steps and live boarding
+  // information while keeping the map visible above the scrollable sheet.
+  let routeSheetHeightLimit = baseSheetHeights.maxHeight;
+  if (!largeRouteHeader && (guidanceNavigation || savedTransitPreview)) {
+    const heightRatio = guidanceNavigation ? 0.59 : 0.67;
+    routeSheetHeightLimit = Math.max(320, Math.round(windowHeight * heightRatio));
+  }
   const sheetMaxHeight = Math.min(
     baseSheetHeights.maxHeight,
-    guidanceHeightLimit,
+    routeSheetHeightLimit,
     routeHeaderHeight > 0 ? Math.max(160, windowHeight - routeHeaderHeight - 32) : baseSheetHeights.maxHeight,
   );
   const handleHeight = SHEET_HANDLE_HEIGHT;

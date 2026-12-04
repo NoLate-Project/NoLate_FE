@@ -21,7 +21,7 @@ export type TmapMarker = {
     | 'bus'
     | 'subway'
     | 'walk';
-  stationVariant?: 'compact';
+  stationVariant?: 'compact' | 'current-location';
   badgeVariant?: 'default' | 'route' | 'context' | 'stop';
   pinLabel?: string;
   badgeLabel?: string;

@@ -616,5 +616,21 @@ export function useScheduleDayNavigationActions({
       resetDaySwipe,
     ],
   );
-  return { navigateToDayFromWeekStrip, timelineSwipeResponder };
+  const navigateWeek = useCallback(
+    (direction: -1 | 1) => navigateToDayFromWeekStrip(addDaysToYmd(selectedDay, direction * 7)),
+    [navigateToDayFromWeekStrip, selectedDay],
+  );
+  const weekSwipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, { dx, dy, numberActiveTouches }) =>
+          numberActiveTouches === 1 && Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.5,
+        onPanResponderRelease: (_, { dx, dy }) => {
+          if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+          navigateWeek(dx < 0 ? 1 : -1);
+        },
+      }),
+    [navigateWeek],
+  );
+  return { navigateToDayFromWeekStrip, timelineSwipeResponder, weekSwipeResponder, navigateWeek };
 }

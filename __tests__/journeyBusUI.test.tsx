@@ -47,7 +47,7 @@ describe("P2-1 first-bus observation UI", () => {
         Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
         for (const operation of [mockPrepare, mockStop, mockRestore, mockAssess]) operation.mockResolvedValue(undefined);
         trial = {
-            snapshot: { ...ready }, sync: { status: "IDLE", paused: false, errorCode: null }, assessment: null,
+            snapshot: { ...ready }, sync: { status: "IDLE", paused: false, errorCode: null }, assessment: null, assessmentRejected: false,
             consented: false, pending: false, errorCode: null, running: false, eligible: false,
             canAssess: true, canPrepare: false, canStartSelectedRoute: false, startFromDeparture: jest.fn(),
             canRestore: false, setConsented: mockConsent,

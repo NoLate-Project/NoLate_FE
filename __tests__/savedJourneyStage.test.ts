@@ -1,7 +1,10 @@
-import { presentSavedJourneyStage, savedJourneyTimelineHighlight, savedJourneyTimelineNames } from '../src/modules/journey/savedJourneyStage';
+import { presentSavedJourneyStage, savedJourneyExitHint, savedJourneyTimelineHighlight, savedJourneyTimelineNames } from '../src/modules/journey/savedJourneyStage';
 import { normalizeAutomaticJourneySnapshot, type AutomaticJourneyBinding, type AutomaticJourneySnapshot } from '../src/modules/journey/automaticJourney';
 import type { JourneyRouteInput } from '../src/modules/journey/journeyRouteInput';
 import type { RouteInfo } from '../src/modules/schedule/routeInfo';
+import { applyMatchedTransitTimeline } from '../src/modules/schedule/matchedTransitTimeline';
+import type { ScheduleDepartureStatus } from '../src/api/schedule';
+import recordedDongjak from './fixtures/dongjak-retained-rail-timetable.json';
 
 const binding: AutomaticJourneyBinding = { sessionId: '11111111-1111-4111-8111-111111111111', scheduleId: '9001',
     generation: 1, routeRevision: 1, clientOwnerId: '22222222-2222-4222-8222-222222222222', routeInputDigest: 'a'.repeat(64),
@@ -15,6 +18,56 @@ const snapshot = (patch = {}, route: unknown = metadata) => ({ enabled: true, st
     guidanceRoute: route, guidance: { ...binding, schemaVersion: 1, sequence: 10, status: 'ACTIVE', phase: 'WALKING_TO_STOP', quality: 'GOOD',
         activeLegIndex: 0, walkProgress: 0.5, observedAt: 1020, validUntil: 1035, boardingConfirmed: false, ...patch } }) as unknown as AutomaticJourneySnapshot;
 const stage = (patch = {}, now = 1021, route: unknown = metadata) => presentSavedJourneyStage(snapshot(patch, route), binding, input, now);
+
+it('follows the confirmed Dongjak timetable while the passenger position is unknown', () => {
+    const saved = recordedDongjak.savedRouteInfo as RouteInfo;
+    const route = applyMatchedTransitTimeline(saved, recordedDongjak.status as unknown as ScheduleDepartureStatus,
+        Date.parse(recordedDongjak.readAt))!;
+    const moves = saved.steps.filter(s => ['WALK', 'SUBWAY'].includes(s.type));
+    const journey = { ...input, provider: 'odsay', legs: moves.map((s, index) => ({
+        index, kind: s.type, stops: s.passStops ?? [], display: { lineName: s.lineName && `수도권 ${s.lineName}` },
+    })) } as JourneyRouteInput;
+    const seconds = (clock: string) => Date.parse(`2026-12-04T${clock}+09:00`) / 1000;
+    const session = { ...binding, preparedAtEpochSeconds: seconds('11:32:00'), expiresAtEpochSeconds: seconds('12:00:00') };
+    const native = { ...snapshot(), departureAcknowledged: true, boardingConfirmed: false,
+        guidanceRoute: { ...session, legs: journey.legs },
+        guidance: { ...session, schemaVersion: 1, sequence: 3, status: 'ACTIVE', phase: 'UNAVAILABLE',
+            quality: 'UNAVAILABLE', walkProgress: null, rideProgress: null, boardingConfirmed: false,
+            observedAt: seconds('11:34:00'), validUntil: seconds('11:34:15') },
+    } as AutomaticJourneySnapshot;
+    const at = (clock: string, info = route, overrides = {}) =>
+        presentSavedJourneyStage({ ...native, ...overrides }, session, journey, seconds(clock), info, 'Asia/Seoul');
+    expect(at('11:34:25')?.title).toBe('시간표 기준 · 11:34 동작 승차');
+    expect(at('11:34:30')?.title).toBe('시간표 기준 · 11:39 사당 하차');
+    const transfer = at('11:39:00');
+    expect(transfer).toEqual({ title: '시간표 기준 · 11:45 사당 환승', action: '2호선 · 탑승 미확인', activeLegIndex: null });
+    expect(savedJourneyTimelineHighlight(transfer, journey, route)).toBeUndefined();
+    expect(at('11:45:00')?.title).toBe('시간표 기준 · 11:52 신림 하차');
+    expect(at('11:52:30')?.title).toBe('시간표 기준 · 11:53 도착 예정');
+    expect(at('11:53:43')?.title).toBe('위치 확인 중');
+    expect(at('11:42:00', { ...route, matchedTimelineBasis: 'UNVERIFIED_PLAN' })?.title).toBe('위치 확인 중');
+    expect(at('11:42:00', { ...route, steps: route.steps.map(s => s.type === 'SUBWAY' ? { ...s, title: '다른 역' } : s) })?.title).toBe('위치 확인 중');
+    expect(at('11:42:00', route, { departureAcknowledged: false })?.title).toBe('위치 확인 중');
+    expect(at('11:42:00', route, { qualityReason: 'OFF_ROUTE' })?.title).toBe('경로 확인 중');
+    expect(at('11:42:00', route, { status: 'STOPPED' })).toBeNull();
+});
+it('offers a bound subway exit near alighting and on the next walk', () => {
+    const subwayInput = { ...input, legs: input.legs.map(leg => leg.index === 1
+        ? { ...leg, kind: 'SUBWAY' as const, stops: [{ name: '봉천' }, { name: '낙성대' }] } : leg) } as JourneyRouteInput;
+    const route = { id: 'subway-exit', steps: subwayInput.legs.map(leg => ({
+        id: `leg-${leg.index}`, type: leg.kind, title: leg.kind,
+        ...(leg.index === 1 ? { alightingName: '낙성대', alightingExit: '8번 출구' } : {}),
+    })) } as RouteInfo;
+    const riding = { phase: 'RIDING', instruction: '', progress: null, fresh: true,
+        subway: { currentStopIndex: 0, totalStops: 2, currentStopName: '봉천', nextStopName: '낙성대', remainingStops: 1 } };
+    const at = (activeLegIndex: number) => ({ title: '', action: '', activeLegIndex });
+    expect(savedJourneyExitHint(at(1), riding, subwayInput, route)).toBe('8번 출구로 나가기');
+    expect(savedJourneyExitHint(at(1), { ...riding, subway: { ...riding.subway, remainingStops: 2 } }, subwayInput, route)).toBeUndefined();
+    const walking = { phase: 'FINAL_WALK', instruction: '', progress: null, fresh: true };
+    expect(savedJourneyExitHint(at(2), walking, subwayInput, route)).toBe('8번 출구로 나가기');
+    const wrongRoute = { ...route, steps: route.steps.map(step => step.id === 'leg-1' ? { ...step, alightingName: '사당' } : step) };
+    expect(savedJourneyExitHint(at(2), walking, subwayInput, wrongRoute)).toBeUndefined();
+});
 it('matches native stage/distance copy and never advances with time', () => {
     expect(stage()).toEqual({ title: '구로역까지', action: '도보 약 100m', activeLegIndex: 0 });
     expect(stage({}, 1034)).toEqual(stage());
@@ -28,8 +81,14 @@ it('shows the planned first walk before movement without advancing the route rai
     const armed = (route: unknown) => ({ ...snapshot({ status: 'ARMED', phase: 'READY', quality: 'UNAVAILABLE',
         walkProgress: null, activeLegIndex: null, observedAt: null, validUntil: 1600 }, route), status: 'ARMED' as const });
     expect(presentSavedJourneyStage(armed(metadata), binding, input, 1020))
-        .toEqual({ title: '구로역까지 걷기', action: '첫 구간 도보 약 200m', activeLegIndex: null });
+        .toEqual({ title: '구로역까지 걷기', action: '첫 구간 도보 약 200m', activeLegIndex: null, initialWalk: true });
     expect(presentSavedJourneyStage(armed({ ...metadata, generation: 2 }), binding, input, 1020)?.title).toBe('출발 대기');
+    const nearStation = { ...input, walkingSnapshot: { snapshotId: 'saved' }, legs: input.legs.map((leg, i) =>
+        i === 1 ? { ...leg, kind: 'SUBWAY', display: { lineName: '수도권 2호선' } } : leg) } as JourneyRouteInput;
+    const stationMetadata = { ...metadata, legs: metadata.legs.map((leg, i) =>
+        i === 1 ? { ...leg, kind: 'SUBWAY', lineName: '수도권 2호선' } : i === 0 ? { ...leg, walkingLengthMeters: 1.03 } : leg) };
+    expect(presentSavedJourneyStage(armed(stationMetadata), binding, nearStation, 1020))
+        .toEqual({ title: '구로역에서 2호선 승차', action: '승강장으로 이동하세요', activeLegIndex: null, subwayBoarding: true });
 });
 it('waiting is at the boarding place but never claims a ride or next stop', () => {
     expect(stage({ phase: 'WAITING', activeLegIndex: 1, walkProgress: 1 }))

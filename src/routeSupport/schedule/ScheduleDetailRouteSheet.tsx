@@ -1,7 +1,11 @@
+// Lucian UX/UI Prompt #336 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#336
 import { getImportedTicket } from '../../modules/schedule/importedTicket';
 import { ImportedTicketDisclosure } from '../../modules/schedule/components/detail/ImportedTicketSummary';
 import ScheduleSharingInformation from '../../modules/schedule/components/detail/ScheduleSharingInformation';
-import React, { useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { consumeDepartureGuidanceTap } from '../../modules/notification/customAlarmCapability';
+import { getExternalMapRoute } from '../../modules/schedule/externalMapRoute';
+import { ExternalMapChooser } from './ExternalMapChooser';
 import Reanimated, { Easing, FadeIn, FadeOut, Keyframe, ReduceMotion } from 'react-native-reanimated';
 import {
   AccessibilityInfo,
@@ -33,14 +37,14 @@ import { createScheduleDetailStyles } from './schedule-detail.styles';
 import type { ScheduleDetailPresentation } from './scheduleDetailPresentationModel';
 import { ScheduleRouteFacts } from './ScheduleRouteFacts';
 import { ScheduleDetailRouteQuickSummary } from './ScheduleDetailRouteQuickSummary';
-import { SavedJourneyInstruction } from '../../modules/journey/SavedJourneyGuidanceCard';
+import { SavedJourneyInstruction, SavedJourneyStageTransition } from '../../modules/journey/SavedJourneyGuidanceCard';
+import { savedJourneyExitHint } from '../../modules/journey/savedJourneyStage';
 import { RouteSheetOverview } from './RouteSheetOverview';
 import { presentPlannedJourneyRouteLayout } from '../../modules/journey/savedJourneyRouteLayout';
-import { JourneyNavigationOptions } from '../../modules/journey/JourneyNavigationOptions';
+import { supportsSavedTransitLegs } from '../../modules/journey/savedJourneyEntry';
 import { SavedJourneyRouteBar } from '../../modules/journey/SavedJourneyRouteBar';
 import { useSavedJourneyGuidanceView } from '../../modules/journey/useSavedJourneyGuidanceView';
 import { buildSavedJourneyInput } from '../../modules/journey/savedJourneyGuidance';
-import { journeyDisplayName } from '../../modules/journey/journeyRouteInput';
 import { SavedJourneyTrialControls, type SavedDepartureRequest } from '../../modules/journey/SavedJourneyTrialControls';
 import { isAutomaticJourneyEntryEnabled } from '../../modules/journey/journeyFeature';
 import { savedWalkingBaseJSON } from '../../modules/journey/serverWalkingSnapshot';
@@ -75,12 +79,14 @@ export function ScheduleDetailRouteSheet({
     departureRemainingLabel,
     departureTimeLabel,
     displayTravelMode,
-    effectiveRouteAccessibilityLabel,
+    effectiveRouteBasis, effectiveRouteClocks, effectiveRouteAccessibilityLabel, separateRouteLegs,
     effectiveTransitRoutePresentation,
     handleExpandedContentLayout,
     handleSheetHeaderLayout,
     handleRouteStepPress,
+    canShowAlightingOnMap,
     canShowPassStopOnMap,
+    handleRouteAlightingPress,
     handleRoutePassStopPress,
     hasDepartureInfo,
     hasDetailedRoute,
@@ -154,7 +160,7 @@ export function ScheduleDetailRouteSheet({
     && (item.myTravelPlan?.memberId ?? item.ownerMemberId) === presentation.currentMemberId
     ? buildSavedJourneyInput(item.route, item.origin, item.destination) : null,
     [presentation.currentMemberId, inspectedTravelPlan, item.route, item.origin, item.destination, item.myTravelPlan?.memberId, item.ownerMemberId]);
-  const guidance = useSavedJourneyGuidanceView(guidanceInput, String(item.id));
+  const guidance = useSavedJourneyGuidanceView(guidanceInput, String(item.id), routeDetailInfo, presentation.departureStatus?.timeZone);
   const displayedGuidanceInput = guidance.input ?? guidanceInput;
   const guidanceBinding = guidance.binding;
   const authenticatedGuidanceEntry = isAutomaticJourneyEntryEnabled()
@@ -162,9 +168,10 @@ export function ScheduleDetailRouteSheet({
     && (item.myTravelPlan?.travelMode ?? item.travelMode) === 'TRANSIT'
     && presentation.currentMemberId != null
     && !inspectedTravelPlan && (item.myTravelPlan?.memberId ?? item.ownerMemberId) === presentation.currentMemberId;
-  const departureScope = useMemo(() => authenticatedGuidanceEntry && guidanceInput
+  const supportsDirectStart = !!guidanceInput && supportsSavedTransitLegs(guidanceInput.legs, true);
+  const departureScope = useMemo(() => authenticatedGuidanceEntry && supportsDirectStart && guidanceInput
     ? JSON.stringify([item.id, presentation.currentMemberId, savedWalkingBaseJSON(guidanceInput)]) : null,
-  [authenticatedGuidanceEntry, guidanceInput, item.id, presentation.currentMemberId]);
+  [authenticatedGuidanceEntry, supportsDirectStart, guidanceInput, item.id, presentation.currentMemberId]);
   const departureIntent = useRef<AbortController | null>(null);
   const [requestedDeparture, setRequestedDeparture] = useState<SavedDepartureRequest | null>(null);
   // Opening a URL or returning to the app must never create a new start request.
@@ -178,8 +185,18 @@ export function ScheduleDetailRouteSheet({
 
   const departureFailed = departureSubmissionStatus === 'failed' && !departureCompleted && !journeyGuidanceAvailable;
   const departureActionDisabled = departureActionPending || routeSavePending;
+  const departureActionBusy = !largeRouteHeader && departureActionDisabled;
+  const pendingDepartureLabel = routeSavePending ? '경로 저장 중' : '출발 처리 중';
   const sharedDeparture = companionCount > 1;
-  const departureActionLabel = departureCompleted ? '길안내 보기' : onStartDriving ? '지금 출발' : '길안내 시작';
+  const externalRoute = useMemo(() => !inspectedTravelPlan && !isPlainSchedule && !presentation.loadError
+    && (presentation.authoritativeDetailLoaded || internalPreviewItem)
+    ? getExternalMapRoute(item, presentation.currentMemberId) : null,
+  [inspectedTravelPlan, isPlainSchedule, presentation.loadError, presentation.authoritativeDetailLoaded,
+    internalPreviewItem, item, presentation.currentMemberId]);
+  const [choosingMap, setChoosingMap] = useState<false | "manual" | "alarm">(false);
+  const canChooseMapHere = !!externalRoute && (presentation.scheduleScreenVisible || !!internalPreviewItem);
+  useEffect(() => { if (!canChooseMapHere) setChoosingMap(false); }, [canChooseMapHere]);
+  const departureActionLabel = externalRoute ? '길안내 앱 선택' : onStartDriving ? '지금 출발' : '길안내 시작';
   const routeSaveSucceeded = routeSaveConfirmed && !routeSavePending && !canRetryRouteSave;
   const expanded = sheetMode === 'expanded';
   const { value: guidanceValue, stage: guidanceStage, position: guidancePosition, layout: guidanceLayout } = guidance;
@@ -218,36 +235,34 @@ export function ScheduleDetailRouteSheet({
   const navigationReady = navigationMode && authenticatedGuidanceEntry && !automaticGuidanceActive && !guidanceResumeHandoff
     && !navigationReconciling;
   const navigationHeroActive = navigationReady || automaticGuidanceActive || navigationReconciling;
-  const firstBoardingName = journeyDisplayName(displayedGuidanceInput?.legs[1]?.stops?.[0]?.name);
-  const firstWalkMeters = displayedGuidanceInput?.legs[0]?.display?.distanceMeters;
-  const plannedWalk = typeof firstWalkMeters === 'number' && Number.isFinite(firstWalkMeters)
-    && firstWalkMeters > 0 && firstWalkMeters <= 100_000 ? ` · 도보 약 ${Math.ceil(firstWalkMeters / 10) * 10}m` : '';
-  const nextPlannedStep = firstBoardingName ? `${firstBoardingName}까지${plannedWalk}` : '첫 승차 지점까지 이동할 경로를 확인해요';
   const showNavigationDock = navigationMode && authenticatedGuidanceEntry && automaticGuidanceActive && !!displayedGuidanceInput;
-  const estimate = presentation.currentTransitEstimate;
-  const estimateArrival = estimate?.providerArrivalAt ? new Date(estimate.providerArrivalAt) : null;
-  const estimateDeparture = estimate?.providerDepartureAt ? Date.parse(estimate.providerDepartureAt) : NaN;
-  const now = presentation.nowMs ?? Date.now();
-  const departureArrivalLabel = estimateArrival && estimateArrival.getTime() > now
-    && Number.isFinite(estimateDeparture) && estimateDeparture <= now + 60_000
-      ? `${hhmmText(estimateArrival)} 도착 예상` : undefined;
-  const navigationArrivalLabel = effectiveTransitRoutePresentation?.compactSummary ?? departureArrivalLabel;
-  const navigationSummary = <Text testID="journey-navigation-arrival"
-    accessibilityLabel={navigationArrivalLabel ? `출발 시점 경로 기준, ${navigationArrivalLabel}` : `계획 이동 시간 ${routeDurationLabel}`}
-    style={[navigationStyles.arrivalSummary, { color: topCardAccentText }]}>
-    {navigationArrivalLabel ?? `예정 ${routeDurationLabel}`}
-  </Text>;
+  const summaryInDock = showNavigationDock && !largeRouteHeader;
+  const exitHint = savedJourneyExitHint(guidanceStage, guidanceValue, displayedGuidanceInput, routeDetailInfo);
+  const navigationInstructionStage = guidanceStage && exitHint
+    ? { ...guidanceStage, action: `${exitHint} · ${guidanceStage.action}` }
+    : guidanceStage;
+  const dockAction = exitHint ?? (guidanceStage?.activeLegIndex != null ? guidanceStage.action : guidanceStage?.title);
+  const dockActionText = dockAction && <Text testID="journey-navigation-current-action"
+    numberOfLines={largeRouteHeader ? undefined : 1}
+    style={[navigationStyles.currentAction, { color: topCardAccentText }]}>{dockAction}</Text>;
+  const navigationSummary = !expanded && summaryInDock && navigationInstructionStage && guidanceValue ? (
+    <SavedJourneyInstruction stage={navigationInstructionStage} value={guidanceValue}
+      isDark={isDark} reduceMotion={reduceMotion} compact inFooter />
+  ) : expanded && dockActionText ? (
+    summaryInDock && guidanceStage && guidanceValue
+      ? <SavedJourneyStageTransition stage={guidanceStage} phase={guidanceValue.phase}
+          reduceMotion={reduceMotion}>{dockActionText}</SavedJourneyStageTransition>
+      : dockActionText
+  ) : null;
   const [optionsKey, setOptionsKey] = useState<string | null>(null);
   const activeMenuKey = showNavigationDock && guidance.snapshot?.sessionId === guidanceSessionId && guidanceSessionId
     ? JSON.stringify([departureScope, guidanceSessionId, guidanceBinding?.generation]) : null;
-  const idleMenuKey = authenticatedGuidanceEntry && !navigationMode && !automaticGuidanceActive
-    ? departureScope ?? item.id : null;
-  const visibleMenuKey = presentation.scheduleScreenVisible ? activeMenuKey ?? idleMenuKey : null;
+  const visibleMenuKey = presentation.scheduleScreenVisible ? activeMenuKey : null;
   useEffect(() => { setOptionsKey(current => current === visibleMenuKey ? current : null); }, [visibleMenuKey]);
   const [dockRowHeight, setDockRowHeight] = useState(52);
   const browseRoute = hasDetailedRoute && displayTravelMode === 'TRANSIT' && !largeRouteHeader
     && !inspectedTravelPlan && !navigationMode && !automaticGuidanceActive;
-  const showBrowseDock = browseRoute && journeyGuidanceAvailable && authenticatedGuidanceEntry;
+  const showBrowseDock = browseRoute;
   const [browseDockRowHeight, setBrowseDockRowHeight] = useState(64);
   const dockReserve = showNavigationDock ? dockRowHeight : showBrowseDock ? browseDockRowHeight : 0;
   const coveredBottom = sheetBottomPadding + dockReserve;
@@ -342,10 +357,6 @@ export function ScheduleDetailRouteSheet({
     };
   }, [expanded, hasSelectedRoutePassStop, navigationReady, selectedRoutePassStop?.stepId, selectedRoutePassStop?.stopIndex, reduceMotion, coveredBottom, sheetScrollRef]);
 
-  const openGuidanceControls = () => {
-    sheetScrollRef.current?.scrollTo({ y: 0, animated: false });
-    snapSheet('expanded');
-  };
 
   const revealSheetRow = (row: Pick<View, 'measureInWindow'>, animated: boolean, boardingRow?: View) => {
     const scroll = sheetScrollRef.current;
@@ -386,8 +397,8 @@ export function ScheduleDetailRouteSheet({
     revealSheetRow(row, !reduceMotion);
   };
 
-  const offersTransitStart = !onStartDriving && !departureCompleted && !!departureScope;
-  const departNow = () => {
+  const offersTransitStart = !onStartDriving && !!departureScope;
+  const departNow = useCallback(() => {
     if (onStartDriving) { onStartDriving(); return; }
     if (offersTransitStart && departureScope && presentation.scheduleScreenVisible) {
       departureIntent.current?.abort();
@@ -396,16 +407,28 @@ export function ScheduleDetailRouteSheet({
       setRequestedDeparture({ scope: departureScope, signal: intent.signal, claimed: false });
     }
     void completeDeparture();
-  };
+  }, [onStartDriving, offersTransitStart, departureScope, presentation.scheduleScreenVisible, completeDeparture]);
+  const nativeStartAvailable = !!onStartDriving || (journeyGuidanceAvailable && authenticatedGuidanceEntry && supportsDirectStart);
+  const startFromDetail = externalRoute ? () => setChoosingMap("manual") : departNow;
+  useEffect(() => {
+    const { departureAlarmTap, currentMemberId, scheduleScreenVisible } = presentation;
+    if (!departureAlarmTap || !scheduleScreenVisible || currentMemberId == null || departureActionDisabled
+      || (!externalRoute && !nativeStartAvailable)) return;
+    if (consumeDepartureGuidanceTap(departureAlarmTap, String(item.id), currentMemberId) && !automaticGuidanceActive) {
+      if (externalRoute) setChoosingMap("alarm");
+      else departNow();
+    }
+  }, [presentation, item.id, externalRoute, nativeStartAvailable,
+    departureActionDisabled, automaticGuidanceActive, departNow]);
   const departureButton = !inspectedTravelPlan && !navigationMode && !automaticGuidanceActive
-    && (onStartDriving || (journeyGuidanceAvailable && authenticatedGuidanceEntry)) ? (
+    && (externalRoute || nativeStartAvailable) ? (
     <Pressable
       testID="schedule-route-departure-action"
-      onPress={departNow}
+      onPress={startFromDetail}
       disabled={departureActionDisabled}
       accessibilityRole="button"
-      accessibilityLabel={departureActionLabel}
-      accessibilityHint={onStartDriving ? "주행 지도를 열고 현재 위치에 따라 회전과 남은 거리를 안내합니다."
+      accessibilityLabel={departureActionBusy ? pendingDepartureLabel : departureActionLabel}
+      accessibilityHint={externalRoute ? "이 일정의 경로를 열 지도 앱을 선택합니다." : onStartDriving ? "주행 지도를 열고 현재 위치에 따라 회전과 남은 거리를 안내합니다."
         : offersTransitStart ? "이 경로에서 최대 2시간 위치를 사용해 길안내를 시작합니다. 이동하면 출발을 기록합니다." : "저장된 경로의 길안내 화면을 엽니다."}
       accessibilityState={{ busy: departureActionDisabled, disabled: departureActionDisabled }}
       style={({ pressed }) => [
@@ -413,36 +436,29 @@ export function ScheduleDetailRouteSheet({
         offersTransitStart ? styles.transitStartButton : largeRouteHeader ? styles.sheetDepartureActionLarge : (actionInSummary || showDepartureInHeader) && styles.sheetDepartureActionInline,
         browseRoute && navigationStyles.browseStartButton,
         {
-          backgroundColor: departureCompleted
-            ? isDark ? 'rgba(41,121,255,0.20)' : 'rgba(41,121,255,0.12)'
-            : APP_ACCENT_BLUE,
-          opacity: pressed || departureActionPending || routeSavePending ? 0.64 : 1,
+          backgroundColor: departureActionBusy ? (isDark ? '#1E3652' : '#EAF2FD') : APP_ACCENT_BLUE,
+          opacity: pressed || (largeRouteHeader && departureActionDisabled) ? 0.64 : 1,
         },
       ]}
     >
-      <Ionicons name="navigate-outline" size={browseRoute ? 18 : 16} color={departureCompleted ? topCardAccentText : '#FFFFFF'} />
+      {departureActionBusy ? <LoadingIndicator size="inline" delayMs={2000} />
+        : (largeRouteHeader || onStartDriving) && <Ionicons name="navigate-outline" size={browseRoute ? 18 : 16} color="#FFFFFF" />}
       <Text
         maxFontSizeMultiplier={2}
         lineBreakStrategyIOS="hangul-word"
-        style={[styles.sheetDepartureActionText, browseRoute && navigationStyles.browseButtonLabel, { color: departureCompleted ? topCardAccentText : '#FFFFFF' }]}
+        style={[styles.sheetDepartureActionText, browseRoute && navigationStyles.browseButtonLabel,
+          { color: departureActionBusy ? (isDark ? '#A3CCFF' : '#174E93') : '#FFFFFF' }]}
       >
-        {departureActionLabel}
+        {departureActionBusy ? pendingDepartureLabel : departureActionLabel}
       </Text>
     </Pressable>
   ) : null;
-  const departureAction = offersTransitStart && departureButton && largeRouteHeader ? (
-    <View style={[styles.transitDepartureActions, largeRouteHeader && styles.sheetDepartureActionLarge]}>
-      <Pressable testID="schedule-route-guidance-settings" accessibilityRole="button" accessibilityLabel="길안내 설정"
-        accessibilityHint="출발 전에 음성과 알림 방식을 선택합니다." onPress={() => setOptionsKey(idleMenuKey)}
-        disabled={departureActionDisabled} style={styles.transitSettingsButton}>
-        <Ionicons name="menu-outline" size={23} color={topCardAccentText} />
-      </Pressable>
-      {departureButton}
-    </View>
-  ) : departureButton;
+  const departureAction = departureButton;
 
   const showRouteActions = hasDetailedRoute && !largeRouteHeader && !inspectedTravelPlan
     && !navigationMode && !automaticGuidanceActive;
+  const routePlannerIsPrimary = showBrowseDock && !departureButton;
+  const showPreviewRouteSummary = !navigationMode && !endedGuidance && !browseRoute && !showNavigationDock;
   const routeActions = showRouteActions ? (
     <View testID="schedule-route-secondary-actions" style={styles.routeSecondaryActions}>
       <Pressable ref={routePlannerButton}
@@ -452,30 +468,27 @@ export function ScheduleDetailRouteSheet({
         onPress={() => openCurrentRoutePlanner(() => {
           if (routePlannerButton.current) AccessibilityInfo.sendAccessibilityEvent?.(routePlannerButton.current, 'focus');
         })}
-        style={({ pressed }) => [styles.routeSecondaryAction, { opacity: routeSavePending ? 0.35 : pressed ? 0.58 : 1 }]}
+        style={({ pressed }) => [routePlannerIsPrimary
+          ? [styles.sheetDepartureAction, navigationStyles.browseStartButton, navigationStyles.browsePlannerButton]
+          : styles.routeSecondaryAction,
+        { opacity: routeSavePending ? 0.35 : pressed ? 0.58 : 1 }]}
       >
         {routeSavePending ? <LoadingIndicator size="inline" delayMs={150} />
-          : <Ionicons name="map-outline" size={16} color={secondaryText} />}
-        <Text style={[styles.routeSecondaryActionLabel, { color: secondaryText }]}>길찾기</Text>
+          : <Ionicons name="map-outline" size={16} color={routePlannerIsPrimary ? '#FFFFFF' : secondaryText} />}
+        <Text style={routePlannerIsPrimary ? [styles.sheetDepartureActionText, { color: '#FFFFFF' }]
+          : [styles.routeSecondaryActionLabel, { color: secondaryText }]}>
+          {routePlannerIsPrimary ? '경로 보기' : '길찾기'}
+        </Text>
       </Pressable>
-      {!browseRoute && offersTransitStart && departureButton && <Pressable
-        testID="schedule-route-guidance-settings" accessibilityRole="button" accessibilityLabel="안내 설정"
-        accessibilityHint="출발 전에 음성과 알림 방식을 선택합니다."
-        accessibilityState={{ disabled: departureActionDisabled, expanded: !!idleMenuKey && optionsKey === idleMenuKey }}
-        onPress={() => setOptionsKey(idleMenuKey)} disabled={departureActionDisabled}
-        style={({ pressed }) => [styles.routeSecondaryAction, { opacity: departureActionDisabled ? 0.35 : pressed ? 0.58 : 1 }]}
-      >
-        <Ionicons name="options-outline" size={16} color={secondaryText} />
-        <Text style={[styles.routeSecondaryActionLabel, { color: secondaryText }]}>안내 설정</Text>
-      </Pressable>}
     </View>
   ) : null;
 
-  const overview = browseRoute ? <RouteSheetOverview minutes={presentation.displayedRouteMinutes}
+  const overview = browseRoute ? <RouteSheetOverview minutes={presentation.overviewTravelMinutes}
     fallback={routeDurationLabel} departureClock={recommendedDepartureTimeLabel}
-    departureDate={departureDateLabel} departed={departureCompleted}
+    departureDate={presentation.routeOverviewDateLabel} departed={departureCompleted}
     primary={primaryText} secondary={secondaryText}
-    warning={routeDetailInfo?.intercityJourney ? undefined : routeArrivalSummary} /> : null;
+    warning={routeDetailInfo?.intercityJourney || (expanded && presentation.hasPlannedArrival && !navigationMode)
+      ? undefined : expanded ? routeArrivalSummary : presentation.overviewArrivalSummary} /> : null;
 
   const departureAlertEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled;
   const canRecordDeparture = !journeyGuidanceAvailable && !guidancePrepared && (
@@ -526,7 +539,7 @@ export function ScheduleDetailRouteSheet({
   ) : null;
 
   const showDepartureInBody = !navigationHeroActive && !showDepartureInHeader;
-  const showExpandedStatus = !browseRoute && !showNavigationDock && (showDepartureInBody || showRouteIdentityInSheet ||
+  const showExpandedStatus = !navigationMode && !endedGuidance && !browseRoute && !showNavigationDock && (showDepartureInBody || showRouteIdentityInSheet ||
     Boolean(arrivalSummary || (!sharedDeparture && manualDeparture)));
   const departureContext = (
     <View style={styles.expandedDepartureContext}>
@@ -560,15 +573,24 @@ export function ScheduleDetailRouteSheet({
     <SavedJourneyTrialControls key={String(item.id)} input={guidanceInput} savedRoute={item.route} isDark={isDark}
       navigationMenu={showNavigationDock ? { open: !!activeMenuKey && optionsKey === activeMenuKey && presentation.scheduleScreenVisible,
         close: () => setOptionsKey(null) } : undefined}
+      onRequestStart={navigationMode && supportsDirectStart && !endedGuidance ? departNow : undefined}
+      onReplan={() => {
+        departureIntent.current?.abort();
+        setRequestedDeparture(null);
+        openCurrentRoutePlanner();
+      }}
       autoPrepareRoute={navigationMode && !guidanceResumeHandoff}
       departureRequest={navigationMode && !liveActivityEntry && presentation.scheduleScreenVisible && departureScope
         && requestedDeparture?.scope === departureScope ? requestedDeparture : undefined}
-      statusShownInRouteHeader={endedGuidance || automaticGuidanceActive && !!guidanceStage && !!guidanceValue}
+      statusShownInRouteHeader={navigationMode || endedGuidance || automaticGuidanceActive && !!guidanceStage && !!guidanceValue}
       authenticatedSchedule={{ scheduleId: String(item.id), memberId: presentation.currentMemberId! }} />
   ) : null;
 
   return !isPlainSchedule ? (
     <>
+    {choosingMap && canChooseMapHere && externalRoute && !automaticGuidanceActive &&
+      <ExternalMapChooser key={JSON.stringify([item.id, externalRoute, choosingMap])} fromAlarm={choosingMap === "alarm"} route={externalRoute} onClose={() => setChoosingMap(false)}
+        onStartNoLate={nativeStartAvailable ? () => { setChoosingMap(false); departNow(); } : undefined} />}
     <Animated.View
       style={[
         styles.routeSheet,
@@ -600,8 +622,8 @@ export function ScheduleDetailRouteSheet({
               accessibilityState={{ expanded }}
               onPress={() => snapSheet(expanded ? 'compact' : 'expanded')}
             >
-              <Animated.View style={sheetHandleAnimatedStyle} pointerEvents="none">
-                {automaticGuidanceActive ? <View style={[navigationStyles.grabber, { backgroundColor: secondaryText }]} /> : <Ionicons
+              <Animated.View style={largeRouteHeader ? sheetHandleAnimatedStyle : undefined} pointerEvents="none">
+                {!largeRouteHeader || automaticGuidanceActive ? <View style={[navigationStyles.grabber, { backgroundColor: secondaryText }]} /> : <Ionicons
                   name={sheetHandleAnimatedStyle ? 'chevron-up-outline' :
                     expanded ? 'chevron-down-outline' : 'chevron-up-outline'}
                   size={20}
@@ -610,18 +632,12 @@ export function ScheduleDetailRouteSheet({
               </Animated.View>
             </Pressable>
           </View>
-          {navigationReady && (!endedGuidance || expanded) && (
+          {navigationReady && arrivedGuidance && expanded && (
             <View testID="schedule-route-navigation-ready" style={navigationStyles.ready}>
-              <View style={navigationStyles.readyCopy}>
-                <Text accessibilityRole="header" style={[navigationStyles.readyTitle, { color: primaryText }]}>
-                  {arrivedGuidance ? '목적지에 도착했어요' : endedGuidance ? '위치 안내가 끝났어요' : '출발 전'}
-                </Text>
-                <Text style={[navigationStyles.readyNext, { color: topCardAccentText }]}>
-                  {endedGuidance ? '저장한 경로는 계속 볼 수 있어요' : nextPlannedStep}
-                </Text>
-              </View>
+              <Text accessibilityRole="header" style={[navigationStyles.readyTitle, { color: primaryText }]}>목적지에 도착했어요</Text>
             </View>
           )}
+          {navigationMode && guidanceControls}
           {navigationReconciling && <View style={navigationStyles.ready} accessibilityLiveRegion="polite">
             <Text accessibilityRole="header" style={[navigationStyles.readyTitle, { color: primaryText }]}>
               안내 상태를 확인 중이에요
@@ -675,28 +691,6 @@ export function ScheduleDetailRouteSheet({
               </Pressable>
             </Reanimated.View>
           )}
-          {authenticatedGuidanceEntry && navigationReady && !endedGuidance && !expanded && (
-            <Pressable
-              testID="schedule-route-guidance-entry"
-              accessibilityRole="button"
-              accessibilityLabel="위치 안내 준비"
-              accessibilityHint="같은 경로 시트에서 안내 설정을 엽니다"
-              onPress={openGuidanceControls}
-              style={({ pressed }) => [
-                styles.sheetDepartureAction,
-                largeRouteHeader && styles.sheetDepartureActionLarge,
-                { backgroundColor: topCardControlBg, opacity: pressed ? 0.64 : 1 },
-              ]}
-            >
-              <Ionicons name="navigate-outline" size={16} color={topCardAccentText} />
-              <Text maxFontSizeMultiplier={2} style={[styles.sheetDepartureActionText, { color: primaryText }]}>위치 안내 준비</Text>
-              <Ionicons name="chevron-up-outline" size={15} color={secondaryText} />
-            </Pressable>
-          )}
-          {showNavigationDock && expanded && <View testID="journey-navigation-expanded-summary" style={navigationStyles.activeOverview}>
-            <Text style={[navigationStyles.activeState, { color: topCardAccentText }]}>{guidance.snapshot?.status === 'ARMED' ? '출발 대기' : '안내 중'}</Text>
-            {navigationSummary}
-          </View>}
           {browseRoute && expanded && overview}
           {!browseRoute && (showDepartureInHeader ? (
             <View style={[styles.expandedDepartureHeader, largeRouteHeader && styles.expandedDepartureHeaderLarge]}>
@@ -764,19 +758,20 @@ export function ScheduleDetailRouteSheet({
         <ScheduleDetailRouteQuickSummary
           presentation={presentation}
           reservedFooterHeight={dockReserve}
+          summaryInDock={summaryInDock}
           automaticGuidanceActive={navigationHeroActive}
-          navigationInstruction={navigationHeroActive && automaticGuidanceActive && guidanceStage && guidanceValue && (
+          navigationInstruction={!summaryInDock && navigationHeroActive && automaticGuidanceActive && navigationInstructionStage && guidanceValue && (
             <View testID="schedule-navigation-next-step">
-              <SavedJourneyInstruction stage={guidanceStage} value={guidanceValue} isDark={isDark}
+              <SavedJourneyInstruction stage={navigationInstructionStage} value={guidanceValue} isDark={isDark}
                 reduceMotion={reduceMotion} compact={navigationMode}
-                legKind={guidanceStage.activeLegIndex == null ? undefined
-                  : displayedGuidanceInput?.legs[guidanceStage.activeLegIndex]?.kind} />
+                legKind={navigationInstructionStage.activeLegIndex == null ? undefined
+                  : displayedGuidanceInput?.legs[navigationInstructionStage.activeLegIndex]?.kind} />
             </View>
           )}
-          automaticRouteSummary={!showNavigationDock && navigationHeroActive && displayedGuidanceInput && (
-            <SavedJourneyRouteBar input={displayedGuidanceInput} position={expanded ? null : guidancePosition}
+          automaticRouteSummary={!expanded && !showNavigationDock && automaticGuidanceActive && !endedGuidance && displayedGuidanceInput && (
+            <SavedJourneyRouteBar input={displayedGuidanceInput} position={guidancePosition}
               layout={guidanceLayout ?? plannedGuidanceLayout} compact isDark={isDark} showCopy={false} recovery={positionRecovered}
-              navigation={navigationMode} trackingLocation={!endedGuidance} />
+              navigation={navigationMode} />
           )}
           departureAction={actionInSummary ? departureAction : null}
           secondaryActions={actionInSummary && !browseRoute ? routeActions : null}
@@ -805,7 +800,7 @@ export function ScheduleDetailRouteSheet({
           accessibilityElementsHidden={!expanded}
           importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
         >
-          {showGuidanceControlsFirst && guidanceControls}
+          {!navigationMode && showGuidanceControlsFirst && guidanceControls}
           <View
             onLayout={handleExpandedContentLayout}
             pointerEvents={sheetMode === 'expanded' ? 'auto' : 'none'}
@@ -872,9 +867,10 @@ export function ScheduleDetailRouteSheet({
             </View>
             ) : null}
 
-            {effectiveTransitRoutePresentation ? (
+            {!navigationMode && effectiveTransitRoutePresentation ? (
               <View
                 accessible
+                testID="schedule-route-forecast-summary"
                 accessibilityRole="summary"
                 accessibilityLabel={effectiveRouteAccessibilityLabel}
                 style={[
@@ -906,66 +902,35 @@ export function ScheduleDetailRouteSheet({
                         { color: primaryText },
                       ]}
                     >
-                      {effectiveTransitRoutePresentation.guidanceTitle}
+                      {effectiveRouteBasis}
                     </Text>
                   </View>
-                  {effectiveTransitRoutePresentation.summary ? (
+                  {effectiveRouteClocks ? (
                     <Text
                       style={[
                         styles.effectiveRouteCardSummary,
-                        { color: topCardAccentText },
+                        { color: isDark ? topCardAccentText : '#205FC5' },
                       ]}
                     >
-                      {effectiveTransitRoutePresentation.summary}
+                      {effectiveRouteClocks}
                     </Text>
                   ) : null}
-                </View>
-                {/* Expanded sheet is scrollable: keep per-train comparison clocks visible, not ellipsized. */}
-                <Text
-                  style={[
-                    styles.effectiveRouteCardItinerary,
-                    { color: primaryText },
-                  ]}
-                >
-                  {effectiveTransitRoutePresentation.itinerary}
-                </Text>
-                {effectiveTransitRoutePresentation.waitMeta ? (
-                  <View style={styles.effectiveRouteWaitMetaRow}>
-                    <Ionicons
-                      name="time-outline"
-                      size={13}
-                      color={topCardAccentText}
-                    />
-                    <Text
-                      style={[
-                        styles.effectiveRouteWaitMeta,
-                        { color: topCardAccentText },
-                      ]}
-                    >
-                      {effectiveTransitRoutePresentation.waitMeta}
-                    </Text>
-                  </View>
-                ) : null}
-                <View style={styles.effectiveRouteMapNoteRow}>
-                  <Ionicons
-                    name="map-outline"
-                    size={13}
-                    color={secondaryText}
-                  />
-                  <Text
-                    style={[
-                      styles.effectiveRouteMapNote,
-                      { color: secondaryText },
-                    ]}
-                  >
-                    {effectiveTransitRoutePresentation.mapNote}
-                  </Text>
                 </View>
               </View>
             ) : null}
 
+            {!navigationMode && !!separateRouteLegs?.length && (
+              <View style={styles.sheetRouteSummary} testID="schedule-route-forecast-legs">
+                <Text accessibilityRole="header" style={[styles.sheetRouteTitle, { color: primaryText }]}>조회한 경로</Text>
+                <Text style={[styles.sheetRouteMeta, { color: secondaryText }]}>지도에는 저장한 경로가 표시돼요</Text>
+                {separateRouteLegs.map((label, index) => (
+                  <Text key={index} style={[styles.forecastLeg, { color: primaryText }]}>{label}</Text>
+                ))}
+              </View>
+            )}
+
             <>
-              {!browseRoute && !showNavigationDock && <View
+              {showPreviewRouteSummary && <View
                 collapsable={false}
                 style={[
                   styles.sheetRouteSummary,
@@ -987,7 +952,7 @@ export function ScheduleDetailRouteSheet({
                       </Text>
                     ) : (
                       <>
-                        <View style={styles.sheetRouteKickerRow}>
+                        {!!routeDetailMeta && <View style={styles.sheetRouteKickerRow}>
                           <View
                             style={[
                               styles.sheetRouteLiveDot,
@@ -1002,7 +967,7 @@ export function ScheduleDetailRouteSheet({
                           >
                             {routeDetailMeta}
                           </Text>
-                        </View>
+                        </View>}
                         <Text
                           style={[
                             styles.sheetRouteTitle,
@@ -1045,7 +1010,7 @@ export function ScheduleDetailRouteSheet({
                           }}
                           style={({ pressed }) => [
                             styles.sheetRouteMapButton,
-                            hasDetailedRoute && styles.sheetRouteMapButtonLabeled,
+                            styles.sheetRouteMapButtonLabeled,
                             {
                               backgroundColor: pressed || (hasDetailedRoute && largeRouteHeader)
                                 ? topCardControlBg
@@ -1068,19 +1033,17 @@ export function ScheduleDetailRouteSheet({
                               color={hasDetailedRoute ? topCardAccentText : primaryText}
                             />
                           )}
-                          {hasDetailedRoute && (
-                            <Text
-                              maxFontSizeMultiplier={2}
-                              style={[styles.sheetRouteMapButtonLabel, { color: topCardAccentText }]}
-                            >
-                              길찾기
-                            </Text>
-                          )}
+                          <Text
+                            maxFontSizeMultiplier={2}
+                            style={[styles.sheetRouteMapButtonLabel, { color: topCardAccentText }]}
+                          >
+                            {hasDetailedRoute ? '길찾기' : '경로 설정'}
+                          </Text>
                         </Pressable>
                       )}
                     </View>
                   ) : null}
-                  {!actionInSummary && routeActions}
+                  {!actionInSummary && !routePlannerIsPrimary && routeActions}
                 </View>
                 {!largeRouteHeader && hasDetailedRoute && routePlanTimeLabel && (
                   <Text testID="schedule-route-plan-time" style={[styles.routePlanTimeText, { color: secondaryText }]}>
@@ -1089,7 +1052,7 @@ export function ScheduleDetailRouteSheet({
                 )}
                 {hasDetailedRoute && routeDetailInfo && inspectedTravelPlan && largeRouteHeader ? (
                   <Text style={[styles.routeDetailBaseTimeText, { color: secondaryText }]}>
-                    {hhmmText(fromISO(routeDetailInfo.departureTime))} 출발 기준
+                    {hhmmText(fromISO(routeDetailInfo.departureTime))} 출발 예정
                   </Text>
                 ) : null}
               </View>}
@@ -1107,6 +1070,8 @@ export function ScheduleDetailRouteSheet({
                   preserveStopDisclosureOnLegFocus
                   showLegFocus={expanded}
                   onStepPress={handleRouteStepPress}
+                  canShowAlightingOnMap={largeRouteHeader ? undefined : canShowAlightingOnMap}
+                  onAlightingPress={handleRouteAlightingPress}
                   canShowPassStopOnMap={canShowPassStopOnMap}
                   onPassStopPress={handleRoutePassStopPress}
                   onRevealFirstStop={revealSheetRow}
@@ -1116,6 +1081,11 @@ export function ScheduleDetailRouteSheet({
                   secondaryTextColor={secondaryText}
                   compact
                   inlineStationRail
+                  locationOnly={navigationMode}
+                  routePreview={browseRoute ? {
+                    summaryDepartureClock: departureCompleted ? undefined : recommendedDepartureTimeLabel,
+                    showActualDeparture: departureCompleted && displayTravelMode === 'TRANSIT',
+                  } : undefined}
                   showEstimatedClockHeading={false}
                   busBoardingScroll={expanded && !largeRouteHeader ? {
                     ref: sheetScrollRef,
@@ -1123,15 +1093,15 @@ export function ScheduleDetailRouteSheet({
                     surface: (isDark ? styles.panelOpaqueBackdropDark : styles.panelOpaqueBackdropLight).backgroundColor,
                     border: sheetBorder,
                   } : undefined}
-                  realtimeArrivalsEnabled={!internalPreviewItem && !routeDetailInfo.matchedTimeline}
-                  realtimeArrivalsActive={expanded}
+                  realtimeArrivalsEnabled={!internalPreviewItem && (automaticGuidanceActive || !routeDetailInfo.matchedTimeline)}
+                  realtimeArrivalsActive={expanded && presentation.scheduleScreenVisible}
                 />
-              ) : (
+              ) : !showPreviewRouteSummary || hasDetailedRoute ? (
                 <Text style={[styles.sheetEmptyText, { color: secondaryText }]}>
                   저장된 상세 경로가 없어요.
                 </Text>
-              )}
-              {hasDetailedRoute && routeFactLabels.length > 0 && (
+              ) : null}
+              {!navigationMode && hasDetailedRoute && routeFactLabels.length > 0 && (
                 <View style={[styles.expandedRouteFactsFooter, { borderTopColor: sheetBorder }]}>
                   <ScheduleRouteFacts
                     labels={routeFactLabels}
@@ -1203,7 +1173,7 @@ export function ScheduleDetailRouteSheet({
               )}
             </>
           </View>
-          {!showGuidanceControlsFirst && guidanceControls}
+          {!navigationMode && !showGuidanceControlsFirst && guidanceControls}
           {!navigationMode && sheetMode === 'expanded' && getImportedTicket(item.route) && (
             <ImportedTicketDisclosure key={item.id} route={item.route} />
           )}
@@ -1211,26 +1181,19 @@ export function ScheduleDetailRouteSheet({
         </View>
       </View>
     </Animated.View>
-    {showBrowseDock && departureButton && <View testID="route-browse-action-dock"
+    {showBrowseDock && (departureButton || routeActions) && <View testID="route-browse-action-dock"
       style={[navigationStyles.dock, { paddingBottom: presentation.insets.bottom, borderColor: sheetBorder,
         backgroundColor: isDark ? '#171A20' : '#F6F8FA' }]}>
       <View style={navigationStyles.browseDockRow}
         onLayout={event => setBrowseDockRowHeight(Math.ceil(event.nativeEvent.layout.height))}>
-        <Pressable ref={routePlannerButton} testID="schedule-route-guidance-settings" accessibilityRole="button"
-          accessibilityLabel="안내 설정" accessibilityHint="출발 전에 음성과 알림 방식을 선택합니다."
-          disabled={departureActionDisabled} accessibilityState={{ disabled: departureActionDisabled }}
-          onPress={() => setOptionsKey(idleMenuKey)}
-          style={({ pressed }) => [navigationStyles.browseSettingsButton, { borderColor: isDark ? '#414C5B' : '#CDD5DF',
-            backgroundColor: isDark ? '#20262F' : '#FFFFFF', opacity: pressed || departureActionDisabled ? 0.5 : 1 }]}>
-          <Ionicons name="options-outline" size={18} color={primaryText} />
-          <Text style={[navigationStyles.browseButtonLabel, { color: primaryText }]}>안내 설정</Text>
-        </Pressable>
-        <View style={navigationStyles.browseDeparture}>{departureButton}</View>
+        <View style={navigationStyles.browseDeparture}>{departureButton ?? routeActions}</View>
       </View>
     </View>}
     {showNavigationDock && displayedGuidanceInput && (
       <View style={[navigationStyles.dock, {paddingBottom: presentation.insets.bottom, borderColor: sheetBorder,
-        backgroundColor: isDark ? '#13171D' : '#FFFFFF'}]}>
+        backgroundColor: isDark ? '#13171D' : '#FFFFFF'},
+        summaryInDock && !expanded && (isDark ? styles.panelOpaqueBackdropDark : styles.panelOpaqueBackdropLight),
+        summaryInDock && !expanded && navigationStyles.joinedDock]}>
         <View testID="journey-navigation-footer" style={navigationStyles.dockRow}
           onLayout={event => setDockRowHeight(Math.ceil(event.nativeEvent.layout.height))}>
           <View style={navigationStyles.dockRail}>
@@ -1248,16 +1211,6 @@ export function ScheduleDetailRouteSheet({
         </View>
       </View>
     )}
-    {idleMenuKey && optionsKey === idleMenuKey && presentation.scheduleScreenVisible &&
-      <JourneyNavigationOptions dark={isDark} onClose={() => setOptionsKey(null)}
-        onChangeRoute={browseRoute ? () => {
-          setOptionsKey(null);
-          openCurrentRoutePlanner(() => {
-            if (routePlannerButton.current) AccessibilityInfo.sendAccessibilityEvent?.(routePlannerButton.current, 'focus');
-          });
-        } : undefined}
-        onPrepare={browseRoute ? undefined : () => { setOptionsKey(null); void completeDeparture(); }}/>
-}
     </>
   ) : null;
 }
@@ -1290,21 +1243,18 @@ const styles = createScheduleDetailStyles({
 
 const navigationStyles = StyleSheet.create({
   browseDockRow: { minHeight: 64, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  browseDeparture: { flex: 1.6, alignItems: 'stretch' },
-  browseSettingsButton: { flex: 1, minHeight: 48, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  browseDeparture: { flex: 1, alignItems: 'stretch' },
   browseButtonLabel: { fontSize: 15, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
   browseStartButton: { alignSelf: 'stretch', maxWidth: '100%', minHeight: 48, marginBottom: 0, borderRadius: 12 },
+  browsePlannerButton: { flex: 1, flexDirection: 'row', gap: 8, backgroundColor: '#246BFE' },
   dock: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 29, borderTopWidth: StyleSheet.hairlineWidth },
   dockRow: { minHeight: 64, paddingLeft: 8, paddingRight: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 4 },
   activeHandle: { justifyContent: 'center', paddingHorizontal: 0 },
-  grabber: { width: 36, height: 4, borderRadius: 2, opacity: 0.5 },
-  activeOverview: { paddingBottom: 8, gap: 6 },
-  activeState: { fontSize: 13, fontWeight: '600' },
-  arrivalSummary: { fontSize: 14, lineHeight: 20, fontWeight: '600', paddingHorizontal: 12 },
+  grabber: { width: 36, height: 5, borderRadius: 3, opacity: 0.86 },
+  joinedDock: { borderTopWidth: 0 },
+  currentAction: { fontSize: 14, lineHeight: 20, fontWeight: '600', paddingHorizontal: 12 },
   dockRail: { flex: 1, minWidth: 0 },
   menuButton: { width: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   ready: { paddingHorizontal: 16, paddingVertical: 5 },
-  readyCopy: { gap: 2 },
   readyTitle: { fontSize: 18, fontWeight: '700' },
-  readyNext: { fontSize: 14, fontWeight: '600' },
 });

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, useWindowDimensions } from 'react-native';
 
-import type { TmapCameraState, TmapMapViewHandle } from '../../modules/map/TmapMapView';
+import type { TmapCameraState, TmapMapViewHandle, TmapMarker } from '../../modules/map/TmapMapView';
 import {
   getCurrentLocation,
   getCurrentLocationPermissionState,
 } from '../../modules/map/currentLocation';
-import { useWalkingCompass } from '../../modules/map/useWalkingCompass';
 import { createLatestRequestGuard } from '../../modules/map/routeAsyncGuard';
 import { getPaddedBoundsCamera } from '../../modules/map/routeZoomStyle';
+import { overlapsCurrentLocation } from '../../modules/map/routeMarkerPresentation';
 import {
   buildSavedRouteMapPresentation,
   getSavedRouteFitCoords,
@@ -16,9 +16,9 @@ import {
   getSavedTransitLegBoardCoord,
   getSavedTransitLegCoords,
 } from '../../modules/map/savedRouteMapPresentation';
-import { buildTransitStopInteractionId, parseTransitMapInteractionId } from '../../modules/map/transitMapInteraction';
+import { buildTransitLegInteractionId, buildTransitStopInteractionId, parseTransitMapInteractionId } from '../../modules/map/transitMapInteraction';
 import { getSavedTransitLegStationCoords, routeCoords, toRouteCoord } from '../../modules/map/savedRouteMapGeometry';
-import { nearestPathCoordinate } from '../../modules/map/savedRouteMapMarkers';
+import { getLegAlightCoord, nearestPathCoordinate } from '../../modules/map/savedRouteMapMarkers';
 import { hasRailLineGeometry, isRailKind } from '../../modules/map/transitRouteGeometry';
 import { isTransitRideKind } from '../../modules/map/transitModes';
 import { buildSavedRouteDetailInfo } from '../../modules/schedule/savedRouteDetailPresentation';
@@ -40,7 +40,11 @@ import {
   showLocationSettingsAlert,
 } from './ScheduleDetailChrome';
 import { mapCoordFromUnknown, type SheetSnapMode } from './scheduleDetailModel';
-import { shouldMoveFollowingCamera, shouldPauseFollowingCamera } from './navigationMapFollow';
+import {
+  getNavigationFollowCamera, getStableWalkingBearing, getWalkingRouteBearing,
+  GUIDANCE_CAMERA_ENTER_MS, GUIDANCE_CAMERA_FOCUS_MS, GUIDANCE_CAMERA_FOLLOW_MS,
+  shouldMoveFollowingCamera, shouldPauseFollowingCamera,
+} from './navigationMapFollow';
 
 type ScheduleDetailMapControllerOptions = {
   scheduleId?: string;
@@ -53,6 +57,7 @@ type ScheduleDetailMapControllerOptions = {
   routeMapHeaderHeight: number;
   sheetMinHeight: number;
   sheetVisibleHeight?: number;
+  expandedTransitPreview?: boolean;
   openRouteDetail?: string | string[];
   liveActivityEntry?: string;
   reduceMotion: boolean;
@@ -84,6 +89,7 @@ export function useScheduleDetailMapController({
   routeMapHeaderHeight,
   sheetMinHeight,
   sheetVisibleHeight = sheetMinHeight,
+  expandedTransitPreview = false,
   openRouteDetail,
   liveActivityEntry,
   reduceMotion,
@@ -113,8 +119,10 @@ export function useScheduleDetailMapController({
   const [followingGuidance, setFollowingGuidance] = useState(navigationMode);
   const followCommandUntilRef = useRef(0);
   const lastFollowCoordRef = useRef<{ latitude: number; longitude: number } | undefined>(undefined);
-  const lastFollowCameraRef = useRef<{ latitude: number; longitude: number } | undefined>(undefined);
+  const lastFollowCameraRef = useRef<TmapCameraState | undefined>(undefined);
   const lastFollowViewportRef = useRef<string | undefined>(undefined);
+  const lastWalkBearingRef = useRef<number | undefined>(undefined);
+  const followEntranceUntilRef = useRef(0);
   const currentLocationPendingRef = useRef(false);
   const currentLocationRequestGuardRef = useRef(createLatestRequestGuard());
   const autoOpenedRouteDetailEntryRef = useRef<string | undefined>(undefined);
@@ -122,11 +130,12 @@ export function useScheduleDetailMapController({
   const arrived = navigationMode && !inspectedTravelPlan && navigationEnd?.scheduleId === scheduleId
     && navigationEnd?.reason === 'DESTINATION_ARRIVED';
   const mapEdgePadding = useMemo(() => ({
-    top: Math.max(topInset + 124, routeMapHeaderHeight + 52),
+    top: expandedTransitPreview ? Math.max(topInset + 88, routeMapHeaderHeight) + 40
+      : Math.max(topInset + 124, routeMapHeaderHeight + 52),
     right: 44,
-    bottom: sheetVisibleHeight + MAP_ACTION_SHEET_GAP + MAP_ACTION_BUTTON_HEIGHT + 12,
+    bottom: sheetVisibleHeight + 12 + (expandedTransitPreview ? 0 : MAP_ACTION_SHEET_GAP + MAP_ACTION_BUTTON_HEIGHT),
     left: 44,
-  }), [routeMapHeaderHeight, sheetVisibleHeight, topInset]);
+  }), [expandedTransitPreview, routeMapHeaderHeight, sheetVisibleHeight, topInset]);
   /** 참여자 경로 등 표시 대상이 바뀔 때 이전 구간·정류장 선택을 함께 해제한다. */
   const clearRouteFocus = useCallback(() => {
     setFocusedLegIndex(undefined);
@@ -152,6 +161,8 @@ export function useScheduleDetailMapController({
     lastFollowCoordRef.current = undefined;
     lastFollowCameraRef.current = undefined;
     lastFollowViewportRef.current = undefined;
+    lastWalkBearingRef.current = undefined;
+    followEntranceUntilRef.current = 0;
   }, [navigationMode, scheduleId]);
 
   useEffect(
@@ -166,8 +177,8 @@ export function useScheduleDetailMapController({
     && (item.myTravelPlan?.memberId ?? item.ownerMemberId) === currentMemberId
     ? buildSavedJourneyInput(item.route, item.origin, item.destination) : null,
     [item, currentMemberId, inspectedTravelPlan]);
-  const { guidanceActive, position: guidancePosition, courseDegrees, walkingScope, offRouteLocation, walkingPaths: guidanceWalkingPaths,
-    rerouteDisplay } =
+  const { guidanceActive, position: guidancePosition, mode: guidanceMode, legIndex: guidanceLegIndex,
+    followingWalk, offRouteLocation, walkingPaths: guidanceWalkingPaths, rerouteDisplay } =
     useSavedJourneyMapView(guidanceInput, String(item?.id ?? ''));
   useEffect(() => {
     // A one-off location lookup belongs to the state in which it was requested.
@@ -179,36 +190,55 @@ export function useScheduleDetailMapController({
   }, [guidanceActive]);
   const displayRoute = guidanceActive && !inspectedTravelPlan && rerouteDisplay
     ? rerouteDisplay.route : savedDisplayRoute;
-  const followPitch = walkingScope ? 28 : 0;
-  const compass = useWalkingCompass(navigationMode && screenVisible && !arrived && courseDegrees == null ? walkingScope : null);
-  const markerDirection = courseDegrees ?? compass;
-  const followViewportKey = JSON.stringify([mapWidth, mapHeight, mapEdgePadding, cameraScaleSample, followPitch]);
-  const followingCamera = useCallback((point: { latitude: number; longitude: number }) => getPaddedBoundsCamera({
-    minLat: point.latitude, maxLat: point.latitude, minLng: point.longitude, maxLng: point.longitude,
-  }, { width: mapWidth, height: mapHeight, padding: mapEdgePadding }, {
-    minZoom: 16, maxZoom: 16, cameraScaleSample,
-  }), [cameraScaleSample, mapEdgePadding, mapHeight, mapWidth]);
-
-  const mapFollowPosition = guidancePosition ?? offRouteLocation;
-  const guidanceLatitude = mapFollowPosition?.latitude;
-  const guidanceLongitude = mapFollowPosition?.longitude;
-  useEffect(() => {
-    if (arrived || !navigationMode || !followingGuidance || guidanceLatitude == null || guidanceLongitude == null) return;
-    const next = { latitude: guidanceLatitude, longitude: guidanceLongitude };
-    const previous = lastFollowCoordRef.current;
-    if (!shouldMoveFollowingCamera(previous, next) && lastFollowViewportRef.current === followViewportKey) return;
-    const target = followingCamera(next);
-    if (!target) return;
-    lastFollowCoordRef.current = next;
-    lastFollowCameraRef.current = target;
-    lastFollowViewportRef.current = followViewportKey;
-    followCommandUntilRef.current = Date.now() + 1600;
-    mapRef.current?.animateCameraTo({ ...target, pitchDegrees: followPitch, bearingDegrees: 0, duration: reduceMotion ? 0 : 420 });
-  }, [arrived, followingCamera, followingGuidance, followViewportKey, followPitch, guidanceLatitude, guidanceLongitude, navigationMode, reduceMotion]);
   // Stabilize immutable geometry across the hook's freshness clock; do not refit every second.
   const guidanceWalkingJSON = JSON.stringify(guidanceWalkingPaths);
   const guidanceWalkingCoordinates = useMemo(() => new Map<number, {latitude: number; longitude: number}[]>(
     (JSON.parse(guidanceWalkingJSON) as typeof guidanceWalkingPaths).map(path => [path.legIndex, path.coordinates])), [guidanceWalkingJSON]);
+  const walkLegIndex = guidanceLegIndex ?? 0;
+  const walkingPath = followingWalk ? guidanceWalkingCoordinates.get(walkLegIndex) : undefined;
+  const followViewportKey = JSON.stringify([mapWidth, mapHeight, mapEdgePadding, cameraScaleSample, followingWalk, walkLegIndex]);
+
+  const mapFollowPosition = guidancePosition ?? offRouteLocation;
+  const guidanceLatitude = mapFollowPosition?.latitude;
+  const guidanceLongitude = mapFollowPosition?.longitude;
+  const walkingBearing = useMemo(() => walkingPath && guidanceLatitude != null && guidanceLongitude != null
+    ? getWalkingRouteBearing({ latitude: guidanceLatitude, longitude: guidanceLongitude }, walkingPath) : undefined,
+  [guidanceLatitude, guidanceLongitude, walkingPath]);
+  const followPosition = useCallback((point: { latitude: number; longitude: number }, duration: number) => {
+    const map = mapRef.current;
+    if (!map) return false;
+    const bearing = followingWalk ? getStableWalkingBearing(walkingBearing, lastWalkBearingRef.current) : undefined;
+    const target = getNavigationFollowCamera(point, {
+      width: mapWidth, height: mapHeight, padding: mapEdgePadding,
+    }, followingWalk, bearing ?? 0, cameraScaleSample);
+    if (!target) return false;
+    lastWalkBearingRef.current = bearing;
+    lastFollowCoordRef.current = point;
+    lastFollowCameraRef.current = target;
+    lastFollowViewportRef.current = followViewportKey;
+    const now = Date.now();
+    followEntranceUntilRef.current = !reduceMotion && duration === GUIDANCE_CAMERA_ENTER_MS ? now + duration : 0;
+    followCommandUntilRef.current = now + (reduceMotion ? 180 : duration + 250);
+    map.animateCameraTo({ ...target, duration: reduceMotion ? 0 : duration });
+    return true;
+  }, [cameraScaleSample, followViewportKey, followingWalk, mapEdgePadding, mapHeight, mapWidth, reduceMotion, walkingBearing]);
+  useEffect(() => {
+    if (arrived || !navigationMode || !followingGuidance || guidanceLatitude == null || guidanceLongitude == null) return;
+    const next = { latitude: guidanceLatitude, longitude: guidanceLongitude };
+    const run = () => {
+      const previous = lastFollowCoordRef.current;
+      const firstBearing = followingWalk && walkingBearing !== undefined && lastWalkBearingRef.current === undefined;
+      if (!firstBearing && !shouldMoveFollowingCamera(previous, next) && lastFollowViewportRef.current === followViewportKey) return;
+      followPosition(next, !previous && followingWalk ? GUIDANCE_CAMERA_ENTER_MS : GUIDANCE_CAMERA_FOLLOW_MS);
+    };
+    const wait = followEntranceUntilRef.current - Date.now();
+    // Tile calibration and a new GPS fix can arrive before the entrance settles.
+    if (wait > 0 && !reduceMotion) {
+      const timer = setTimeout(run, wait);
+      return () => clearTimeout(timer);
+    }
+    run();
+  }, [arrived, followPosition, followingGuidance, followViewportKey, followingWalk, guidanceLatitude, guidanceLongitude, navigationMode, reduceMotion, walkingBearing]);
   const displayOrigin = guidanceActive && !inspectedTravelPlan && rerouteDisplay
     ? rerouteDisplay.origin : inspectedTravelPlan?.origin ?? item?.origin;
   const displayDestination =
@@ -248,13 +278,24 @@ export function useScheduleDetailMapController({
     pathOverlays: displayPathOverlays,
     markers,
   } = mapPresentation;
-  const displayMarkers = useMemo(() => {
-    if (guidancePosition) return [...markers, {
-      id: 'schedule-detail-guidance-location', ...guidancePosition,
-      ...(navigationMode && markerDirection != null ? { courseDegrees: markerDirection } : {}),
-      ...(navigationMode && compass != null && courseDegrees == null ? { headingSource: 'compass' as const } : {}),
-      displayType: 'dot' as const, tintColor: APP_ACCENT_BLUE, badgeBorderColor: '#FFFFFF', dotSize: 14, zIndex: 1001,
-    }];
+  const displayMarkers = useMemo<TmapMarker[]>(() => {
+    const markerStyle = guidanceMode === 'WALK' ? 'walk' : guidanceMode === 'SUBWAY' ? 'subway'
+      : guidanceMode === 'BUS' ? 'bus' : null;
+    if (guidancePosition) {
+      const activeWalk = navigationMode && markerStyle === 'walk' && guidanceLegIndex !== undefined
+        ? buildTransitLegInteractionId(guidanceLegIndex) : null;
+      // The moving walking symbol already identifies this leg on the map.
+      const routeMarkers = navigationMode && markerStyle ? markers.filter(marker =>
+        !(activeWalk && marker.markerStyle === 'walk' && marker.interactionId === activeWalk)
+        && !overlapsCurrentLocation(marker, guidancePosition, mapZoom)) : markers;
+      return [...routeMarkers, {
+        id: 'schedule-detail-guidance-location', ...guidancePosition,
+        ...(navigationMode && markerStyle
+          ? { displayType: 'station', stationVariant: 'current-location', markerStyle, dotSize: 34 }
+          : { displayType: 'dot', dotSize: 14 }),
+        tintColor: APP_ACCENT_BLUE, badgeBorderColor: '#FFFFFF', zIndex: navigationMode ? 5000 : 1001,
+      }];
+    }
     if (guidanceActive && offRouteLocation) return [...markers, {
       id: 'schedule-detail-off-route-device-location', ...offRouteLocation,
       displayType: 'dot' as const, tintColor: APP_ACCENT_BLUE, badgeBorderColor: '#FFFFFF', dotSize: 14, zIndex: 1001,
@@ -272,7 +313,7 @@ export function useScheduleDetailMapController({
         zIndex: 1000,
       },
     ];
-  }, [currentLocationCoord, guidanceActive, guidancePosition, courseDegrees, compass, markerDirection, navigationMode, markers, offRouteLocation]);
+  }, [currentLocationCoord, guidanceActive, guidancePosition, guidanceMode, guidanceLegIndex, mapZoom, navigationMode, markers, offRouteLocation]);
   const mapCoords = useMemo(
     () =>
       getSavedRouteFitCoords(
@@ -289,11 +330,11 @@ export function useScheduleDetailMapController({
     && Math.abs(arrivalCoord.latitude) <= 90 ? arrivalCoord.latitude : undefined;
   const arrivalLongitude = arrivalCoord && Number.isFinite(arrivalCoord.longitude)
     && Math.abs(arrivalCoord.longitude) <= 180 ? arrivalCoord.longitude : undefined;
-  const fitRouteCoordinates = useCallback((coords: typeof mapCoords) => {
+  const fitRouteCoordinates = useCallback((coords: typeof mapCoords, padding = mapEdgePadding) => {
     const map = mapRef.current;
     if (!map || coords.length < 2) return;
     if (!reduceMotion && !navigationMode) {
-      map.fitToCoordinates(coords, { edgePadding: mapEdgePadding });
+      map.fitToCoordinates(coords, { edgePadding: padding });
       return;
     }
 
@@ -306,7 +347,7 @@ export function useScheduleDetailMapController({
       bounds.maxLng = Math.max(bounds.maxLng, coord.longitude);
     }
     const target = getPaddedBoundsCamera(bounds, {
-      width: mapWidth, height: mapHeight, padding: mapEdgePadding,
+      width: mapWidth, height: mapHeight, padding,
     }, { wholeZoomLevels: true, boundsPaddingFactor: 1.08, cameraScaleSample });
     if (target) map.animateCameraTo({ ...target, pitchDegrees: 0, bearingDegrees: 0, duration: reduceMotion ? 0 : 420 });
   }, [cameraScaleSample, mapEdgePadding, mapHeight, mapWidth, navigationMode, reduceMotion]);
@@ -404,14 +445,19 @@ export function useScheduleDetailMapController({
       setFocusedEndpoint(undefined);
       setSelectedTransitStop(undefined);
       snapSheet('compact');
-      fitRouteCoordinates(legCoords.length < 2 && isRailKind(leg.kind) ? getSavedTransitLegStationCoords(leg) : legCoords);
+      const padding = leg.kind === 'WALK' ? {
+        ...mapEdgePadding,
+        bottom: sheetMinHeight + MAP_ACTION_SHEET_GAP + MAP_ACTION_BUTTON_HEIGHT + 12,
+      } : mapEdgePadding;
+      fitRouteCoordinates(legCoords.length < 2 && isRailKind(leg.kind) ? getSavedTransitLegStationCoords(leg) : legCoords, padding);
     },
-    [fitRouteCoordinates, routeLegs, snapSheet, guidanceWalkingCoordinates],
+    [fitRouteCoordinates, routeLegs, snapSheet, guidanceWalkingCoordinates, mapEdgePadding, sheetMinHeight],
   );
 
   const focusRouteBoardingPoint = useCallback(
     (legIndex: number) => {
-      const boardingCoord = getSavedTransitLegBoardCoord(routeLegs, legIndex);
+      const boardingCoord = routeLegs[legIndex]?.kind === 'WALK' ? undefined
+        : getSavedTransitLegBoardCoord(routeLegs, legIndex);
       if (!boardingCoord) {
         focusRouteLeg(legIndex);
         return;
@@ -504,6 +550,35 @@ export function useScheduleDetailMapController({
   const canShowPassStopOnMap = useCallback((stepId: string, index: number) =>
     timelineStopTargets.has(`${stepId}:${index}`), [timelineStopTargets]);
 
+  const alightingTargets = useMemo(() => new Map(routeTravelSteps.flatMap((step, index) => {
+    const leg = routeLegs[index];
+    if (!navigationMode || !isTransitRideKind(step.type) || leg?.kind !== step.type || !step.alightingName) return [];
+    const walkStart = step.alightingExit ? guidanceWalkingCoordinates.get(index + 1)?.[0] : undefined;
+    const coord = walkStart ?? mapCoordFromUnknown(getLegAlightCoord(routeLegs, index));
+    return coord ? [[step.id, { index, coord }] as const] : [];
+  })), [guidanceWalkingCoordinates, navigationMode, routeLegs, routeTravelSteps]);
+
+  const canShowAlightingOnMap = useCallback((stepId: string) => alightingTargets.has(stepId), [alightingTargets]);
+  const handleRouteAlightingPress = useCallback((stepId: string) => {
+    const target = alightingTargets.get(stepId);
+    if (!target) return;
+    const { latitude, longitude } = target.coord;
+    const camera = getPaddedBoundsCamera({
+      minLat: latitude, maxLat: latitude, minLng: longitude, maxLng: longitude,
+    }, {
+      width: mapWidth, height: mapHeight,
+      padding: { ...mapEdgePadding, bottom: sheetMinHeight + MAP_ACTION_SHEET_GAP + MAP_ACTION_BUTTON_HEIGHT + 12 },
+    }, { minZoom: 17, maxZoom: 17, cameraScaleSample });
+    if (!camera) return;
+    setFollowingGuidance(false);
+    setFocusedLegIndex(target.index);
+    setFocusedEndpoint(undefined);
+    setSelectedTransitStop(undefined);
+    snapSheet('compact');
+    mapRef.current?.animateCameraTo({ ...camera, pitchDegrees: 0, bearingDegrees: 0,
+      duration: reduceMotion ? 0 : GUIDANCE_CAMERA_FOCUS_MS });
+  }, [alightingTargets, cameraScaleSample, mapEdgePadding, mapHeight, mapWidth, reduceMotion, sheetMinHeight, snapSheet]);
+
   const handleRoutePassStopPress = useCallback((stepId: string, index: number) => {
     const target = timelineStopTargets.get(`${stepId}:${index}`);
     if (target) focusTransitStop(target.legIndex, target.stopIndex);
@@ -551,7 +626,10 @@ export function useScheduleDetailMapController({
       setCameraScaleSample(previous => previous ?? nextCamera);
     }
     if (!navigationMode || !followingGuidance || !mapFollowPosition) return;
-    if (shouldPauseFollowingCamera(nextCamera, lastFollowCameraRef.current ?? mapFollowPosition, Date.now(), followCommandUntilRef.current)) {
+    const now = Date.now();
+    const last = lastFollowCameraRef.current;
+    const manuallyZoomed = last && now >= followCommandUntilRef.current && Math.abs(nextCamera.zoom - last.zoom) >= 1;
+    if (manuallyZoomed || shouldPauseFollowingCamera(nextCamera, last ?? mapFollowPosition, now, followCommandUntilRef.current)) {
       setFollowingGuidance(false);
     }
   }, [followingGuidance, mapFollowPosition, navigationMode, reduceMotion]);
@@ -559,14 +637,7 @@ export function useScheduleDetailMapController({
   const moveToCurrentLocation = useCallback(async () => {
     clearRouteFocus();
     if (navigationMode && mapFollowPosition) {
-      const target = followingCamera(mapFollowPosition);
-      if (!target) return;
-      lastFollowCoordRef.current = mapFollowPosition;
-      lastFollowCameraRef.current = target;
-      lastFollowViewportRef.current = followViewportKey;
-      followCommandUntilRef.current = Date.now() + 1600;
-      setFollowingGuidance(true);
-      mapRef.current?.animateCameraTo({ ...target, pitchDegrees: followPitch, bearingDegrees: 0, duration: reduceMotion ? 0 : 420 });
+      if (followPosition(mapFollowPosition, GUIDANCE_CAMERA_FOCUS_MS)) setFollowingGuidance(true);
       return;
     }
     if (currentLocationPendingRef.current) return;
@@ -598,7 +669,6 @@ export function useScheduleDetailMapController({
       if (!guard.isCurrent(requestId)) return;
       setCurrentLocationCoord(coord);
       if (navigationMode) {
-        lastFollowCoordRef.current = coord;
         followCommandUntilRef.current = Date.now() + 1600;
         setFollowingGuidance(true);
       }
@@ -642,7 +712,7 @@ export function useScheduleDetailMapController({
         setCurrentLocationPending(false);
       }
     }
-  }, [clearRouteFocus, followingCamera, followViewportKey, followPitch, mapFollowPosition, navigationMode, reduceMotion]);
+  }, [clearRouteFocus, followPosition, mapFollowPosition, navigationMode, reduceMotion]);
   const camera = useMemo(() => {
     if (arrivalLatitude != null && arrivalLongitude != null)
       return { latitude: arrivalLatitude, longitude: arrivalLongitude, zoom: 17.2 };
@@ -685,11 +755,14 @@ export function useScheduleDetailMapController({
   }, [arrived, arrivalLatitude, arrivalLongitude, reduceMotion, snapSheet]);
 
   useEffect(() => {
-    if (!arrived && !hasFocusedMapLocation && !(navigationMode && followingGuidance && mapFollowPosition)) fitMap();
+    if (arrived || hasFocusedMapLocation) return;
+    if (navigationMode && (lastFollowCoordRef.current || (followingGuidance && mapFollowPosition))) return;
+    fitMap();
   }, [arrived, fitMap, followingGuidance, mapFollowPosition, hasFocusedMapLocation, navigationMode]);
 
   return {
     camera,
+    canShowAlightingOnMap,
     canShowPassStopOnMap,
     clearRouteFocus,
     currentLocationPending,
@@ -703,6 +776,7 @@ export function useScheduleDetailMapController({
     handleMapCameraChanged,
     handleMapZoomChanged,
     handleRouteStepPress,
+    handleRouteAlightingPress,
     handleRoutePassStopPress,
     mapCoords,
     mapRef,

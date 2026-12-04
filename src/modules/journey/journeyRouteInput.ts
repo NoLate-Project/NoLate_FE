@@ -108,6 +108,21 @@ function coordinate(value: unknown): JourneyRouteCoordinate | null {
     return { latitude: candidate.lat, longitude: candidate.lng };
 }
 
+function savedLegsWithDestinationWalk(root: Record<string, unknown>, legs: unknown[], context: JourneyRouteInputContext) {
+    if (context.context !== "SAVED_ROUTE" || root.provider !== "odsay" || root.source !== "api"
+        || legs.length < 2 || legs.length > 30 || legs.length % 2 !== 0) return legs;
+    const last = record(legs.at(-1));
+    if (last?.kind !== "SUBWAY" || !legs.every((leg, index) => index % 2 === 0
+        ? record(leg)?.kind === "WALK" : ["BUS", "SUBWAY"].includes(String(record(leg)?.kind)))) return legs;
+    const start = coordinate(last.endCoord);
+    const end = coordinate(context.destination);
+    const valid = (p: JourneyRouteCoordinate | null) => p && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
+    if (!start || !end || !valid(start) || !valid(end)
+        || (start.latitude === end.latitude && start.longitude === end.longitude)) return legs;
+    // Only a request for the independent walking provider. No duration or path is known yet.
+    return [...legs, { kind: "WALK", startCoord: last.endCoord, endCoord: context.destination }];
+}
+
 /**
  * Accepts the existing RouteAlternativeOption/TransitRouteOption shape, including saved unknown JSON.
  * It copies only a bounded allow-list. It does not assess readiness, call APIs, or start a journey.
@@ -125,7 +140,7 @@ export function buildJourneyRouteInput(route: unknown, context: JourneyRouteInpu
         if (root.transitLegs.length > JOURNEY_ROUTE_INPUT_LIMITS.legs) throw new RangeError();
         let pointCount = 0;
         let stopCount = 0;
-        const legs = Array.from(root.transitLegs, (value, index): JourneyRouteLegInput => {
+        const legs = Array.from(savedLegsWithDestinationWalk(root, root.transitLegs, context), (value, index): JourneyRouteLegInput => {
             const leg = record(value);
             if (!leg) throw new TypeError();
             const path = Array.isArray(leg.pathCoords) ? leg.pathCoords : [];

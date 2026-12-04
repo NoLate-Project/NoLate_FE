@@ -529,8 +529,22 @@ final class NoLateJourneySubwayRideCoreTests: XCTestCase {
       "memberId":7,"scheduleId":9001,"loginGeneration":2,"routeRevision":1,"routeFingerprint":String(repeating:"a",count:64),
       "issuedAtMs":1000000,"expiresAtMs":1300000,"transitProvider":"odsay","walkProvider":"tmap",
       "navigationReady":false,"reason":"TRANSIT_ADMISSION_PENDING","walks":street] as [String:Any]
-    for variant in ["valid","otherStation","incomplete","endpointGap"] {
+    for variant in ["valid","shortBend","retraced","otherStation","incomplete","endpointGap"] {
       var changed = legs
+      // A short landing turns back at an angle on the Sadang transfer. Its two
+      // arms are distinct. A return along the same corridor remains ambiguous.
+      if variant == "shortBend" || variant == "retraced" {
+        let path = legs[2]["coordinates"] as! [[String:Double]]
+        let corner = path[1]
+        var turn = corner
+        let direction = path[0]["longitude"]! < corner["longitude"]! ? 1.0 : -1.0
+        turn["longitude"]! -= direction * 5 / (111_195 * cos(corner["latitude"]! * .pi / 180))
+        if variant == "shortBend" { turn["latitude"]! += 3 / 111_195 }
+        var continuation = turn
+        continuation["latitude"]! += 15 / 111_195
+        changed[2]["coordinates"] = [path[0],corner,turn,continuation,path.last!]
+      }
+      let usesSaved = variant == "valid" || variant == "shortBend"
       if variant == "otherStation" { var st = next; st[0]["name"]="다른역"; changed[3]["stops"]=st }
       if variant == "incomplete" { changed[2]["geometryInputComplete"]=false }
       if variant == "endpointGap" {
@@ -541,16 +555,20 @@ final class NoLateJourneySubwayRideCoreTests: XCTestCase {
       let json = try JSONSerialization.data(withJSONObject:data)
       let input = try JSONDecoder().decode(NoLateJourneyRouteNormalizer.Input.self,from:json)
       let summary = try NoLateJourneyRouteNormalizer.normalize(json:String(decoding:json,as:UTF8.self))
-      let source = variant == "valid" ? input.legs[2].coordinates : input.walkingSnapshot!.walks[1].coordinates.map(Optional.some)
+      let source = usesSaved ? input.legs[2].coordinates : input.walkingSnapshot!.walks[1].coordinates.map(Optional.some)
       XCTAssertEqual(try NoLateJourneyRouteNormalizer.routeCoordinates(input,legIndex:2),source)
-      XCTAssertEqual(try XCTUnwrap(summary.legs[2].geometryLengthMeters),variant == "valid" ? 200 : 268,accuracy:2)
+      if variant == "shortBend" {
+        XCTAssertTrue(summary.legs[2].geometryUsable)
+      } else {
+        XCTAssertEqual(try XCTUnwrap(summary.legs[2].geometryLengthMeters),usesSaved ? 200 : 268,accuracy:2)
+      }
       let routeJSON = String(decoding:json,as:UTF8.self)
       var binding = try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(session.binding)) as? [String:Any])
       binding["routeInputDigest"] = Session.digest(routeJSON)
       binding["expiresAtEpochSeconds"] = 1300
       let prepared = try Session(routeJSON:routeJSON,bindingJSON:String(decoding:try JSONSerialization.data(withJSONObject:binding),as:UTF8.self),now:1000)
       let display = try XCTUnwrap(NoLateAutomaticGuidanceProjection.displayRoute(prepared)?["legs"] as? [[String:Any]])
-      XCTAssertEqual(display[2]["walkingGeometrySource"] as? String,variant == "valid" ? "ODSAY_TRANSFER" : nil)
+      XCTAssertEqual(display[2]["walkingGeometrySource"] as? String,usesSaved ? "ODSAY_TRANSFER" : nil)
       XCTAssertNil(display[0]["walkingGeometrySource"])
       for index in [0,4] {
         XCTAssertEqual(try NoLateJourneyRouteNormalizer.routeCoordinates(input,legIndex:index),
@@ -724,7 +742,116 @@ final class NoLateJourneySubwayRideCoreTests: XCTestCase {
     XCTAssertNil(NoLateGuidanceRoutePositionPolicy.position(content, legs: session.routeLegs, now: 1004))
   }
 
-  private func makeSession(transfer: Bool = false, denseTrack: Bool = false) throws -> Session {
+  func testStartingByTheBoardingStationWaitsForThePassengersOwnTrainMovement() throws {
+    var session = try makeSession(stationOrigin: true)
+    XCTAssertEqual(session.core.snapshot.status, .armed)
+    XCTAssertNil(session.pendingDeparture)
+    XCTAssertThrowsError(try NoLateJourneyRouteNormalizer.prepareWalkingRoute(json: session.routeJSON, allowValidatedSavedRoute: true))
+    let unbound = try NoLateJourneyRouteNormalizer.normalize(json: session.routeJSON)
+    XCTAssertTrue(unbound.reasonCodes.contains("STATION_BOARDING_VERIFICATION_REQUIRED"))
+    for (x,t,stop,source) in [(200.0,1000.0,0,999.0),(200,1004,0,999),(200,1008,0,999),
+      (320,1020,0,1019),(420,1030,0,1029),(500,1040,1,1039)] {
+      let raw = try envelope(session,at:t,train:train(stop,source))
+      let input = try XCTUnwrap(NoLateSavedGuidanceSubwayPolicy.decode(raw,session:session,now:t))
+      session.ingest(coordinate:point(x),accuracy:5,observedAt:t,now:t,subwayInput:input)
+      if stop == 0 { XCTAssertNil(session.pendingDeparture); XCTAssertEqual(session.core.snapshot.status,.armed) }
+    }
+    XCTAssertEqual(session.core.snapshot.status,.active)
+    XCTAssertEqual(session.pendingDeparture?.occurredAtEpochSeconds,1020)
+    XCTAssertTrue(session.subway?.snapshot.boardingConfirmed == true)
+    XCTAssertEqual(NoLateAutomaticGuidanceProjection.content(session,now:1040).phase,"RIDING")
+  }
+
+  func testMeasuredDepartureFromStationDoesNotRequireOrIdentifyATrain() throws {
+    var session = try makeSession(denseTrack: true, stationOrigin: true)
+    for (meters, at) in [(200.0, 1001.0), (201, 1005), (200, 1009), (225, 1013), (267, 1017)] {
+      session.ingest(coordinate: point(meters), accuracy: 5, observedAt: at, now: at)
+      XCTAssertNil(session.pendingDeparture)
+    }
+    session.ingest(coordinate: point(325), accuracy: 5, observedAt: 1022, now: 1022)
+    XCTAssertEqual(session.core.snapshot.status, .active)
+    XCTAssertEqual(session.pendingDeparture?.occurredAtEpochSeconds, 1013)
+    XCTAssertNil(session.subway)
+    XCTAssertFalse(NoLateAutomaticGuidanceProjection.content(session, now: 1022).boardingConfirmed)
+  }
+
+  func testUnanchoredInterruptedAndOffTrackMovementCannotCreateAStationDeparture() throws {
+    for path in [[(220.0, 1000.0), (350, 1032), (425, 1037), (520, 1042)],
+                 [(320, 1001), (355, 1005), (410, 1010), (470, 1015)],
+                 [(200, 1001), (225, 1006), (220, 1011), (205, 1016), (201, 1021)]] {
+      var session = try makeSession(denseTrack: true, stationOrigin: true)
+      for (meters, at) in path {
+        session.ingest(coordinate: point(meters), accuracy: 5, observedAt: at, now: at)
+      }
+      XCTAssertNil(session.pendingDeparture)
+    }
+    var session = try makeSession(denseTrack: true, stationOrigin: true)
+    session.ingest(coordinate: point(200), accuracy: 5, observedAt: 1001, now: 1001)
+    for t in [1005.0, 1010, 1015, 1020] {
+      let center = point(200 + (t - 1000) * 10)
+      session.ingest(coordinate: .init(latitude: center.latitude + 0.001, longitude: center.longitude),
+                     accuracy: 5, observedAt: t, now: t)
+    }
+    XCTAssertNil(session.pendingDeparture)
+  }
+
+  func testFinalWalkCanRecoverAfterUndergroundLocationLossWithoutClaimingBoarding() throws {
+    var session = try makeSession(denseTrack: true, stationOrigin: true, shortExit: true)
+    for (x,t) in [(200.0,1001.0),(225,1005),(269,1009),(327,1014)] {
+      session.ingest(coordinate:point(x),accuracy:5,observedAt:t,now:t)
+    }
+    XCTAssertEqual(session.core.snapshot.status, .active)
+    var atDestinationOnly = session
+    for t in stride(from: 1070.0, through: 1120, by: 2) {
+      atDestinationOnly.ingest(coordinate: point(884), accuracy: 5, observedAt: t, now: t)
+    }
+    XCTAssertEqual(atDestinationOnly.core.snapshot.status, .active)
+    XCTAssertFalse(atDestinationOnly.finalWalk?.committed == true)
+    for i in 0...23 {
+      let at = 1070 + Double(i) * 2
+      session.ingest(coordinate:point(838 + Double(i) * 2),accuracy:5,observedAt:at,now:at)
+    }
+    XCTAssertEqual(session.finalWalk?.snapshot.reason, "MEASURED_DESTINATION_APPROACH")
+    XCTAssertNil(session.subway)
+    XCTAssertEqual(NoLateAutomaticGuidanceProjection.content(session, now: 1116).phase, "FINAL_WALK")
+    XCTAssertEqual(session.core.snapshot.status, .active)
+    for t in stride(from: 1118.0, through: 1144, by: 2) {
+      session.ingest(coordinate:point(884),accuracy:5,observedAt:t,now:t)
+    }
+    XCTAssertEqual(session.core.snapshot.reason, .destinationArrived)
+    XCTAssertNil(session.subway)
+  }
+
+  func testShortFinalWalkStartsAtTheStationExitAndRequiresArrivalAtTheSavedDestination() throws {
+    var session = try makeSession(stationOrigin:true,shortExit:true)
+    for (x,t,stop) in [(200.0,1000.0,0),(200,1004,0),(200,1008,0),(320,1020,0),(420,1030,0),
+      (500,1040,1),(560,1047,1),(640,1055,1),(720,1063,1),(800,1071,2)] {
+      let raw = try envelope(session,at:t,train:train(stop,t-1))
+      let input = try XCTUnwrap(NoLateSavedGuidanceSubwayPolicy.decode(raw,session:session,now:t))
+      session.ingest(coordinate:point(x),accuracy:5,observedAt:t,now:t,subwayInput:input)
+    }
+    XCTAssertNotNil(session.finalWalk)
+    var stationary = session
+    for i in 1...24 {
+      let t = 1071 + Double(i) * 4
+      stationary.ingest(coordinate:point(800),accuracy:5,observedAt:t,now:t)
+    }
+    XCTAssertFalse(stationary.finalWalk?.committed ?? true)
+    for i in 1...11 {
+      let t = 1071 + Double(i) * 4
+      session.ingest(coordinate:point(min(884,800 + Double(i) * 8)),accuracy:5,observedAt:t,now:t)
+    }
+    XCTAssertTrue(session.finalWalk?.committed == true)
+    XCTAssertFalse(session.core.snapshot.status.isTerminal)
+    XCTAssertEqual(NoLateAutomaticGuidanceProjection.content(session,now:1115).phase,"FINAL_WALK")
+    for i in 1...6 {
+      let t = 1115 + Double(i) * 4
+      session.ingest(coordinate:point(884),accuracy:5,observedAt:t,now:t)
+    }
+    XCTAssertEqual(session.core.snapshot.reason,.destinationArrived)
+  }
+
+  private func makeSession(transfer: Bool = false, denseTrack: Bool = false, stationOrigin: Bool = false, shortExit: Bool = false) throws -> Session {
     func p(_ x:Double) -> [String:Double] { let c = point(x);return ["latitude":c.latitude,"longitude":c.longitude] }
     let walk: [String:Any] = ["index":0,"kind":"WALK","geometrySource":"WALK_STEPS_LINESTRING","exact":true,
       "geometryInputComplete":true,"stopEvidenceProvider":"odsay","stopEvidenceVersion":1,
@@ -756,13 +883,34 @@ final class NoLateJourneySubwayRideCoreTests: XCTestCase {
       last["coordinates"] = [p(1600),p(1700),p(1800)]
       legs += [next,last]
     }
-    let object: [String:Any] = ["schemaVersion":1,"routeRevision":1,"context":"SAVED_ROUTE","provider":"odsay","source":"api",
+    var object: [String:Any] = ["schemaVersion":1,"routeRevision":1,"context":"SAVED_ROUTE","provider":"odsay","source":"api",
       "reliability":"live_provider","plausibility":"normal","serviceState":transfer ? "UNKNOWN" : "operating","origin":p(0),"destination":p(transfer ? 1800 : 1000),"legs":legs]
+    if stationOrigin {
+      legs[0]["start"] = p(195); legs[0]["coordinates"] = [p(195),p(200)]
+      if shortExit {
+        legs[2]["end"] = p(884); legs[2]["coordinates"] = [p(800),p(842),p(884)]
+        object["destination"] = p(884)
+      }
+      object["origin"] = p(195); object["legs"] = legs
+      func walkingPath(_ index: Int,_ xs: [Double]) -> [String:Any] {
+        ["legIndex":index,"provider":"tmap","points":xs.map { ["lat":point($0).latitude,"lng":point($0).longitude] }]
+      }
+      object["walkingSnapshot"] = ["schemaVersion":3,"snapshotId":"11111111-1111-4111-8111-111111111111",
+        "memberId":7,"scheduleId":9001,"loginGeneration":2,"routeRevision":1,"routeFingerprint":String(repeating:"a",count:64),
+        "issuedAtMs":1_000_000,"expiresAtMs":1_300_000,"navigationExpiresAtMs":1_900_000,"transitProvider":"odsay",
+        "walkProvider":"tmap","navigationReady":false,"reason":"TRANSIT_ADMISSION_PENDING",
+        "walks":[walkingPath(0,[195,196]),walkingPath(2,shortExit ? [838,861,884] : [800,900,1000])]]
+    }
     let json = String(decoding:try JSONSerialization.data(withJSONObject:object,options:.sortedKeys),as:UTF8.self)
     var binding: [String:Any] = ["sessionId":identity.sessionId,"scheduleId":"9001","generation":1,"routeRevision":1,
       "clientOwnerId":"00000000-0000-4000-8000-000000000002","routeInputDigest":Session.digest(json),
       "preparedAtEpochSeconds":1000,"expiresAtEpochSeconds":1600,"execution":"SIMULATOR","syncScope":"AUTHENTICATED",
       "savedRouteValidated":true,"guidanceEnabled":true,"apiOrigin":"http://127.0.0.1:15547","authMemberId":7,"loginGeneration":2]
+    if stationOrigin {
+      binding["execution"] = "DEVICE"
+      binding["officialSubwayAdmission"] = ["schemaVersion":1,"identityEvidence":"OFFICIAL_STATION_PATH_CROSSWALK",
+        "subwayLegIndex":1,"providerRouteId":"1000:2","stationCount":2,"startRoutingStationId":"222","endRoutingStationId":"224"] as [String:Any]
+    }
     if transfer {
       binding["execution"] = "DEVICE"
       binding["officialBusAdmissions"] = [] as [[String:Any]]

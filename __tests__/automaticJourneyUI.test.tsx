@@ -49,6 +49,7 @@ jest.mock("../src/modules/journey/automaticJourneyTrial", () => ({
     getAutomaticJourneySyncState: () => mockSyncState,
 }), { virtual: true });
 jest.mock("../src/modules/journey/journeyRouteAssessment", () => ({
+    ...jest.requireActual("../src/modules/journey/journeyRouteAssessment"),
     assessJourneyRouteInput: (input: JourneyRouteInput) => mockAssess(input),
 }));
 jest.mock("../src/modules/auth/authStorage", () => ({ subscribeAuthInvalidation: (listener: () => Promise<void>) => mockAuthSubscribe(listener) }));
@@ -614,5 +615,19 @@ describe("P1-3 preparation eligibility guard", () => {
         if (!result.available) throw new Error("Invalid test fixture");
         result.summary.legs[0].geometryLengthMeters = geometryLengthMeters;
         expect(canPrepareAutomaticJourneyAssessment(input, "SANDBOX", result)).toBe(false);
+    });
+    it("requests official station admission only for the authenticated short subway access", () => {
+        const base = mockInput("SAVED_ROUTE");
+        const input = { ...base, provider: "odsay", serviceState: "UNKNOWN", walkingSnapshot: {snapshotId: "saved"},
+            legs: [base.legs[0], { ...base.legs[0], kind: "SUBWAY", index: 1 }, { ...base.legs[0], index: 2 }] } as JourneyRouteInput;
+        const result = assessmentFor(input);
+        if (!result.available) throw new Error("Invalid test fixture");
+        result.summary.legs[0].geometryLengthMeters = 1.03;
+        result.summary.reasonCodes = ["SAVED_ROUTE_REVALIDATION_REQUIRED","ROUTE_SERVICE_UNVERIFIED","STATION_BOARDING_VERIFICATION_REQUIRED"];
+        expect(canPrepareAutomaticJourneyAssessment(input, "AUTHENTICATED", result, true)).toBe(true);
+        expect(canPrepareAutomaticJourneyAssessment(input, "SANDBOX", result, true)).toBe(false);
+        expect(canPrepareAutomaticJourneyAssessment({ ...input, walkingSnapshot: undefined }, "AUTHENTICATED", result, true)).toBe(false);
+        result.summary.reasonCodes.push("DESTINATION_MISMATCH");
+        expect(canPrepareAutomaticJourneyAssessment(input, "AUTHENTICATED", result, true)).toBe(false);
     });
 });

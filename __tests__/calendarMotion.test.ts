@@ -24,6 +24,7 @@ import {
     getMonthAgendaSteppedTarget,
     getMonthAgendaTransition,
     resolveMonthAgendaViewportLayout,
+    resolveMonthGridAboveAgenda,
     resolveCalendarPrimaryPillLayout,
     resolveDetailMonthPanelLayout,
     shouldClaimDetailMonthSwipeGesture,
@@ -32,6 +33,17 @@ import {
 } from "../src/modules/schedule/calendarMotion";
 
 describe("calendar depth motion", () => {
+    test("6주가 있는 달도 낮은 일정 시트 위에 날짜 행을 배치한다", () => {
+        const layout = resolveMonthGridAboveAgenda({
+            viewportHeight: 667,
+            fixedChromeHeight: 124,
+            weekCount: 6,
+            defaultDayHeight: 72,
+        }, 70);
+        expect(layout.calendarHeight).toBe(449);
+        expect(layout.dayHeight).toBeGreaterThanOrEqual(44);
+    });
+
     test("연·월·일 전환이 하나의 속도와 easing을 공유한다", () => {
         expect(CALENDAR_DEPTH_MOTION.depthSlideDurationMs)
             .toBe(CALENDAR_TRANSITION_DURATION_MS);
@@ -439,7 +451,7 @@ describe("month agenda panel motion", () => {
         const metrics = { viewportHeight: 900, fixedChromeHeight: 170, defaultDayHeight: 72, prefersCompactGrid: true };
         const fiveWeeks = resolveDetailMonthPanelLayout({ ...metrics, weekCount: 5 });
         const sixWeeks = resolveDetailMonthPanelLayout({ ...metrics, weekCount: 6 });
-        expect(fiveWeeks.calendarHeight).toBeCloseTo(423, 10);
+        expect(fiveWeeks.calendarHeight).toBeCloseTo(396, 10);
         expect(sixWeeks).toEqual({ calendarHeight: 434, dayHeight: 44, panelHeight: 466 });
         expect(resolveDetailMonthPanelLayout({ ...metrics, viewportHeight: 667, weekCount: 6 })).toEqual(
             resolveDetailMonthPanelLayout({ ...metrics, viewportHeight: 667, weekCount: 6, prefersCompactGrid: false })
@@ -564,12 +576,12 @@ describe("month agenda panel motion", () => {
     });
 
     test.each([
-        [0, 36, "stack"],
-        [0, -36, "list"],
-        [0.45, 4, "stack"],
-        [-0.45, -4, "list"],
-        [0.2, 20, "stack"],
-        [-0.2, -20, "list"],
+        [0, 36, "collapse"],
+        [0, -36, "expand"],
+        [0.45, 4, "collapse"],
+        [-0.45, -4, "expand"],
+        [0.2, 20, "collapse"],
+        [-0.2, -20, "expand"],
     ] as const)("vy=%s, dy=%s 드래그를 %s으로 판정한다", (vy, dy, expected) => {
         expect(getMonthAgendaGestureTarget(dy, vy)).toBe(expected);
     });
@@ -580,12 +592,12 @@ describe("month agenda panel motion", () => {
     });
 
     test("충분히 이동한 드래그는 릴리스 순간의 반대 속도보다 이동 방향을 우선한다", () => {
-        expect(getMonthAgendaGestureTarget(48, -0.6)).toBe("stack");
-        expect(getMonthAgendaGestureTarget(-48, 0.6)).toBe("list");
+        expect(getMonthAgendaGestureTarget(48, -0.6)).toBe("collapse");
+        expect(getMonthAgendaGestureTarget(-48, 0.6)).toBe("expand");
     });
 
     test.each([
-        ["detail", 52, 0.1, "stack"],
+        ["detail", 52, 0.1, null],
         ["detail", -52, -0.1, "list"],
         ["list", 52, 0.1, "detail"],
         ["list", -52, -0.1, null],

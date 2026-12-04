@@ -606,6 +606,55 @@ final class NoLateE2ETests: XCTestCase {
         NSLog("E2E_SUBWAY_TRANSFER_COMPLETE")
     }
 
+    /// Inspect an existing isolated event through the calendar. The runner supplies clocks from its status API.
+    @MainActor
+    func testSavedTransitForecastAcrossSheetStates() throws {
+        let inputs = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(inputs["E2E_TRANSIT_SHEET_EXPECTATIONS"] != nil, "Requires a saved transit forecast")
+        struct Expected: Decodable {
+            let dayCell, title, departureLabel, arrivalLabel: String
+            let cardLabel: String?
+            let rows: [String: String]
+        }
+        let raw = try XCTUnwrap(inputs["E2E_TRANSIT_SHEET_EXPECTATIONS"])
+        let expected = try JSONDecoder().decode(Expected.self, from: Data(raw.utf8))
+        let handle = app.buttons["schedule-route-sheet-handle"]
+        if handle.exists { app.buttons["이전 화면으로 돌아가기"].tap() }
+        let card = app.descendants(matching: .any).matching(NSPredicate(format:
+            "(identifier == %@ OR identifier == %@) AND label CONTAINS %@",
+            "selected-day-agenda-card", "day-timeline-event-card", expected.title)).firstMatch
+        if !card.exists {
+            let day = app.descendants(matching: .any)[expected.dayCell].firstMatch
+            XCTAssertTrue(day.waitForExistence(timeout: 15))
+            day.tap()
+        }
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        XCTAssertTrue(handle.waitForExistence(timeout: 12))
+        if handle.label == "경로 시트 접기" { handle.tap() }
+        let departure = app.staticTexts["route-sheet-overview-departure"]
+        let arrival = app.staticTexts["route-sheet-overview-status"]
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            departure.exists && departure.label.hasSuffix(expected.departureLabel) &&
+                arrival.exists && arrival.label == expected.arrivalLabel
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 12), .completed)
+        capture("transit-forecast-calendar-detail-compact")
+        handle.tap()
+        let summary = app.descendants(matching: .any)["schedule-route-forecast-summary"].firstMatch
+        if let label = expected.cardLabel {
+            XCTAssertTrue(summary.waitForExistence(timeout: 10))
+            XCTAssertEqual(summary.label, label)
+        }
+        XCTAssertFalse(expected.rows.isEmpty)
+        for key in expected.rows.keys.sorted() {
+            let row = app.descendants(matching: .any)[key].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), key)
+            XCTAssertEqual(row.label, expected.rows[key], key)
+        }
+        capture("transit-forecast-calendar-detail-expanded")
+    }
+
     @MainActor
     func testIsolatedSavedRouteNavigationEntry() throws {
         func remoteControl(_ action: String, method: String = "GET") throws -> [String: Any] {
@@ -917,7 +966,7 @@ final class NoLateE2ETests: XCTestCase {
             XCTAssertEqual(state.label, "출발 대기")
             let clock = app.staticTexts["schedule-navigation-route-summary"]
             let currentEstimate = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                clock.label.contains("출발 기준") && clock.label.contains("도착 예상")
+                clock.label.contains("에 출발하면") && clock.label.contains("도착 예상")
             }, object: clock)
             XCTAssertEqual(XCTWaiter.wait(for: [currentEstimate], timeout: 25), .completed)
             capture("bongcheon-ready-to-walk")
@@ -4357,6 +4406,13 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
                 try reveal(current, upward: false)
                 try tap(current)
             }
+            if !cell.exists, let previousMonth = seoulCalendar.date(byAdding: .month, value: -1, to: target) {
+                let heading = app.staticTexts["undefined.header.title"]
+                let month = seoulCalendar.dateComponents([.year, .month], from: previousMonth)
+                if heading.label == "\(month.year!)년 \(month.month!)월" {
+                    try tap(app.otherElements["undefined.header.rightArrow"])
+                }
+            }
             try require(cell.waitForExistence(timeout: 10),
                         "Target day is not in the displayed calendar; inspect instead of guessing month navigation")
             try reveal(cell)
@@ -4910,8 +4966,8 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         }
         try testVerifySavedEtaJourney()
         let diagnostic = environment["E2E_EXPECTED_DIAGNOSTIC"] ?? ""
-        let warning = diagnostic == "TRANSIT_ARRIVAL_UNAVAILABLE" ? "실시간 도착정보 없음" :
-            diagnostic == "TRANSIT_ARRIVAL_OUT_OF_HORIZON" ? "실시간 조회 범위 밖" : "예상 출발"
+        let warning = diagnostic == "TRANSIT_ARRIVAL_UNAVAILABLE" ? "실시간 도착 정보가 없어요" :
+            diagnostic == "TRANSIT_ARRIVAL_OUT_OF_HORIZON" ? "아직 실시간 도착 정보를 볼 수 없어요" : "예상 출발"
         // Navigation retains older detail nodes in the accessibility tree. Inspect
         // the visible current summary, not the first cached node with this prefix.
         let summaries = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "일정 상세 시트 펼치기, 예상 출발 "))
@@ -4940,7 +4996,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         try require(app.staticTexts[configuration.title].firstMatch.exists && app.buttons["일정 수정"].exists,
                     "Inspect only the currently saved synthetic detail")
         let warning = environment["E2E_EXPECTED_DIAGNOSTIC"] == "TRANSIT_ARRIVAL_UNAVAILABLE"
-            ? "실시간 도착정보 없음" : "실시간 조회 범위 밖"
+            ? "실시간 도착 정보가 없어요" : "아직 실시간 도착 정보를 볼 수 없어요"
         let summaries = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "일정 상세 시트 펼치기, 예상 출발 "))
         let current = summaries.matching(NSPredicate(format: "label CONTAINS %@", warning)).firstMatch
         try require(current.waitForExistence(timeout: 20), "Latest recorded diagnostic is absent from the current detail")
@@ -4956,7 +5012,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
                     environment["E2E_EXISTING_TITLE"] == "ETA E2E isolated fixture",
                     "Only the isolated fixture is authorized")
         let phase = try XCTUnwrap(environment["E2E_FIXTURE_PHASE"])
-        try require(["success", "reconnect", "early-transfer", "dwell-transfer", "first-alighting-late", "onward-delay", "early-transfer-risk", "transfer-observed", "transfer-first-unobserved", "planned-postdeparture", "planned-alighting", "planned-first-alighting", "reported-boarding", "unknown", "missed", "recovered", "late", "contract-save"].contains(phase), "Unknown fixture phase")
+        try require(["success", "reconnect", "early-transfer", "dwell-transfer", "first-alighting-late", "onward-delay", "early-transfer-risk", "transfer-observed", "transfer-first-unobserved", "departure-boundary", "planned-postdeparture", "planned-alighting", "planned-first-alighting", "planned-upstream-warning", "reported-boarding", "unknown", "missed", "recovered", "late", "subminute-odsay", "contract-save"].contains(phase), "Unknown fixture phase")
         // An imminent fixture alarm may cover the calendar. Close its in-app
         // presentation only; never mark departure or turn off the automatic alarm.
         if app.buttons["알람 화면 닫기"].exists && app.buttons["경로 보기"].exists {
@@ -4978,7 +5034,10 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
                     "Explicit private creation authorization is required")
         let configuration = try configuration()
         let realAutomatic = environment["E2E_REAL_AUTOMATIC"] == "1"
-        try require(configuration.title == (realAutomatic ? "ETA E2E real isolated fixture" : "ETA E2E isolated fixture"), "Wrong private title")
+        let driving = environment["E2E_CREATE_DRIVING"] == "1"
+        let titles = realAutomatic ? ["ETA E2E real isolated fixture", driving ? "ETA E2E 출발 임박 자차" : "ETA E2E 출발 임박 대중교통"]
+            : ["ETA E2E isolated fixture"]
+        try require(titles.contains(configuration.title), "Wrong private title")
         try openOrResumeDraft()
         let title = app.textFields["일정 제목"]
         try replace(title, with: configuration.title)
@@ -5019,9 +5078,12 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         }
         try require(app.buttons["출발지 재선택, 현재 노원역"].exists &&
                     app.buttons["도착지 재선택, 현재 신림역"].exists, "Do not query a different pair of endpoints")
-        try tap(labeled("대중교통"))
-        // The real formatter announces durations >= 60 minutes as hours + minutes.
-        if realAutomatic {
+        try tap(labeled(driving ? "자차" : "대중교통"))
+        if driving {
+            let candidate = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " 경로")).firstMatch
+            try require(candidate.waitForExistence(timeout: 45), "No driving candidate returned")
+            if !(candidate.value as? String ?? "").hasPrefix("expanded") { try tap(candidate) }
+        } else if realAutomatic {
             let subwayFilter = app.buttons.matching(NSPredicate(
                 format: "label BEGINSWITH %@ AND label ENDSWITH %@", "지하철 ", " 경로 필터"
             )).firstMatch
@@ -5644,24 +5706,59 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         let departure = try XCTUnwrap(environment["E2E_REAL_DEPARTURE_CLOCK"])
         let arrival = try XCTUnwrap(environment["E2E_REAL_ARRIVAL_CLOCK"])
         let minutes = try XCTUnwrap(environment["E2E_REAL_MINUTES"])
-        let summary = app.buttons.matching(NSPredicate(format:
-            "label BEGINSWITH %@ AND label CONTAINS %@", "일정 상세 시트 펼치기, 권장 출발 " + departure, "현재 보정 여정")).firstMatch
-        try require(summary.waitForExistence(timeout: 20) && summary.isHittable && app.frame.contains(summary.frame),
-                    "Fresh real-provider ETA is not visible")
-        try require(summary.label.contains("현재 이동 " + minutes + "분") && summary.label.contains(arrival + " 도착"),
-                    "Visible clocks/duration differ from the actual Worker")
-        try verifyRideIntervals(in: summary.label)
-        try require(!summary.label.contains("미지원") && !summary.label.contains("미확인") && !summary.label.contains("환승 불가"),
-                    "A rejected ETA must not look accepted")
         let rideData = try XCTUnwrap(environment["E2E_REAL_RIDE_TEXT"]?.data(using: .utf8))
         let rides = try XCTUnwrap(try JSONSerialization.jsonObject(with: rideData) as? [String])
-        try require(rides.count >= 2, "Expected first and transfer ride clocks")
-        try verifyOrderedRideClocks(rides, in: summary.label)
-        // 펼치면 요약 버튼이 사라진다. 검증한 문자열을 보관해 로그가 재조회 실패를 만들지 않게 한다.
-        let verifiedSummary = summary.label
-        try tap(summary)
+        if environment["E2E_REAL_DIRECT_BUS"] == "1" {
+            try require(rides.count == 1, "Expected the direct bus boarding and alighting clocks")
+        } else {
+            try require(rides.count >= 2, "Expected first and transfer ride clocks")
+        }
+        let overview = app.otherElements["route-sheet-overview"].firstMatch
+        let verifiedSummary: String
+        if overview.waitForExistence(timeout: 5) {
+            let duration = try XCTUnwrap(Int(minutes))
+            let durationLabel = [duration >= 60 ? "\(duration / 60)시간" : nil,
+                                 duration % 60 > 0 ? "\(duration % 60)분" : nil]
+                .compactMap { $0 }.joined(separator: " ")
+            let departureClock = app.staticTexts["route-sheet-overview-departure"].firstMatch
+            let arrivalClock = app.staticTexts["route-sheet-overview-status"].firstMatch
+            let travelDuration = app.staticTexts["route-sheet-overview-duration"].firstMatch
+            let handle = app.buttons["schedule-route-sheet-handle"]
+            let expectedOverview = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard handle.exists, handle.label == "경로 시트 펼치기" else { return false }
+                let visibleScreen = self.app.frame
+                let overviewTop = handle.frame.maxY
+                return [departureClock, arrivalClock, travelDuration].allSatisfy { clock in
+                    guard clock.exists else { return false }
+                    let frame = clock.frame
+                    return frame.midY > overviewTop && visibleScreen.contains(CGPoint(x: frame.midX, y: frame.midY))
+                } && departureClock.label.hasSuffix(departure + " 출발 예정") &&
+                    arrivalClock.label == arrival + " 도착 예상" && travelDuration.label == durationLabel
+            }, object: nil)
+            try require(XCTWaiter.wait(for: [expectedOverview], timeout: 10) == .completed,
+                        "The route overview must show the actual Worker departure, arrival and duration")
+            verifiedSummary = [departureClock.label, arrivalClock.label, travelDuration.label].joined(separator: ", ")
+            capture("eta-real-isolated-accepted-overview")
+            print("ETA_REAL_ISOLATED_OVERVIEW_VERIFIED: " + verifiedSummary)
+            try tap(handle)
+        } else {
+            let summary = app.buttons.matching(NSPredicate(format:
+                "label BEGINSWITH %@ AND label CONTAINS %@", "일정 상세 시트 펼치기, 권장 출발 " + departure, "현재 보정 여정")).firstMatch
+            try require(summary.waitForExistence(timeout: 10) && summary.isHittable && app.frame.contains(summary.frame),
+                        "Fresh real-provider ETA is not visible")
+            try require(summary.label.contains("현재 이동 " + minutes + "분") && summary.label.contains(arrival + " 도착"),
+                        "Visible clocks/duration differ from the actual Worker")
+            try verifyRideIntervals(in: summary.label)
+            try verifyOrderedRideClocks(rides, in: summary.label)
+            verifiedSummary = summary.label
+            try tap(summary)
+        }
         let guidance = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "현재 보정 여정,")).firstMatch
         try require(waitForVisibleRealRouteText(guidance), "Expanded actual-provider evidence must show the accepted route")
+        try require(guidance.label.contains(arrival + " 도착") && !guidance.label.contains("미지원") &&
+                    !guidance.label.contains("미확인") && !guidance.label.contains("환승 불가"),
+                    "The expanded itinerary must still show the accepted arrival")
+        try verifyRideIntervals(in: guidance.label)
         try verifyOrderedRideClocks(rides, in: guidance.label)
         let walkData = try XCTUnwrap(environment["E2E_REAL_WALK_TEXT"]?.data(using: .utf8))
         let walking = try XCTUnwrap(try JSONSerialization.jsonObject(with: walkData) as? [[String]])
@@ -5700,21 +5797,38 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
                     "Only inspect the scoped real-provider schedule")
         let reason = try XCTUnwrap(environment["E2E_REAL_TIMING_FAILURE"])
         let departure = try XCTUnwrap(environment["E2E_REAL_DEPARTURE_CLOCK"])
-        let warning = reason == "EARLY_BOARDING_UNCONFIRMED" ? "승차 시각을 확인하고 있어요" : "환승 시각을 확인하고 있어요"
         try openRealIsolatedDetail(allowElapsedAutomaticAlarmRoute: true)
+        try verifyPlannedTimingWarning(reason: reason, departure: departure)
+        capture("eta-real-isolated-planned-timing-warning")
+    }
+
+    private func verifyPlannedTimingWarning(reason: String, departure: String) throws {
+        let warning = reason == "EARLY_BOARDING_UNCONFIRMED" ? "승차 시각을 확인하고 있어요" : "환승 시각을 확인하고 있어요"
         try collapseRealRouteSheetIfExpanded()
-        let summary = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
-                                                         "schedule-route-compact-summary", warning)).firstMatch
-        try require(summary.waitForExistence(timeout: 15) && summary.label.contains("기존 출발 안내 " + departure) &&
-                    !summary.label.contains("도착 예상"),
-                    "Verify frozen departure and withheld arrival in the compact route sheet")
-        try tap(summary)
+        if app.otherElements["route-sheet-overview"].firstMatch.waitForExistence(timeout: 5) {
+            let clock = app.staticTexts["route-sheet-overview-departure"].firstMatch
+            let label = reason == "EARLY_BOARDING_UNCONFIRMED" ? "승차 재확인 필요" : "환승 재확인 필요"
+            let compactWarning = app.staticTexts["계획 경로 재확인 필요 · " + label].firstMatch
+            try require(waitForVisibleRealRouteText(clock) && clock.label == departure + " 출발 예정" &&
+                        waitForVisibleRealRouteText(compactWarning),
+                        "Verify frozen departure and the unresolved arrival on the route overview")
+            try tap(app.buttons["schedule-route-sheet-handle"])
+        } else {
+            let summary = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                             "schedule-route-compact-summary", warning)).firstMatch
+            try require(summary.waitForExistence(timeout: 15) && summary.label.contains("기존 출발 안내 " + departure) &&
+                        !summary.label.contains("도착 예상"),
+                        "Verify frozen departure and withheld arrival in the compact route sheet")
+            try tap(summary)
+        }
         let details = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "계획 경로 재확인 필요,")).firstMatch
         try revealRouteElement(details)
         try require(details.exists && details.isHittable && details.label.contains(warning) &&
                     details.label.contains("출발 알림 시각은 바뀌지 않아요") && !details.label.contains("도착 예상"),
                     "The expanded route must explain the same unresolved timing")
-        capture("eta-real-isolated-planned-timing-warning")
+        if reason == "TRAIN_STILL_BEFORE_TRANSFER" {
+            try require(details.label.contains("다음 편을 확인하고 있어요"), "Explain that the old connection is being rechecked")
+        }
     }
 
     private func verifyIsolatedRealProviderPlannedArrival(_ kind: String) throws {
@@ -5726,15 +5840,17 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         let arrival = try XCTUnwrap(environment["E2E_REAL_PROVISIONAL_CLOCK"])
         let plannedBus = environment["E2E_REAL_PROVISIONAL_BUS"]
         if plannedBus != nil { try collapseRealRouteSheetIfExpanded() }
-        let summary = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "계획 경로 기준 · 잠정 도착")).firstMatch
-        let summaryVisible = summary.waitForExistence(timeout: 20) && summary.isHittable
-        if plannedBus != nil { try require(summaryVisible, "Verify the preserved departure on the mixed-route summary") }
-        if summaryVisible {
-            try require(summary.label.contains("기존 출발 안내 " + departure) &&
-                        summary.label.contains(arrival + " 도착 예상") &&
-                        !summary.label.contains("현재 보정 여정"),
-                        "A provisional arrival must not replace the frozen departure guidance")
-            try tap(summary)
+        if try !expandProvisionalRouteOverview(departure: departure, arrival: arrival) {
+            let summary = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "계획 경로 기준 · 잠정 도착")).firstMatch
+            let summaryVisible = summary.waitForExistence(timeout: 20) && summary.isHittable
+            if plannedBus != nil { try require(summaryVisible, "Verify the preserved departure on the mixed-route summary") }
+            if summaryVisible {
+                try require(summary.label.contains("기존 출발 안내 " + departure) &&
+                            summary.label.contains(arrival + " 도착 예상") &&
+                            !summary.label.contains("현재 보정 여정"),
+                            "A provisional arrival must not replace the frozen departure guidance")
+                try tap(summary)
+            }
         }
         let guidance = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "계획 경로 기준 · 잠정 도착,")).firstMatch
         try revealRouteElement(guidance)
@@ -5902,6 +6018,27 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         return XCTWaiter.wait(for: [visible], timeout: 10) == .completed
     }
 
+    private func expandProvisionalRouteOverview(departure: String, arrival: String) throws -> Bool {
+        let overview = app.otherElements["route-sheet-overview"].firstMatch
+        guard overview.waitForExistence(timeout: 5) else { return false }
+        let handle = app.buttons["schedule-route-sheet-handle"]
+        let collapsed = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+            "schedule-route-sheet-handle", "경로 시트 펼치기")).firstMatch
+        if handle.label == "경로 시트 접기" { try tap(handle) }
+        try require(collapsed.waitForExistence(timeout: 10), "The provisional overview must be on the collapsed route sheet")
+        let departureClock = app.staticTexts["route-sheet-overview-departure"].firstMatch
+        let provisionalLabel = "계획 경로 기준 · 잠정 도착 · \(arrival) 도착 예상 · 탑승 미확인"
+        let provisional = app.staticTexts[provisionalLabel].firstMatch
+        try require(waitForVisibleRealRouteText(departureClock) && departureClock.label == departure + " 출발 예정" &&
+                    waitForVisibleRealRouteText(provisional),
+                    "The route overview must show the preserved departure and predicted provisional arrival")
+        try tap(collapsed)
+        try require(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                    "schedule-route-sheet-handle", "경로 시트 접기")).firstMatch.waitForExistence(timeout: 10),
+                    "The provisional route sheet did not expand")
+        return true
+    }
+
     /// Actual rejected ODsay Worker result; this proves diagnostic delivery, not accepted ETA.
     func testVerifyIsolatedRealProviderDiagnostic() throws {
         try require(environment["E2E_REAL_ISOLATED"] == "1" && environment["E2E_SCHEDULE_ID"] == "363" &&
@@ -5910,26 +6047,40 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         try openRealIsolatedDetail()
         try collapseRealRouteSheetIfExpanded()
         let departure = try XCTUnwrap(environment["E2E_REAL_DEPARTURE_CLOCK"])
-        let summary = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
-            "일정 상세 시트 펼치기, 예상 출발 " + departure)).firstMatch
-        try require(summary.waitForExistence(timeout: 20) && summary.isHittable,
-                    "Rejected ODsay ETA must retain the saved departure, not claim a live recommendation")
         let warning = try XCTUnwrap(environment["E2E_REAL_DIAGNOSTIC_WARNING"])
         let timetable = environment["E2E_REAL_FUTURE_SUMMARY"]
-        try require((summary.label.contains(warning) || timetable.map { summary.label.contains($0) } == true) &&
-                    !summary.label.contains("현재 보정 여정") &&
-                    !summary.label.contains("첫 승차 실시간 반영"), "Rejected route must not look like successful realtime ETA")
-        let verifiedSummary = summary.label
         if let excluded = environment["E2E_REAL_FUTURE_WITHHELD"] {
             try require(["DEPARTED_AT_EVALUATION", "ARRIVES_AFTER_TARGET"].contains(excluded),
                         "Only independently proven preview exclusions are allowed")
         }
+        let overview = app.otherElements["route-sheet-overview"].firstMatch
+        if overview.waitForExistence(timeout: 5) {
+            let futureDeparture = environment["E2E_REAL_FUTURE_DEPARTURE_AT"].flatMap { ISO8601DateFormatter().date(from: $0) }
+            let expectedTimetable = futureDeparture.map { Date() <= $0 } == true ? timetable : nil
+            let label = try verifyBrowseRouteDiagnostic(overview, departure: departure, warning: warning,
+                                                        timetable: expectedTimetable)
+            if expectedTimetable != nil, let data = environment["E2E_REAL_FUTURE_RAIL"]?.data(using: .utf8) {
+                try verifyRealRideRail(data)
+                print("ETA_REAL_FUTURE_TIMETABLE_RAIL_VERIFIED")
+            }
+            capture("eta-real-odsay-diagnostic")
+            print("ETA_REAL_DIAGNOSTIC_UI_VERIFIED: " + label)
+            return
+        }
+        let summary = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@",
+            "일정 상세 시트 펼치기, 예상 출발 " + departure)).firstMatch
+        try require(summary.waitForExistence(timeout: 20) && summary.isHittable,
+                    "The rejected ODsay result must show the departure reported by the Worker")
+        try require((summary.label.contains(warning) || timetable.map { summary.label.contains($0) } == true) &&
+                    !summary.label.contains("현재 보정 여정") &&
+                    !summary.label.contains("첫 승차 실시간 반영"), "Rejected route must not look like successful realtime ETA")
+        let verifiedSummary = summary.label
         if environment["E2E_REAL_FUTURE_WITHHELD"] != nil ||
             environment["E2E_REAL_FORBID_FUTURE_PREVIEW"] == "1" {
-            try require(!verifiedSummary.contains("도착 예상 · 시간표 기준"),
+            try require(!verifiedSummary.contains("도착 예상 · 운행 시간표"),
                         "A departed or late timetable preview must remain hidden")
             try tap(summary)
-            let expired = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "도착 예상 · 시간표 기준")).firstMatch
+            let expired = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "도착 예상 · 운행 시간표")).firstMatch
             try require(!expired.exists, "Expanded sheet must not resurrect an ineligible timetable preview")
         }
         if let futureSummary = timetable {
@@ -5938,7 +6089,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
             if !summary.label.contains(futureSummary) && Date() > departure {
                 // Xcode 기동 중 미래 출발이 지나면 공개 API가 예측을 숨긴다.
                 // 실제 API read-window도 사후 감사하므로 시각 불일치를 임의 허용하지 않는다.
-                try require(!summary.label.contains("도착 예상 · 시간표 기준"),
+                try require(!summary.label.contains("도착 예상 · 운행 시간표"),
                             "Expired preview must be absent")
                 capture("eta-real-timetable-expired-during-ui-launch")
                 print("ETA_REAL_DIAGNOSTIC_UI_VERIFIED: " + verifiedSummary)
@@ -5957,6 +6108,34 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         }
         capture("eta-real-odsay-diagnostic")
         print("ETA_REAL_DIAGNOSTIC_UI_VERIFIED: " + verifiedSummary)
+    }
+
+    private func verifyBrowseRouteDiagnostic(_ overview: XCUIElement, departure: String, warning: String,
+                                             timetable: String?) throws -> String {
+        let clock = app.staticTexts["route-sheet-overview-departure"].firstMatch
+        try require(waitForVisibleRealRouteText(clock) && clock.label.contains(departure + " 출발"),
+                    "The route overview must show the protected departure")
+        let previewSuffix = "도착 예상 · 운행 시간표"
+        let compactPreview = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", previewSuffix)).firstMatch
+        let expected = timetable ?? warning
+        let compactStatus = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", expected)).firstMatch
+        try require(waitForVisibleRealRouteText(compactStatus) &&
+                    overview.frame.contains(CGPoint(x: compactStatus.frame.midX, y: compactStatus.frame.midY)),
+                    "The route overview must show the expected timetable or warning")
+        try require(timetable != nil || !compactPreview.exists, "An ineligible timetable must stay hidden in the overview")
+        let result = clock.label + ", " + compactStatus.label
+        let handle = app.buttons["schedule-route-sheet-handle"]
+        try tap(handle)
+        try require(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "schedule-route-sheet-handle", "경로 시트 접기"))
+            .firstMatch.waitForExistence(timeout: 10), "The real route sheet did not expand")
+        let expandedPreview = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", previewSuffix)).firstMatch
+        if let timetable {
+            try require(waitForVisibleRealRouteText(expandedPreview) && expandedPreview.label.hasSuffix(timetable),
+                        "Expanded sheet must show the same timetable arrival")
+        } else {
+            try require(!expandedPreview.exists, "Expanded sheet must not resurrect an ineligible timetable preview")
+        }
+        return result
     }
 
     private func verifyRideIntervals(in label: String) throws {
@@ -5987,6 +6166,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         for (index, fields) in rows.enumerated() {
             try require(fields.count == 3, "Expected a saved row identifier and two ride clocks")
             let row = app.descendants(matching: .any)[fields[0]].firstMatch
+            try revealRouteElement(row)
             if index == 0, let wait = environment["E2E_REAL_FIRST_WAIT"] {
                 try require(row.label.contains(wait), "The saved first ride must show the same wait as the card")
             }
@@ -6026,6 +6206,18 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         }
         try require(app.staticTexts["ETA E2E isolated fixture"].firstMatch.waitForExistence(timeout: 20) &&
                     app.buttons["일정 수정"].exists, "Quota fixture detail did not open")
+        if let timetable = environment["E2E_QUOTA_TIMETABLE_SUMMARY"] {
+            try collapseRealRouteSheetIfExpanded()
+            let overview = app.otherElements["route-sheet-overview"].firstMatch
+            if overview.waitForExistence(timeout: 5) {
+                let departure = try XCTUnwrap(environment["E2E_QUOTA_TIMETABLE_DEPARTURE"])
+                let label = try verifyBrowseRouteDiagnostic(overview, departure: departure, warning: "", timetable: timetable)
+                capture("eta-quota-protected")
+                print("ETA_FUTURE_TIMETABLE_SYNTHETIC_UI_VERIFIED: separate-preview-not-live")
+                print("ETA_QUOTA_SYNTHETIC_UI_VERIFIED: " + label)
+                return
+            }
+        }
         let prefix = "일정 상세 시트 펼치기, " + (accepted ? "권장 출발 " : "예상 출발 ") + clock
         let summaries = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
         var visible: XCUIElement?
@@ -6038,7 +6230,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         let label = try XCTUnwrap(visible).label
         if accepted {
             try require(label.contains("현재 보정 여정") && !label.contains("운행시각 미확인") &&
-                        !label.contains("실시간 도착정보 없음"), "Recovery must restore accepted guidance")
+                        !label.contains("실시간 도착 정보가 없어요"), "Recovery must restore accepted guidance")
             let firstBoarding = try XCTUnwrap(environment["E2E_RIDE_FIRST_BOARDING"])
             let firstAlighting = try XCTUnwrap(environment["E2E_RIDE_FIRST_ALIGHTING"])
             let transferBoarding = try XCTUnwrap(environment["E2E_RIDE_TRANSFER_BOARDING"])
@@ -6065,21 +6257,21 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         } else {
             let quality = environment["E2E_ARRIVAL_QUALITY_SCENARIO"] ?? ""
             let timetablePreview = ["quality-unobserved", "quality-departed", "quality-stale"].contains(quality)
-            let warnings = ["quality-unverified": "차량 관측시각 검증 불가",
-                            "quality-error": "도착정보 API 오류", "quality-timeout": "도착정보 API 응답 지연",
-                            "quota-arrival": "도착정보 API 한도 초과"]
+            let warnings = ["quality-unverified": "언제 확인한 운행 정보인지 알 수 없어요",
+                            "quality-error": "도착 정보를 불러오지 못했어요", "quality-timeout": "도착 정보를 받는 데 시간이 걸려요",
+                            "quota-arrival": "지금은 도착 시간을 더 확인할 수 없어요"]
             if !timetablePreview, let warning = warnings[quality] {
                 try require(label.contains(warning), "Arrival failure must retain its own diagnostic stage")
             }
             if timetablePreview {
-                try require(label.contains("도착 예상 · 시간표 기준") && !label.contains("열차 · 시간표 ·") &&
+                try require(label.contains("도착 예상 · 운행 시간표") && !label.contains("열차 · 시간표 ·") &&
                             !label.contains("첫 승차 실시간 반영"), "A timetable estimate must stay concise and distinct from live data")
                 try tap(try XCTUnwrap(visible))
-                let preview = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "도착 예상 · 시간표 기준")).firstMatch
+                let preview = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "도착 예상 · 운행 시간표")).firstMatch
                 try require(waitForVisibleRealRouteText(preview), "Expanded sheet must show the timetable arrival")
                 print("ETA_FUTURE_TIMETABLE_SYNTHETIC_UI_VERIFIED: separate-preview-not-live")
             }
-            try require((label.contains("저장 경로 기준") || timetablePreview) && !label.contains("현재 보정 여정"),
+            try require((label.contains("등록한 경로") || timetablePreview) && !label.contains("현재 보정 여정"),
                         "Quota failure must not masquerade as realtime accepted guidance")
         }
         capture(accepted ? "eta-quota-recovered" : "eta-quota-protected")
@@ -6092,7 +6284,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
                     environment["E2E_EXISTING_TITLE"] == "ETA E2E isolated fixture",
                     "Only the isolated fixture is authorized")
         let phase = try XCTUnwrap(environment["E2E_FIXTURE_PHASE"])
-        try require(["success", "reconnect", "early-transfer", "dwell-transfer", "first-alighting-late", "onward-delay", "early-transfer-risk", "transfer-observed", "transfer-first-unobserved", "planned-postdeparture", "planned-alighting", "planned-first-alighting", "reported-boarding", "unknown", "missed", "recovered", "late"].contains(phase), "Unknown fixture phase")
+        try require(["success", "reconnect", "early-transfer", "dwell-transfer", "first-alighting-late", "onward-delay", "early-transfer-risk", "transfer-observed", "transfer-first-unobserved", "departure-boundary", "planned-postdeparture", "planned-alighting", "planned-first-alighting", "planned-upstream-warning", "reported-boarding", "unknown", "missed", "recovered", "late", "subminute-odsay"].contains(phase), "Unknown fixture phase")
         if app.buttons["알람 화면 닫기"].exists && app.buttons["경로 보기"].exists {
             try tap(app.buttons["알람 화면 닫기"])
         }
@@ -6101,15 +6293,44 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         // Keep the assertion on the visible detail rather than virtual calendar nodes.
         try require(app.staticTexts["ETA E2E isolated fixture"].firstMatch.waitForExistence(timeout: 20) &&
                     app.buttons["일정 수정"].exists, "Private fixture detail did not open")
-        if ["planned-postdeparture", "planned-alighting", "planned-first-alighting", "reported-boarding"].contains(phase) {
+        if phase == "planned-upstream-warning" {
+            let departure = try XCTUnwrap(environment["E2E_FIXTURE_DEPARTURE_CLOCK"])
+            try verifyPlannedTimingWarning(reason: "TRAIN_STILL_BEFORE_TRANSFER", departure: departure)
+            capture("eta-isolated-planned-upstream-warning")
+            return
+        }
+        if phase == "unknown" {
+            try collapseRealRouteSheetIfExpanded()
+            let departure = try XCTUnwrap(environment["E2E_FIXTURE_DEPARTURE_CLOCK"])
+            let overview = app.otherElements["route-sheet-overview"].firstMatch
+            let result = try verifyBrowseRouteDiagnostic(overview, departure: departure,
+                warning: "도착시각을 확인하지 못했어요", timetable: nil)
+            capture("eta-isolated-unconfirmed-arrival")
+            print("ETA_ISOLATED_UNCONFIRMED_ARRIVAL_UI_VERIFIED: " + result)
+            return
+        }
+        if phase == "late" {
+            try collapseRealRouteSheetIfExpanded()
+            let arrival = try XCTUnwrap(environment["E2E_FIXTURE_ARRIVAL_CLOCK"])
+            let warning = "정시 도착 어려움 · 가장 빠른 예상 도착 " + arrival
+            let status = app.staticTexts["route-sheet-overview-status"].firstMatch
+            try require(waitForVisibleRealRouteText(status) && status.label == warning,
+                        "The installed app must show the confirmed late arrival clock")
+            capture("eta-isolated-confirmed-late-arrival")
+            print("ETA_ISOLATED_LATE_ARRIVAL_UI_VERIFIED: " + status.label)
+            return
+        }
+        if ["departure-boundary", "planned-postdeparture", "planned-alighting", "planned-first-alighting", "reported-boarding"].contains(phase) {
             let clock = try XCTUnwrap(environment["E2E_FIXTURE_PROVISIONAL_CLOCK"])
             let departure = try XCTUnwrap(environment["E2E_FIXTURE_DEPARTURE_CLOCK"])
             let guidance = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "계획 경로 기준 · 잠정 도착,")).firstMatch
-            let summary = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "계획 경로 기준 · 잠정 도착")).firstMatch
-            if summary.exists && summary.isHittable {
-                try require(summary.label.contains("기존 출발 안내 " + departure) && !summary.label.contains("현재 보정 여정"),
-                            "A confirmed departure ETA was mixed into the compact provisional arrival")
-                try tap(summary)
+            if try !expandProvisionalRouteOverview(departure: departure, arrival: clock) {
+                let summary = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "계획 경로 기준 · 잠정 도착")).firstMatch
+                if summary.exists && summary.isHittable {
+                    try require(summary.label.contains("기존 출발 안내 " + departure) && !summary.label.contains("현재 보정 여정"),
+                                "A confirmed departure ETA was mixed into the compact provisional arrival")
+                    try tap(summary)
+                }
             }
             try revealRouteElement(guidance)
             try require(guidance.exists && guidance.isHittable &&
@@ -6120,15 +6341,18 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
             if phase == "planned-first-alighting" {
                 let first = try XCTUnwrap(environment["E2E_FIXTURE_FIRST_RIDE_TEXT"])
                 let onward = try XCTUnwrap(environment["E2E_FIXTURE_TRANSFER_RIDE_TEXT"])
+                let wait = try XCTUnwrap(environment["E2E_FIXTURE_TRANSFER_WAIT"])
                 try require(guidance.label.contains(first) && guidance.label.contains(onward) &&
-                            guidance.label.contains("환승 대기 약 5분 57초"),
+                            guidance.label.contains(wait),
                             "Provisional journey must show the directly observed first alighting and new connecting train")
                 for leg in [1, 3] {
                     let board = try XCTUnwrap(environment["E2E_RAIL_BOARD_\(leg)"])
                     let alight = try XCTUnwrap(environment["E2E_RAIL_ALIGHT_\(leg)"])
+                    let alightingLabel = leg == 1 && environment["E2E_FIXTURE_FIRST_ALIGHTED"] == "1"
+                        ? "하차역 도착 보고" : "예상 하차"
                     let row = app.descendants(matching: .any)["route-step-row-leg-\(leg)"].firstMatch
                     try revealRouteElement(row)
-                    try require(row.exists && row.label.contains(board) && row.label.contains(alight + " 예상 하차") &&
+                    try require(row.exists && row.label.contains(board) && row.label.contains(alight + " " + alightingLabel) &&
                                 row.label.contains("계획 경로의 잠정 시각 기준"),
                                 "Provisional rail must use the same updated ride clocks as the server and card")
                 }
@@ -6149,9 +6373,27 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
             print("ETA_ISOLATED_PROVISIONAL_UI_VERIFIED: " + guidance.label)
             return
         }
+        if phase == "subminute-odsay" {
+            try collapseRealRouteSheetIfExpanded()
+            let departure = try XCTUnwrap(environment["E2E_FIXTURE_DEPARTURE_CLOCK"])
+            let arrival = try XCTUnwrap(environment["E2E_FIXTURE_ARRIVAL_CLOCK"])
+            let departureLabel = app.staticTexts["route-sheet-overview-departure"].firstMatch
+            let status = app.staticTexts["route-sheet-overview-status"].firstMatch
+            try require(waitForVisibleRealRouteText(departureLabel) && departureLabel.label == departure + " 출발 예정" &&
+                        waitForVisibleRealRouteText(status) && status.label == arrival + " 도착 예상",
+                        "The ODsay route sheet must show the advanced departure and verified destination time")
+            let guidance = app.staticTexts.matching(NSPredicate(format: "label == %@", "현재 보정 여정 · " + arrival + " 도착 예상")).firstMatch
+            try require(waitForVisibleRealRouteText(guidance), "The ODsay plan must be presented as a current ETA")
+            capture("eta-isolated-subminute-odsay")
+            print("ETA_ISOLATED_SUBMINUTE_ODSAY_UI_VERIFIED: " + departureLabel.label + " · " + status.label)
+            if environment["E2E_NATIVE_MODE"] == "state" {
+                _ = try inspectNativeAlarmState()
+            }
+            return
+        }
         let accepted = ["success", "reconnect", "early-transfer", "dwell-transfer", "first-alighting-late", "onward-delay", "transfer-observed", "recovered"].contains(phase)
         let prefix = accepted ? "일정 상세 시트 펼치기, 권장 출발 " : "일정 상세 시트 펼치기, 예상 출발 "
-        let warning = phase == "missed" ? "환승 불가" : phase == "late" ? "정시 도착 불가" : phase == "early-transfer-risk" ? "환승 가능 여부 미확인" : phase == "transfer-first-unobserved" ? "실시간 도착정보 없음" : nil
+        let warning = phase == "missed" ? "환승 불가" : phase == "early-transfer-risk" ? "환승할 수 있을지 확인하지 못했어요" : phase == "transfer-first-unobserved" ? "실시간 도착 정보가 없어요" : nil
         let summaries = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
         var visible: XCUIElement?
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -6405,6 +6647,31 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         print("ETA_N37_STATION_BOARD_UI_VERIFIED")
     }
 
+    func testVerifyIsolatedCalendarDepartureSummary() throws {
+        let config = try configuration()
+        try require(config.title == "ETA E2E isolated fixture" && environment["E2E_SCHEDULE_ID"] == "363" &&
+                    environment["E2E_FIXTURE_PHASE"] == "success" && app.buttons["일정 추가"].waitForExistence(timeout: 20),
+                    "Expected the calendar for the exact isolated ETA fixture")
+        if !buttonBeginning(config.title).exists {
+            // Foreground revalidation discovers the private schedule seeded after login.
+            XCUIDevice.shared.press(.home)
+            app.activate()
+        }
+        try testVerifySavedEtaJourney()
+        try collapseRealRouteSheetIfExpanded()
+        let clock = try XCTUnwrap(environment["E2E_FIXTURE_WORKER_CLOCK"])
+        let summary = buttonBeginning("일정 상세 시트 펼치기,")
+        let overviewClock = app.staticTexts["route-sheet-overview-departure"].firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (overviewClock.exists && overviewClock.label.hasSuffix(clock + " 출발 예정")) ||
+            (summary.exists && (summary.label.contains("권장 출발 " + clock) || summary.label.contains(clock + " 출발 예정")))
+        }, object: nil)
+        try require(XCTWaiter.wait(for: [ready], timeout: 20) == .completed,
+                    "The reopened detail must show the same Worker departure as the calendar")
+        capture("isolated-departure-summary-detail")
+        print("ETA_CALENDAR_AND_DETAIL_WORKER_CLOCK: " + clock)
+    }
+
     func testVerifySavedEtaJourney() throws {
         let configuration = try configuration()
         try require(!app.buttons["일정 저장"].exists && !app.buttons["일정 수정 저장"].exists,
@@ -6440,8 +6707,20 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
             if card.identifier == "day-timeline-event-card" && !card.isHittable {
                 try reveal(card)
             }
+            if let expected = environment["E2E_FIXTURE_AGENDA_DEPARTURE"] {
+                let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    card.exists && card.label.contains(expected) && card.label.contains("41분") && !card.label.contains("65분")
+                }, object: nil)
+                try require(XCTWaiter.wait(for: [ready], timeout: 25) == .completed,
+                            "The calendar must show the Worker departure and updated duration: " + card.label)
+                print("ETA_CALENDAR_WORKER_DEPARTURE: " + card.label)
+            }
             capture("eta-verified-saved-calendar-card")
-            if card.isHittable {
+            if environment["E2E_FIXTURE_AGENDA_DEPARTURE"] != nil {
+                // Open the exact fixture after verifying its rendered calendar label.
+                // The date picker and stacked overlays can intercept the visual card's tap.
+                app.open(try XCTUnwrap(URL(string: "nolate://schedule/363")))
+            } else if card.isHittable {
                 try tap(card)
             } else {
                 // On the inspected iOS 27 screen, XCTest marks this visibly rendered card
@@ -6629,7 +6908,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         let summary = buttonBeginning("일정 상세 시트 펼치기, 예상 출발 ")
         try require(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             summary.exists && summary.label.contains("예상 출발 " + departure) &&
-                summary.label.contains("실시간 도착정보 없음 · 저장 경로 기준")
+                summary.label.contains("실시간 도착 정보가 없어요 · 등록한 경로")
         }, object: nil)], timeout: 20) == .completed, "The actual unaccepted ETA diagnosis is not visible")
         try require(!summary.label.contains("권장 출발") && !summary.label.contains("재조회 미지원"),
                     "Requery support and realtime acceptance must remain distinct")
@@ -6659,7 +6938,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
             summary.exists && summary.label.contains("예상 출발 " + departure) &&
                 summary.label.contains("현재 확인된 경로로 정시 도착 불가")
         }, object: nil)], timeout: 20) == .completed, "Actual late-arrival warning is missing")
-        for warning in ["권장 출발", "재조회 미지원", "실시간 도착정보 없음"] {
+        for warning in ["권장 출발", "재조회 미지원", "실시간 도착 정보가 없어요"] {
             try require(!summary.label.contains(warning), "Real late arrival must be distinguished from missing realtime data")
         }
         capture("eta-real-live-late-warning-ui")
@@ -6713,7 +6992,7 @@ final class NoLateEtaJourneyE2ETests: XCTestCase {
         try require(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             summary.exists && summary.label.contains("권장 출발 " + departure)
         }, object: nil)], timeout: 20) == .completed, "Accepted Worker departure is not displayed in the real app")
-        for warning in ["재조회 미지원", "운행시각 미확인", "저장 경로 기준", "실시간 도착정보 없음"] {
+        for warning in ["재조회 미지원", "운행시각 미확인", "등록한 경로", "실시간 도착 정보가 없어요"] {
             try require(!summary.label.contains(warning), "Degraded timing must never pass accepted realtime UI verification")
         }
         capture("eta-real-accepted-requery-ui")

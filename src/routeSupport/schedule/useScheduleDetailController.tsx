@@ -19,7 +19,7 @@ import {
   canEditPresentedSchedule,
   canManagePresentedSchedule,
 } from '../../modules/schedule/schedulePermissions';
-import { getSavedRouteEntryPath } from '../../modules/schedule/savedRouteDetailPresentation';
+import { applyDrivingDepartureStatus, selectSavedTransitRouteInfo, getSavedRouteEntryPath } from '../../modules/schedule/savedRouteDetailPresentation';
 import { getScheduleFocusDay } from '../../modules/schedule/calendarNavigation';
 import { useScheduleStore } from '../../modules/schedule/store';
 import type {
@@ -95,12 +95,13 @@ export function useScheduleDetailController({
   previewCurrentMemberId,
   onPreviewOpenEditor,
 }: ScheduleDetailPreviewProps = {}) {
-  const { id: routeId, openRouteSetup, openRouteDetail, entrySource, guidanceSession, navigationMode: navigationModeParam } = useLocalSearchParams<{
+  const { id: routeId, openRouteSetup, openRouteDetail, entrySource, guidanceSession, departureAlarmTap, navigationMode: navigationModeParam } = useLocalSearchParams<{
     id: string;
     entrySource?: string;
     openRouteSetup?: string | string[];
     openRouteDetail?: string | string[];
     guidanceSession?: string;
+    departureAlarmTap?: string;
     navigationMode?: string;
   }>();
   const pathname = usePathname();
@@ -111,6 +112,7 @@ export function useScheduleDetailController({
   const [navigationScheduleId, setNavigationScheduleId] = useState<string | null>(
     () => !internalPreviewItem && navigationModeParam === '1' && id ? id : null,
   );
+  const [guidanceStartedAt, setGuidanceStartedAt] = useState<number>();
   useEffect(() => {
     if (!internalPreviewItem && navigationModeParam === '1' && id) setNavigationScheduleId(id);
   }, [id, internalPreviewItem, navigationModeParam]);
@@ -219,11 +221,17 @@ export function useScheduleDetailController({
     ? buildSavedJourneyInput(item.route, item.origin, item.destination) : null,
   [internalPreviewItem, authoritativeDetailLoaded, loadError, item?.id, id, currentMemberId,
     item?.myTravelPlan?.memberId, item?.ownerMemberId, item?.route, item?.origin, item?.destination]);
-  const { sessionObserved, navigationEnd, navigationReconciling } = useSavedJourneyNavigationLifecycle(
+  const { sessionObserved, navigationEnd: observedNavigationEnd, navigationReconciling } = useSavedJourneyNavigationLifecycle(
     ownedGuidanceInput, String(id ?? ''), currentMemberId,
   );
-  const navigationMode = navigationScheduleId === id || liveActivityEntry !== undefined
-    || sessionObserved || navigationEnd?.scheduleId === id;
+  const [restartedAfterSessionId, setRestartedAfterSessionId] = useState<string>();
+  const closedNavigationSession = useRef<string | undefined>(undefined);
+  const navigationEnd = observedNavigationEnd?.sessionId === restartedAfterSessionId ? undefined : observedNavigationEnd;
+  const returnedToSavedRoute = !!navigationEnd && navigationEnd.reason !== 'DESTINATION_ARRIVED';
+  const navigationMode = !returnedToSavedRoute && (navigationScheduleId === id || liveActivityEntry !== undefined
+    || sessionObserved || navigationEnd?.scheduleId === id);
+  const savedTransitPreview = !navigationMode &&
+    (inspectedTravelPlan?.travelMode ?? item?.travelMode) === 'TRANSIT';
   const {
     compactSummaryScrollable,
     handleCompactContentSizeChange,
@@ -257,10 +265,19 @@ export function useScheduleDetailController({
     bottomInset: insets.bottom,
     previewEnabled: Boolean(internalPreviewItem),
     guidanceNavigation: navigationMode,
+    savedTransitPreview,
     inspectingCompanion: Boolean(inspectedTravelPlan),
     initialSheetMode,
     initialParticipantsExpanded,
   });
+  const returnedSessionId = returnedToSavedRoute ? navigationEnd?.sessionId : undefined;
+  useEffect(() => {
+    if (!returnedSessionId || closedNavigationSession.current === returnedSessionId
+      || guidanceActivityHandoff === 'ended') return;
+    closedNavigationSession.current = returnedSessionId;
+    setNavigationScheduleId(null);
+    snapSheet('compact');
+  }, [returnedSessionId, guidanceActivityHandoff, snapSheet]);
   const goBack = useCallback(() => {
     if (guidanceActivityHandoff !== 'ended' || !item?.startAt) {
       goBackNormally();
@@ -370,7 +387,9 @@ export function useScheduleDetailController({
     displayTravelMode,
     handleMapMarkerPress,
     handleMapCameraChanged,
+    canShowAlightingOnMap,
     canShowPassStopOnMap,
+    handleRouteAlightingPress,
     handleRoutePassStopPress,
     handleMapZoomChanged,
     handleRouteStepPress,
@@ -399,6 +418,7 @@ export function useScheduleDetailController({
     routeMapHeaderHeight: largeRouteHeader ? 0 : routeMapHeaderHeight,
     sheetMinHeight,
     sheetVisibleHeight,
+    expandedTransitPreview: savedTransitPreview && !largeRouteHeader && sheetMode === 'expanded',
     openRouteDetail: fromGuidanceActivity ? undefined : openRouteDetail,
     liveActivityEntry,
     reduceMotion,
@@ -413,21 +433,27 @@ export function useScheduleDetailController({
     && (!navigationMode || startNow)
     ? `${currentMemberId}:${id}:${startNow ? 'navigation' : 'preview'}` : undefined;
   const currentTransitEstimate = useCurrentTransitEstimate(estimateScope, routeOption, displayOrigin, displayDestination);
-  const departureRouteInfo = useMemo(() => startNow && currentTransitEstimate
+  const currentProviderRouteInfo = useMemo(() => currentTransitEstimate
     ? buildRouteInfoFromAlternative({ ...currentTransitEstimate, mode: 'TRANSIT' }, displayOrigin ?? undefined, displayDestination ?? undefined)
-    : undefined, [startNow, currentTransitEstimate, displayOrigin, displayDestination]);
+    : undefined, [currentTransitEstimate, displayOrigin, displayDestination]);
   const currentTravelMinutes = displayedDepartureTiming.travelMinutes;
   const routeDetailInfo = useMemo(() => inspectedTravelPlan
     ? savedRouteDetailInfo
-    : departureRouteInfo ?? applyMatchedTransitTimeline(savedRouteDetailInfo, departureStatus, nowMs),
-    [departureRouteInfo, departureStatus, inspectedTravelPlan, savedRouteDetailInfo, nowMs]);
+    : displayTravelMode === 'CAR'
+      ? applyDrivingDepartureStatus(savedRouteDetailInfo, departureStatus, id)
+      : selectSavedTransitRouteInfo(
+      applyMatchedTransitTimeline(savedRouteDetailInfo, departureStatus, nowMs), currentProviderRouteInfo, startNow, guidanceStartedAt,
+      String(departureStatus?.scheduleId) === id ? departureStatus?.recommendedDepartureAt : undefined,
+    ),
+    [startNow, guidanceStartedAt, currentProviderRouteInfo, departureStatus, displayTravelMode, id, inspectedTravelPlan, savedRouteDetailInfo, nowMs]);
   const routeProgressSegments = useMemo(() => routeDetailInfo?.matchedTimeline
     ? buildSavedTransitProgressFromSteps(routeDetailInfo.steps)
     : savedRouteProgressSegments,
     [routeDetailInfo, savedRouteProgressSegments]);
   const effectiveTransitRoutePresentation = inspectedTravelPlan
     ? undefined
-    : buildPlannedJourneyArrivalPresentation(departureStatus, nowMs) ??
+    : buildPlannedJourneyArrivalPresentation(departureStatus, nowMs,
+      item && String(departureStatus?.scheduleId) === id ? item.startAt : undefined) ??
       buildEffectiveTransitRoutePresentation(departureStatus);
   const departureDisplayState: DepartureDisplayState = item
     ? getDepartureDisplayState(
@@ -546,10 +572,12 @@ export function useScheduleDetailController({
     if (journeyGuidanceAvailable && id) {
       // Enter guidance on the current map. Preparation and GPS, not this tap,
       // determine whether the journey has actually started.
+      setRestartedAfterSessionId(observedNavigationEnd?.sessionId);
+      setGuidanceStartedAt(Date.now());
       setNavigationScheduleId(id);
-      // Present consent and channel settings directly instead of requiring a
-      // second preparation-entry tap. Arming later restores the map focus.
-      snapSheet('expanded');
+      // This tap is the explicit start intent. Keep the map visible while the
+      // owned route and iOS permission are checked; no second preparation page.
+      snapSheet('compact');
       return;
     }
     if (!id || currentMemberDepartedAt || departureRequests.has(id)) return;
@@ -595,6 +623,7 @@ export function useScheduleDetailController({
     item?.departureParticipants,
     journeyGuidanceAvailable,
     nowMs,
+    observedNavigationEnd?.sessionId,
     snapSheet,
   ]);
 
@@ -917,6 +946,7 @@ export function useScheduleDetailController({
     id,
     goBack,
     scheduleScreenVisible: pathname === `/schedule/${id}`,
+    departureAlarmTap,
     insets,
     colors,
     mode,
@@ -1003,7 +1033,9 @@ export function useScheduleDetailController({
     reduceMotion,
     handleMapMarkerPress,
     handleMapCameraChanged,
+    canShowAlightingOnMap,
     canShowPassStopOnMap,
+    handleRouteAlightingPress,
     handleRoutePassStopPress,
     handleRouteStepPress,
     handleMapZoomChanged,

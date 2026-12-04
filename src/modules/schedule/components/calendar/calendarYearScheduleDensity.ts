@@ -25,15 +25,15 @@ const DARK_DENSITY_COLORS = [
 ] as const;
 
 const STANDARD_LIGHT_DENSITY_COLORS = [
-    { backgroundColor: "#FFE8E3", textColor: "#8B373D" },
-    { backgroundColor: "#FFD4CC", textColor: "#80272E" },
-    { backgroundColor: "#FFC5BD", textColor: "#77202B" },
+    { backgroundColor: "#EBF2FD", textColor: "#275286" },
+    { backgroundColor: "#DAE8FA", textColor: "#204A80" },
+    { backgroundColor: "#C6DBF6", textColor: "#1B4070" },
 ] as const;
 
 const STANDARD_DARK_DENSITY_COLORS = [
-    { backgroundColor: "#4B2A39", textColor: "#FFC1C4" },
-    { backgroundColor: "#603440", textColor: "#FFC1C4" },
-    { backgroundColor: "#76404A", textColor: "#FFC1C4" },
+    { backgroundColor: "#1E3049", textColor: "#C5DDFF" },
+    { backgroundColor: "#254061", textColor: "#D4E6FF" },
+    { backgroundColor: "#305782", textColor: "#E5F0FF" },
 ] as const;
 
 export function buildCalendarYearScheduleCounts(

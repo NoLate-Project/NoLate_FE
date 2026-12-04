@@ -164,7 +164,7 @@ export default function SignUp() {
                 await syncAuthentication().catch(() => false);
                 Alert.alert(
                     "가입은 완료됐어요",
-                    "자동 로그인만 완료하지 못했어요. 로그인 화면에서 방금 만든 계정으로 다시 로그인해 주세요.",
+                    "새로 만든 계정으로 로그인해 주세요.",
                     [
                         {
                             text: "로그인 화면으로",

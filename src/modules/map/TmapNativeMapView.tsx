@@ -1,4 +1,6 @@
 import BrandedLoader from "../../ui/BrandedLoader";
+import { ROUTE_WALK_GLYPH_PNG_BASE64 } from "../../ui/routeWalkGlyphAsset";
+import { ROUTE_VEHICLE_GLYPH_PNG_BASE64 } from "./routeVehicleGlyphAssets";
 import nativeStyles from "./TmapNativeMapView.styles";
 import React, {
     forwardRef,
@@ -232,7 +234,14 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
     const data = useMemo<Record<string, unknown>>(() => ({
         revision: nativeRevision,
         camera,
-        markers,
+        markers: markers.map(marker => {
+            if (marker.markerStyle === "walk") return { ...marker, walkGlyphPng: ROUTE_WALK_GLYPH_PNG_BASE64 };
+            if (Platform.OS === "android" && marker.stationVariant === "current-location"
+                && (marker.markerStyle === "bus" || marker.markerStyle === "subway")) {
+                return { ...marker, transportGlyphPng: ROUTE_VEHICLE_GLYPH_PNG_BASE64[marker.markerStyle] };
+            }
+            return marker;
+        }),
         pathOverlays,
         pathOverlayZoom,
         pathCoords,

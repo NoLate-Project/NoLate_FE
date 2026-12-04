@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   Image,
   Linking,
@@ -20,7 +20,7 @@ import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import BrandedLoader from "../../../../ui/BrandedLoader";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
 import QuickSchedulePhotoScanEffect from "./QuickSchedulePhotoScanEffect";
-import { VoiceSpectrumBar, VoiceSpectrumHalo } from "./QuickScheduleVoiceSpectrum";
+import QuickScheduleOfficialVoiceRing from "./QuickScheduleOfficialVoiceRing";
 
 import {
   BLUE,
@@ -28,12 +28,6 @@ import {
   INPUT_MODES,
   QUICK_TEXT_EXAMPLE,
   QUICK_TEXT_LIMIT,
-  VOICE_SPECTRUM_BARS,
-  VOICE_SPECTRUM_BAR_COUNT,
-  VOICE_SPECTRUM_COLORS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SAMPLE_COUNT,
-  VOICE_SPECTRUM_SIZE,
   type FlowStep,
   type InputMode,
 } from "./quickScheduleModalModel";
@@ -95,10 +89,8 @@ type QuickScheduleInputStepProps = {
   setText: Dispatch<SetStateAction<string>>;
   voiceControlMeta: string;
   voiceControlTitle: string;
-  voiceDurationMillis: number;
-  voiceMeterHistory: number[];
+  voiceMeterLevel: number;
   voiceInputIssue: "permission" | "service" | null;
-  voiceSpectrumEnergy: number;
   voiceTranscript: string;
   voiceTranscriptTruncated: boolean;
   voiceUri: string | null;
@@ -148,16 +140,18 @@ export function QuickScheduleInputStep({
   setText,
   voiceControlMeta,
   voiceControlTitle,
-  voiceMeterHistory,
+  voiceMeterLevel,
   voiceInputIssue,
-  voiceSpectrumEnergy,
   voiceTranscript,
   voiceTranscriptTruncated,
   voiceUri,
   isVoiceRecording,
 }: QuickScheduleInputStepProps) {
   const largeText = useWindowDimensions().fontScale > 1.35;
-  const showInactiveSubmit = !canSubmit && !submitting && (inputMode !== "photo" || !selectedPhoto);
+  const [textFocused, setTextFocused] = useState(false);
+  const secondaryInk = mode === "dark" && !largeText ? "#A1A1A8" : colors.textSecondary;
+  const canSelectPhoto = inputMode === "photo" && !selectedPhoto;
+  const showInactiveSubmit = !canSubmit && !submitting;
   const scrollRef = useRef<ScrollView>(null);
   const scrollContentRef = useRef<View>(null!);
   const scrollOffset = useRef(0);
@@ -243,7 +237,7 @@ export function QuickScheduleInputStep({
               accessible={false}
               name={!largeText && item.key === "text" ? "pencil-outline" : item.icon}
               size={17}
-              color={selected ? BLUE : colors.textSecondary}
+              color={selected ? BLUE : secondaryInk}
             />
             <Text
               numberOfLines={largeText ? 1 : undefined}
@@ -253,7 +247,7 @@ export function QuickScheduleInputStep({
                 {
                   color: selected
                     ? colors.textPrimary
-                    : colors.textSecondary,
+                    : secondaryInk,
                 },
               ]}
             >
@@ -283,10 +277,15 @@ export function QuickScheduleInputStep({
         <Reanimated.View key={inputMode} entering={modeChanged ? modePanelEntry : undefined}>
         {inputMode === "text" && (
           <View style={styles.textModeContent}>
-            <View style={styles.sectionHeader}>
+            {largeText && <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>일정 내용</Text>
-            </View>
-            <View style={[styles.inputWrap, largeText && styles.inputWrapLarge, { backgroundColor: colors.surface, borderColor: text.length > 0 ? colors.inputBorderFocused : colors.inputBorder }]}>
+            </View>}
+            <View style={[styles.inputWrap, largeText && styles.inputWrapLarge, {
+              backgroundColor: largeText ? colors.surface : mediaPanelBackground,
+              borderColor: largeText
+                ? text.length > 0 ? colors.inputBorderFocused : colors.inputBorder
+                : textFocused ? BLUE : cardBorderColor,
+            }]}>
               <TextInput
                 ref={inputRef}
                 testID="quick-schedule-input-text"
@@ -297,31 +296,34 @@ export function QuickScheduleInputStep({
                 maxLength={QUICK_TEXT_LIMIT}
                 value={text}
                 onChangeText={setText}
+                onFocus={() => setTextFocused(true)}
+                onBlur={() => setTextFocused(false)}
                 onSubmitEditing={onSubmit}
                 placeholder={`예) ${QUICK_TEXT_EXAMPLE}`}
-                placeholderTextColor={colors.textSecondary}
+                placeholderTextColor={secondaryInk}
                 returnKeyType="done"
                 selectionColor={BLUE}
                 style={[styles.input, largeText && styles.inputLarge, { color: colors.textPrimary }]}
               />
-              {(!largeText || text.length >= QUICK_TEXT_LIMIT * 0.8) && (
+              {text.length >= QUICK_TEXT_LIMIT * 0.8 && (
                 <View style={[styles.counterPill, largeText && styles.counterPillLarge]}>
-                  <Text style={[styles.counter, { color: colors.textSecondary }]}>{text.length}/{QUICK_TEXT_LIMIT}</Text>
+                  <Text style={[styles.counter, { color: secondaryInk }]}>{text.length}/{QUICK_TEXT_LIMIT}</Text>
                 </View>
               )}
             </View>
             {text.length === 0 && (
               <Pressable
+                testID="quick-schedule-text-example"
                 accessibilityRole="button"
                 disabled={submitting}
                 onPress={() => setText(current => current || QUICK_TEXT_EXAMPLE)}
                 style={({ pressed }) => [styles.textSampleButton, { opacity: pressed ? 0.65 : 1 }]}
               >
                 <Text style={[styles.textSampleButtonLabel, {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.inputBorder,
-                  color: colors.textPrimary,
-                }]}>예시 넣기</Text>
+                  backgroundColor: largeText ? colors.surface : "transparent",
+                  borderColor: largeText ? colors.inputBorder : "transparent",
+                  color: largeText ? colors.textPrimary : colors.textSecondary,
+                }, !largeText && styles.textSampleButtonLabelPlain]}>예시 넣기</Text>
               </Pressable>
             )}
           </View>
@@ -378,18 +380,22 @@ export function QuickScheduleInputStep({
                 disabled={submitting || isVoiceFinalizing}
                 onPress={onPhotoActionSheet}
                 style={({ pressed }) => [styles.photoEmptyAction, {
-                  backgroundColor: mediaPanelBackground,
-                  borderColor: colors.inputBorder,
+                  backgroundColor: largeText ? mediaPanelBackground : BLUE,
+                  borderColor: largeText ? colors.inputBorder : "transparent",
                   opacity: pressed ? 0.72 : 1,
                 }]}
               >
-                <Ionicons accessible={false} name="image-outline" size={20} color={BLUE} />
-                <Text style={[styles.photoEmptyActionText, { color: colors.textPrimary }]}>사진 선택하기</Text>
+                <Ionicons accessible={false} name="image-outline" size={20} color={largeText ? BLUE : "#FFFFFF"} />
+                <Text style={[styles.photoEmptyActionText, { color: largeText ? colors.textPrimary : "#FFFFFF" }]}>사진 선택하기</Text>
               </Pressable>
             )}
 
             {selectedPhoto && (
-              <View style={[styles.photoTranscriptWrap, { backgroundColor: mode === "dark" ? "#151821" : "#F8FAFD", borderColor: colors.inputBorder }]}>
+              <View style={[
+                styles.photoTranscriptWrap,
+                isPhotoRecognizing && !photoRecognitionError && styles.photoTranscriptPending,
+                { backgroundColor: mode === "dark" ? "#151821" : "#F8FAFD", borderColor: colors.inputBorder },
+              ]}>
                 {isPhotoRecognizing && !photoRecognitionError && (
                   <View style={styles.photoTranscriptHeader} accessibilityLiveRegion="polite">
                     <BrandedLoader size="inline" accessibilityLabel="사진 읽는 중" />
@@ -430,7 +436,7 @@ export function QuickScheduleInputStep({
                         maxLength={QUICK_TEXT_LIMIT}
                         value={photoTranscript}
                         onChangeText={onPhotoTranscriptChange}
-                        placeholder={photoRecognitionError ? "읽지 못한 내용을 직접 입력해 주세요." : "읽은 내용을 확인하고 수정할 수 있어요."}
+                        placeholder={photoRecognitionError ? "일정 내용을 직접 입력해 주세요." : undefined}
                         placeholderTextColor={colors.inputPlaceholder}
                         selectionColor={BLUE}
                         style={[styles.photoTranscriptInput, largeText && styles.photoTranscriptInputLarge, { color: colors.textPrimary }]}
@@ -475,42 +481,60 @@ export function QuickScheduleInputStep({
                 </Pressable>
               </View>
             ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={isVoiceRecording ? "실시간 음성 인식 중지" : voiceTranscript.trim() || voiceUri ? "음성 다시 인식" : "실시간 음성 인식 시작"}
-                accessibilityState={{ disabled: submitting || isVoiceFinalizing }}
-                onPress={isVoiceRecording ? onStopVoiceRecording : onStartVoiceRecording}
-                disabled={submitting || isVoiceFinalizing}
-                style={({ pressed }) => [styles.voiceRecordControl, !largeText && styles.voiceRecordControlFlat, { opacity: pressed ? 0.78 : isVoiceFinalizing ? 0.5 : 1 }]}
-              >
-                <View style={[styles.voiceOrbWrap, !largeText && !isVoiceRecording && styles.voiceOrbWrapFlat]}>
-                  {isVoiceRecording && (
-                    <View pointerEvents="none" style={styles.voiceSpectrumMotion}>
-                      <VoiceSpectrumHalo energy={voiceSpectrumEnergy} />
-                      <View testID="quick-schedule-voice-spectrum" style={styles.voiceSpectrum}>
-                        {VOICE_SPECTRUM_BARS.map(barIndex => {
-                          const angle = `${(360 / VOICE_SPECTRUM_BAR_COUNT) * barIndex}deg`;
-                          const historyIndex = barIndex < VOICE_SPECTRUM_SAMPLE_COUNT ? barIndex : VOICE_SPECTRUM_BAR_COUNT - 1 - barIndex;
-                          const texture = 0.78 + ((Math.sin(barIndex * 1.73) + 1) / 2) * 0.22;
-                          const level = (voiceMeterHistory[historyIndex] ?? 0) * texture;
-                          const colorIndex = Math.min(VOICE_SPECTRUM_COLORS.length - 1, Math.floor((historyIndex / VOICE_SPECTRUM_SAMPLE_COUNT) * VOICE_SPECTRUM_COLORS.length));
-                          return <VoiceSpectrumBar key={barIndex} angle={angle} color={VOICE_SPECTRUM_COLORS[colorIndex]} level={level} />;
-                        })}
-                      </View>
-                    </View>
-                  )}
-                  <View style={[styles.voiceOrb, { backgroundColor: isVoiceRecording ? BLUE : colors.surface, borderColor: isVoiceRecording || voiceTranscript.trim() || voiceUri ? BLUE : colors.border }, !largeText && styles.voiceOrbFlat, !largeText && !isVoiceRecording && { backgroundColor: mode === "dark" ? "#152440" : "#EAF1FF" }]}>
-                    <Ionicons accessible={false} name={isVoiceRecording ? "stop" : "mic-outline"} size={24} color={isVoiceRecording ? "#FFFFFF" : BLUE} />
+              <View style={[styles.voiceRecordControl, !largeText && styles.voiceRecordControlFlat]}>
+                <View
+                  testID="quick-schedule-voice-visual"
+                  pointerEvents="none"
+                  style={styles.voiceOrbWrap}
+                >
+                  <View style={styles.voiceRingFrame}>
+                    <QuickScheduleOfficialVoiceRing
+                      active={isVoiceRecording}
+                      color={mode === "dark" ? "#75ADFF" : BLUE}
+                      level={voiceMeterLevel}
+                      theme={mode === "dark" ? "dark" : "light"}
+                    />
+                    {!isVoiceRecording && (isVoiceFinalizing
+                      ? <BrandedLoader size="inline" accessibilityLabel="음성 내용을 확인하고 있어요" />
+                      : <View accessible={false} style={[styles.voiceIdleRing, { borderColor: mode === "dark" ? "#365681" : "#CBDBF9" }]} />)}
                   </View>
                 </View>
-                <Text style={[styles.voiceTitle, { color: colors.textPrimary }]}>{voiceControlTitle}</Text>
-                {(largeText || voiceControlMeta !== "예) 내일 오후 3시 서울역에서 회의") && <Text numberOfLines={2} style={[styles.voiceMeta, { color: colors.textSecondary }]}>{voiceControlMeta}</Text>}
-              </Pressable>
+                {!isVoiceRecording && !isVoiceFinalizing && Boolean(voiceControlMeta) && (largeText || voiceControlMeta !== "예) 내일 오후 3시 서울역에서 회의") && (
+                  <Text numberOfLines={2} style={[styles.voiceMeta, { color: colors.textSecondary }]}>{voiceControlMeta}</Text>
+                )}
+              </View>
             )}
-            <View style={[styles.voiceTranscriptWrap, { backgroundColor: voiceInputIssue ? inputBackground : colors.surface, borderColor: colors.inputBorder }, !largeText && styles.voiceTranscriptWrapFlat]}>
+            <View
+              testID="quick-schedule-voice-transcript-panel"
+              style={[styles.voiceTranscriptWrap, { backgroundColor: voiceInputIssue ? inputBackground : colors.surface, borderColor: colors.inputBorder }, !largeText && styles.voiceTranscriptWrapFlat]}
+            >
               <View style={styles.voiceTranscriptHeader}>
-                <Text style={[styles.voiceTranscriptLabel, !largeText && styles.voiceTranscriptLabelFlat, { color: colors.textSecondary }]}>{voiceInputIssue ? "직접 입력" : "말한 내용"}</Text>
-                {voiceTranscriptTruncated && <Text style={[styles.voiceConfidence, styles.truncatedRecognitionText]}>앞 300자만 표시</Text>}
+                <View style={styles.voiceTranscriptHeading}>
+                  <Text style={[styles.voiceTranscriptLabel, !largeText && styles.voiceTranscriptLabelFlat, { color: colors.textSecondary }]}>{voiceInputIssue ? "직접 입력" : "말한 내용"}</Text>
+                  {voiceTranscriptTruncated && <Text style={[styles.voiceConfidence, styles.truncatedRecognitionText]}>앞 300자만 표시</Text>}
+                </View>
+                {!voiceInputIssue && <Pressable
+                  testID="quick-schedule-voice-action"
+                  accessibilityRole="button"
+                  accessibilityLabel={isVoiceRecording ? "실시간 음성 인식 중지" : isVoiceFinalizing ? voiceControlTitle : voiceTranscript.trim() || voiceUri ? "음성 다시 인식" : "실시간 음성 인식 시작"}
+                  accessibilityState={{ disabled: submitting || isVoiceFinalizing, busy: isVoiceFinalizing }}
+                  accessibilityValue={isVoiceRecording ? { text: "녹음 중" } : undefined}
+                  onPress={isVoiceRecording ? onStopVoiceRecording : onStartVoiceRecording}
+                  disabled={submitting || isVoiceFinalizing}
+                  style={({ pressed }) => [styles.voiceAction, {
+                    backgroundColor: isVoiceRecording || isVoiceFinalizing ? mediaPanelBackground : mode === "dark" ? "#152440" : "#EAF1FF",
+                    opacity: pressed || isVoiceFinalizing ? 0.68 : 1,
+                  }]}
+                >
+                  {!isVoiceRecording && !isVoiceFinalizing && (
+                    <Ionicons accessible={false} name="mic-outline" size={17} color={mode === "dark" ? "#B7D3FF" : "#1758C8"} />
+                  )}
+                  <Text style={[styles.voiceActionLabel, {
+                    color: isVoiceRecording || isVoiceFinalizing ? colors.textPrimary : mode === "dark" ? "#B7D3FF" : "#1758C8",
+                  }]}>
+                    {isVoiceRecording ? "녹음 종료" : voiceControlTitle}
+                  </Text>
+                </Pressable>}
               </View>
               <TextInput
                 ref={inputRef}
@@ -521,10 +545,15 @@ export function QuickScheduleInputStep({
                 maxLength={QUICK_TEXT_LIMIT}
                 value={voiceTranscript}
                 onChangeText={onVoiceTranscriptChange}
-                placeholder={voiceInputIssue ? "예) 11월 20일 오후 3시 서울역에서 회의" : isVoiceRecording ? "말한 내용이 여기에 표시됩니다." : voiceUri ? "필요하면 내용을 직접 적어 주세요." : largeText ? "직접 적어도 돼요." : "직접 입력해도 됩니다."}
+                placeholder={!isVoiceRecording && !isVoiceFinalizing && !voiceUri ? `예) ${QUICK_TEXT_EXAMPLE}` : undefined}
                 placeholderTextColor={largeText ? colors.inputPlaceholder : colors.textSecondary}
                 selectionColor={BLUE}
-                style={[styles.voiceTranscriptInput, largeText && styles.voiceTranscriptInputLarge, !largeText && styles.voiceTranscriptInputFlat, { color: colors.textPrimary, borderColor: colors.inputBorder }]}
+                style={[
+                  styles.voiceTranscriptInput,
+                  largeText && styles.voiceTranscriptInputLarge,
+                  !largeText && styles.voiceTranscriptInputFlat,
+                  { color: colors.textPrimary, borderTopColor: colors.inputBorder },
+                ]}
               />
             </View>
           </View>
@@ -532,7 +561,7 @@ export function QuickScheduleInputStep({
         </Reanimated.View>
       </ScrollView>
 
-      <Pressable
+      {(!canSelectPhoto || largeText) && <Pressable
         accessibilityRole="button"
         accessibilityLabel="입력 내용으로 일정 미리보기"
         accessibilityState={{ disabled: !canSubmit, busy: submitting }}
@@ -550,10 +579,10 @@ export function QuickScheduleInputStep({
         ) : (
           <>
             {largeText && <Ionicons accessible={false} name="calendar-outline" size={17} color={showInactiveSubmit ? colors.textSecondary : "#fff"} />}
-            <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: colors.textSecondary }]}>일정 미리보기</Text>
+            <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: secondaryInk }]}>일정 미리보기</Text>
           </>
         )}
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }
@@ -561,6 +590,4 @@ export function QuickScheduleInputStep({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });

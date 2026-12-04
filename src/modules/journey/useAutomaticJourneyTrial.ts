@@ -10,7 +10,7 @@ import {
     retryAutomaticJourneySync, setAutomaticJourneySyncPaused, stopAutomaticJourneyTrial,
     subscribeAutomaticJourneySync, retryAutomaticJourneyStops, reconcileAutomaticJourneyCheckpoint,
 } from "./automaticJourneyTrial";
-import { assessJourneyRouteInput, type JourneyRouteAssessmentResult } from "./journeyRouteAssessment";
+import { assessJourneyRouteInput, canRequestSavedJourneyPreparation, type JourneyRouteAssessmentResult } from "./journeyRouteAssessment";
 import type { JourneyRouteInput } from "./journeyRouteInput";
 import type { JourneyAuthenticationSource } from "./automaticJourneyAuthentication";
 import { ensureForegroundPermission } from "../map/currentLocation";
@@ -26,11 +26,9 @@ export function canPrepareAutomaticJourneyAssessment(
     if (scope === "LOCAL_ONLY") return input.context === "ROUTING_RESPONSE" && result.summary.eligibleDepartureLegIndex === 0;
     const summary = result.summary;
     const first = summary.legs[0];
-    const savedReasons = summary.reasonCodes.length === 1 && summary.reasonCodes[0] === 'SAVED_ROUTE_REVALIDATION_REQUIRED'
-        || input.provider === 'odsay' && input.serviceState === 'UNKNOWN' && summary.reasonCodes.length === 2
-            && summary.reasonCodes.includes('SAVED_ROUTE_REVALIDATION_REQUIRED') && summary.reasonCodes.includes('ROUTE_SERVICE_UNVERIFIED');
-    return ((scope === "SANDBOX" && input.context === "SYNTHETIC_FIXTURE" && summary.reasonCodes.length === 1
-        && summary.reasonCodes[0] === 'SYNTHETIC_FIXTURE_ONLY') || (saved && input.context === "SAVED_ROUTE" && savedReasons)) && first?.index === 0 && first.kind === "WALK"
+    if (saved && first?.index === 0 && typeof first.geometryLengthMeters === "number" && canRequestSavedJourneyPreparation(input, summary, scope)) return true;
+    return scope === "SANDBOX" && input.context === "SYNTHETIC_FIXTURE" && summary.reasonCodes.length === 1
+        && summary.reasonCodes[0] === 'SYNTHETIC_FIXTURE_ONLY' && first?.index === 0 && first.kind === "WALK"
         && first.geometryUsable && typeof first.geometryLengthMeters === "number"
         && first.geometryLengthMeters >= 70 && first.geometryLengthMeters <= 100_000;
 }
@@ -148,6 +146,7 @@ export function useAutomaticJourneyTrial(input: JourneyRouteInput | null, scope:
 
     const running = snapshot?.status === "ARMED" || snapshot?.status === "ACTIVE";
     const eligible = assessedInput.current === selectedInput && canPrepareAutomaticJourneyAssessment(selectedInput, scope, assessment, !!savedScheduleId);
+    const assessmentRejected = !!selectedInput && assessedInput.current === selectedInput && assessment?.available === true && !eligible;
     const available = snapshot?.enabled === true && !blocked;
     const checkpoint = sync.checkpointState === 'CURRENT' ? sync.savedCheckpoint : undefined;
     const savedCheckpoint = checkpoint?.scheduleId === savedScheduleId && checkpoint?.memberId === savedRestoreMemberId
@@ -203,7 +202,7 @@ export function useAutomaticJourneyTrial(input: JourneyRouteInput | null, scope:
     };
 
     return {
-        snapshot, sync, assessment, consented, pending, errorCode, running, eligible, canAssess, canPrepare, canStartSelectedRoute,
+        snapshot, sync, assessment, assessmentRejected, consented, pending, errorCode, running, eligible, canAssess, canPrepare, canStartSelectedRoute,
         savedCheckpoint, canConsentToSavedRestore,
         canRestoreSaved: canConsentToSavedRestore && consented,
         canRestore: canOptIn && snapshot?.checkpointAvailable === true,

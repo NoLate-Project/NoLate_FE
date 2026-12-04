@@ -1,4 +1,6 @@
 import React from 'react';
+import { Text } from 'react-native';
+import TransitRouteProgressBar from '../src/modules/schedule/components/route/TransitRouteProgressBar';
 import TestRenderer,{act,type ReactTestRenderer} from 'react-test-renderer';
 import {ScheduleDetailRouteQuickSummary} from '../src/routeSupport/schedule/ScheduleDetailRouteQuickSummary';
 import {ScheduleGuidanceEndedDetail} from '../src/routeSupport/schedule/ScheduleGuidanceEndedDetail';
@@ -20,9 +22,29 @@ it('active GPS replaces departure hero so current stage/bar fits the compact vie
     const json=JSON.stringify(view.toJSON());
     expect(json).not.toContain('권장 출발');expect(json).not.toContain('길안내 시작');
     expect(view.root.findByType(GuidanceSummary)).toBeDefined();
-    act(()=>view.root.findAll(node=>node.props.accessibilityLabel==='일정 상세 시트 펼치기, 출발 → 도착')[0].props.onPress());
-    expect(snapSheet).toHaveBeenCalledWith('expanded');expect(completeDeparture).not.toHaveBeenCalled();
+    expect(view.root.findAll(node=>node.props.accessibilityLabel==='일정 상세 시트 펼치기, 출발 → 도착')).toHaveLength(0);
+    expect(completeDeparture).not.toHaveBeenCalled();
     act(()=>view.unmount());
+});
+
+it('shows the verified timetable once with the matching route bar in the collapsed overview', () => {
+    const arrival = '11:53 도착 예상 · 운행 시간표 · 탑승 미확인';
+    const props: ScheduleDetailPresentation = { ...presentation, routeDetailInfo: { matchedTimeline: true, steps: [],
+        id: 'dongjak', originName: '동작', destinationName: '신림', totalDurationMinutes: 22,
+        timeBasis: 'provider_schedule', departureTime: '2026-12-04T02:32:00Z', arrivalTime: '2026-12-04T02:53:43Z' }, hasPlannedArrival: true,
+        overviewArrivalSummary: arrival, routeArrivalSummary: arrival,
+        effectiveTransitRoutePresentation: { guidanceTitle: '시간표로 본 도착 시각', compactSummary: arrival,
+            summary: arrival, itinerary: '동작 → 사당 → 신림', mapNote: '지도에는 저장한 경로가 표시돼요' },
+    };
+    let view!: ReactTestRenderer;
+    act(() => { view = TestRenderer.create(<ScheduleDetailRouteQuickSummary presentation={props} overview={<Text>{arrival}</Text>}/>); });
+    expect(JSON.stringify(view.toJSON()).split(arrival)).toHaveLength(2);
+    expect(view.root.findAllByType(TransitRouteProgressBar)).toHaveLength(1);
+    act(() => { view.update(<ScheduleDetailRouteQuickSummary presentation={{...props, routeDetailInfo: undefined}}
+        overview={<Text>{arrival}</Text>}/>); });
+    expect(view.root.findAllByType(TransitRouteProgressBar)).toHaveLength(0);
+    expect(JSON.stringify(view.toJSON())).toContain('시간표로 본 도착 시각');
+    act(() => view.unmount());
 });
 it('preparation alone or terminal binding does not fabricate active guidance or remove schedule summary',()=>{
     let view!:ReactTestRenderer;

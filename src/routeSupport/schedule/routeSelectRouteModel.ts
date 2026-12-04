@@ -1,4 +1,4 @@
-import { serviceTimeRange } from "../../modules/schedule/intercityTimetableModel";
+import { isKtxService, serviceTimeRange } from "../../modules/schedule/intercityTimetableModel";
 import { formatTransferBoardingTarget, isTransitRideKind, isIntercityRideKind, transitModeLabel, intercityRideColor } from "../../modules/map/transitModes";
 import type { RouteAlternativeOption } from "../../modules/map/routingService";
 import {
@@ -68,6 +68,16 @@ export function formatScheduleRouteNoticeTime(date: Date): string {
 }
 
 type RouteOptionTimingContext = { targetArrivalAt?: string; routeInfo?: SelectedRouteTimingInfo };
+
+export function findTrainTimetableLegs(option: RouteAlternativeOption, { includeLinkedTimetable = false } = {}) {
+    if (option.intercityJourney && (!includeLinkedTimetable || option.intercityJourney.service.timingBasis !== "TIMETABLE")) return [];
+    const legs = option.transitLegs ?? [];
+    const singleIntercityRide = legs.filter(leg => isIntercityRideKind(leg.kind)).length === 1;
+    return legs.flatMap((leg, legIndex) => leg.kind === "TRAIN" && leg.startName && leg.endName ? [{
+        option, legIndex, leg, ktx: isKtxService(leg.lineName) || isKtxService(leg.label),
+        canConnect: singleIntercityRide && !!leg.startCoord && !!leg.endCoord,
+    }] : []);
+}
 
 /** 모든 후보가 소요 시간 추정치만 제공하면 목록에서 한 번 안내한다. */
 export function sharesTransitDurationEstimate(options: readonly RouteAlternativeOption[]): boolean {
@@ -412,6 +422,7 @@ export function buildRouteDropdownSummaryItems(
             return {
                 key,
                 kind: leg.kind,
+                legIndex: index,
                 color: getTransitLegColor(leg),
                 title: `${prefix}${lineLabel}${timeSuffix}`,
                 subtitle: [placeName, stopCountText, rideClock, leg.intercityService && serviceTimeRange(leg.intercityService)].filter(Boolean).join(" · "),

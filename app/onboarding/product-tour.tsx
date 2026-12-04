@@ -442,7 +442,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
                                 <Text ref={exampleResult} accessibilityLabel="오전 11시 24분" maxFontSizeMultiplier={2} style={[styles.departureTime, { color: colors.textPrimary }]}>11:24</Text>
                                 <Text maxFontSizeMultiplier={1.65} style={[styles.remaining, { color: accent, backgroundColor: colors.surface2 }]}>18분 남음</Text>
                             </Animated.View>
-                            <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textSecondary }]}>12:00 도착 기준 · 36분 이동</Text>
+                            <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textSecondary }]}>12:00 도착 예정 · 36분 이동</Text>
                             <View ref={routeSummary} accessible accessibilityLabel={routeLegs.map(leg => `${leg.label} ${leg.minutes}분`).join(", ")} style={styles.routeRail}>
                                 <View style={styles.routeTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                                     {routeLegs.map((leg, index) => {

@@ -7,7 +7,7 @@ export type RoutePlannerQueryParam = string | string[] | undefined;
 export type RoutePointTarget = 'origin' | 'destination';
 
 /** 대중교통 후보 목록에서 사용할 이동 수단 필터입니다. */
-export type TransitRouteFilter = 'ALL' | 'BUS' | 'SUBWAY' | 'MIXED';
+export type TransitRouteFilter = 'ALL' | 'BUS' | 'SUBWAY' | 'MIXED' | 'TRAIN';
 
 /** 개발용 카메라 포커스 query에서 허용하는 대상입니다. */
 export type RoutePlannerFocusTarget =
@@ -138,7 +138,9 @@ export function parseDepartureAtParam(
 ): Date | undefined {
   const raw = getSingleParam(value)?.trim();
   if (!raw) return undefined;
-  const parsed = new Date(raw);
+  // Expo Router can decode the offset's %2B before parsing the query again as form data.
+  const iso = raw.replace(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?) (\d{2}:\d{2})$/, '$1+$2');
+  const parsed = new Date(iso);
   return Number.isFinite(parsed.getTime()) ? parsed : undefined;
 }
 

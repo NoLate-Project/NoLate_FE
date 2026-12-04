@@ -295,7 +295,7 @@ export default function SharingReportHistoryScreen() {
                     <Animated.View testID={`sharing-report-details-${report.id}`} entering={reportDetailsIn} style={[styles.detailPanel, { backgroundColor: colors.surface2 }]}>
                       <Text style={[styles.reason, { color: colors.textPrimary }]}>신고 내용</Text>
                       <Text lineBreakStrategyIOS="hangul-word" style={[styles.details, { color: colors.textPrimary }]}>
-                        {report.details?.trim() || '추가로 남긴 내용이 없어요.'}
+                        {report.details?.trim() || '추가 내용 없음'}
                       </Text>
                       {report.resolvedAt && (
                         <Text style={[styles.meta, styles.resolvedAt, { color: colors.textSecondary, borderTopColor: colors.border }]}>처리 시각 {formatDate(report.resolvedAt)}</Text>

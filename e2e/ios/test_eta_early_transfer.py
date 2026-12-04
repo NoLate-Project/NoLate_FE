@@ -11,6 +11,31 @@ spec.loader.exec_module(verifier)
 
 
 class EarlyTransferAuditTest(unittest.TestCase):
+    def test_late_arrival_requires_the_warning_and_keeps_the_future_alarm(self):
+        worker, public = self.fixture()
+        late = 'TRANSIT_ON_TIME_ARRIVAL_UNAVAILABLE'
+        target = verifier.instant('2026-10-12T14:30:00Z')
+        arrival = (target + dt.timedelta(minutes=5)).isoformat()
+        alarm = {'operation': 'UPSERT', 'trigger_at': '2026-10-12T14:25:00Z', 'generation': 0}
+        worker.update(phase='late', alertMode='ALARM', stale=True, failureCode=late, predictedArrivalAt=arrival,
+                      targetArrivalAt=target.isoformat(), alarmStates=[alarm], alarmBeforeEvaluation=[copy.copy(alarm)],
+                      fencedNotificationPayloads=[{'title': '정시 도착이 어려워요', 'onTimeArrivalPossible': 'false',
+                                                   'predictedArrivalAt': arrival}])
+        worker['effectiveSnapshot']['accepted'] = False
+        worker['evaluationHistory'].update(failureCode=late, predictedArrivalAt=arrival)
+        public.update(stale=True, confidence='LOW', failureReason=late + ': fixture', effectiveTransitRoute=None,
+                      predictedArrivalAt=arrival, onTimeArrivalPossible=False)
+        self.assertTrue(verifier.verify_prediction(worker, public, 'late')['existingAlarmStateUnchanged'])
+        for change in (
+                lambda w, p: p.update(predictedArrivalAt=None),
+                lambda w, p: w['alarmStates'][0].update(trigger_at='2026-10-12T13:55:00Z'),
+                lambda w, p: w['fencedNotificationPayloads'][0].update(onTimeArrivalPossible='true'),
+        ):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                altered_worker, altered_public = copy.deepcopy((worker, public))
+                change(altered_worker, altered_public)
+                verifier.verify_prediction(altered_worker, altered_public, 'late')
+
     def test_reported_boarding_chain_cannot_promote_pending_or_conditional_eta(self):
         import json
         fixture = json.loads(Path(__file__).with_name('fixtures').joinpath('reported-boarding-worker-chain.json').read_text())
@@ -69,6 +94,15 @@ class EarlyTransferAuditTest(unittest.TestCase):
             leaked[key] = worker.get(key, {'trainNumber': 'other-train'})
             with self.subTest(key=key), self.assertRaises(AssertionError):
                 verifier.verify_planned_postdeparture(worker, leaked)
+        tracking_worker = dict(worker, failureReason='TRANSIT_TRACKING_SAVED_ROUTE: fixture', routeRequests=[])
+        tracking_public = dict(public, originReplanDiagnostic=None)
+        self.assertTrue(verifier.verify_planned_postdeparture(tracking_worker, tracking_public)['originReplanSeparated'])
+        with self.assertRaises(AssertionError):
+            verifier.verify_planned_postdeparture(tracking_worker, public)
+        with self.assertRaises(AssertionError):
+            verifier.verify_planned_postdeparture(dict(tracking_worker, routeRequests=['new origin']), tracking_public)
+        with self.assertRaises(AssertionError):
+            verifier.verify_planned_postdeparture(worker, tracking_public)
         public['recommendedDepartureAt'] = '2026-11-04T03:10:00Z'
         with self.assertRaises(AssertionError):
             verifier.verify_planned_postdeparture(worker, public)

@@ -622,6 +622,22 @@ final class NoLateJourneyRouteNormalizerTests: XCTestCase {
       identityEvidence: "OFFICIAL_STATION_PATH_CROSSWALK", subwayLegIndex: 1,
       providerRouteId: "1000:2", startRoutingStationId: "223", endRoutingStationId: "224", stationCount: 2)
     XCTAssertFalse(wrong.matches(decoded))
+    var repeated = subway
+    var vertices = try XCTUnwrap(subway["coordinates"] as? [[String: Double]])
+    vertices.insert(vertices[1], at: 1)
+    repeated["coordinates"] = vertices
+    repeated.removeValue(forKey: "declaredStationCount")
+    var sharedVertexRoute = input
+    sharedVertexRoute["legs"] = [first, repeated, last]
+    let repeatedJSON = try json(sharedVertexRoute)
+    XCTAssertFalse(try Normalizer.normalize(json: repeatedJSON).legs[1].geometryUsable)
+    let certified = try Normalizer.normalize(json: repeatedJSON, officialSubwayAdmission: proof).legs[1]
+    XCTAssertTrue(certified.geometryUsable)
+    XCTAssertTrue(certified.stopSequenceUsable)
+    XCTAssertFalse(try Normalizer.normalize(json: repeatedJSON, officialSubwayAdmission: wrong).legs[1].geometryUsable)
+    repeated["declaredStationCount"] = 7
+    sharedVertexRoute["legs"] = [first, repeated, last]
+    XCTAssertFalse(try Normalizer.normalize(json: json(sharedVertexRoute), officialSubwayAdmission: proof).legs[1].stopSequenceUsable)
     input["serviceState"] = "not_operating"
     XCTAssertFalse(proof.matches(try JSONDecoder().decode(Normalizer.Input.self, from: Data(json(input).utf8))))
   }

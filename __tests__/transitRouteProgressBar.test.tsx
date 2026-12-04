@@ -4,6 +4,7 @@ import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 import { useReducedMotion } from "react-native-reanimated";
 
 import TransitRouteProgressBar from "../src/modules/schedule/components/route/TransitRouteProgressBar";
+import RouteWalkGlyph from "../src/ui/RouteWalkGlyph";
 import type { TransitRouteProgressSegment } from "../src/modules/schedule/transitRouteProgress";
 
 jest.mock("@expo/vector-icons", () => ({
@@ -35,8 +36,9 @@ describe("TransitRouteProgressBar", () => {
             );
         });
 
+        expect(renderer!.root.findAllByType(RouteWalkGlyph)).toHaveLength(1);
         expect(renderer!.root.findAllByType("Ionicons" as never).map(icon => icon.props.name))
-            .toEqual(["walk-outline", "train-outline"]);
+            .toEqual(["train-outline"]);
         expect(renderer!.root.findAllByType(Text).map(node => node.props.children)).not.toContain("대기");
         expect(renderer!.root.findByProps({ accessibilityLabel: "도보 3분, 4호선 16분" })).toBeTruthy();
     });
@@ -49,7 +51,8 @@ describe("TransitRouteProgressBar", () => {
         });
 
         const decorativeIcons = renderer!.root.findAllByType("Ionicons" as never);
-        expect(decorativeIcons).toHaveLength(3);
+        expect(decorativeIcons).toHaveLength(2);
+        expect(renderer!.root.findAllByType(RouteWalkGlyph)).toHaveLength(1);
         decorativeIcons.forEach((icon) => {
             expect(icon.props.accessible).toBe(false);
             expect(icon.props.importantForAccessibility).toBe("no");
@@ -172,8 +175,9 @@ describe("TransitRouteProgressBar", () => {
             act(() => summary.props.onLayout({ nativeEvent: { layout: { width: 100 } } }));
             const markedLegs = ["walk-0", "subway-1", "bus"].map(key =>
                 summary.findByProps({ testID: `route-summary-stop-${key}` }));
-            expect(markedLegs.map(leg => leg.findAllByType("Ionicons" as never)[0].props.name))
-                .toEqual(["walk-outline", "train-outline", "bus-outline"]);
+            expect(markedLegs[0].findAllByType(RouteWalkGlyph)).toHaveLength(1);
+            expect(markedLegs.slice(1).map(leg => leg.findAllByType("Ionicons" as never)[0].props.name))
+                .toEqual(["train-outline", "bus-outline"]);
             expect(markedLegs[0].parent).not.toBe(markedLegs[2].parent);
             expect(markedLegs[1].findAllByType("Ionicons" as never).map(icon => icon.props.name))
                 .toEqual(["train-outline", "return-down-back-outline"]);
@@ -284,10 +288,10 @@ describe("TransitRouteProgressBar", () => {
         });
         const root = renderer!.root;
         const stop = (key: string) => root.findByProps({ testID: `route-summary-stop-${key}` });
-        expect(stop("walk-0").findAllByType("Ionicons" as never)[0].props.name).toBe("walk-outline");
+        expect(stop("walk-0").findAllByType(RouteWalkGlyph)).toHaveLength(1);
         expect(root.findAllByProps({ testID: "route-summary-stop-access" })).toHaveLength(0);
-        expect(stop("transfer").findAllByType("Ionicons" as never)).toHaveLength(0);
-        expect(stop("walk-3").findAllByType("Ionicons" as never)).toHaveLength(0);
+        expect(stop("transfer").findAllByType(RouteWalkGlyph)).toHaveLength(0);
+        expect(stop("walk-3").findAllByType(RouteWalkGlyph)).toHaveLength(0);
         expect(stop("transfer").findAllByType(View).some(node => {
             const style = StyleSheet.flatten(node.props.style);
             return style?.height === 6.6 && style?.backgroundColor === "#ACB8C6";

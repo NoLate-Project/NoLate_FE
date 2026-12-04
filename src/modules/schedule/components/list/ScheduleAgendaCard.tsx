@@ -5,9 +5,10 @@ import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, useWind
 import { getScheduleShareBadgeLabel } from '../../../share/sharePermissionPresentation';
 import { useTheme } from '../../../theme/ThemeContext';
 import {
-  formatDayTimelineDeparture,
+  getCalendarDepartureLabel,
   getDayTimelineEventMetadata,
 } from '../../dayTimelineLayout';
+import { getActiveCalendarScheduleCacheMemberId } from '../../calendarScheduleCache';
 import {
   formatAgendaDetailScheduleTime,
   formatAgendaDetailTimeColumn,
@@ -28,6 +29,10 @@ export type ScheduleAgendaCardProps = {
   swipeActions?: ScheduleSwipeActionCallbacks;
   compact?: boolean;
   groupRow?: boolean;
+  daily?: boolean;
+  inAgendaSheet?: boolean;
+  agendaTimeline?: { above: boolean; below: boolean };
+  hideAllDayTime?: boolean;
   showMultiDaySummary?: boolean;
   returnHighlightOpacity?: Animated.Value;
   cardRef?: React.RefObject<View | null>;
@@ -42,6 +47,10 @@ export default function ScheduleAgendaCard({
   swipeActions,
   compact = false,
   groupRow = false,
+  daily = false,
+  inAgendaSheet = false,
+  agendaTimeline,
+  hideAllDayTime = false,
   showMultiDaySummary = false,
   returnHighlightOpacity,
   cardRef: externalCardRef,
@@ -60,16 +69,18 @@ export default function ScheduleAgendaCard({
   const timeColumn = useMemo(() => formatAgendaDetailTimeColumn(item), [item]);
   const dateRange = useMemo(() => getAgendaMultiDaySummary(item), [item]);
   const multiDaySummary = showMultiDaySummary ? dateRange : null;
-  const departureText = formatDayTimelineDeparture(metadata.departureAt);
+  const { departureText, departurePassed, recommendsDeparture, departureLabel } = getCalendarDepartureLabel(
+    item, metadata.departureAt, getActiveCalendarScheduleCacheMemberId(), daily,
+  );
   const travelText = item.routeSetupRequired
     ? ''
     : [
-        departureText ? `${departureText} 출발` : '',
+        departureLabel,
         metadata.travelMinutes ? `${metadata.travelMinutes}분` : '',
       ]
         .filter(Boolean)
         .join(' · ');
-  const travelCue = departureText ? `${departureText} 출발` : travelText;
+  const travelCue = departureLabel || travelText;
   const sharePermission =
     item.sharePermission ?? item.category?.sharePermission;
   const isShared = item.category?.shared === true || Boolean(sharePermission);
@@ -80,11 +91,12 @@ export default function ScheduleAgendaCard({
     metadata.isTravel && metadata.travelMode
       ? `${getTravelModeLabel(metadata.travelMode)} 이동`
       : undefined;
-  const hasContext = Boolean(
-    metadata.location || travelText || item.routeSetupRequired,
-  );
-  const departurePassed = metadata.departureAt && new Date(metadata.departureAt).getTime() < Date.now();
-  const departureColor = departurePassed ? colors.textSecondary : mode === 'dark' ? '#74B5FF' : '#205FC5';
+  const routeSetupAction = inAgendaSheet && item.routeSetupRequired ? onOpenRouteSetup : undefined;
+  const showsRouteStatus = item.routeSetupRequired && !routeSetupAction;
+  const inlineTravel = (inAgendaSheet || daily) && Boolean(travelText);
+  const travelActionColor = mode === 'dark' ? '#74B5FF' : '#205FC5';
+  const hasContext = Boolean(metadata.location || travelText || showsRouteStatus);
+  const departureColor = departurePassed ? colors.textSecondary : travelActionColor;
   const routeStatusColor = mode === 'dark' ? '#FF9F0A' : '#B85F00';
   const availableSwipeActionText = [
     swipeActions?.onEdit ? '수정' : '',
@@ -105,7 +117,8 @@ export default function ScheduleAgendaCard({
     (timeColumn.endLabel?.length ?? 0) > 10;
   const useFullWidthTime = fontScale > 1.35 && (dateRange !== null || hasDatedTime);
   const timeFontLimit = useFullWidthTime ? 1.7 : 1.4;
-  const timeLineLimit = useFullWidthTime ? undefined : hasDatedTime ? 2 : 1;
+  const maxTimeLines = agendaTimeline ? 3 : 2;
+  const timeLineLimit = useFullWidthTime ? undefined : hasDatedTime ? maxTimeLines : 1;
   const scheduleTimes = (
     <View
       testID="agenda-card-time-column"
@@ -114,11 +127,12 @@ export default function ScheduleAgendaCard({
           ? styles.fullWidthTime
           : [
               styles.timeColumn,
-              hasDatedTime && styles.datedTimeColumn,
+              daily && styles.dailyTimeColumn,
+              hasDatedTime && !agendaTimeline && styles.datedTimeColumn,
             ]
       }
     >
-      <Text
+      {hideAllDayTime && item.allDay && !timeColumn.endLabel ? null : <Text
         maxFontSizeMultiplier={timeFontLimit}
         numberOfLines={timeLineLimit}
         style={[
@@ -128,7 +142,7 @@ export default function ScheduleAgendaCard({
         ]}
       >
         {timeColumn.startLabel}
-      </Text>
+      </Text>}
       {timeColumn.endLabel ? (
         <Text
           maxFontSizeMultiplier={timeFontLimit}
@@ -145,20 +159,29 @@ export default function ScheduleAgendaCard({
     </View>
   );
 
+  const categoryMarker = (
+    <View
+      testID={isDetailCard ? 'selected-day-agenda-card-rail' : undefined}
+      style={[styles.categoryRail, daily && styles.dailyCategoryDot, { backgroundColor: categoryColor }]}
+    />
+  );
+
   return (
     <ScheduleSwipeActions
       itemTitle={item.title}
       onEdit={swipeActions?.onEdit}
       onDelete={swipeActions?.onDelete}
-      compact={compact || groupRow}
+      compact={compact || groupRow || daily}
       containerStyle={[
         styles.swipeContainer,
         groupRow && styles.swipeContainerGroupRow,
+        daily && !inAgendaSheet && styles.dailySwipeContainer,
       ]}
+      childrenContainerStyle={routeSetupAction ? styles.sheetEventRow : undefined}
     >
       <Pressable
         ref={cardRef}
-        testID={isDetailCard ? 'selected-day-agenda-card' : 'month-agenda-card'}
+        testID={isDetailCard ? 'selected-day-agenda-card' : daily ? 'day-timeline-event-card' : 'month-agenda-card'}
         accessibilityRole="button"
         accessibilityLabel={[
           item.title,
@@ -205,9 +228,13 @@ export default function ScheduleAgendaCard({
               : colors.surface2,
             borderColor: colors.border,
           },
+          daily && styles.dailyRow,
+          inAgendaSheet && styles.sheetEventContent,
+          routeSetupAction && styles.sheetEventMain,
+          daily && pressed && { opacity: 0.72 },
         ]}
       >
-        {returnHighlightOpacity ? (
+        {!daily && returnHighlightOpacity ? (
           <Animated.View
             pointerEvents="none"
             accessibilityElementsHidden
@@ -216,14 +243,40 @@ export default function ScheduleAgendaCard({
           />
         ) : null}
         {useFullWidthTime ? null : scheduleTimes}
-        <View
-          testID={isDetailCard ? 'selected-day-agenda-card-rail' : undefined}
-          style={[styles.categoryRail, { backgroundColor: categoryColor }]}
-        />
+        {agendaTimeline ? (
+          <View pointerEvents="none" style={styles.sheetTimelineMarker}>
+            {agendaTimeline.above || agendaTimeline.below ? (
+              <View
+                testID="agenda-timeline-connector"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={[
+                  styles.sheetTimelineConnector,
+                  agendaTimeline.above && styles.sheetTimelineFromPreviousRow,
+                  !agendaTimeline.below && styles.sheetTimelineEndsAtDot,
+                  { backgroundColor: colors.textDisabled },
+                ]}
+              />
+            ) : null}
+            {categoryMarker}
+          </View>
+        ) : categoryMarker}
         <View
           testID={isDetailCard ? 'selected-day-agenda-card-content' : undefined}
-          style={styles.content}
+          style={[
+            styles.content,
+            daily && (inAgendaSheet ? styles.sheetEventDetails : styles.dailyContent),
+            daily && !inAgendaSheet && { backgroundColor: mode === 'dark' ? colors.surface : colors.surface2 },
+          ]}
         >
+          {daily && returnHighlightOpacity ? (
+            <Animated.View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.textPrimary, opacity: returnHighlightOpacity }]}
+            />
+          ) : null}
           <View testID="agenda-card-title-row" style={styles.titleRow}>
             <Text
               testID="agenda-card-title"
@@ -236,17 +289,18 @@ export default function ScheduleAgendaCard({
           </View>
           {useFullWidthTime ? scheduleTimes : null}
           {hasContext ? (
-            <View testID="agenda-card-context-row" style={styles.context}>
+            <View testID="agenda-card-context-row" style={[styles.context, inlineTravel && styles.sheetTravelContext]}>
               {metadata.location ? (
                 <View
                   testID="agenda-card-location-row"
-                  style={styles.metadataRow}
+                  style={inlineTravel ? styles.sheetLocation : styles.metadataRow}
                 >
                   <Text
                     maxFontSizeMultiplier={1.5}
-                    numberOfLines={1}
+                    numberOfLines={inlineTravel ? 2 : 1}
                     style={[
                       styles.metadataText,
+                      inlineTravel && styles.sheetMetadataText,
                       { color: colors.textSecondary },
                     ]}
                   >
@@ -254,7 +308,7 @@ export default function ScheduleAgendaCard({
                   </Text>
                 </View>
               ) : null}
-              {item.routeSetupRequired ? (
+              {showsRouteStatus ? (
                 <Pressable
                   testID="agenda-route-required-badge"
                   accessible={false}
@@ -286,18 +340,23 @@ export default function ScheduleAgendaCard({
               ) : travelText ? (
                 <View
                   testID="agenda-card-departure-row"
-                  style={styles.metadataRow}
+                  style={[styles.metadataRow, inlineTravel && styles.sheetTravelMetadata]}
                 >
-                  <ScheduleIcon name="departure" color={departureColor} />
+                  {!inlineTravel && <ScheduleIcon name="departure" color={departureColor} />}
                   <Text
                     maxFontSizeMultiplier={1.5}
                     style={[
                       styles.metadataText,
-                      styles.departureText,
-                      { color: departureColor },
+                      inlineTravel ? styles.sheetMetadataText : styles.departureText,
+                      { color: inlineTravel ? colors.textSecondary : departureColor },
                     ]}
                   >
-                    {travelCue}
+                    {inlineTravel && recommendsDeparture && departureText ? (
+                      <>
+                        권장 출발{' '}
+                        <Text style={[styles.departureText, { color: departureColor }]}>{departureText}</Text>
+                      </>
+                    ) : travelCue}
                   </Text>
                 </View>
               ) : null}
@@ -333,12 +392,28 @@ export default function ScheduleAgendaCard({
             </View>
           ) : null}
         </View>
-        {!groupRow ? (
+        {!groupRow && !daily ? (
           <View style={styles.chevronColumn}>
             <ScheduleIcon name="forward" color={colors.textSecondary} />
           </View>
         ) : null}
       </Pressable>
+      {routeSetupAction ? (
+        <Pressable
+          testID="agenda-route-setup-action"
+          accessibilityRole="button"
+          accessibilityLabel={`${item.title} 경로 설정`}
+          onPress={routeSetupAction}
+          style={({ pressed }) => [styles.sheetRouteAction, { opacity: pressed ? 0.58 : 1 }]}
+        >
+          <Text
+            maxFontSizeMultiplier={1.25}
+            style={[styles.sheetRouteActionText, { color: travelActionColor }]}
+          >
+            경로 설정
+          </Text>
+        </Pressable>
+      ) : null}
     </ScheduleSwipeActions>
   );
 }

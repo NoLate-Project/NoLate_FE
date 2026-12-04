@@ -141,6 +141,22 @@ describe("routeInfo", () => {
         expect(saved.steps[1].distanceMeters).toBe(50);
     });
 
+    it("마지막 원본 구간이 지하철이면 확인된 출구 도보를 목적지 직전에 한 번 표시한다", () => {
+        const option: RouteAlternativeOption = {
+            id: "odsay-sillim", mode: "TRANSIT", provider: "odsay", source: "api", minutes: 59, walkMeters: 172,
+            transitLegs: [{kind: "WALK", label: "도보", distanceMeters: 172}, {kind: "SUBWAY", label: "2호선"}],
+            odsayTimetablePreview: { departureAt: "2026-12-01T13:54:00Z", arrivalAt: "2026-12-01T14:03:13Z",
+                rides: [{boardingAt: "2026-12-01T13:54:00Z", arrivalAt: "2026-12-01T14:02:00Z"}],
+                transferTimings: [], exitWalk: {seconds: 73, distanceMeters: 78} },
+        };
+        const route = buildRouteInfoFromAlternative(option, origin, destination);
+        expect(route.steps.slice(-3).map(s => s.type)).toEqual(["SUBWAY", "WALK", "DESTINATION"]);
+        expect(route.steps.at(-2)).toMatchObject({ durationSeconds: 73, distanceMeters: 78 });
+        expect(route.steps.at(-2)?.coordinates).toBeUndefined();
+        expect(route.walkingDistanceMeters).toBe(250);
+        expect(buildRouteInfoFromAlternative({ ...option, odsayTimetablePreview: undefined }).steps.at(-2)?.type).toBe("SUBWAY");
+    });
+
     it.each([
         { originalDistance: 2, verifiedDistance: 148, accessSeconds: 137, keepGeometry: false },
         { originalDistance: 203, verifiedDistance: 203, accessSeconds: 188, keepGeometry: true },

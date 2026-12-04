@@ -91,6 +91,10 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         paddingTop: 12,
         paddingBottom: 12,
     },
+        photoTranscriptPending: {
+        minHeight: 52,
+        justifyContent: "center",
+    },
         photoTranscriptHeader: {
         minHeight: 38,
         flexDirection: "row",

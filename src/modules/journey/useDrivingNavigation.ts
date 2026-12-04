@@ -43,8 +43,8 @@ function matchesTrip(route: DrivingGuidanceRoute | null, a: Place, b: Place): ro
 export function useDrivingNavigation(savedRoute: unknown, origin: Place, destination: Place) {
   const trip = useMemo(() => {
     const candidate = prepareDrivingGuidance(savedRoute);
-    const route = matchesTrip(candidate, origin, destination) ? candidate : null;
-    return { route, request: route ? null : { start: origin }, failed: false };
+    const saved = matchesTrip(candidate, origin, destination) ? candidate : null;
+    return { saved, route: null, request: { start: origin }, failed: false };
   }, [savedRoute, origin, destination]);
   const [lookup, setLookup] = useState<{
     trip: typeof trip;
@@ -66,7 +66,7 @@ export function useDrivingNavigation(savedRoute: unknown, origin: Place, destina
         const current = previous?.trip === trip ? previous : trip;
         // Rejoining the old road or requesting a newer route supersedes this response.
         if (current.request !== request) return previous;
-        return { trip, route: next ?? current.route, request: null, failed: !next };
+        return { trip, route: next ?? current.route ?? trip.saved, request: null, failed: !next };
       });
     }
     async function refresh() {
@@ -224,6 +224,7 @@ export function useDrivingNavigation(savedRoute: unknown, origin: Place, destina
     heading: freshFix ? readDrivingHeading(positionState, now) : null,
     locationError,
     routeError,
+    usingSavedRoute: !!route && route === trip.saved,
     rerouting: !!route && !!request,
     now,
     refreshRoute,

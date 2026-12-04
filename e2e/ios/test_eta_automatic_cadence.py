@@ -2,7 +2,9 @@
 import copy
 import datetime as dt
 import unittest
-from eta_automatic_cadence import initial_plan, resume_at, verify_postdeparture_tick, stamp
+from eta_automatic_cadence import (
+    initial_plan, provider_error, resume_at, stamp, verify_first_scheduled_tick, verify_postdeparture_tick,
+)
 
 
 def attach_tick_boundary(value):
@@ -51,6 +53,35 @@ def fixture():
 
 
 class AutomaticCadenceEvidenceTest(unittest.TestCase):
+    def test_first_due_worker_keeps_expired_alarm_and_validates_saved_target(self):
+        first, _ = fixture()
+        target, evaluated = first['targetArrivalAt'], stamp(first['evaluatedAt'])
+        created = {'method': 'POST', 'successfulUiCreateCount': 1,
+                   'requestStartedAt': (evaluated - dt.timedelta(seconds=5)).isoformat(),
+                   'observedAt': (evaluated - dt.timedelta(seconds=4)).isoformat(),
+                   'response': {'success': True, 'data': {'id': 363, 'alertMode': 'ALARM',
+                                                          'notificationEnabled': True, 'startAt': target}}}
+        alarm = {'schedule_id': 363, 'operation': 'UPSERT', 'trigger_at': first['recommendedDepartureAt'], 'generation': 0}
+        armed = {'observedAt': (evaluated - dt.timedelta(seconds=3)).isoformat(),
+                 'nextCheckAt': (evaluated - dt.timedelta(seconds=2)).isoformat(),
+                 'historyCount': 0, 'alarmStates': [alarm]}
+        first['savedScheduleInput']['targetArrivalAt'] = target
+        first['failureReason'] = 'TRANSIT_ARRIVAL_SOURCE_STALE: controlled'
+        first['alarmStates'] = [dict(alarm)]
+        verified = verify_first_scheduled_tick(created, armed, first, target)
+        self.assertEqual(verified['alarmAfterFirstTickAt'], verified['initialAlarmAt'])
+        with self.assertRaises(AssertionError):
+            verify_first_scheduled_tick(created, armed, first, (stamp(target) + dt.timedelta(days=1)).isoformat())
+        first['alarmStates'][0]['generation'] = 1
+        with self.assertRaisesRegex(AssertionError, 'Expired source changed'):
+            verify_first_scheduled_tick(created, armed, first, target)
+
+    def test_odsay_route_outcome_stops_real_evaluation_without_another_request(self):
+        self.assertFalse(provider_error({'odsayRouteCallOutcomes': {'success': 2, 'empty': 1}}))
+        for error in ('http_error', 'timeout', 'invalid'):
+            with self.subTest(error=error):
+                self.assertTrue(provider_error({'odsayRouteCallOutcomes': {'success': 1, error: 1}}))
+
     def test_private_wait_uses_real_plan_and_leaves_legacy_confirmation_window(self):
         initial, current = fixture()
         self.assertEqual(stamp(current['evaluatedAt']), resume_at(initial, stamp(initial['evaluatedAt'])))

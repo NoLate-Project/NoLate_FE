@@ -16,9 +16,11 @@ def stamp(value):
 
 def provider_error(value):
     walking = (value.get('walkingRefinement') or {}).get('failureCounts') or {}
+    odsay_routes = value.get('odsayRouteCallOutcomes') or {}
     return (bool(value.get('providerFailures')) or
             any(row.get('outcome') in ('error', 'application_error', 'rate_limited', 'local_rate_limited')
                 for row in value.get('providerWire', [])) or
+            any(odsay_routes.get(outcome, 0) > 0 for outcome in ('http_error', 'timeout', 'invalid')) or
             any(walking.get(code, 0) > 0 for code in ('HTTP_AUTH', 'HTTP_QUOTA', 'PROVIDER_APPLICATION_ERROR')))
 
 
@@ -66,6 +68,29 @@ def verify_scope(value):
     assert value['savedScheduleInput'] == value['savedScheduleAfterEvaluation']
     assert not provider_error(value) and value.get('workerFailure') is None
     assert value['retryCount'] == 0
+
+
+def verify_first_scheduled_tick(created, armed, current, expected_target):
+    schedule = created['response']['data']
+    assert created['response']['success'] and created['method'] == 'POST' and created['successfulUiCreateCount'] == 1
+    assert schedule['id'] == current['scheduleId'] and schedule['alertMode'] == current['alertMode'] == 'ALARM'
+    assert schedule['notificationEnabled'] is True
+    target = stamp(expected_target)
+    assert all(stamp(value) == target for value in (schedule['startAt'], current['targetArrivalAt'],
+                                                     current['savedScheduleInput']['targetArrivalAt']))
+    due, evaluated = stamp(armed['nextCheckAt']), stamp(current['evaluatedAt'])
+    assert stamp(created['requestStartedAt']) <= stamp(created['observedAt']) <= stamp(armed['observedAt']) <= evaluated
+    assert due <= evaluated and armed['historyCount'] == 0 and current['historyCount'] == 1
+    old, = armed['alarmStates']
+    new, = current['alarmStates']
+    assert old['operation'] == 'UPSERT' and old['schedule_id'] == new['schedule_id'] == schedule['id']
+    failure = (current.get('failureReason') or '').partition(':')[0]
+    if failure == 'TRANSIT_ARRIVAL_SOURCE_STALE':
+        assert old == new, 'Expired source changed the reserved departure alarm'
+    return {'targetArrivalAt': expected_target, 'scheduledCheckAt': armed['nextCheckAt'],
+            'firstWorkerExecutionAt': current['evaluatedAt'], 'providerFetchedAt': current.get('providerFetchedAt'),
+            'odsayRouteCallOutcomes': current.get('odsayRouteCallOutcomes'), 'source': current['source'],
+            'failureCode': failure or None, 'initialAlarmAt': old['trigger_at'], 'alarmAfterFirstTickAt': new['trigger_at']}
 
 
 def verify_alarm_boundary(initial, current):

@@ -12,7 +12,7 @@ jest.mock('../src/api/env',()=>({getEnv:()=>{throw new Error('NO_KEYS');}}));
 jest.mock('../src/modules/journey/useAutomaticJourneyTrial',()=>({useAutomaticJourneyTrial:(...args:unknown[])=>mockTrial(...args)}));
 jest.mock('../src/modules/journey/automaticJourneyTrial',()=>({getAutomaticJourneyTrialBinding:()=>mockBinding()}));
 jest.mock('../src/modules/journey/serverWalkingSnapshot',()=>({...jest.requireActual('../src/modules/journey/serverWalkingSnapshot'),
-    requestWalkingContext:(...args:unknown[])=>mockContext(...args),requestWalkingSnapshot:(...args:unknown[])=>mockIssue(...args)}));
+    requestWalkingContext:(...args:unknown[])=>mockContext(...args),requestSavedRouteWalkingSnapshot:(...args:unknown[])=>mockIssue(...args)}));
 const context={scheduleId:9001,routeRevision:4,routeFingerprint:'a'.repeat(64)};
 function setup(){
     const f=savedJourneyProviderFixture(),now=Date.now();
@@ -191,7 +191,7 @@ test.each(['ARMED','ACTIVE'])('expired admission does not falsely reject an exis
         snapshot:{status,sessionId:'synthetic',lastErrorCode:'SAVED_SESSION_VALIDATION_REJECTED'},sync:{errorCode:null}});
     let view!:ReactTestRenderer;await act(async()=>{view=TestRenderer.create(render());});
     expect(view.root.findAllByProps({testID:'saved-detail-unsupported'})).toHaveLength(0);
-    expect(JSON.stringify(view.toJSON())).toContain('저장된 경로의 안내 상태를 확인할 수 없어요');
+    expect(JSON.stringify(view.toJSON())).toContain('저장한 길안내를 확인하지 못했어요. 일정에서 경로를 다시 선택해 주세요.');
     expect(JSON.stringify(view.toJSON())).not.toContain('SAVED_SESSION_VALIDATION_REJECTED');
     expect(view.root.findAllByProps({testID:'saved-detail-prepare'})).toHaveLength(0);
     // This changes display only: expired input still blocks NEW admission.
@@ -355,5 +355,146 @@ test('arrival leaves the inline saved route without a duplicate route action or 
     expect(output).not.toContain('위치 안내 준비');
     expect(output).not.toContain('저장한 경로는 계속 볼 수 있어요.');
     expect(view.root.findAllByProps({testID:'saved-detail-view-saved-route'})).toHaveLength(0);
+    act(() => view.unmount());
+});
+
+// The initial fix is not an error banner; losing location after departure still is.
+test.each([
+    ['ARMED', 'LOCATION_TEMPORARILY_UNAVAILABLE', null],
+    ['ACTIVE', 'LOCATION_TEMPORARILY_UNAVAILABLE', '현재 위치를 찾지 못했어요'],
+    ['ARMED', 'LOCATION_PERMISSION_DENIED', '위치 접근을 허용해 주세요'],
+])('location feedback distinguishes initial fix from failure: %s / %s', async (status, errorCode, message) => {
+    const f = setup();
+    mockBinding.mockReturnValue(ownedBinding);
+    mockTrial.mockReturnValue({running: true, pending: false, sync: {},
+        snapshot: {status, sessionId: 'synthetic', lastErrorCode: errorCode}});
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(<SavedJourneyTrialControls input={f.input}
+        savedRoute={f.route} authenticatedSchedule={schedule} statusShownInRouteHeader/>);});
+    const errors = view.root.findAllByProps({testID: 'saved-detail-runtime-error'});
+    if (message) expect(JSON.stringify(errors[0].props.children)).toContain(message);
+    else expect(errors).toHaveLength(0);
+    expect(JSON.stringify(view.toJSON())).not.toContain('현재 위치를 확인하고 있어요');
+    act(() => view.unmount());
+});
+
+
+test('native preparation delegates settings to the shared modal and keeps consent and one start action', async () => {
+    const f = setup(), open = jest.fn();
+    mockIssue.mockResolvedValue(f.snapshot);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE', guidanceNoticeMode: 'OFF'},
+        sync: {}, canPrepare: true, eligible: true, consented: false, prepare: jest.fn()});
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(<SavedJourneyTrialControls input={f.input} savedRoute={f.route}
+        authenticatedSchedule={schedule} autoPrepareRoute onOpenSettings={open}/>);});
+    expect(view.root.findAllByProps({testID: 'saved-guidance-notice-expand'})).toHaveLength(0);
+    expect(JSON.stringify(view.toJSON()).match(/"testID":"saved-detail-consent"/g)).toHaveLength(1);
+    expect(JSON.stringify(view.toJSON()).match(/"testID":"saved-detail-prepare"/g)).toHaveLength(1);
+    expect(JSON.stringify(view.toJSON())).not.toContain('도보 경로 준비 완료');
+    expect(JSON.stringify(view.toJSON())).not.toContain('5분 안에 시작');
+    act(() => view.root.findByProps({testID: 'saved-detail-settings'}).props.onPress());
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(mockNotice).not.toHaveBeenCalled();
+    expect(mockPermission).not.toHaveBeenCalled();
+    act(() => view.unmount());
+});
+
+
+test('an expired preparation offers a fresh server connection instead of a dead-end technical message', async () => {
+    const f = setup();
+    mockIssue.mockResolvedValue(f.snapshot);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE'}, sync: {}, eligible: true});
+    const render = () => <SavedJourneyTrialControls input={f.input} savedRoute={f.route} authenticatedSchedule={schedule}
+        autoPrepareRoute onOpenSettings={jest.fn()}/>;
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(render());});
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(f.snapshot.expiresAtMs + 1);
+    try {
+        await act(async () => view.update(render()));
+        expect(JSON.stringify(view.toJSON())).toContain('경로를 다시 확인해야 해요');
+        expect(JSON.stringify(view.toJSON())).not.toContain('서버 도보 경로');
+        expect(view.root.findAllByProps({testID: 'saved-detail-prepare'})).toHaveLength(0);
+        const fresh = {...f.snapshot, issuedAtMs: Date.now(), expiresAtMs: Date.now() + 300000};
+        mockIssue.mockResolvedValue(fresh);
+        await act(async () => view.root.findByProps({testID: 'saved-detail-reconnect-walking'}).props.onPress());
+        expect(mockIssue).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(view.toJSON())).not.toContain('경로를 다시 확인해야 해요');
+    } finally {clock.mockRestore(); act(() => view.unmount());}
+});
+
+
+test.each([false, true])('direct product start consumes only a live explicit intent (cancelled=%s)', async cancelled => {
+    const f = setup(), start = jest.fn().mockResolvedValue(undefined), controller = new AbortController();
+    if (cancelled) controller.abort();
+    const request = {scope: 'saved', signal: controller.signal, claimed: false};
+    mockIssue.mockResolvedValue(f.snapshot);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE', enabled: true}, sync: {},
+        assessment: {}, eligible: true, consented: false, canStartSelectedRoute: true, startFromDeparture: start});
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(<SavedJourneyTrialControls input={f.input} savedRoute={f.route}
+        authenticatedSchedule={schedule} autoPrepareRoute onRequestStart={jest.fn()} departureRequest={request}/>);});
+    expect(start).toHaveBeenCalledTimes(cancelled ? 0 : 1);
+    if (!cancelled) expect(start).toHaveBeenCalledWith(controller.signal);
+    expect(view.root.findAllByProps({testID: 'saved-detail-consent'})).toHaveLength(0);
+    expect(view.root.findAllByProps({testID: 'saved-detail-prepare'})).toHaveLength(0);
+    expect(view.root.findAllByProps({testID: 'saved-detail-settings'})).toHaveLength(0);
+    act(() => view.unmount());
+});
+
+test('a departure tap renews an expired walking snapshot on the same saved route', async () => {
+    const f = setup(), start = jest.fn();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(f.snapshot.issuedAtMs);
+    const renewed = { ...f.snapshot, issuedAtMs: f.snapshot.expiresAtMs, expiresAtMs: f.snapshot.expiresAtMs + 300000 };
+    mockIssue.mockResolvedValueOnce(f.snapshot).mockResolvedValueOnce(renewed);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE', enabled: true}, sync: {},
+        assessment: {}, eligible: true, canStartSelectedRoute: true, startFromDeparture: start});
+    const request = {scope: 'saved', signal: new AbortController().signal, claimed: false};
+    const element = (begin: boolean) => <SavedJourneyTrialControls input={f.input} savedRoute={f.route}
+        authenticatedSchedule={schedule} autoPrepareRoute departureRequest={begin ? request : undefined}/>;
+    let view!: ReactTestRenderer;
+    try {
+        await act(async () => { view = TestRenderer.create(element(false)); });
+        expect(mockIssue).toHaveBeenCalledTimes(1);
+        clock.mockReturnValue(f.snapshot.expiresAtMs);
+        await act(async () => { view.update(element(true)); });
+        expect(mockIssue).toHaveBeenCalledTimes(2);
+        expect(start).toHaveBeenCalledTimes(1);
+    } finally { act(() => view.unmount()); clock.mockRestore(); }
+});
+
+test('a direct-entry mount without intent waits for a tap and does not show another consent panel', async () => {
+    const f = setup(), start = jest.fn(), requestStart = jest.fn();
+    mockIssue.mockResolvedValue(f.snapshot);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE', enabled: true}, sync: {},
+        assessment: {}, eligible: true, canStartSelectedRoute: true, startFromDeparture: start});
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(<SavedJourneyTrialControls input={f.input} savedRoute={f.route}
+        authenticatedSchedule={schedule} autoPrepareRoute onRequestStart={requestStart}/>);});
+    expect(start).not.toHaveBeenCalled();
+    expect(requestStart).not.toHaveBeenCalled();
+    expect(view.root.findAllByProps({testID: 'saved-detail-consent'})).toHaveLength(0);
+    act(() => view.root.findByProps({testID: 'saved-detail-start-direct'}).props.onPress());
+    expect(requestStart).toHaveBeenCalledTimes(1);
+    act(() => view.unmount());
+});
+
+test.each(['server', 'native geometry'])('a direct start rejected by %s offers another route', async rejection => {
+    const f = setup(), start = jest.fn(), replan = jest.fn();
+    const request = {scope: 'saved', signal: new AbortController().signal, claimed: false};
+    mockIssue.mockResolvedValue(f.snapshot);
+    mockTrial.mockReturnValue({running: false, pending: false, snapshot: {status: 'IDLE', enabled: true}, sync: {},
+        errorCode: rejection === 'server' ? 'AUTOMATIC_SERVER_REJECTED' : null,
+        assessmentRejected: rejection === 'native geometry', canStartSelectedRoute: rejection === 'server', startFromDeparture: start});
+    let view!: ReactTestRenderer;
+    await act(async () => {view = TestRenderer.create(<SavedJourneyTrialControls input={f.input} savedRoute={f.route}
+        authenticatedSchedule={schedule} autoPrepareRoute onRequestStart={jest.fn()} onReplan={replan}
+        departureRequest={request}/>);});
+    expect(start).not.toHaveBeenCalled();
+    expect(view.root.findAllByProps({testID: 'saved-detail-starting'})).toHaveLength(0);
+    expect(view.root.findAllByProps({testID: 'saved-detail-retry-departure'})).toHaveLength(0);
+    expect(JSON.stringify(view.toJSON())).toContain('이 경로로 안내할 수 없어요.');
+    act(() => view.root.findByProps({testID: 'saved-detail-replan'}).props.onPress());
+    expect(replan).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
     act(() => view.unmount());
 });

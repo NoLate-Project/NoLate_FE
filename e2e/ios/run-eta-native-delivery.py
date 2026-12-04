@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import time
 import urllib.request
-from eta_pinned_app import restore_private_endpoint, open_private_client_with_xcuitest
+from eta_pinned_app import restore_private_endpoint, open_private_client_with_xcuitest, pinned_xctestrun
 from eta_fixture_snapshot import wait_for_phase_snapshot
 
 WORKSPACE = Path(__file__).resolve().parents[3]
@@ -39,6 +39,20 @@ def pinned_launchctl_application_pid(process_listing):
     if len(matches) > 1:
         raise RuntimeError('ambiguous_pinned_app_process_no_sample_taken')
     return matches[0] if matches else None
+
+
+def verify_calendar_status_api(root, worker):
+    # These responses were served to the installed app using its authenticated session.
+    detail = json.loads((root / 'success-status.json').read_text())
+    summaries = json.loads((root / 'success-departure-summaries.json').read_text())
+    summary, = summaries
+    assert summary['scheduleId'] == detail['scheduleId'] == 363
+    assert detail['source'] == 'LIVE_PROVIDER' and detail['stale'] is False
+    assert summary['travelMinutes'] == detail['travelMinutes'] == 41
+    assert dt.datetime.fromisoformat(summary['recommendedDepartureAt']) == dt.datetime.fromisoformat(
+        detail['recommendedDepartureAt']) == dt.datetime.fromisoformat(worker['recommendedDepartureAt'])
+    assert dt.datetime.fromisoformat(summary['targetArrivalAt']) == dt.datetime.fromisoformat(worker['targetArrivalAt'])
+    return summary
 
 
 def cold_start_sampling_window(text, now):
@@ -166,6 +180,23 @@ def audit_run(root):
         cases.append(verify_delivery(worker, (root / name / 'run.log').read_text(), mode))
         previous = worker
     assert cases == report['cases']
+    if 'calendarAndDetailWorkerClock' in report:
+        assert modes == ['foreground']
+        worker = json.loads((root / 'success-before-foreground.json').read_text())
+        assert verify_calendar_status_api(root, worker) == report['calendarStatusApi']
+        assert worker['recommendedDepartureAt'] == report['calendarAndDetailWorkerClock']
+        run = root / 'ui-calendar-summary'
+        meta = json.loads((run / 'metadata.json').read_text())
+        assert meta['device'] == DEVICE and meta['apiBase'] == BASE and meta['allowSave'] is False
+        assert meta['method'] == 'testVerifyIsolatedCalendarDepartureSummary'
+        summary = json.loads(subprocess.check_output(['xcrun', 'xcresulttool', 'get', 'test-results', 'summary',
+            '--path', str(run / 'result.xcresult')], timeout=30))
+        assert summary['result'] == 'Passed' and summary['passedTests'] == summary['totalTestCount'] == 1
+        assert summary['failedTests'] == summary['skippedTests'] == 0 and summary['devicesAndConfigurations']
+        assert all(x['device']['deviceId'] == DEVICE for x in summary['devicesAndConfigurations'])
+        detail_clock = dt.datetime.fromisoformat(worker['recommendedDepartureAt']).astimezone(SEOUL).strftime('%H:%M')
+        text = (run / 'run.log').read_text()
+        assert 'ETA_CALENDAR_WORKER_DEPARTURE:' in text and 'ETA_CALENDAR_AND_DETAIL_WORKER_CLOCK: ' + detail_clock in text
     name = 'ui-native-cleanup'
     worker = json.loads((root / (name + '-worker.json')).read_text())
     assert worker['etaEvaluated'] is False and worker['jobStatus'] == 'CANCELED'
@@ -178,11 +209,14 @@ def audit_run(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java')
+    parser.add_argument('--prebuilt-xctestrun', type=Path, help='Use the current dedicated simulator test bundle')
     parser.add_argument('--audit-root', type=Path, help='Read-only audit; no app or provider calls')
     parser.add_argument('--modes', nargs='+', choices=('foreground', 'background', 'terminated', 'locked'),
                         default=['foreground', 'background', 'terminated', 'locked'])
     parser.add_argument('--trace-cold-start', action='store_true',
                         help='Read-only process sample after a terminated notification tap; diagnostic, not a latency benchmark')
+    parser.add_argument('--verify-calendar-summary', action='store_true',
+                        help='Verify the same accepted Worker result on the installed calendar before foreground delivery')
     args = parser.parse_args()
     if args.audit_root is not None:
         try:
@@ -193,8 +227,15 @@ def main():
             return 1
     if not args.java:
         parser.error('--java is required for a new execution')
+    if args.prebuilt_xctestrun is not None:
+        try:
+            args.prebuilt_xctestrun = pinned_xctestrun(args.prebuilt_xctestrun)
+        except (OSError, ValueError):
+            parser.error('Build the pinned simulator runner from the current test sources first')
     if args.trace_cold_start and args.modes != ['terminated']:
         parser.error('Cold-start sampling is scoped to a single terminated-app case')
+    if args.verify_calendar_summary and args.modes != ['foreground']:
+        parser.error('Calendar verification requires a single foreground case')
     assert len(set(args.modes)) == len(args.modes)
     root = Path(tempfile.mkdtemp(prefix='nolate-eta-mock-e2e.', dir='/private/tmp')).resolve()
     server = metro = None
@@ -253,6 +294,8 @@ def main():
         target = dt.datetime.fromisoformat(value['targetArrivalAt']).astimezone(SEOUL).isoformat()
         cmd = ['python3', 'e2e/ios/run-eta.py', '--device', DEVICE, '--output', str(root / name),
                '--only', method, '--title', TITLE, '--target-arrival', target, '--api-base', BASE] + list(extra)
+        if args.prebuilt_xctestrun is not None:
+            cmd += ['--prebuilt-xctestrun', str(args.prebuilt_xctestrun)]
         if mode:
             cmd += ['--native-evidence', str(root / (name + '-worker.json')), '--native-mode', mode,
                     '--schedule-id', '363', '--existing-title', TITLE]
@@ -263,7 +306,8 @@ def main():
                 # the pinned 8086 client before checking the committed CANCEL.
                 # This transport never counts as native/OS cleanup evidence.
                 report.setdefault('stateInspectionTransports', []).append(
-                    open_private_client_with_xcuitest(DEVICE, root / (name + '-private-lifecycle')))
+                    open_private_client_with_xcuitest(DEVICE, root / (name + '-private-lifecycle'),
+                                                     prebuilt=args.prebuilt_xctestrun))
             subprocess.run(['xcrun', 'simctl', 'openurl', DEVICE, 'nolate://internal/eta-alarm-verification'], check=True, timeout=30)
         emit(state='ui_start', case=name, mode=mode)
         with log(name + '-launcher.log') as output:
@@ -393,7 +437,8 @@ def main():
                 return response.read() == b'packager-status:running'
         wait(metro_ready, metro)
         emit(state='reset_and_open_pinned_via_xcuitest')
-        report['startupTransport'] = open_private_client_with_xcuitest(DEVICE, root / 'ui-private-lifecycle')
+        report['startupTransport'] = open_private_client_with_xcuitest(
+            DEVICE, root / 'ui-private-lifecycle', prebuilt=args.prebuilt_xctestrun)
         login_summary = ui('testLoginDedicatedEtaAccount', login_context, 'ui-login', extra=('--credentials', str(root / 'credentials.json')))
         authenticated = True
         for index, mode in enumerate(args.modes):
@@ -410,6 +455,12 @@ def main():
             assert value['alarmStates'][0]['operation'] == 'UPSERT'
             assert value['physicalTransitHttpCalls'] == 0
             verify_off_minute_trigger(value)
+            if args.verify_calendar_summary:
+                ui('testVerifyIsolatedCalendarDepartureSummary', value, 'ui-calendar-summary', extra=(
+                    '--fixture-phase', 'success', '--fixture-evidence', str(root / ('success-before-' + mode + '.json')),
+                    '--schedule-id', '363', '--existing-title', TITLE))
+                report['calendarStatusApi'] = verify_calendar_status_api(root, value)
+                report['calendarAndDetailWorkerClock'] = value['recommendedDepartureAt']
             ui('testObserveIsolatedNativeAlarmDelivery', value, 'ui-delivery-' + mode, mode)
         cleanup('ui-native-cleanup')
         report['result'] = 'PASSED'

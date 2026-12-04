@@ -18,8 +18,7 @@ jest.mock("react-native-reanimated", () => {
         default: { View: NativeView },
         cancelAnimation: jest.fn(),
         Easing: {
-            cubic: (value: number) => value,
-            inOut: () => (value: number) => value,
+            linear: (value: number) => value,
         },
         interpolate: jest.fn((value: number, _input: number[], output: number[]) => (
             value <= 0 ? output[0] : output[output.length - 1]
@@ -76,15 +75,13 @@ describe("QuickSchedulePhotoScanEffect", () => {
         expect(overlay.props.accessibilityRole).toBe("progressbar");
         expect(overlay.props.accessibilityLabel).toBe("사진에서 일정 문장 인식 중");
         expect(overlay.props.accessibilityState).toEqual({ busy: true });
-        expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 1400 }));
-        expect(withRepeat).toHaveBeenCalledWith(expect.anything(), -1, true);
-        const reveal = renderer!.root.findByProps({
-            testID: "quick-schedule-photo-scan-reveal",
+        expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 1900 }));
+        expect(withRepeat).toHaveBeenCalledWith(expect.anything(), -1, false);
+        const band = renderer!.root.findByProps({
+            testID: "quick-schedule-photo-scan-band",
         });
-        const revealStyle = StyleSheet.flatten(reveal.props.style);
-        expect(revealStyle.height).toBeUndefined();
-        expect(revealStyle.transform).toEqual([
-            { scaleY: expect.any(Number) },
+        expect(StyleSheet.flatten(band.props.style).transform).toEqual([
+            { translateY: expect.any(Number) },
         ]);
         expect(renderer!.root.findByProps({
             testID: "quick-schedule-photo-scan-corners",
@@ -102,9 +99,6 @@ describe("QuickSchedulePhotoScanEffect", () => {
 
         expect(renderer!.root.findAllByProps({
             testID: "quick-schedule-photo-scan-band",
-        })).toHaveLength(0);
-        expect(renderer!.root.findAllByProps({
-            testID: "quick-schedule-photo-scan-reveal",
         })).toHaveLength(0);
         expect(renderer!.root.findByProps({
             testID: "quick-schedule-photo-scan-corners",
@@ -159,8 +153,9 @@ describe("QuickSchedulePhotoScanEffect", () => {
         expect(shouldAnimatePhotoScan(true, true, 92)).toBe(false);
         expect(shouldAnimatePhotoScan(true, false, 0)).toBe(false);
 
-        expect(resolvePhotoScanTranslateY(-1, 92)).toBe(-48);
-        expect(resolvePhotoScanTranslateY(0.5, 92)).toBe(22);
+        expect(resolvePhotoScanTranslateY(-1, 92)).toBe(-18);
+        expect(resolvePhotoScanTranslateY(0.44, 92)).toBe(37);
+        expect(resolvePhotoScanTranslateY(0.88, 92)).toBe(92);
         expect(resolvePhotoScanTranslateY(2, 92)).toBe(92);
     });
 

@@ -16,7 +16,7 @@ def stamp(value):
 def require_public_comparison_departure(value):
     at = stamp(value)
     if at.second or at.microsecond or at.minute % 10:
-        raise ValueError('Naver public future UI requires a ten-minute departure step')
+        raise ValueError('The fixed-input comparison fixture requires a ten-minute departure step')
     return at
 
 

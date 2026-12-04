@@ -143,7 +143,21 @@ it('keeps the saved map without falling back to an earlier manual position durin
 
     act(() => mockEvent({ ...snapshot }));
     expect(hasMarker(liveMarker)).toBe(true);
+    expect(map.displayMarkers.find(marker => marker.id === liveMarker)?.displayType).toBe('dot');
     expect(hasMarker(manualMarker)).toBe(false);
+
+    act(() => mockEvent({ ...snapshot, guidance: { ...snapshot.guidance,
+        phase: 'WALKING_TO_STOP', activeLegIndex: 0, walkProgress: 0.5 } }));
+    expect(map.displayMarkers.find(marker => marker.id === liveMarker)).toMatchObject({
+        displayType: 'station', markerStyle: 'walk', stationVariant: 'current-location',
+    });
+
+    act(() => mockEvent({ ...snapshot, guidance: { ...snapshot.guidance,
+        schemaVersion: 2, phase: 'RIDING', activeLegIndex: 1, walkProgress: null,
+        rideProgress: 0.5, boardingConfirmed: true } }));
+    expect(map.displayMarkers.find(marker => marker.id === liveMarker)).toMatchObject({
+        displayType: 'station', markerStyle: 'bus', stationVariant: 'current-location',
+    });
 
     act(() => jest.advanceTimersByTime(15_000));
     expect(hasMarker(liveMarker)).toBe(false);
@@ -174,12 +188,12 @@ it('keeps the followed position above an expanded sheet without mistaking its ca
     const handle = { fitToCoordinates: jest.fn(), animateCameraTo: jest.fn(), animateRegionTo: jest.fn(),
         resizeMap: jest.fn(), zoomBy: jest.fn() };
     let map!: ReturnType<typeof useScheduleDetailMapController>;
-    function RouteMap({ sheetHeight }: { sheetHeight: number }) {
+    function RouteMap({ sheetHeight, reduceMotion = true }: { sheetHeight: number; reduceMotion?: boolean }) {
         const viewport = { sheetVisibleHeight: sheetHeight };
         map = useScheduleDetailMapController({
             scheduleId: item.id, item, currentMemberId: 7, isDark: false, topInset: 0,
             routeMapHeaderHeight: 119, sheetMinHeight: 180, ...viewport,
-            reduceMotion: true, navigationMode: true, snapSheet: jest.fn(),
+            reduceMotion, navigationMode: true, snapSheet: jest.fn(),
         });
         map.mapRef.current = handle;
         return null;
@@ -210,9 +224,22 @@ it('keeps the followed position above an expanded sheet without mistaking its ca
         guidancePosition: { ...snapshot.guidancePosition!, latitude: 37.5002, observedAt: updatedAt, validUntil: updatedAt + 15 },
     }));
     transition('WALKING_TO_STOP');
-    expect(handle.animateCameraTo.mock.calls.at(-1)![0]).toMatchObject({ pitchDegrees: 28, bearingDegrees: 0, duration: 0 });
+    expect(handle.animateCameraTo.mock.calls.at(-1)![0]).toMatchObject({ zoom: 17, pitchDegrees: 32, bearingDegrees: 0, duration: 0 });
     transition('WAITING');
     expect(handle.animateCameraTo.mock.calls.at(-1)![0].pitchDegrees).toBe(0);
+    act(() => view.unmount());
+
+    handle.animateCameraTo.mockClear();
+    mockRead.mockResolvedValue({ ...snapshot, status: 'ARMED',
+        guidance: { ...snapshot.guidance, status: 'ARMED', phase: 'READY', quality: 'UNAVAILABLE', walkProgress: null },
+    });
+    await act(async () => { view = TestRenderer.create(<RouteMap sheetHeight={180} reduceMotion={false} />); });
+    expect(handle.animateCameraTo.mock.calls.at(-1)![0]).toMatchObject({ pitchDegrees: 32, duration: 700 });
+    handle.animateCameraTo.mockClear();
+    act(() => view.update(<RouteMap sheetHeight={220} reduceMotion={false} />));
+    expect(handle.animateCameraTo).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(700));
+    expect(handle.animateCameraTo.mock.calls.at(-1)![0]).toMatchObject({ pitchDegrees: 32, duration: 420 });
     act(() => view.unmount());
 });
 it('keeps an automatic arrival focused on the destination once without obstructing route inspection', async () => {

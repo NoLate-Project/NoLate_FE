@@ -33,7 +33,6 @@ export function ScheduleDetailUnavailableState({
             variant="schedule"
             accessibilityLabel="일정을 불러오고 있어요"
             title="일정을 불러오고 있어요"
-            caption="일정과 이동 정보를 확인하고 있어요"
           />
         </View>
       );

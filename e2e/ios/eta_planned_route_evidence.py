@@ -304,8 +304,14 @@ def _independent_timetable_candidate(worker, route, now, target):
         if leg['sequence'] != index:
             return False
         if leg['kind'] == 'WALK':
+            minutes = leg.get('durationMinutes')
+            if type(minutes) is not int or minutes < 0:
+                return False
             seconds = leg.get('durationSeconds')
-            if type(seconds) is not int or seconds < 0 or (seconds + 59) // 60 != leg['durationMinutes']:
+            # ODsay can supply whole minutes for endpoint walks and seconds for the transfer.
+            if seconds is None:
+                seconds = minutes * 60
+            if type(seconds) is not int or seconds < 0 or (seconds + 59) // 60 != minutes:
                 return False
             cursor += dt.timedelta(seconds=seconds)
             continue

@@ -355,8 +355,14 @@ function normalizeHexColor(value: unknown): string | undefined {
 
 function normalizeExit(value: unknown): string | undefined {
     const raw = textValue(value);
-    if (!raw) return undefined;
-    return /^\d+$/u.test(raw) ? `${raw}번 출구` : raw;
+    const number = raw?.match(/^([1-9]\d*(?:-[1-9]\d*)?)(?:\s*번\s*(?:출구)?)?$/u)?.[1];
+    return number ? `${number}번 출구` : undefined;
+}
+
+function exitCoord(exit: string | undefined, x: unknown, y: unknown): RoutePathCoord | undefined {
+    if (!exit || !textValue(x) || !textValue(y)) return undefined;
+    const coord = routeCoord(x, y);
+    return coord && coord.lat !== 0 && coord.lng !== 0 ? coord : undefined;
 }
 
 function parseBoardingPlatform(stationName?: string): string | undefined {
@@ -545,9 +551,15 @@ function formatOdsaySearchTime(date: Date): string {
     ].join("");
 }
 
+const odsayTrainTypeLabels: Record<number, string> = {
+    1: "KTX", 2: "새마을", 3: "무궁화", 4: "누리로",
+    5: "통근열차", 6: "ITX", 7: "ITX-청춘", 8: "SRT",
+};
+
 function lineNameForLeg(leg: any): string | undefined {
     const lane = ensureArray<any>(leg?.lane)[0];
-    return textValue(lane?.name ?? lane?.busNo);
+    const trainType = normalizeLegKind(leg?.trafficType) === "TRAIN" ? safeNumber(leg?.trafficSubType) : undefined;
+    return textValue(lane?.name ?? lane?.busNo) ?? (trainType === undefined ? undefined : odsayTrainTypeLabels[trainType]);
 }
 
 const WEEKDAYS_ONLY = /(?:^|[(.,·])\s*평일\s*운행\s*(?=[).,·]|$)/;
@@ -607,10 +619,12 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
         const lane = ensureArray<any>(leg?.lane)[0];
         const passStops = parsePassStops(leg);
         const graphPath = kind === "WALK" ? parseWalkPath(leg) : parseGraph(leg?.graph);
-        const completeRideGraph = (kind === "SUBWAY" || kind === "BUS") && hasCompleteRideGraph(leg?.graph, graphPath);
+        const completeRideGraph = (kind === "SUBWAY" || kind === "BUS" || kind === "TRAIN") &&
+            hasCompleteRideGraph(leg?.graph, graphPath);
         // Dropping an invalid graph point can draw a straight shortcut across the missing track.
         const hasGraphPath = graphPath.length >= 2 &&
-            (kind !== "SUBWAY" || completeRideGraph);
+            (kind !== "SUBWAY" || completeRideGraph) &&
+            (kind !== "TRAIN" || (completeRideGraph && graphPath.length >= 3));
         const fallbackPath = passStops
             .map((stop) => stop.coord)
             .filter((coord): coord is RoutePathCoord => !!coord);
@@ -620,9 +634,10 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
         const startName = textValue(leg?.startName);
         const endName = textValue(leg?.endName);
         const lineName = lineNameForLeg(leg);
-        // ODsay door는 별도의 승차칸/환승칸 값이 아니라, 다음 환승이나 하차를
-        // 빠르게 할 수 있도록 현재 열차에서 타야 할 칸-문 위치를 뜻한다.
-        const recommendation = textValue(leg?.door);
+        // ODsay door는 현재 지하철 구간의 빠른 환승 객차와 문 번호다.
+        const door = kind === "SUBWAY" ? textValue(leg?.door) : undefined;
+        const recommendation = door?.match(/^([1-9]\d*)\s*-\s*([1-9]\d*)$/u)
+            ?.slice(1).join("-");
         const hasFollowingRide = legs
             .slice(index + 1)
             .some((nextLeg) => [1, 2, 4, 5, 6].includes(safeNumber(nextLeg?.trafficType) ?? -1));
@@ -638,6 +653,8 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
             : kind === "SUBWAY"
                 ? textValue(lane?.subwayCityCode)
                 : undefined;
+        const boardingExit = kind === "SUBWAY" ? normalizeExit(leg?.startExitNo) : undefined;
+        const alightingExit = kind === "SUBWAY" ? normalizeExit(leg?.endExitNo) : undefined;
         const detail: Omit<TransitLegDetail, "label"> = {
             kind,
             durationMinutes,
@@ -680,7 +697,10 @@ function parseLegs(rawLegs: unknown): TransitLegDetail[] {
             directionName: textValue(leg?.way),
             directionCode,
             boardingPlatform: parseBoardingPlatform(startName),
-            boardingExit: normalizeExit(leg?.startExitNo),
+            boardingExit,
+            boardingExitCoord: exitCoord(boardingExit, leg?.startExitX, leg?.startExitY),
+            alightingExit,
+            alightingExitCoord: exitCoord(alightingExit, leg?.endExitX, leg?.endExitY),
             recommendedBoardingPosition: recommendation,
             recommendedTransferPosition: hasFollowingRide ? recommendation : undefined,
             startName,

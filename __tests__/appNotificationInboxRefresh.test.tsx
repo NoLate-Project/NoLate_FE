@@ -107,7 +107,7 @@ it.each([
         expect(text("읽지 않은 알림이 없어요")).toBe(0);
         await act(async () => { finishRetry(empty); });
         expect(text("읽지 않은 알림이 없어요")).toBeGreaterThan(0);
-        expect(text("새 알림이 오면 여기에 표시됩니다.")).toBeGreaterThan(0);
+        expect(text("새 알림이 오면 여기에 표시됩니다.")).toBe(0);
     } finally {
         await act(async () => { view?.unmount(); });
         dimensions.mockRestore();

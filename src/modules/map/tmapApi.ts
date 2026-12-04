@@ -161,7 +161,7 @@ export async function getRouteAlternativeOptions(
     if (mode === "CAR" || mode === "ETC") {
         if (hasTmapAppKey()) {
             try {
-                const alternatives = await getDrivingAlternatives(origin, destination, mode);
+                const alternatives = await getDrivingAlternatives(origin, destination, mode, options);
                 if (alternatives.length > 0) return limitAlternativesByMode(mode, alternatives);
             } catch (error) {
                 infoMapDebug("[대안경로] Tmap driving 실패 →", tmapApiErrorMessage(error));

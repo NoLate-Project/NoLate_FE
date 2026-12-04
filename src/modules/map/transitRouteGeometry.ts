@@ -82,7 +82,7 @@ export function lacksIntermediateRailGeometry(
     knownStops: number,
 ): boolean {
     return isRailKind(kind) &&
-        pointCount === 2 && ((stationCount ?? 0) > 1 || knownStops > 2);
+        pointCount === 2 && (kind === "TRAIN" || (stationCount ?? 0) > 1 || knownStops > 2);
 }
 
 export type TransitStopAnchorLike = {
@@ -154,7 +154,7 @@ export type LegacyOdsayWalkPathRepairInput = {
     reportedDistanceMeters?: number;
 };
 
-function isFiniteRouteCoord(coord: RoutePathCoord | undefined): coord is RoutePathCoord {
+export function isFiniteRouteCoord(coord: RoutePathCoord | undefined): coord is RoutePathCoord {
     return !!coord && Number.isFinite(coord.lat) && Number.isFinite(coord.lng);
 }
 

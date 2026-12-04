@@ -10,6 +10,34 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 18,
         overflow: "hidden",
     },
+    calendarSheetSurface: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+    },
+    sheetHeader: {
+        alignItems: "center",
+        justifyContent: "flex-start",
+        paddingTop: 8,
+        gap: 8,
+    },
+    sheetDateRow: {
+        alignSelf: "stretch",
+        justifyContent: "space-between",
+        minHeight: 40,
+        paddingHorizontal: 16,
+    },
+    sheetScheduleContent: {
+        paddingTop: 4,
+    },
+    sheetWeekday: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+    sheetCount: {
+        fontSize: 12,
+        lineHeight: 18,
+        fontWeight: "500",
+    },
     panelGestureHandle: {
         flexShrink: 0,
     },
@@ -51,6 +79,16 @@ const styles = StyleSheet.create({
     },
     selectedDayGroup: {
         overflow: "hidden",
+    },
+    selectedDayCardList: {
+        gap: 8,
+    },
+    sheetEventDivider: {
+        height: StyleSheet.hairlineWidth,
+    },
+    selectedDaySectionDivider: {
+        height: StyleSheet.hairlineWidth,
+        marginVertical: 4,
     },
     selectedDayGroupDivider: {
         height: StyleSheet.hairlineWidth,

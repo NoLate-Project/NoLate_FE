@@ -241,7 +241,125 @@ describe("schedule agenda presentation", () => {
         expect(onOpenRouteSetup).toHaveBeenCalledTimes(2);
     });
 
-    test("상세형 하단 손잡이의 위·아래 스와이프는 목록형·스택형을 요청한다", async () => {
+    test("월간 시트의 경로 설정과 일정 본문은 각각 해당 화면을 연다", async () => {
+        const onOpenRouteSetup = jest.fn();
+        const onOpenSchedule = jest.fn();
+
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <SelectedDayAgendaPanel
+                        sheetDisclosure={{ expanded: true, onChange: jest.fn() }}
+                        selectedDay="2026-07-14"
+                        items={[
+                            { ...schedule("meeting", 14, 10, "회의"), routeSetupRequired: true },
+                            schedule("lunch", 14, 12, "점심"),
+                        ]}
+                        loading={false}
+                        error={null}
+                        bottomInset={0}
+                        onPressRetry={jest.fn()}
+                        onOpenSchedule={onOpenSchedule}
+                        onOpenRouteSetup={onOpenRouteSetup}
+                        onRequestViewMode={jest.fn()}
+                    />
+                </ThemeProvider>
+            );
+        });
+
+        const root = renderer!.root;
+        const routeAction = root.findByProps({ testID: "agenda-route-setup-action" });
+        expect(routeAction.props.accessibilityLabel).toBe("회의 경로 설정");
+        expect(root.findAllByProps({ testID: "agenda-route-required-badge" })).toHaveLength(0);
+        act(() => routeAction.props.onPress());
+        expect(onOpenRouteSetup).toHaveBeenCalledWith("meeting");
+        expect(onOpenSchedule).not.toHaveBeenCalled();
+
+        const card = root.findAllByProps({ testID: "selected-day-agenda-card" })
+            .find(node => node.props.accessibilityLabel?.startsWith("회의,"))!;
+        act(() => card.props.onPress());
+        expect(onOpenSchedule).toHaveBeenCalledWith("meeting", expect.any(Function));
+    });
+
+    test("월간 시트는 목적지와 권장 출발을 한 줄에 놓고 좁으면 다음 줄로 보낸다", async () => {
+        jest.spyOn(Date, "now").mockReturnValue(new Date(2026, 6, 14, 8).getTime());
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <ScheduleAgendaCard
+                        item={{
+                            ...schedule("meeting", 14, 10, "고객 미팅"),
+                            locationName: "낙성대역",
+                            travelMode: "TRANSIT",
+                            travelMinutes: 20,
+                            departAt: new Date(2026, 6, 14, 9, 40).toISOString(),
+                        }}
+                        groupRow
+                        daily
+                        inAgendaSheet
+                        onPress={jest.fn()}
+                    />
+                </ThemeProvider>
+            );
+        });
+
+        const context = renderer!.root.findByProps({ testID: "agenda-card-context-row" });
+        expect(StyleSheet.flatten(context.props.style)).toMatchObject({
+            flexDirection: "row",
+            flexWrap: "wrap",
+        });
+        expect(renderedNodeText(context.findByProps({ testID: "agenda-card-location-row" })))
+            .toBe("낙성대역");
+        const departure = context.findByProps({ testID: "agenda-card-departure-row" });
+        expect(renderedNodeText(departure)).toContain("오전 9:40");
+        expect(departure.findAllByProps({ name: "navigate-outline" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ testID: "selected-day-agenda-card" })[0]
+            .props.accessibilityLabel).toContain("낙성대역, 권장 출발 오전 9:40");
+    });
+
+    test("월간 시트 연결선은 시간 일정의 첫 점과 마지막 점 사이에만 나타난다", async () => {
+        const getDimensions = Dimensions.get.bind(Dimensions);
+        jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <SelectedDayAgendaPanel
+                        sheetDisclosure={{ expanded: true, onChange: jest.fn() }}
+                        selectedDay="2026-07-14"
+                        items={[
+                            { ...schedule("all-day", 14, 0), allDay: true },
+                            schedule("first", 14, 9),
+                            schedule("middle", 14, 12),
+                            schedule("last", 14, 15),
+                        ]}
+                        loading={false}
+                        error={null}
+                        bottomInset={0}
+                        onPressRetry={jest.fn()}
+                        onOpenSchedule={jest.fn()}
+                        onRequestViewMode={jest.fn()}
+                    />
+                </ThemeProvider>
+            );
+        });
+
+        const cards = renderer!.root.findAllByType(ScheduleAgendaCard);
+        expect(cards.map(card => card.props.agendaTimeline)).toEqual([
+            undefined,
+            { above: false, below: true },
+            { above: true, below: true },
+            { above: true, below: false },
+        ]);
+        const connectors = renderer!.root.findAllByType(View)
+            .filter(node => node.props.testID === "agenda-timeline-connector");
+        expect(connectors.map(connector => StyleSheet.flatten(connector.props.style))).toEqual([
+            expect.objectContaining({ top: 22.5, bottom: 0 }),
+            expect.objectContaining({ top: 0, bottom: 0 }),
+            expect.objectContaining({ top: 0, height: 22.5, bottom: undefined }),
+        ]);
+    });
+
+    test("상세형 하단 손잡이는 위로 스와이프할 때만 목록형을 요청한다", async () => {
         let panResponderConfig: Parameters<typeof PanResponder.create>[0] | undefined;
         jest.spyOn(PanResponder, "create").mockImplementation((config) => {
             panResponderConfig = config;
@@ -298,7 +416,7 @@ describe("schedule agenda presentation", () => {
         });
 
         expect(onRequestViewMode).toHaveBeenNthCalledWith(1, "list");
-        expect(onRequestViewMode).toHaveBeenNthCalledWith(2, "stack");
+        expect(onRequestViewMode).toHaveBeenCalledTimes(1);
         expect(renderer!.root.findByType(ScrollView).props
             .onMoveShouldSetResponderCapture).toBeUndefined();
         expect(renderer!.root.findAllByProps({
@@ -432,6 +550,33 @@ describe("schedule agenda presentation", () => {
         expect(onRequestViewMode).not.toHaveBeenCalled();
     });
 
+    test("월간 일정 시트는 낮은 높이에서도 일정을 표시하고 탭으로 펼친다", async () => {
+        const onChange = jest.fn();
+        await act(async () => {
+            renderer = TestRenderer.create(
+                <ThemeProvider>
+                    <SelectedDayAgendaPanel
+                        selectedDay="2026-07-14"
+                        items={[schedule("test", 14, 8, "오전 일정")]}
+                        loading={false}
+                        error={null}
+                        bottomInset={0}
+                        sheetDisclosure={{ expanded: false, onChange }}
+                        onPressRetry={jest.fn()}
+                        onOpenSchedule={jest.fn()}
+                        onRequestViewMode={jest.fn()}
+                    />
+                </ThemeProvider>
+            );
+        });
+        const toggle = renderer!.root.findAllByProps({ testID: "agenda-sheet-toggle" })
+            .find(node => typeof node.props.onPress === "function");
+        expect(toggle?.props.accessibilityState).toEqual({ expanded: false });
+        expect(renderedText(renderer!)).toContain("오전 일정");
+        await act(async () => toggle!.props.onPress());
+        expect(onChange).toHaveBeenCalledWith(true);
+    });
+
     test("상세형은 선택한 날짜의 일정만 시간순으로 표시한다", async () => {
         const onOpenSchedule = jest.fn();
         const onRequestViewMode = jest.fn();
@@ -513,7 +658,6 @@ describe("schedule agenda presentation", () => {
         expect(handle.props.accessibilityValue).toEqual({ text: "상세형" });
         expect(handle.props.accessibilityActions).toEqual([
             { name: "increment", label: "목록형으로 변경" },
-            { name: "decrement", label: "스택형으로 변경" },
         ]);
         await act(async () => handle.props.onAccessibilityAction({
             nativeEvent: { actionName: "increment" },
@@ -522,7 +666,7 @@ describe("schedule agenda presentation", () => {
             nativeEvent: { actionName: "decrement" },
         }));
         expect(onRequestViewMode).toHaveBeenNthCalledWith(1, "list");
-        expect(onRequestViewMode).toHaveBeenNthCalledWith(2, "stack");
+        expect(onRequestViewMode).toHaveBeenCalledTimes(1);
     });
 
     test("상세형 연속 일정 카드는 전체 날짜 범위와 N박 N일을 표시한다", async () => {

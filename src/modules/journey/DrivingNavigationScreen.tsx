@@ -65,6 +65,7 @@ export function DrivingNavigationScreen({
     heading,
     locationError,
     routeError,
+    usingSavedRoute,
     rerouting,
     now,
     refreshRoute,
@@ -328,7 +329,7 @@ export function DrivingNavigationScreen({
               </Text>
               {view.remainingMeters !== null && !arrived && (
                 <Text style={[styles.meta, { color: secondary }]}>
-                  {remainingTime !== null ? remainingTime + '분 · ' : ''}
+                  {usingSavedRoute ? '저장 경로 · ' : ''}{remainingTime !== null ? remainingTime + '분 · ' : ''}
                   {distance(view.remainingMeters)} 남음
                 </Text>
               )}

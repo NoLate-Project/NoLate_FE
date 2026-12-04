@@ -86,26 +86,10 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         paddingTop: 10,
         borderTopWidth: StyleSheet.hairlineWidth,
     },
-        notificationLeadHeading: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 8,
-    },
-        notificationLeadHeadingLarge: {
-        flexDirection: "column",
-        alignItems: "flex-start",
-        gap: 3,
-    },
         notificationLeadTitle: {
         fontSize: 12,
         lineHeight: 16,
         fontWeight: "700",
-    },
-        notificationLeadCaption: {
-        fontSize: 9.5,
-        lineHeight: 13,
-        fontWeight: "600",
     },
         notificationOptions: {
         marginTop: 8,

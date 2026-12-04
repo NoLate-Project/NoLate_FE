@@ -31,6 +31,7 @@ RCT_EXPORT_VIEW_PROPERTY(buttonHeight, NSNumber)
 RCT_EXPORT_VIEW_PROPERTY(disabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(colorScheme, NSString)
 RCT_EXPORT_VIEW_PROPERTY(animatesContentChanges, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(clearSurface, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(onPress, RCTBubblingEventBlock)
 
 @end
@@ -78,5 +79,27 @@ RCT_EXPORT_VIEW_PROPERTY(onQuickAdd, RCTBubblingEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onManualAdd, RCTBubblingEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onManageCategories, RCTBubblingEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onManageCalendars, RCTBubblingEventBlock)
+
+@end
+
+@interface NoLateCalendarWeekBlurManager : RCTViewManager
+@end
+
+@implementation NoLateCalendarWeekBlurManager
+
+RCT_EXPORT_MODULE(NoLateCalendarWeekBlur)
+
+RCT_EXPORT_VIEW_PROPERTY(strength, NSNumber)
+RCT_EXPORT_VIEW_PROPERTY(dark, BOOL)
+
++ (BOOL)requiresMainQueueSetup
+{
+  return YES;
+}
+
+- (UIView *)view
+{
+  return [[NoLateCalendarWeekBlurView alloc] initWithEffect:nil];
+}
 
 @end

@@ -154,6 +154,22 @@ final class NoLateJourneyEngineCoreTests: XCTestCase {
     XCTAssertEqual(events.map(\.type), [.departed])
   }
 
+  func testSlowContinuousAccessWalkDetectsDepartureOnce() throws {
+    // The verified access path at Nowon covered 70.45 m in a planned 137 s.
+    for originWait in [0, 8] {
+      var core = try makeCore()
+      var events: [Core.Event] = []
+      let end = originWait + 137
+      for seconds in 0...end where seconds.isMultiple(of: 2) || seconds == end {
+        let time = 1000 + Double(seconds)
+        let meters = Double(max(0, seconds - originWait)) * 70.45 / 137
+        events += core.ingest(observation(Int64(seconds), meters: meters, at: time), now: time)
+      }
+      XCTAssertEqual(events.map(\.type), [.departed], "Initial wait of \(originWait) seconds")
+      XCTAssertEqual(core.snapshot.status, .active)
+    }
+  }
+
   func testLongStationaryPauseResetsSustainedMovementEvidence() throws {
     var core = try makeCore()
     _ = core.ingest(observation(0, meters: 0), now: 1000)

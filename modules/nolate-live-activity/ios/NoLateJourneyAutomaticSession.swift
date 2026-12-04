@@ -85,6 +85,7 @@ struct NoLateJourneyAutomaticSession: Sendable {
   private(set) var ride: NoLateJourneyBusRideCore?
   // Subway references and passenger correlation are native-only and never restored as fact.
   private(set) var subway: NoLateJourneySubwayRideCore?
+  private var stationDeparture: NoLateStationDepartureTrace?
   private(set) var subwaySeparation: NoLateJourneySubwaySeparationCore?
   // Persist only the active occurrence after a verified platform handoff. Train
   // identity, boarding confirmation and passenger fixes must be acquired again.
@@ -106,6 +107,7 @@ struct NoLateJourneyAutomaticSession: Sendable {
   private(set) var separation: NoLateJourneyBusSeparationCore?
   // Final-walk handoff/motion is also memory-only. Cold restore needs new ride evidence.
   private(set) var finalWalk: NoLateJourneyFinalWalkCore?
+  private var measuredDestinationWalk: NoLateJourneyFinalWalkCore?
   // A transfer reaches the next boarding point, never the journey destination.
   // Like the ride and final walk, its evidence deliberately does not survive restore.
   private(set) var transferWalk: NoLateJourneyTransferWalkCore?
@@ -151,6 +153,9 @@ struct NoLateJourneyAutomaticSession: Sendable {
     self.binding = binding
     core = try Core(identity: Self.identity(binding), route: prepared.route,
                     armedAt: now, expiresAt: binding.expiresAtEpochSeconds)
+    stationDeparture = NoLateStationDepartureTrace(json: routeJSON, binding: binding, engine: core)
+    measuredDestinationWalk = NoLateJourneyFinalWalkCore.measuredDestination(json: routeJSON,
+      binding: binding, identity: core.snapshot.identity, finalTransitIndex: routeLegs.count - 2)
     busUnavailableReason = prepared.busUnavailableReason
     bus = try prepared.busRoute.map { try NoLateJourneyBusApproachCore(identity: Self.identity(binding), route: $0,
       armedAt: now, expiresAt: binding.expiresAtEpochSeconds) }
@@ -218,6 +223,11 @@ struct NoLateJourneyAutomaticSession: Sendable {
     indoorTransferIndices = prepared.indoorTransferIndices
     self.binding = binding
     core = try Core(restoring: envelope.engine, now: now)
+    measuredDestinationWalk = NoLateJourneyFinalWalkCore.measuredDestination(json: routeJSON,
+      binding: binding, identity: core.snapshot.identity, finalTransitIndex: routeLegs.count - 2)
+    if core.snapshot.status == .armed {
+      stationDeparture = NoLateStationDepartureTrace(json: routeJSON, binding: binding, engine: core)
+    }
     departure = envelope.departure
     departureAcknowledged = envelope.departureAcknowledged
     guard (0...9_007_199_254_740_991).contains(envelope.completedLegSequence ?? 0) else { throw Failure.invalidEnvelope }
@@ -277,7 +287,7 @@ struct NoLateJourneyAutomaticSession: Sendable {
       departure = Self.makeDeparture(binding, occurredAt: detected.observedAt)
     }
     var busAccepted = false
-    if core.snapshot.status == .active {
+    if core.snapshot.status == .active || (core.snapshot.status == .armed && core.snapshot.route.waitsForSubwayBoarding == true) {
       // Once departed, the old walking projection must not reject valid movement along the bus path.
       let observation = Core.Observation(identity: core.snapshot.identity, sequence: previous + 1,
         observedAt: observedAt, coordinate: coordinate, horizontalAccuracyMeters: accuracy, source: inputSource)
@@ -294,7 +304,7 @@ struct NoLateJourneyAutomaticSession: Sendable {
           }
           subway = next
           if let walk = NoLateJourneyFinalWalkCore.prepare(json:routeJSON,subway:input.route,
-            busAdmissions:binding.officialBusAdmissions ?? [],subwayAdmissions:binding.officialSubwayAdmissions ?? []) {
+            busAdmissions:binding.officialBusAdmissions ?? [],subwayAdmissions:binding.officialSubwayAdmissions ?? [binding.officialSubwayAdmission].compactMap { $0 }) {
             if walk.isTransfer {
               let nextIndex = walk.walkingLegIndex + 1
               transferWalk = NoLateJourneyTransferWalkCore(route:.init(walkingLegIndex:walk.walkingLegIndex,
@@ -313,6 +323,16 @@ struct NoLateJourneyAutomaticSession: Sendable {
         // A previously confirmed ride may still have a measured, in-segment map point.
         // No missing train input can confirm boarding, arrival at a station, or alighting.
         subway?.ingest(observation,trains:[],now:now)
+      }
+      if core.snapshot.status == .armed {
+        stationDeparture?.ingest(observation, armedAt: core.snapshot.armedAt, now: now)
+        let trainDeparture = subway.flatMap { core.confirmStationDeparture($0, observation: observation, now: now) }
+        let detected = trainDeparture ?? stationDeparture.flatMap { core.confirmStationDeparture($0, observation: observation, now: now) }
+        guard let detected else {
+          return subway?.snapshot.observedAt == observedAt || (core.snapshot.lastObservationAt == observedAt && previousObservationAt != observedAt)
+        }
+        stationDeparture = nil
+        departure = Self.makeDeparture(binding, occurredAt: detected.observedAt)
       }
       subwaySeparation?.ingest(observation,subway:subway?.snapshot,now:now)
       if !walkingHandoffCommitted { busAccepted = bus?.ingest(observation, now: now) ?? false }
@@ -334,6 +354,20 @@ struct NoLateJourneyAutomaticSession: Sendable {
       }
       finalWalk?.ingest(observation,separation:separation?.snapshot ?? subwaySeparation?.snapshot,now:now)
       transferWalk?.ingest(observation,separation:separation?.snapshot ?? subwaySeparation?.snapshot,now:now)
+      if measuredDestinationWalk != nil {
+        let liveRide = ride?.snapshot.phase == "RIDING" || subway?.snapshot.phase == "RIDING"
+        if finalWalk?.committed == true {
+          measuredDestinationWalk = nil
+        } else if liveRide || transferWalk?.snapshot.phase == "TRANSFER_WALK" {
+          measuredDestinationWalk?.discardMeasuredApproach()
+        } else if let departure {
+          measuredDestinationWalk?.observeDestinationApproach(observation, departedAt: departure.occurredAtEpochSeconds, now: now)
+          if measuredDestinationWalk?.committed == true {
+            finalWalk = measuredDestinationWalk
+            measuredDestinationWalk = nil
+          }
+        }
+      }
       if walkingHandoffCommitted { ride?.stop() }
       if finalWalk?.arrived == true {
         core.finishNavigation(now:now)

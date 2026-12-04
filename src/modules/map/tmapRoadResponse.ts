@@ -224,7 +224,11 @@ export function parseTmapRoadRouteResponse(data: any, mode?: "driving"): ParsedR
 
     const pathCoords = parsePathFromTmapFeatureCollection(data);
     const details = parseRoadRouteDetails(data, mode);
-    return { minutes, distanceMeters, tollFareWon, taxiFareWon, pathCoords, ...details };
+    // A LineString's time describes that section. Only totalTime is the full drive.
+    const roadSeconds = mode === "driving" ? safeNumber(features[0]?.properties?.totalTime ?? data?.totalTime) : undefined;
+    const totalDurationSeconds = roadSeconds !== undefined && Number.isSafeInteger(roadSeconds) && roadSeconds > 0
+        ? roadSeconds : undefined;
+    return { totalDurationSeconds, minutes, distanceMeters, tollFareWon, taxiFareWon, pathCoords, ...details };
 }
 
 /** 공급자 원본 값을 `parseLineString` 규칙으로 검증·정규화하고 잘못된 항목은 안전하게 제외합니다. */

@@ -118,6 +118,8 @@ describe('calendar toolbar reduced motion', () => {
     let presentation: ReturnType<typeof useScheduleIndexToolbarPresentation> | undefined;
     const props = {
       reduceMotionEnabled: true,
+      activeToolbarMenu: 'search',
+      collapsedLiquidToolbarWidth: 100,
       toolbarDropdownProgress: new Animated.Value(0.5),
       searchToolbarProgress: new Animated.Value(0.5),
       monthCalendarTransitionProgress: new Animated.Value(1),

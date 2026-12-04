@@ -62,6 +62,8 @@ describe("route planner query params", () => {
 
     it("유효한 날짜와 TMAP 범위로 제한한 QA zoom만 반환한다", () => {
         expect(parseDepartureAtParam("2026-08-11T10:30:00+09:00")?.getHours()).toBe(10);
+        expect(parseDepartureAtParam("2026-11-30T22:20:00 09:00")?.toISOString()).toBe("2026-11-30T13:20:00.000Z");
+        expect(parseDepartureAtParam("2026-11-30T22:20:00-05:00")?.toISOString()).toBe("2026-12-01T03:20:00.000Z");
         expect(parseDepartureAtParam("not-a-date")).toBeUndefined();
         expect(parseFocusZoomParam("2")).toBe(6);
         expect(parseFocusZoomParam("25")).toBe(18);

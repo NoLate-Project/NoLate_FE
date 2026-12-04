@@ -495,16 +495,14 @@ export default function PlacesSettingsScreen() {
                                                 showDefaultSetup ? styles.cardTitle : styles.emptyDefaultTitle,
                                                 { color: colors.textPrimary },
                                             ]}>
-                                                {showDefaultSetup ? "기본주소를 설정하세요" : "기본주소가 아직 없어요"}
+                                                기본주소가 없어요
                                             </Text>
-                                            <Text style={[
+                                            {!standardDefault && <Text style={[
                                                 showDefaultSetup ? styles.cardCaption : styles.emptyDefaultCaption,
                                                 { color: colors.textSecondary },
                                             ]}>
-                                                {showDefaultSetup
-                                                    ? "자주 출발하는 곳을 저장하면 일정과 경로에 자동으로 입력돼요."
-                                                    : "자주 출발하는 장소를 기본주소로 저장하면 일정과 경로 검색에 자동으로 입력됩니다."}
-                                            </Text>
+                                                저장하면 일정과 길찾기에 출발지가 자동으로 입력돼요.
+                                            </Text>}
                                         </View>
                                     </View>
                                     <Pressable
@@ -617,11 +615,6 @@ export default function PlacesSettingsScreen() {
                             </Reanimated.View>
                         );
                     })}
-                    {showDefaultSetup ? (
-                        <Text style={[styles.defaultSetupHint, { color: colors.textSecondary }]}>
-                            저장한 장소는 즐겨찾기 탭에서도 관리할 수 있어요.
-                        </Text>
-                    ) : null}
                 </Animated.View>
             </ScrollView>}
 

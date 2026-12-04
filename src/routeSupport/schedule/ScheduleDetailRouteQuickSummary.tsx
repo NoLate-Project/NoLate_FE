@@ -26,6 +26,7 @@ type ScheduleDetailRouteQuickSummaryProps = {
   presentation: ScheduleDetailPresentation;
   automaticGuidanceActive?: boolean;
   reservedFooterHeight?: number;
+  summaryInDock?: boolean;
   automaticRouteSummary?: React.ReactNode;
   navigationInstruction?: React.ReactNode;
   departureAction?: React.ReactNode;
@@ -38,6 +39,7 @@ export function ScheduleDetailRouteQuickSummary({
   presentation,
   automaticGuidanceActive = false,
   reservedFooterHeight = 0,
+  summaryInDock = false,
   automaticRouteSummary,
   navigationInstruction,
   departureAction,
@@ -110,6 +112,18 @@ export function ScheduleDetailRouteQuickSummary({
     </Text>
   ) : null;
   const SummaryDetails = largeRouteHeader ? View : Pressable;
+  const showFactsAboveSegments = !!overview && !largeRouteHeader;
+  const matchedForecastShown = Boolean(routeDetailInfo?.matchedTimeline && presentation.hasPlannedArrival &&
+    effectiveTransitRoutePresentation?.compactSummary &&
+    effectiveTransitRoutePresentation.compactSummary === (overview ? presentation.overviewArrivalSummary : routeArrivalSummary));
+  const showRouteBar = !effectiveTransitRoutePresentation || matchedForecastShown;
+  const routeFacts = <ScheduleRouteFacts
+    labels={overview ? routeFactLabels : routeDetailInfo ? compactRouteFactLabels : routeFactLabels}
+    color={secondaryText}
+    borderColor={sheetBorder}
+    largeText={largeRouteHeader}
+    compact
+  />;
 
   return (
     <Animated.View
@@ -123,11 +137,12 @@ export function ScheduleDetailRouteQuickSummary({
         contentContainerStyle={[styles.improvedCompactSummary,
           !!overview && { minHeight: 0 },
           automaticGuidanceActive && { minHeight: 0 },
-          reservedFooterHeight > 0 && { paddingBottom: reservedFooterHeight + 8 }]}
+          reservedFooterHeight > 0 && { paddingBottom: reservedFooterHeight + 8 },
+          summaryInDock && { paddingTop: 0, paddingBottom: reservedFooterHeight }]}
         onContentSizeChange={!largeRouteHeader ? handleCompactContentSizeChange : undefined}
         showsVerticalScrollIndicator={largeRouteHeader || compactSummaryScrollable}
       >
-        {showRouteIdentityInSheet && <View style={[
+        {!automaticGuidanceActive && showRouteIdentityInSheet && <View style={[
           styles.improvedRouteIdentityCompact,
           largeRouteHeader && styles.improvedRouteIdentityCompactLarge,
         ]}>
@@ -172,10 +187,10 @@ export function ScheduleDetailRouteQuickSummary({
             departureDateLabel,
             departureRemainingLabel,
             routeArrivalSummary,
-            effectiveRouteAccessibilityLabel,
+            !matchedForecastShown && effectiveRouteAccessibilityLabel,
             ...routeFactLabels,
             focusedRouteContext && `지도에서 선택: ${focusedRouteContext}`,
-            !effectiveTransitRoutePresentation && routeProgressSegments.length > 0
+            showRouteBar && routeProgressSegments.length > 0
               ? getTransitRouteSummaryAccessibilityLabel(routeProgressSegments)
               : undefined,
           ]
@@ -261,8 +276,8 @@ export function ScheduleDetailRouteQuickSummary({
             </Text>
           )}
           {!overview && !largeRouteHeader && arrivalSummary}
-          {!effectiveTransitRoutePresentation ? (
-            <>
+          {showRouteBar && showFactsAboveSegments && routeFacts}
+          {showRouteBar && (
               <TransitRouteProgressBar
                 segments={routeProgressSegments}
                 isDark={isDark}
@@ -273,9 +288,8 @@ export function ScheduleDetailRouteQuickSummary({
                 focusedSegmentIndex={focusedSegmentIndex}
                 reduceFocusMotion={reduceMotion}
               />
-            </>
-          ) : null}
-          {effectiveTransitRoutePresentation ? (
+          )}
+          {effectiveTransitRoutePresentation && !matchedForecastShown ? (
             <View style={styles.effectiveRouteCompactNotice}>
               <Ionicons
               name="swap-horizontal-outline"
@@ -290,19 +304,11 @@ export function ScheduleDetailRouteQuickSummary({
                   { color: topCardAccentText },
                 ]}
               >
-                {effectiveTransitRoutePresentation.guidanceTitle} · {effectiveTransitRoutePresentation.compactSummary ?? effectiveTransitRoutePresentation.itinerary}
+                {effectiveTransitRoutePresentation.guidanceTitle} · {effectiveTransitRoutePresentation.compactSummary ?? effectiveTransitRoutePresentation.summary}
               </Text>
             </View>
-          ) : (
-            <ScheduleRouteFacts
-              labels={overview ? routeFactLabels : routeDetailInfo ? compactRouteFactLabels : routeFactLabels}
-              color={secondaryText}
-              borderColor={sheetBorder}
-              largeText={largeRouteHeader}
-              compact
-            />
-          )}
-          {largeRouteHeader && arrivalSummary}
+          ) : !showFactsAboveSegments && routeFacts}
+          {largeRouteHeader && (!overview || routeArrivalSummary !== presentation.overviewArrivalSummary) && arrivalSummary}
           </SummaryDetails>
         </View>}
         {sheetMode === 'compact' && navigationInstruction}

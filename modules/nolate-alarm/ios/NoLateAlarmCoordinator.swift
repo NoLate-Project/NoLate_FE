@@ -440,7 +440,12 @@ actor NoLateAlarmCoordinator {
 
   func getScheduledAlarms() async throws -> [NoLateScheduledAlarmBridgeRecord] {
     try await restoreAndReconcile()
+    let pending = await notificationCenter.pendingNotificationRequests()
     return snapshot.alarms.values
+      .filter { alarm in
+        alarm.state == .scheduled &&
+          pending.contains { Self.matchesReservation($0, alarm: alarm) }
+      }
       .sorted {
         if $0.effectiveTriggerAtMilliseconds != $1.effectiveTriggerAtMilliseconds {
           return $0.effectiveTriggerAtMilliseconds < $1.effectiveTriggerAtMilliseconds
@@ -596,9 +601,7 @@ actor NoLateAlarmCoordinator {
       try await cancelSystemDeliveryIfTombstoneIsCurrent(tombstone)
     }
 
-    let pendingNotificationIds = Set(
-      await notificationCenter.pendingNotificationRequests().map(\.identifier)
-    )
+    let pendingRequests = await notificationCenter.pendingNotificationRequests()
     #if canImport(AlarmKit) && !targetEnvironment(macCatalyst)
     let alarmKitIds: Set<UUID>
     if #available(iOS 26.0, *) {
@@ -635,9 +638,7 @@ actor NoLateAlarmCoordinator {
       let isScheduled: Bool
       switch alarm.deliveryMode {
       case .timeSensitive:
-        isScheduled = pendingNotificationIds.contains(
-          Self.notificationIdentifier(for: alarm)
-        )
+        isScheduled = pendingRequests.contains { Self.matchesReservation($0, alarm: alarm) }
       case .alarmKit:
         // Every still-future AlarmKit record is migrated through schedulePersisted(). That method
         // cancels the stable legacy AlarmKit id before installing the custom notification.
@@ -673,7 +674,7 @@ actor NoLateAlarmCoordinator {
     let knownNotificationIds = Set(
       snapshot.alarms.values.map(Self.notificationIdentifier(for:))
     )
-    let orphanedNotificationIds = pendingNotificationIds.filter {
+    let orphanedNotificationIds = pendingRequests.map(\.identifier).filter {
       $0.hasPrefix(Self.notificationIdentifierPrefix) &&
         !knownNotificationIds.contains($0)
     }
@@ -1240,6 +1241,16 @@ actor NoLateAlarmCoordinator {
       return .failed(.timeSensitive, reason: "NOTIFICATION_SCHEDULE_FAILED")
     }
 
+    // SpringBoard can acknowledge add() and then drop the local request.
+    let pending = await notificationCenter.pendingNotificationRequests()
+    if !pending.contains(where: { Self.matchesReservation($0, alarm: alarm) }) {
+      guard Date() >= fireDate,
+        await notificationCenter.deliveredNotifications().contains(where: {
+          Self.matchesReservation($0.request, alarm: alarm)
+        })
+      else { return .failed(.timeSensitive, reason: "NOTIFICATION_SCHEDULE_FAILED") }
+    }
+
     let warning: String?
     if settings.timeSensitiveSetting != .enabled {
       warning = "TIME_SENSITIVE_DISABLED"
@@ -1251,6 +1262,17 @@ actor NoLateAlarmCoordinator {
       warning = nil
     }
     return .scheduled(.timeSensitive, warning: warning)
+  }
+
+  private static func matchesReservation(
+    _ request: UNNotificationRequest, alarm: NoLateStoredAlarm
+  ) -> Bool {
+    guard request.identifier == notificationIdentifier(for: alarm),
+      request.content.userInfo["alarmGeneration"] as? String == String(alarm.generation),
+      let trigger = request.trigger as? UNCalendarNotificationTrigger,
+      !trigger.repeats, let date = trigger.dateComponents.date
+    else { return false }
+    return Int64(date.timeIntervalSince1970) == alarm.effectiveTriggerAtMilliseconds / 1_000
   }
 
   private func cancelSystemDelivery(for alarm: NoLateStoredAlarm) async throws {

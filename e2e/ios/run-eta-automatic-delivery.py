@@ -20,7 +20,9 @@ from eta_pinned_app import (
     require_private_development_client, reset_private_navigation,
     open_private_test_endpoint, restore_private_endpoint,
 )
-from eta_automatic_cadence import resume_at as cadence_resume_at, verify_postdeparture_tick, provider_error
+from eta_automatic_cadence import (
+    resume_at as cadence_resume_at, verify_first_scheduled_tick, verify_postdeparture_tick, provider_error,
+)
 from eta_planned_route_evidence import qualifying_planned_observation
 
 WORKSPACE = Path(__file__).resolve().parents[3]
@@ -57,6 +59,10 @@ def next_observation_window(value, now):
     if not (value.get('failureReason') or '').startswith('TRANSIT_TRAIN_NOT_YET_OBSERVED:'):
         return None
     target = dt.datetime.fromisoformat(value['targetArrivalAt'])
+    departure = value.get('recommendedDepartureAt')
+    latest_resume = now + dt.timedelta(minutes=25)
+    if departure:
+        latest_resume = min(latest_resume, dt.datetime.fromisoformat(departure))
     candidates = []
     for event in (value.get('journeyTimingTrace') or {}).get('events', []):
         if event.get('method') != 'enrich' or dt.datetime.fromisoformat(event['arrivalAt']) > target:
@@ -71,7 +77,8 @@ def next_observation_window(value, now):
         # chance to observe this candidate before its access/boarding deadline.
         if window <= now < boarding:
             return None
-        if now < window < now + dt.timedelta(minutes=25):
+        # The Worker switches from departure planning to saved-route tracking at departure.
+        if now < window < latest_resume:
             candidates.append(window)
     return min(candidates) if candidates else None
 
@@ -91,6 +98,7 @@ def verify_automatic(value, previous=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', required=True)
+    parser.add_argument('--prebuilt-xctestrun', type=Path, help='Use a current dedicated simulator test bundle')
     fixture = parser.add_mutually_exclusive_group(required=True)
     fixture.add_argument('--copied-input', type=Path)
     fixture.add_argument('--public-nowon-sillim', action='store_true',
@@ -192,6 +200,8 @@ def main():
         cmd = ['python3', 'e2e/ios/run-eta.py', '--device', DEVICE, '--output', str(root / name),
                '--only', method, '--title', TITLE, '--target-arrival', target,
                '--api-base', BASE, '--real-isolated', '--real-automatic'] + list(extra)
+        if args.prebuilt_xctestrun is not None:
+            cmd += ['--prebuilt-xctestrun', str(args.prebuilt_xctestrun)]
         if native:
             subprocess.run(['xcrun', 'simctl', 'openurl', DEVICE, 'nolate://internal/eta-alarm-verification?readOnly=1'],
                            check=True, timeout=30)
@@ -283,6 +293,8 @@ def main():
             # scenario can arm another scheduled round.
             if provider_error(value):
                 raise RuntimeError('ProviderErrorNoRetry')
+            if i == 1:
+                report['firstScheduledTick'] = verify_first_scheduled_tick(created, armed, value, prepared['targetArrivalAt'])
             report['cases'].append({'index': i, 'accepted': accepted(value), 'evaluatedAt': value['evaluatedAt'],
                                     'nextCheckAt': value['nextCheckAt'], 'executionThread': value['executionThread'],
                                     'failureCode': (value.get('failureReason') or '').split(':')[0]})
@@ -332,8 +344,9 @@ def main():
                 ui('testVerifyIsolatedRealProviderEta', 'ui-accepted-eta', (
                     '--real-isolated-evidence', str(root / f'evaluation-{i}.json'),
                     '--schedule-id', '363', '--existing-title', TITLE))
-                public = read('ui-status.json')
+                public = read('ui-accepted-status.json')
                 assert public['stale'] is False and public['source'] == 'LIVE_PROVIDER'
+                assert dt.datetime.fromisoformat(public['evaluatedAt']) == dt.datetime.fromisoformat(value['evaluatedAt'])
                 for key in ('recommendedDepartureAt', 'predictedArrivalAt', 'travelMinutes'):
                     assert public[key] == value[key]
                 report['installedAppEta'] = 'PASSED'

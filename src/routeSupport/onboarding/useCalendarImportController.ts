@@ -168,8 +168,6 @@ export function useCalendarImportController() {
   const [preparedRouteCount, setPreparedRouteCount] = useState(0);
   const [notificationReadyCount, setNotificationReadyCount] = useState(0);
   const [failedImportCount, setFailedImportCount] = useState(0);
-  const [lastImportPreparedRoutes, setLastImportPreparedRoutes] =
-    useState(false);
   const [completingCuration, setCompletingCuration] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const categories = useMemo(
@@ -238,19 +236,7 @@ export function useCalendarImportController() {
   const providerCtaLabel =
     selectedProviderIds.size === 0
       ? '캘린더를 선택해 주세요'
-      : `${selectedProviderIds.size}개 캘린더로 계속`;
-  const permissionProviderLabel = useMemo(() => {
-    const labels = [
-      selectedProviderIds.has('device') ? deviceProviderLabel : null,
-      selectedProviderIds.has('google')
-        ? getCalendarProviderLabel('GOOGLE')
-        : null,
-    ].filter((label): label is string => Boolean(label));
-
-    if (labels.length === 0) return '캘린더';
-    if (labels.length === 1) return labels[0];
-    return '선택한 캘린더';
-  }, [deviceProviderLabel, selectedProviderIds]);
+      : '권한 안내 보기';
   const isManagementEntry = isCalendarImportManagementEntry({
     source,
     isCurationCompleted,
@@ -259,7 +245,7 @@ export function useCalendarImportController() {
     ? '처리 중'
     : isManagementEntry
     ? '변경 없이 프로필로 돌아가기'
-    : '일정 없이 시작하기';
+    : '가져오기 건너뛰기';
   const navigationBusy = importing || completingCuration || categoryCreating;
   const canGoBack =
     !navigationBusy &&
@@ -659,7 +645,6 @@ export function useCalendarImportController() {
     setPreparedRouteCount,
     setNotificationReadyCount,
     setFailedImportCount,
-    setLastImportPreparedRoutes,
     travelMode,
     travelMinutes,
     categories,
@@ -714,7 +699,6 @@ export function useCalendarImportController() {
     importing,
     individualSchedulesExpanded,
     insets,
-    lastImportPreparedRoutes,
     loadCategories,
     notificationReadyCount,
     mode,
@@ -722,7 +706,6 @@ export function useCalendarImportController() {
     originSearchQuery,
     originSearchResults,
     originSearching,
-    permissionProviderLabel,
     preparedRouteCount,
     providerCtaLabel,
     providerOptions,

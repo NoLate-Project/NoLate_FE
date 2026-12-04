@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
     BackHandler,
     Keyboard,
@@ -35,6 +35,7 @@ import { QuickScheduleInputStep } from "./QuickScheduleInputStep";
 import { QuickScheduleEditStep } from "./QuickScheduleEditStep";
 import { QuickSchedulePreviewStep } from "./QuickSchedulePreviewStep";
 import { QuickScheduleModalShell } from "./QuickScheduleModalShell";
+import { useQuickScheduleResume } from "./useQuickScheduleResume";
 import {
     QuickScheduleErrorStep,
     QuickScheduleLoadingStep,
@@ -63,6 +64,7 @@ import {
     QUICK_ANALYSIS_MOTION,
     formatKoreanDate,
     type InputMode,
+    type QuickScheduleInputRequest,
     type TabLayout,
 } from "./quickScheduleModalModel";
 
@@ -70,7 +72,9 @@ export { resolvePhotoPreviewAspectRatio } from "./quickScheduleModalModel";
 
 type Props = {
     visible: boolean;
+    requestedInput?: QuickScheduleInputRequest;
     prewarm?: boolean;
+    resumeDrafts?: boolean;
     initialText?: string;
     initialRequestId?: string;
     initialInputType?: QuickScheduleMediaInput["inputTypeOverride"];
@@ -85,7 +89,6 @@ type Props = {
     defaultCategory?: ScheduleCategory;
     categories?: ScheduleCategory[];
     categoryError?: string | null;
-    categoryLoading?: boolean;
     onRetryCategories?: () => void;
     sourceTopOffset?: number;
     sourceWidth?: number;
@@ -100,7 +103,9 @@ export type QuickScheduleMorphPresenter = () => boolean;
 
 export default function QuickScheduleModal({
     visible,
+    requestedInput,
     prewarm = false,
+    resumeDrafts = false,
     initialText,
     initialRequestId,
     initialInputType,
@@ -114,7 +119,6 @@ export default function QuickScheduleModal({
     defaultCategory,
     categories,
     categoryError,
-    categoryLoading = false,
     onRetryCategories,
     sourceTopOffset = 4,
     sourceWidth = ADD_MENU_SOURCE.fallbackWidth,
@@ -199,7 +203,7 @@ export default function QuickScheduleModal({
         stopVoiceRecording,
         updateVoiceTranscript,
         voiceDurationMillis,
-        voiceMeterHistory,
+        voiceMeterLevel,
         voiceInputIssue,
         voiceRecognitionAlternatives,
         voiceRecognitionConfidence,
@@ -240,9 +244,11 @@ export default function QuickScheduleModal({
         saveFailed,
         savePreview,
         setEditingAlertMode,
+        setEditingField,
         setEditingValue,
         setFlowStep,
         setPreviewDraft,
+        setPreviewSourceText,
         setTimeEditMode,
         submit,
         timeEditMode,
@@ -261,6 +267,7 @@ export default function QuickScheduleModal({
         isVoiceRecording,
         onAnalyze,
         onFeedback,
+        onRetryCategories,
         onSave,
         photoRecognitionConfidence,
         photoTranscript,
@@ -284,6 +291,48 @@ export default function QuickScheduleModal({
         voiceTranscript,
         voiceUri,
     });
+
+    // Persist recognized text instead of transient photos or recording URIs.
+    const resumeSource = (inputMode === "photo" ? photoTranscript : inputMode === "voice" ? voiceTranscript : text) || text;
+    const resumableDraft = useMemo(() => {
+        if (flowStep === "saved" || (!resumeSource.trim() && !previewDraft)) return null;
+        return {
+            source: previewDraft ? previewSourceText || resumeSource : resumeSource,
+            preview: previewDraft ?? undefined,
+            categoryId: selectedCategory?.id,
+            editing: flowStep === "edit" && editingField
+                ? { field: editingField, value: editingValue, alertMode: editingAlertMode }
+                : undefined,
+        };
+    }, [editingAlertMode, editingField, editingValue, flowStep, previewDraft,
+        previewSourceText, resumeSource, selectedCategory?.id]);
+    const clearResumableDraft = useQuickScheduleResume({
+        enabled: resumeDrafts,
+        visible,
+        draft: resumableDraft,
+        onRestore: draft => {
+            setText(draft.source);
+            const mode = requestedInput?.mode;
+            setInputMode(draft.preview ? "text" : mode ?? "text");
+            if (draft.categoryId) setSelectedCategoryId(draft.categoryId);
+            if (!draft.preview) return;
+            setPreviewDraft(draft.preview);
+            setPreviewSourceText(draft.source);
+            setFlowStep(draft.editing ? "edit" : "preview");
+            if (draft.editing) {
+                setEditingField(draft.editing.field);
+                setEditingValue(draft.editing.value);
+                setEditingAlertMode(draft.editing.alertMode);
+            }
+        },
+    });
+    useEffect(() => {
+        if (flowStep === "saved") clearResumableDraft();
+    }, [clearResumableDraft, flowStep]);
+    const handleCloseStart = useCallback(() => {
+        clearResumableDraft();
+        onCloseStart?.();
+    }, [clearResumableDraft, onCloseStart]);
 
     useEffect(() => {
         if (flowStep !== "preview") setPreviewCategoryPickerOpen(false);
@@ -330,7 +379,7 @@ export default function QuickScheduleModal({
         };
     }, []);
 
-    const cardWidth = largeText ? Math.min(width - 32, 400) : Math.min(width - 60, 348);
+    const cardWidth = Math.min(width - 32, largeText ? 400 : 368);
     const sourceRight = width - sourceRightOffset;
     const openSourceWidth = sourceWidth;
     const openSourceHeight = sourceHeight;
@@ -341,17 +390,15 @@ export default function QuickScheduleModal({
     const sourceTop = insets.top + sourceTopOffset;
     const cardTop = sourceTop;
     const notificationRouteReady = canUseRouteNotification(previewDraft);
-    const baseCardHeight =
-        presentedStep === "input"
-            ? inputMode === "photo" && !selectedPhoto
-                ? 278
+    const targetCardHeight = presentedStep === "input"
+            ? inputMode === "photo" && (!selectedPhoto || isPhotoRecognizing)
+                ? selectedPhoto ? 512 : 244
                 : CARD_HEIGHT_BY_MODE[inputMode]
             : presentedStep === "edit" && editingField
             ? editingField === "notification" && !notificationRouteReady
                 ? 344
                 : EDIT_CARD_HEIGHT_BY_FIELD[editingField]
             : FLOW_CARD_HEIGHT_BY_STEP[presentedStep];
-    const targetCardHeight = baseCardHeight + (categoryError && onRetryCategories ? 58 : 0);
     const restingCardBottom = height - Math.max(insets.bottom, 16) - 12;
     const cardBottom = keyboardTop === undefined ? restingCardBottom : Math.min(restingCardBottom, keyboardTop - 8);
     const availableCardHeight = Math.max(1, cardBottom - cardTop);
@@ -419,7 +466,7 @@ export default function QuickScheduleModal({
         isVoiceRecording,
         morphPresenterRef,
         onClose,
-        onCloseStart,
+        onCloseStart: handleCloseStart,
         onFeedback,
         onMorphReady,
         photoTranscript,
@@ -473,6 +520,15 @@ export default function QuickScheduleModal({
         },
         [activatePhotoMode, inputMode, invalidatePhotoSource, stopActiveRecording],
     );
+
+    const handledInputRequest = useRef<typeof requestedInput>(undefined);
+    useLayoutEffect(() => {
+        if (!visible || !requestedInput || handledInputRequest.current === requestedInput) return;
+        handledInputRequest.current = requestedInput;
+        if (flowStep === "input" && !submitting && !closingRef.current) {
+            handleModePress(requestedInput.mode);
+        }
+    }, [closingRef, flowStep, handleModePress, requestedInput, submitting, visible]);
 
     const returnToEditInput = useCallback(() => {
         setInputReturning(true);
@@ -582,7 +638,6 @@ export default function QuickScheduleModal({
         successColor,
         voiceControlMeta,
         voiceControlTitle,
-        voiceSpectrumEnergy,
         warningBackground,
         warningTextColor,
     } = buildQuickSchedulePresentation({
@@ -599,9 +654,6 @@ export default function QuickScheduleModal({
         selectedPhoto,
         submitting,
         text,
-        voiceDurationMillis,
-        voiceMeterHistory,
-        voiceNeedsManualInput: voiceInputIssue !== null,
         voiceStatusMessage,
         voiceTranscript,
         voiceUri,
@@ -652,10 +704,8 @@ export default function QuickScheduleModal({
             text={text}
             voiceControlMeta={voiceControlMeta}
             voiceControlTitle={voiceControlTitle}
-            voiceDurationMillis={voiceDurationMillis}
-            voiceMeterHistory={voiceMeterHistory}
+            voiceMeterLevel={voiceMeterLevel}
             voiceInputIssue={voiceInputIssue}
-            voiceSpectrumEnergy={voiceSpectrumEnergy}
             voiceTranscript={voiceTranscript}
             voiceTranscriptTruncated={voiceTranscriptTruncated}
             voiceUri={voiceUri}
@@ -666,7 +716,7 @@ export default function QuickScheduleModal({
     /** 저장 중에도 확인한 일정 이름을 유지한다. */
     const renderLoadingStep = () => {
         const isSaving = flowStep === "saving";
-        const analysisLabel = "일정을 확인하고 있어요";
+        const analysisLabel = "일정 미리보기를 만들고 있어요";
         return (
             <QuickScheduleLoadingStep
                 colors={colors}
@@ -825,8 +875,6 @@ export default function QuickScheduleModal({
             cardMotionStyle={cardMotionStyle}
             cardRasterized={cardRasterized}
             cardSurfaceBackground={cardSurfaceBackground}
-            categoryError={categoryError}
-            categoryLoading={categoryLoading}
             colors={colors}
             contentMounted={contentMounted}
             contentRevealCurtainAnimatedStyle={contentRevealCurtainAnimatedStyle}
@@ -840,7 +888,6 @@ export default function QuickScheduleModal({
             onCancelAnalysis={cancelAnalysisToInput}
             onCancelEditField={cancelEditField}
             onRequestClose={requestClose}
-            onRetryCategories={onRetryCategories}
             onSeedLayout={handleSeedLayout}
             presentationStyle={presentationStyle}
             submitting={submitting}

@@ -30,6 +30,7 @@ function Ionicons(props: React.ComponentProps<typeof ExpoIonicons>) {
 type Props = {
   controller: RoutePlannerController;
   onRevealFirstStop: (row: View, animated: boolean) => void;
+  hidePlanningClocks?: boolean;
 };
 const refreshedRouteEntrance = FadeInDown.duration(160)
   .easing(Easing.out(Easing.cubic))
@@ -37,7 +38,7 @@ const refreshedRouteEntrance = FadeInDown.duration(160)
   .reduceMotion(ReduceMotion.System);
 
 /** 선택 가능한 경로 조회 상태와 선택한 경로의 상세 타임라인을 렌더링합니다. */
-export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }: Props) {
+export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop, hidePlanningClocks = false }: Props) {
   const { fontScale } = useWindowDimensions();
   const {
     colors,
@@ -96,7 +97,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }
   const detailTimeMeta = compactTimelineHeader && (isDurationEstimate || notOperating)
     ? selectedTransitMeta?.fareText
     : selectedTransitMeta?.combinedText;
-  const departureLabel = showDepartureUpdate
+  const departureLabel = showDepartureUpdate && !hidePlanningClocks
     ? `${requestedTransitDepartureAt.getMonth() + 1}월 ${requestedTransitDepartureAt.getDate()}일 ${formatTransitClock(requestedTransitDepartureAt)} 출발`
     : undefined;
   const getMapStop = (stepId: string, rowIndex: number) => {
@@ -186,7 +187,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }
         <Text
           style={[styles.alternativeEmptyText, { color: colors.textSecondary }]}
         >
-          표시할 대안 경로가 없습니다.
+          다른 경로가 없어요.
         </Text>
       ) : null}
 
@@ -197,7 +198,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }
         <Text
           style={[styles.alternativeEmptyText, { color: colors.textSecondary }]}
         >
-          선택한 필터에 해당하는 경로가 없습니다.
+          선택한 조건에 맞는 경로가 없어요.
         </Text>
       ) : null}
 
@@ -211,7 +212,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }
             styles.selectedRouteSectionDetail,
           ]}
         >
-          {!!selectedAlternative && (departureBasisClock ? (
+          {!!selectedAlternative && !hidePlanningClocks && (departureBasisClock ? (
             <Text
               testID="route-planner-departure-basis"
               accessibilityRole="header"
@@ -347,6 +348,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop }
                 forceDark={shouldRenderTransitDetailDark}
                 primaryTextColor={detailPrimaryText}
                 secondaryTextColor={detailSecondaryText}
+                hidePlanningClocks={hidePlanningClocks}
                 showEstimatedClockHeading={isDurationEstimate && (largeRouteText || !departureBasisClock)}
                 realtimeArrivalsActive={!isBottomSheetHidden && bottomSheetSnap !== 'collapsed'}
                 compact

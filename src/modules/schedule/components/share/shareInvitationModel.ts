@@ -4,6 +4,7 @@ import { LinearTransition, ReduceMotion } from "react-native-reanimated";
 import type { ScheduleShareContentMode } from "../../../../api/scheduleCalendars";
 import type { ScheduleShareInvitation } from "../../../../api/scheduleSharing";
 import type { ScheduleSharePermission } from "../../types";
+import type { SharedScheduleFacts } from "./SharedScheduleSummary";
 
 export type ShareInvitationSheetProps = {
     visible: boolean;
@@ -11,6 +12,7 @@ export type ShareInvitationSheetProps = {
     resourceId?: string | null;
     title: string;
     subtitle?: string;
+    scheduleFacts?: SharedScheduleFacts;
     initialContentMode?: ScheduleShareContentMode;
     onCalendarContentModeChange?: (mode: ScheduleShareContentMode) => Promise<void>;
     onClose: () => void;

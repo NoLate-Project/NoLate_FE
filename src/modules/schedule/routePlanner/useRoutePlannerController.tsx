@@ -3,6 +3,9 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../theme/ThemeContext';
+import { getRouteAlternativeOptions } from '../../map/routingService';
+import { findTrainTimetableLegs } from '../../../routeSupport/schedule/routeSelectRouteModel';
+import { buildIntercityJourney, type IntercitySelection } from '../intercityJourney';
 import { useRoutePlannerBottomSheetController } from './useRoutePlannerBottomSheetController';
 import { useRoutePlannerCameraSync } from './useRoutePlannerCameraSync';
 import { useRoutePlannerCoreController } from './useRoutePlannerCoreController';
@@ -681,6 +684,40 @@ export function useRoutePlannerController() {
     windowWidth,
   });
 
+  const showsTrainMapOverview = routePlannerBackAction === 'return-to-selection' && fontScale <= 1.35;
+  const trainBookingOptions = showsTrainMapOverview && selectedAlternative && !etaLoading
+    ? findTrainTimetableLegs(selectedAlternative, { includeLinkedTimetable: true })
+    : [];
+  const trainBookingDeadline = initial?.targetArrivalAt ? new Date(initial.targetArrivalAt) : undefined;
+  const hasExplicitTrainDeparture = Boolean(initial?.requestedDepartureAt)
+    || requestedTransitDepartureAt.getTime() !== initialRouteDepartureAt.getTime();
+  const trainBookingDate = !hasExplicitTrainDeparture && trainBookingDeadline
+    ? trainBookingDeadline
+    : requestedTransitDepartureAt;
+  const applyTrainBooking = async (target: typeof trainBookingOptions[number], selection: IntercitySelection, isCurrent: () => boolean) => {
+    if (originLat === undefined || originLng === undefined || destinationLat === undefined || destinationLng === undefined) {
+      throw new Error('출발지와 도착지를 다시 선택해 주세요.');
+    }
+    const connected = await buildIntercityJourney({
+      option: target.option,
+      legIndex: target.legIndex,
+      origin: { name: originName, address: originAddress, lat: originLat, lng: originLng },
+      destination: { name: destinationName, address: destinationAddress, lat: destinationLat, lng: destinationLng },
+      targetArrivalAt: initial?.targetArrivalAt,
+      selection,
+      search: getRouteAlternativeOptions,
+    });
+    if (!isCurrent() || selectedAlternativeIdRef.current !== target.option.id) {
+      throw new Error('경로가 바뀌었어요. 운행편을 다시 선택해 주세요.');
+    }
+    selectedAlternativeIdRef.current = connected.id;
+    setRouteAlternatives(current => [connected, ...current.filter(option => !option.intercityJourney)]);
+    setSelectedAlternativeId(connected.id);
+    setFocusedTransitLegIndex(undefined);
+    setFocusedRouteStepId(undefined);
+    setSelectedTransitMapStop(undefined);
+  };
+
   return {
     insets,
     returnToScheduleDraft,
@@ -690,6 +727,11 @@ export function useRoutePlannerController() {
     colors,
     mode,
     isDark,
+    showsTrainMapOverview,
+    trainBookingOptions,
+    trainBookingDate,
+    trainBookingDeadline,
+    applyTrainBooking,
     overlayBoxBg,
     overlayPanelBg,
     overlayCardBg,

@@ -13,6 +13,29 @@ spec.loader.exec_module(verifier)
 
 
 class RealIsolationVerifierTest(unittest.TestCase):
+    def test_direct_bus_requires_the_same_complete_accepted_route_in_public_status(self):
+        runner_spec = importlib.util.spec_from_file_location('bus_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
+        runner = importlib.util.module_from_spec(runner_spec)
+        runner_spec.loader.exec_module(runner)
+        road = {'provider': 'odsay', 'departureAt': '2026-11-30T08:15:00Z', 'arrivalAt': '2026-11-30T08:27:00Z',
+                'totalMinutes': 12, 'segments': [{'kind': 'WALK', 'walkingScope': 'ACCESS'},
+                    {'kind': 'BUS', 'lineName': '360', 'busRidePrediction': {
+                        'boardingAt': '2026-11-30T08:18:00Z', 'alightingAt': '2026-11-30T08:24:00Z'}},
+                    {'kind': 'WALK', 'walkingScope': 'EGRESS'}]}
+        basis = 'SAME_BUS_BOARDING_AND_ALIGHTING_REALTIME'
+        status = {'effectiveTransitRoute': road, 'routeChanged': False, 'transitTimingBasis': basis,
+                  'source': 'LIVE_PROVIDER', 'stale': False, 'failureReason': None,
+                  'recommendedDepartureAt': road['departureAt'], 'predictedArrivalAt': road['arrivalAt'], 'travelMinutes': 12}
+        worker = {**status, 'publicDirectSeoulBus': True, 'journeyProvider': 'odsay', 'targetArrivalAt': '2026-11-30T08:30:00Z',
+                  'effectiveSnapshot': {**status, 'accepted': True}}
+        runner.verify_direct_bus_status(worker, status)
+        for patch in ({'stale': True}, {'routeChanged': True}, {'effectiveTransitRoute': None},
+                      {'predictedArrivalAt': '2026-11-30T08:28:00Z'}, {'transitTimingBasis': 'TIMETABLE_ONLY'}):
+            with self.subTest(patch=patch), self.assertRaises(AssertionError):
+                runner.verify_direct_bus_status(worker, {**status, **patch})
+        with self.assertRaises(AssertionError):
+            runner.verify_direct_bus_status({**worker, 'targetArrivalAt': '2026-11-30T08:26:00Z'}, status)
+
     def test_route_search_uses_the_same_departure_as_the_future_schedule(self):
         runner_spec = importlib.util.spec_from_file_location('eta_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
         runner = importlib.util.module_from_spec(runner_spec)
@@ -78,6 +101,9 @@ class RealIsolationVerifierTest(unittest.TestCase):
             self.assertTrue(runner.provider_error_requires_stop({'providerWire': [{'outcome': outcome}]}))
         for outcome in ('success', 'empty'):
             self.assertFalse(runner.provider_error_requires_stop({'providerWire': [{'outcome': outcome}]}))
+        for outcome in ('http_error', 'timeout', 'invalid'):
+            self.assertTrue(runner.provider_error_requires_stop({'providerWire': [],
+                'journeyAdapterCalls': [{'provider': 'odsay_route', 'outcome': outcome}]}))
 
     def test_postdeparture_audit_keeps_recommendation_evidence_separate_from_live_success(self):
         runner_spec = importlib.util.spec_from_file_location('postdeparture_runner', Path(__file__).with_name('run-eta-real-isolated.py'))
@@ -234,15 +260,17 @@ class RealIsolationVerifierTest(unittest.TestCase):
 
     def test_rejected_real_route_uses_specific_warning_not_generic_fallback(self):
         expected = {
+            'ETA_SNAPSHOT_EXPIRED': '최신 교통 정보를 확인하지 못했어요',
             'TRANSIT_ON_TIME_ARRIVAL_UNAVAILABLE': '현재 확인된 경로로 정시 도착 불가',
             'TRANSIT_TRANSFER_MISSED': '환승 불가 · 경로 재확인 필요',
             'TRANSIT_ITINERARY_REFRESH_UNSUPPORTED': '재조회 미지원 · 경로 재선택 필요',
+            'TRANSIT_ROUTE_TIMING_ESTIMATE_ONLY': '도착시각을 확인하지 못했어요',
             'TRANSIT_TRAIN_NOT_YET_OBSERVED': '열차의 실시간 도착 정보가 없어요',
         }
         for code, warning in expected.items():
             with self.subTest(code=code):
                 self.assertEqual(diagnostic_warning(code + ': safe reason'), warning)
-                self.assertNotEqual(diagnostic_warning(code), '저장 경로 기준')
+                self.assertNotEqual(diagnostic_warning(code), '등록한 경로')
         self.assertEqual(diagnostic_warning('UNKNOWN: reason'), '예상 출발')
 
     def test_consecutive_acceptance_cannot_count_separated_successes_or_missing_rounds(self):

@@ -20,22 +20,25 @@ import {
 } from '../components/calendar/ScheduleCalendar';
 import {
   CALENDAR_DAY_HEIGHTS,
+  CALENDAR_SCOPE_FILTER_HEIGHT,
   getPrimaryPillWeekdayGap,
   showsStickyMonthTitle,
+  supportsMonthAgendaSheet,
   type CalendarViewMode,
 } from '../components/calendar/viewMode';
+import { getFloatingActionBarClearance } from '../components/shared/floatingActionBarLayout';
 import { shiftCalendarMonth } from '../calendarNavigation';
 import {
   DETAIL_MONTH_HEIGHT_MOTION,
   MONTH_AGENDA_MOTION,
   getCalendarMonthWeekCount,
   resolveDetailMonthPanelLayout,
+  resolveMonthGridAboveAgenda,
   resolveMonthAgendaViewportLayout,
   type MonthAgendaPanelKind,
 } from '../calendarMotion';
 
 const CALENDAR_TOOLBAR_HEIGHT = 56;
-const CALENDAR_CONTEXT_HEIGHT = 0;
 const STICKY_MONTH_HEADER_HEIGHT = 50;
 const STICKY_WEEKDAY_HEADER_HEIGHT = 18;
 const STICKY_CALENDAR_HEADER_HEIGHT =
@@ -68,6 +71,7 @@ type UseScheduleIndexMonthLayoutParams = {
   detailMonthMotionActiveRef: MutableRefObject<boolean>;
   firstDay: 0 | 1;
   insetsTop: number;
+  insetsBottom: number;
   isDayTransitionActive: boolean;
   isMonthViewTransitionActive: boolean;
   isYearDepthTransitionActive: boolean;
@@ -98,6 +102,7 @@ export function useScheduleIndexMonthLayout({
   detailMonthMotionActiveRef,
   firstDay,
   insetsTop,
+  insetsBottom,
   isDayTransitionActive,
   isMonthViewTransitionActive,
   isYearDepthTransitionActive,
@@ -133,7 +138,7 @@ export function useScheduleIndexMonthLayout({
       const targetHeaderOffset =
         insetsTop +
         CALENDAR_TOOLBAR_HEIGHT +
-        CALENDAR_CONTEXT_HEIGHT +
+        CALENDAR_SCOPE_FILTER_HEIGHT +
         targetHeaderHeight;
       const fixedCalendarHeight =
         getFixedScheduleCalendarHeight({
@@ -151,13 +156,16 @@ export function useScheduleIndexMonthLayout({
           0,
           fixedCalendarHeight - weekCount * CALENDAR_DAY_HEIGHTS.detail,
         );
-        const detailLayout = resolveDetailMonthPanelLayout({
+        const metrics = {
           viewportHeight: fullCalendarHeight,
           fixedChromeHeight,
           weekCount,
           defaultDayHeight: CALENDAR_DAY_HEIGHTS.detail,
           prefersCompactGrid,
-        });
+        };
+        const detailLayout = supportsMonthAgendaSheet(fontScale, fullCalendarHeight)
+          ? resolveMonthGridAboveAgenda(metrics, getFloatingActionBarClearance(insetsBottom))
+          : resolveDetailMonthPanelLayout(metrics);
         panelCalendarHeight = detailLayout.calendarHeight;
         dayHeight = detailLayout.dayHeight;
       }
@@ -166,7 +174,7 @@ export function useScheduleIndexMonthLayout({
         fullCalendarHeight,
         panelCalendarHeight,
         expandedListTop:
-          insetsTop + CALENDAR_TOOLBAR_HEIGHT + CALENDAR_CONTEXT_HEIGHT,
+          insetsTop + CALENDAR_TOOLBAR_HEIGHT + CALENDAR_SCOPE_FILTER_HEIGHT,
       });
 
       return {
@@ -176,6 +184,8 @@ export function useScheduleIndexMonthLayout({
     },
     [
       firstDay,
+      fontScale,
+      insetsBottom,
       insetsTop,
       monthDisplayHeight,
       monthDisplayHeightRef,

@@ -35,6 +35,21 @@ class IndependentTimetableWitnessTest(unittest.TestCase):
         w=fixture();before=copy.deepcopy(w)
         self.assertEqual(verified_timetable_plan(w),w['effectiveSnapshot']['lastTimetablePlannedRoute'])
         self.assertEqual(w,before)
+
+    def test_odsay_endpoint_walks_with_minutes_only_keep_the_existing_readiness_checks(self):
+        worker = fixture()
+        plan = worker['effectiveSnapshot']['lastTimetablePlannedRoute']
+        witnessed = worker['futureTimetablePlanTrace']['events'][0]['futureTimetablePlanEvidence']['route']
+        for route in (plan, witnessed):
+            for index in (0, 4):
+                route['segments'][index]['durationSeconds'] = None
+        self.assertEqual(verified_timetable_plan(worker), plan)
+        for invalid in (None, True, -1, 1.5, 2):
+            with self.subTest(invalid=invalid):
+                for route in (plan, witnessed):
+                    route['segments'][0]['durationMinutes'] = invalid
+                self.assertIsNone(verified_timetable_plan(worker))
+
     def test_out_of_horizon_is_not_a_new_unconditional_allowlist(self):
         w=fixture();del w['futureTimetablePlanTrace']
         self.assertIsNone(verified_timetable_plan(w))

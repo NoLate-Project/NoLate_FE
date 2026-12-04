@@ -80,6 +80,17 @@ describe("iOS NoLate home and lock screen widget native contract", () => {
         expect(widgetSnapshot).toContain('components.path = "/\\(id)"');
     });
 
+    it("routes the quick-create widget into the existing schedule composer", () => {
+        const controller = read("src/modules/schedule/hooks/useScheduleIndexController.tsx");
+        const quickCalendar = read("ios/NoLateWidget/NoLateQuickCalendarCard.swift");
+        expect(widgetBundle).toContain("NoLateQuickScheduleWidget()");
+        expect(widgetUI).toContain("NoLateQuickCalendarLinks.compose");
+        expect(quickCalendar).toContain('static let compose = URL(string: "nolate://schedule?quickAdd=1")');
+        expect(quickCalendar).toContain("Link(destination: NoLateQuickCalendarLinks.compose)");
+        expect(controller).toContain("params.quickAdd === '1'");
+        expect(controller).toContain("router.setParams({ quickAdd: undefined, quickMode: undefined, chooseInput: undefined })");
+    });
+
     it("declares the required-reason API used for the shared UserDefaults store", () => {
         expect(privacyManifest).toContain("NSPrivacyAccessedAPICategoryUserDefaults");
         expect(privacyManifest).toContain("1C8F.1");

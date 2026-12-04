@@ -22,7 +22,6 @@ type Props = {
     onSelectDay: (day: string) => void;
     onOpenDay: (day: string) => void;
     viewMode: CalendarViewMode;
-    agendaWeekOnly?: boolean;
     firstDay: 0 | 1;
     scrollRequest: number;
     onVisibleMonthChange: (month: string) => void;
@@ -46,6 +45,8 @@ type Props = {
     detailMonthMotionActive?: SharedValue<boolean>;
     animatedCalendarHeight?: SharedValue<number>;
     animatedDayHeight?: SharedValue<number>;
+    monthAgendaFocus?: SharedValue<number>;
+    monthAgendaExpanded?: boolean;
     detailMonthPageLayouts?: DetailMonthPageLayouts;
     bottomContentInset?: number;
 };
@@ -59,7 +60,6 @@ function CalendarWrapper({
     onSelectDay,
     onOpenDay,
     viewMode,
-    agendaWeekOnly,
     firstDay,
     scrollRequest,
     onVisibleMonthChange,
@@ -79,6 +79,8 @@ function CalendarWrapper({
     detailMonthMotionActive,
     animatedCalendarHeight,
     animatedDayHeight,
+    monthAgendaFocus,
+    monthAgendaExpanded,
     detailMonthPageLayouts,
     bottomContentInset,
 }: Props) {
@@ -95,7 +97,6 @@ function CalendarWrapper({
                 onSelectDay={onSelectDay}
                 onOpenDay={onOpenDay}
                 viewMode={viewMode}
-                agendaWeekOnly={agendaWeekOnly}
                 firstDay={firstDay}
                 scrollRequest={scrollRequest}
                 onVisibleMonthChange={onVisibleMonthChange}
@@ -115,6 +116,8 @@ function CalendarWrapper({
                 detailMonthMotionActive={detailMonthMotionActive}
                 animatedCalendarHeight={animatedCalendarHeight}
                 animatedDayHeight={animatedDayHeight}
+                monthAgendaFocus={monthAgendaFocus}
+                monthAgendaExpanded={monthAgendaExpanded}
                 detailMonthPageLayouts={detailMonthPageLayouts}
                 bottomContentInset={bottomContentInset}
             />

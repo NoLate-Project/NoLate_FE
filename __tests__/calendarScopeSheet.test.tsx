@@ -139,6 +139,23 @@ describe("CalendarScopeSheet", () => {
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "캘린더 선택 닫기" }).length).toBeGreaterThan(0);
     });
 
+    test("보기 설정에서 월간 보기 방식을 선택할 수 있다", async () => {
+        const onChangeLayout = jest.fn();
+        const props = await renderSheet({ calendarLayout: { value: "detail", onChange: onChangeLayout } });
+
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "캘린더 보기 설정" }).props.onPress();
+        });
+
+        expect(renderer!.root.findByProps({ accessibilityLabel: "월간" }).props.accessibilityState)
+            .toEqual({ selected: true });
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "스택형" }).props.onPress();
+        });
+        expect(onChangeLayout).toHaveBeenCalledWith("stack");
+        expect(props.onChange).not.toHaveBeenCalled();
+    });
+
     test("소유한 캘린더에는 바로 공유하기 버튼을 표시한다", async () => {
         const props = await renderSheet();
 

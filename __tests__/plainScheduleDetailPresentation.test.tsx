@@ -253,7 +253,7 @@ describe("PlainScheduleDetailView", () => {
         expect(indicator()).toHaveLength(0);
     });
 
-    test("출발 전 시트를 펼치면 지도 위의 안내와 소요 시간은 숨기고 뒤로 가기는 유지한다", async () => {
+    test("출발 전 지도 헤더는 시트 상태와 관계없이 노선과 뒤로 가기만 표시한다", async () => {
         const render = (sheetMode: 'expanded' | 'compact') => <ThemeProvider><ScheduleDetailHeader
             presentation={{
                 item: makeSchedule({ id: "journey-1" }), navigationMode: true, sheetMode,
@@ -261,12 +261,12 @@ describe("PlainScheduleDetailView", () => {
             } as unknown as ScheduleDetailPresentation}
             mapState="ready" onRetryMap={jest.fn()} /></ThemeProvider>;
         await act(async () => { renderer = TestRenderer.create(render('expanded')); });
-        for (const id of ['schedule-navigation-state', 'schedule-navigation-route-summary']) {
-            expect(renderer!.root.findAllByProps({testID: id})).toHaveLength(0);
-        }
+        expect(renderer!.root.findAllByProps({testID: 'schedule-navigation-state'})).toHaveLength(0);
+        expect(renderer!.root.findByProps({testID: 'schedule-navigation-route-summary'}).props.children).toBe('대중교통');
         expect(renderer!.root.findAllByProps({accessibilityLabel: '길안내 화면에서 돌아가기'}).length).toBeGreaterThan(0);
         await act(async () => renderer!.update(render('compact')));
-        expect(renderer!.root.findByProps({testID: 'schedule-navigation-state'}).props.children).toBe('안내 준비');
+        expect(renderer!.root.findAllByProps({testID: 'schedule-navigation-state'})).toHaveLength(0);
+        expect(renderer!.root.findByProps({testID: 'schedule-navigation-route-summary'}).props.children).toBe('대중교통');
     });
 
     test("길안내 종료 후 상단 안내도 도착 상태를 표시한다", async () => {
@@ -281,7 +281,7 @@ describe("PlainScheduleDetailView", () => {
                 mapState="ready" onRetryMap={jest.fn()} />
             </ThemeProvider>);
         });
-        expect(renderer!.root.findByProps({ testID: "schedule-navigation-state" }).props.children).toBe("안내 종료");
+        expect(renderer!.root.findAllByProps({ testID: "schedule-navigation-state" })).toHaveLength(0);
         expect(renderer!.root.findByProps({ testID: "schedule-navigation-next-step" })
             .findAllByType(Text)[0].props.children).toBe("목적지에 도착했어요");
     });
@@ -549,6 +549,30 @@ describe("PlainScheduleDetailView", () => {
         expect(text).toContain("참여자 이동 계획 3명");
         expect(onPress).toHaveBeenCalledTimes(1);
         expect(onPress).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    test("펼친 경로의 메모 버튼은 시트 움직임을 따르고 기존 메모를 연다", async () => {
+        const setMemoSheetVisible = jest.fn();
+        const sheetTranslateY = new Animated.Value(0);
+        const render = (notesText: string | undefined) => <ScheduleDetailBackground
+            presentation={{
+                isPlainSchedule: false, item: makeSchedule(), notesText,
+                colors: {}, insets: { top: 0, bottom: 0 }, travelPlanParticipants: [],
+                sheetMinHeight: 180, sheetMaxHeight: 470, sheetMode: "expanded",
+                sheetTranslateY, setMemoSheetVisible,
+            } as unknown as ScheduleDetailPresentation}
+            renderTravelPlanRows={() => null} mapReady={false} mapRevision={0}
+            onMapLoadStateChange={jest.fn()}
+        />;
+        await act(async () => { renderer = TestRenderer.create(render("자료를 미리 준비하기")); });
+        const button = renderer!.root.findByProps({ testID: "schedule-memo-trigger" });
+        const memoOverlay = renderer!.root.findAllByType(Animated.View)
+            .find(node => node.findAllByProps({ testID: "schedule-memo-trigger" }).length > 0);
+        expect(StyleSheet.flatten(memoOverlay?.props.style).transform?.[0].translateY).toBe(sheetTranslateY);
+        await act(async () => button.props.onPress());
+        expect(setMemoSheetVisible).toHaveBeenCalledWith(true);
+        await act(async () => renderer!.update(render(undefined)));
+        expect(renderer!.root.findAllByProps({ testID: "schedule-memo-trigger" })).toHaveLength(0);
     });
 
     test.each([false, true])("경로 일정의 메모 저장 강조는 동작 줄이기를 따른다 (%s)", async (reduceMotion) => {

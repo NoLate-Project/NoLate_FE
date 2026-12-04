@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import DayTimelineEventCard from './DayTimelineEventCard';
+import ScheduleDailyAgenda from './ScheduleDailyAgenda';
 import DayEventReturnHighlight from './DayEventReturnHighlight';
 import { TimelineOverlapButton, TimelineOverlapSheet, type TimelineOverlapSelection } from './TimelineOverlapSheet';
 import { getFloatingActionBarClearance } from '../shared/floatingActionBarLayout';
@@ -136,13 +137,12 @@ export function useScheduleDayTimelineContent(
   const {
     colors,
     mode,
-    singleDayTimelineRef,
     multiDayTimelineRef,
-    didPositionSingleTimelineRef,
     didPositionMultiTimelineRef,
     currentTimeY,
     selectedDay,
     needsSingleDayContent,
+    usesDailyAgenda,
     needsMultiDayContent,
     allDayItems,
     positionedEvents,
@@ -150,6 +150,7 @@ export function useScheduleDayTimelineContent(
     isSelectedToday,
     accentColor,
     contentTitle,
+    compactDayTitle,
     inlineError,
     multiDayColumns,
     multiDayAllDayItems,
@@ -164,6 +165,7 @@ export function useScheduleDayTimelineContent(
     modeBodyOpacity,
     modeBodyTranslateY,
     initialTimelineOffset,
+    singleDayEntryOffset,
     handleTimelineScroll,
     attachSingleDayTimelineRef,
     attachMultiDayTimelineRef,
@@ -199,10 +201,11 @@ export function useScheduleDayTimelineContent(
   const largeAllDayText = fontScale > 1.35;
   const allDayEventMaxWidth = largeAllDayText ? Math.min(300, width - 112) : 180;
   const singleDayTimeline = useMemo(() => {
-    if (!needsSingleDayContent) return null;
+    if (!needsSingleDayContent || usesDailyAgenda) return null;
 
     return (
       <ScrollView
+        key={selectedDay}
         ref={attachSingleDayTimelineRef}
         style={[
           styles.dayTimelineScroll,
@@ -216,19 +219,7 @@ export function useScheduleDayTimelineContent(
           styles.floatingBarContentEnd,
         ]}
         showsVerticalScrollIndicator={false}
-        contentOffset={{ x: 0, y: initialTimelineOffset }}
-        onScroll={handleTimelineScroll}
-        scrollEventThrottle={16}
-        onContentSizeChange={() => {
-          if (didPositionSingleTimelineRef.current) return;
-          didPositionSingleTimelineRef.current = true;
-          requestAnimationFrame(() => {
-            singleDayTimelineRef.current?.scrollTo({
-              y: initialTimelineOffset,
-              animated: false,
-            });
-          });
-        }}
+        contentOffset={{ x: 0, y: singleDayEntryOffset }}
       >
         {loading || inlineError ? (
           <Pressable
@@ -351,13 +342,11 @@ export function useScheduleDayTimelineContent(
     bottomInset,
     currentTimeLabel,
     currentTimeY,
-    didPositionSingleTimelineRef,
-    handleTimelineScroll,
     isSelectedToday,
     loading,
     needsSingleDayContent,
     inlineError,
-    initialTimelineOffset,
+    singleDayEntryOffset,
     getScheduleSwipeActions,
     onOpenSchedule,
     openOverlap,
@@ -366,7 +355,7 @@ export function useScheduleDayTimelineContent(
     positionedEvents,
     returnHighlight,
     selectedDay,
-    singleDayTimelineRef,
+    usesDailyAgenda,
     width,
   ]);
 
@@ -629,16 +618,30 @@ export function useScheduleDayTimelineContent(
     width,
   ]);
 
-  const currentModeTimeline = useMemo(() => {
-    if (dayViewMode === 'singleDay') return singleDayTimeline;
-    return multiDayTimeline;
-  }, [dayViewMode, multiDayTimeline, singleDayTimeline]);
+  const dailyContent = usesDailyAgenda && needsSingleDayContent ? (
+    <ScheduleDailyAgenda
+      key={selectedDay}
+      items={props.items}
+      selectedDay={selectedDay}
+      bottomInset={bottomInset}
+      loading={loading}
+      error={inlineError}
+      onPressRetry={onPressRetry}
+      onOpenSchedule={onOpenSchedule}
+      getScheduleSwipeActions={getScheduleSwipeActions}
+      onRequestScheduleActions={onRequestScheduleActions}
+      returnHighlight={returnHighlight}
+      attachScrollView={attachSingleDayTimelineRef}
+    />
+  ) : singleDayTimeline;
+
+  const currentModeTimeline = dayViewMode === 'singleDay' ? dailyContent : multiDayTimeline;
 
   const previousModeTimeline = useMemo(() => {
     if (!modeTransitionFrom) return null;
-    if (modeTransitionFrom === 'singleDay') return singleDayTimeline;
+    if (modeTransitionFrom === 'singleDay') return dailyContent;
     return multiDayTimeline;
-  }, [modeTransitionFrom, multiDayTimeline, singleDayTimeline]);
+  }, [modeTransitionFrom, dailyContent, multiDayTimeline]);
 
   const singleDayAllDaySection = useMemo(
     () => (
@@ -780,7 +783,7 @@ export function useScheduleDayTimelineContent(
   );
 
   const currentAllDaySection = useMemo(() => {
-    if (dayViewMode === 'singleDay' && allDayItems.length > 0)
+    if (dayViewMode === 'singleDay' && !usesDailyAgenda && allDayItems.length > 0)
       return singleDayAllDaySection;
     if (dayViewMode === 'multiDay' && multiDayAllDayItems.length > 0)
       return multiDayAllDaySection;
@@ -791,11 +794,12 @@ export function useScheduleDayTimelineContent(
     multiDayAllDayItems.length,
     multiDayAllDaySection,
     singleDayAllDaySection,
+    usesDailyAgenda,
   ]);
 
   const previousAllDaySection = useMemo(() => {
     if (!modeTransitionFrom) return null;
-    if (modeTransitionFrom === 'singleDay' && allDayItems.length > 0)
+    if (modeTransitionFrom === 'singleDay' && !usesDailyAgenda && allDayItems.length > 0)
       return singleDayAllDaySection;
     if (modeTransitionFrom === 'multiDay' && multiDayAllDayItems.length > 0)
       return multiDayAllDaySection;
@@ -806,6 +810,7 @@ export function useScheduleDayTimelineContent(
     multiDayAllDayItems.length,
     multiDayAllDaySection,
     singleDayAllDaySection,
+    usesDailyAgenda,
   ]);
 
   const dateNavigation = (
@@ -818,9 +823,10 @@ export function useScheduleDayTimelineContent(
       >
         <Ionicons accessible={false} name="chevron-back-outline" size={17} color={colors.textSecondary} />
       </Pressable>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
-        style={[styles.dayDateTitleText, { color: colors.textPrimary }]}>
-        {contentTitle}
+      <Text accessibilityRole="header" accessibilityLabel={compactDayTitle ? contentTitle : undefined}
+        maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
+        style={[styles.dayDateTitleText, compactDayTitle && styles.compactDayDateTitle, { color: colors.textPrimary }]}>
+        {compactDayTitle ?? contentTitle}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -875,9 +881,9 @@ export function useScheduleDayTimelineContent(
           },
         ]}
       >
-        {allDayItems.length > 0 ? singleDayAllDaySection : null}
-        {allDayItems.length === 0 && positionedEvents.length === 0 ? emptyTimelineNotice : null}
-        {singleDayTimeline}
+        {!usesDailyAgenda && allDayItems.length > 0 ? singleDayAllDaySection : null}
+        {!usesDailyAgenda && allDayItems.length === 0 && positionedEvents.length === 0 ? emptyTimelineNotice : null}
+        {dailyContent}
       </Animated.View>
     </View>
   );

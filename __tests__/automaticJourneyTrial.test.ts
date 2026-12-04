@@ -55,7 +55,10 @@ jest.mock("../src/modules/journey/automaticJourney", () => ({
     acknowledgeAutomaticJourneyDeparture: (key: string, binding: AutomaticJourneyBinding) => mockAck(key, binding),
     subscribeAutomaticJourney: (listener: typeof mockNativeEvent) => { mockNativeEvent = listener; return mockDetach; },
 }));
-jest.mock("../src/modules/journey/journeyRouteAssessment", () => ({ assessJourneyRouteInput: (input: JourneyRouteInput) => mockAssess(input) }));
+jest.mock("../src/modules/journey/journeyRouteAssessment", () => ({
+    ...jest.requireActual("../src/modules/journey/journeyRouteAssessment"),
+    assessJourneyRouteInput: (input: JourneyRouteInput) => mockAssess(input),
+}));
 jest.mock("../src/modules/auth/authStorage", () => ({ getAuthCredentialRevision: () => 0,
     subscribeAuthInvalidation: (listener: typeof mockAuth) => { mockAuth = listener; return jest.fn(); } }));
 jest.mock("expo-crypto", () => ({

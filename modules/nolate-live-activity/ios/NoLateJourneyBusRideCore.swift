@@ -394,6 +394,8 @@ struct NoLateJourneyBusSeparationCore: Sendable {
     var reason = "CONFIRMED_TARGET_RIDE_REQUIRED"
     var evidenceCount = 0
     var validUntil: Double?
+    var subwayWalkOriginAlong: Double?
+    var subwayWalkObservedAt: Double?
   }
   let route: Ride.Route
   private(set) var snapshot = Snapshot()
@@ -549,6 +551,7 @@ struct NoLateJourneyFinalWalkCore: Sendable {
     // The subway exit reducer already proves same-train arrival and continuous
     // movement on this path. Rail geometry can overlap the station exit walk.
     var isSubwayFinalWalk = false
+    var isShortSubwayExit: Bool { isSubwayFinalWalk && !isTransfer && length < 70 }
   }
   struct Snapshot: Equatable, Sendable {
     var phase = "UNAVAILABLE"
@@ -575,7 +578,27 @@ struct NoLateJourneyFinalWalkCore: Sendable {
   private var lastNow = 0.0
   private var stopped = false
 
-  init(route: Route) { self.route = route }
+  private let minimumApproachSeconds: Double?
+  private var measuredEntry: Bool { minimumApproachSeconds != nil }
+
+  init(route: Route) { self.route = route; minimumApproachSeconds = nil }
+
+  private init(measuredDestination route: Route, minimumSeconds: Double) {
+    self.route = route
+    minimumApproachSeconds = minimumSeconds
+  }
+
+  mutating func observeDestinationApproach(_ fix: E.Observation, departedAt: Double, now: Double) {
+    guard let minimumApproachSeconds, fix.observedAt - departedAt >= minimumApproachSeconds else { return }
+    ingest(fix, separation: nil, now: now)
+  }
+
+  mutating func discardMeasuredApproach() {
+    guard measuredEntry else { return }
+    permitUntil = nil
+    committed = false
+    reject("DESTINATION_APPROACH_NOT_OBSERVED")
+  }
 
   static func prepare(json: String, ride: NoLateJourneyBusRideCore.Route,
     officialBusAdmission: NoLateJourneyRouteNormalizer.OfficialBusAdmission? = nil) -> Route? {
@@ -607,31 +630,60 @@ struct NoLateJourneyFinalWalkCore: Sendable {
   static func prepare(json: String, subway: NoLateJourneySubwayRideCore.Route,
     busAdmissions: [NoLateJourneyRouteNormalizer.OfficialBusAdmission] = [],
     subwayAdmissions: [NoLateJourneyRouteNormalizer.OfficialSubwayAdmission] = []) -> Route? {
-    let transitIndex = subway.legIndex, walkIndex = transitIndex + 1
+    prepareSubwayWalk(json: json, identity: subway.identity, transitIndex: subway.legIndex, stops: subway.stations,
+      busAdmissions: busAdmissions, subwayAdmissions: subwayAdmissions)
+  }
+
+  static func measuredDestination(json: String, binding: NoLateJourneyAutomaticSession.Binding, identity: E.Identity,
+    finalTransitIndex: Int) -> Self? {
+    guard binding.syncScope == "AUTHENTICATED", binding.guidanceEnabled == true, binding.savedRouteValidated == true,
+      binding.subwayProof(at: finalTransitIndex) != nil else { return nil }
+    guard let input = try? JSONDecoder().decode(NoLateJourneyRouteNormalizer.Input.self, from: Data(json.utf8)),
+      let origin = input.origin, let route = prepareSubwayWalk(json: json, identity: identity, transitIndex: finalTransitIndex, stops: nil,
+      busAdmissions: binding.officialBusAdmissions ?? [],
+      subwayAdmissions: binding.officialSubwayAdmissions ?? [binding.officialSubwayAdmission].compactMap { $0 }),
+      let start = route.path.coordinates.first else { return nil }
+    let minimumDistance = NoLateJourneyBusSeparationCore.distance(.init(latitude: origin.latitude, longitude: origin.longitude), start)
+    return Self(measuredDestination: route, minimumSeconds: minimumDistance / 45)
+  }
+
+  private static func prepareSubwayWalk(json: String, identity: E.Identity, transitIndex: Int,
+    stops: [NoLateJourneySubwayRideCore.Station]?, busAdmissions: [NoLateJourneyRouteNormalizer.OfficialBusAdmission],
+    subwayAdmissions: [NoLateJourneyRouteNormalizer.OfficialSubwayAdmission]) -> Route? {
+    let walkIndex = transitIndex + 1
     guard (1...29).contains(transitIndex), transitIndex % 2 == 1,
       let summary = try? NoLateJourneyRouteNormalizer.normalize(json:json,busAdmissions:busAdmissions,subwayAdmissions:subwayAdmissions),
       let input = try? JSONDecoder().decode(NoLateJourneyRouteNormalizer.Input.self, from: Data(json.utf8)),
-      input.provider == "odsay", input.source == "api", input.routeRevision == subway.identity.routeRevision,
+      input.provider == "odsay", input.source == "api", input.routeRevision == identity.routeRevision,
       (3...31).contains(input.legs.count), input.legs.count % 2 == 1, input.legs.indices.contains(walkIndex),
       input.legs.enumerated().allSatisfy({ $0.offset % 2 == 0 ? $0.element.kind == "WALK" : ["BUS","SUBWAY"].contains($0.element.kind) }),
       input.legs[transitIndex].kind == "SUBWAY",
-      input.legs[walkIndex].kind == "WALK", input.legs[transitIndex].stops.count == subway.stations.count,
+      input.legs[walkIndex].kind == "WALK",
       summary.legs[walkIndex].geometryUsable, let length = summary.legs[walkIndex].geometryLengthMeters,
       (1...10_000).contains(length), input.legs[walkIndex].serviceAvailable != false,
       let target = input.legs[transitIndex].stops.last?.coordinate,
-      let officialTarget = subway.stations.last?.coordinate,
 
       let walking = try? NoLateJourneyRouteNormalizer.routeCoordinates(input,legIndex:walkIndex),
       let transit = try? NoLateJourneyRouteNormalizer.routeCoordinates(input,legIndex:transitIndex),
       let start = walking.first ?? nil, let end = walking.last ?? nil,
       let transitEnd = transit.last ?? nil,
-      let declaredStart = input.legs[walkIndex].start, let declaredEnd = input.legs[walkIndex].end,
-      input.legs[transitIndex].stops.enumerated().allSatisfy({ offset, stop in
-        stop.routingStationId == subway.stations[offset].routingId && stop.coordinate.map {
-          NoLateJourneyBusSeparationCore.distance(.init(latitude:$0.latitude,longitude:$0.longitude),
-            subway.stations[offset].coordinate) <= 25
-        } == true
-      }) else { return nil }
+      let declaredStart = input.legs[walkIndex].start, let declaredEnd = input.legs[walkIndex].end else { return nil }
+    let officialTarget: E.Coordinate
+    if let stops {
+      guard stops.count == input.legs[transitIndex].stops.count, let end = stops.last?.coordinate,
+        zip(input.legs[transitIndex].stops, stops).allSatisfy({ saved, confirmed in
+          saved.routingStationId == confirmed.routingId && saved.coordinate.map {
+            NoLateJourneyBusSeparationCore.distance(point($0), confirmed.coordinate) <= 25
+          } == true
+        }) else { return nil }
+      officialTarget = end
+    } else {
+      guard input.walkingSnapshot != nil, walkIndex == input.legs.count - 1,
+        subwayAdmissions.contains(where: { $0.subwayLegIndex == transitIndex && $0.matches(input) }),
+        let origin = input.origin, let destination = input.destination,
+        NoLateJourneyBusSeparationCore.distance(point(origin), point(destination)) >= 150 else { return nil }
+      officialTarget = point(target)
+    }
     let transfer = walkIndex < input.legs.count - 1
     let destination: NoLateJourneyRouteNormalizer.Coordinate
     if transfer {
@@ -639,24 +691,27 @@ struct NoLateJourneyFinalWalkCore: Sendable {
       guard next.serviceAvailable != false, let board = next.stops.first?.coordinate else { return nil }
       destination = board
     } else {
-      guard length >= 70, let end = input.destination else { return nil }
+      let verifiedShortExit = input.walkingSnapshot != nil && length >= 35 &&
+        subwayAdmissions.contains { $0.subwayLegIndex == transitIndex && $0.matches(input) }
+      guard length >= 70 || verifiedShortExit, let end = input.destination else { return nil }
       destination = end
     }
     func point(_ p: NoLateJourneyRouteNormalizer.Coordinate) -> E.Coordinate {
       .init(latitude:p.latitude, longitude:p.longitude)
     }
     let distance = NoLateJourneyBusSeparationCore.distance
+    let stationTolerance = !transfer && length < 70 ? NoLateJourneyRouteNormalizer.staticGeometryEndpointToleranceMeters : 25
     guard distance(point(target),officialTarget) <= 25,
       distance(point(transitEnd),officialTarget) <= 25,
-      distance(point(start),officialTarget) <= 25,
-      distance(point(start),point(declaredStart)) <= 25,
+      distance(point(start),officialTarget) <= stationTolerance,
+      distance(point(start),point(declaredStart)) <= stationTolerance,
       distance(point(end),point(destination)) <= 25,
       distance(point(end),point(declaredEnd)) <= 25 else { return nil }
     let walkCoordinates = walking.compactMap { $0.map(point) }
     let transitCoordinates = transit.compactMap { $0.map(point) }
     guard walkCoordinates.count == walking.count, transitCoordinates.count == transit.count,
       transitCoordinates.count >= 2 else { return nil }
-    return .init(identity:subway.identity,
+    return .init(identity:identity,
       path:.init(coordinates:walkCoordinates,provenance:.verifiedWalkingPath),
       busPath:.init(coordinates:transitCoordinates,provenance:.verifiedWalkingPath),
       length:length,destination:point(destination),walkingLegIndex:walkIndex,isTransfer:transfer,isSubwayFinalWalk:true)
@@ -672,27 +727,48 @@ struct NoLateJourneyFinalWalkCore: Sendable {
       let projection = E.project(fix.coordinate,onto:route.path),
       projection.crossTrackMeters + fix.horizontalAccuracyMeters <= 25 else { reject("FINAL_WALK_LOCATION_UNRELIABLE"); return }
     let along = projection.alongRouteMeters
-    if !committed, permitUntil == nil {
+    if !committed, permitUntil == nil, measuredEntry {
+      // A fix on the train or a stationary fix at the destination cannot start an independent walk.
+      guard fix.source == .realLocation, fix.horizontalAccuracyMeters <= 10, along <= 10,
+        let start = route.path.coordinates.first,
+        NoLateJourneyBusSeparationCore.distance(start, fix.coordinate) + fix.horizontalAccuracyMeters <= 15,
+        NoLateJourneyBusSeparationCore.distance(route.destination, fix.coordinate) - fix.horizontalAccuracyMeters >= 30,
+        let rail = E.project(fix.coordinate, onto: route.busPath),
+        rail.crossTrackMeters - fix.horizontalAccuracyMeters >= 25 else {
+        reject("DESTINATION_APPROACH_NOT_OBSERVED"); return
+      }
+      permitUntil = now + 90
+    } else if !committed, permitUntil == nil {
       // Subway separation keeps its own three-fix contract. Bus final and
       // transfer walks consume the same evidence threshold as the bus reducer.
       let minimumFixes = route.isSubwayFinalWalk ? 3 : NoLateJourneyBusSeparationCore.minimumDepartureFixes
+      let sameExitFix = route.isShortSubwayExit && separation?.subwayWalkObservedAt == fix.observedAt
       guard let separation, separation.status == "SEPARATION_OBSERVED", separation.evidenceCount >= minimumFixes,
         let until = separation.validUntil, until.isFinite, now < until, until <= fix.observedAt + 15,
         let start = route.path.coordinates.first,
         NoLateJourneyBusSeparationCore.distance(start,fix.coordinate) + fix.horizontalAccuracyMeters <= 50,
-        along <= 25 else { reject("FRESH_SEPARATION_REQUIRED"); return }
+        along <= 25 || sameExitFix else { reject("FRESH_SEPARATION_REQUIRED"); return }
       permitUntil = now + 90 // fixed handoff lifetime; repeated separation never extends it
+      if sameExitFix, let origin = separation.subwayWalkOriginAlong, (0...along).contains(origin) {
+        // Separation was measured on this same path. Requiring another 35 m
+        // from here can demand more walking than remains to the destination.
+        firstAlong = origin; firstAt = fix.observedAt; evidenceAlong = along; snapshot.evidenceCount = 1
+      }
     }
     guard committed || permitUntil.map({ now < $0 }) == true else { reject("FINAL_WALK_HANDOFF_EXPIRED"); return }
     if let last, let lastAlong {
       let elapsed = fix.observedAt - last.observedAt
       let displacement = NoLateJourneyBusSeparationCore.distance(last.coordinate,fix.coordinate)
+      // Adjacent station corridors can put consecutive fixes a metre apart but
+      // project them onto opposite ends of a transfer. Check path progress too.
+      let transferAdvance = along - lastAlong - last.horizontalAccuracyMeters - fix.horizontalAccuracyMeters
       guard elapsed > 0, elapsed <= 8, displacement <= 30,
         displacement / elapsed <= 4,
+        !route.isTransfer || transferAdvance <= min(30, 4 * elapsed),
         max(0,displacement - last.horizontalAccuracyMeters - fix.horizontalAccuracyMeters) / elapsed <= 2.5,
         along >= lastAlong - 5 else { reject("FINAL_WALK_MOVEMENT_UNRELIABLE"); return }
     } else if !committed {
-      guard along <= 25 else { reject("FINAL_WALK_START_REQUIRED"); return }
+      guard along <= 25 || (route.isShortSubwayExit && firstAlong != nil) else { reject("FINAL_WALK_START_REQUIRED"); return }
     } else if let anchor = snapshot.along {
       // A gap cannot silently relocate a committed walker along the rest of the route.
       guard abs(along - anchor) <= 30 else { reject("FINAL_WALK_REACQUISITION_REQUIRED"); return }
@@ -730,7 +806,7 @@ struct NoLateJourneyFinalWalkCore: Sendable {
       }
     } else { resetArrival() }
     snapshot.phase = committed ? (route.isTransfer ? "TRANSFER_WALK" : "FINAL_WALK") : "COLLECTING"
-    snapshot.reason = committed ? "SEPARATION_AND_CONTINUOUS_WALK_CONFIRMED" : "CONTINUOUS_FINAL_WALK_REQUIRED"
+    snapshot.reason = committed ? (measuredEntry ? "MEASURED_DESTINATION_APPROACH" : "SEPARATION_AND_CONTINUOUS_WALK_CONFIRMED") : "CONTINUOUS_FINAL_WALK_REQUIRED"
     snapshot.observedAt = fix.observedAt; snapshot.validUntil = fix.observedAt + 15; snapshot.along = along
   }
   mutating func tick(now:Double) {
@@ -747,7 +823,7 @@ struct NoLateJourneyFinalWalkCore: Sendable {
     snapshot.phase = "UNAVAILABLE"; snapshot.reason = reason; snapshot.evidenceCount = 0
     snapshot.observedAt = nil; snapshot.validUntil = nil
     // Preserve only a committed walk's in-memory reacquisition anchor, never display it stale.
-    if !committed { snapshot.along = nil }
+    if !committed { snapshot.along = nil; if measuredEntry { permitUntil = nil } }
   }
 }
 

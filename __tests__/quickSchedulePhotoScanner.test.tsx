@@ -383,7 +383,7 @@ describe("QuickScheduleModal photo OCR", () => {
         expect(
             renderer!.root.findByProps({ accessibilityLabel: "일정 내용 직접 입력" })
                 .props.placeholder
-        ).toBe("읽지 못한 내용을 직접 입력해 주세요.");
+        ).toBe("일정 내용을 직접 입력해 주세요.");
         expect(
             renderer!.root.findByProps({ accessibilityLabel: "일정 내용 직접 입력" })
                 .props.editable
@@ -878,12 +878,13 @@ describe("QuickScheduleModal photo OCR", () => {
         });
 
         const finalizingControl = renderer!.root.findByProps({
-            accessibilityLabel: "실시간 음성 인식 시작",
+            accessibilityLabel: "음성을 확인하고 있어요",
         });
+        expect(finalizingControl.props.accessibilityState.busy).toBe(true);
         expect(finalizingControl.props.accessibilityState.disabled).toBe(true);
         expect(finalizingControl.props.disabled).toBe(true);
         expect(
-            renderer!.root.findAll((node) => node.props.children === "확인 중")
+            renderer!.root.findAll((node) => node.props.children === "음성을 확인하고 있어요")
         ).not.toHaveLength(0);
 
         await act(async () => {
@@ -910,7 +911,7 @@ describe("QuickScheduleModal photo OCR", () => {
         expect(
             renderer!.root.findByProps({ accessibilityLabel: "실시간 음성 인식 텍스트" })
                 .props.placeholder
-        ).toBe("필요하면 내용을 직접 적어 주세요.");
+        ).toBeUndefined();
         expect(
             renderer!.root.findByProps({ accessibilityLabel: "입력 내용으로 일정 미리보기" })
                 .props.accessibilityState.disabled
@@ -1024,7 +1025,7 @@ describe("QuickScheduleModal photo OCR", () => {
         });
         expect(reopenedControl.props.accessibilityState.disabled).toBe(false);
         expect(
-            renderer!.root.findAll((node) => node.props.children === "확인 중")
+            renderer!.root.findAll((node) => node.props.children === "음성을 확인하고 있어요")
         ).toHaveLength(0);
     });
 });

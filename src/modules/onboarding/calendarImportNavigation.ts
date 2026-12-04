@@ -19,9 +19,9 @@ export function shouldConsumeCalendarImportHardwareBack({
     return busy || canGoBack;
 }
 
-/** 신규 큐레이션은 제품 소개로 이어지고, 프로필의 재설정 흐름은 기존 일정으로 돌아갑니다. */
-export function getCalendarImportCompletionRoute(isManagementEntry: boolean):
+/** 가져온 일정을 바로 볼 수 있도록 완료 화면은 캘린더로 연결한다. */
+export function getCalendarImportCompletionRoute(isManagementEntry: boolean, completedImport = false):
     | "/onboarding/product-tour"
     | "/schedule" {
-    return isManagementEntry ? "/schedule" : "/onboarding/product-tour";
+    return isManagementEntry || completedImport ? "/schedule" : "/onboarding/product-tour";
 }

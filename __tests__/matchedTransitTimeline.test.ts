@@ -3,6 +3,19 @@ import { applyMatchedTransitTimeline } from "../src/modules/schedule/matchedTran
 import { buildEffectiveTransitRoutePresentation, buildPlannedJourneyArrivalPresentation } from "../src/modules/schedule/effectiveTransitRoutePresentation";
 import type { RouteInfo } from "../src/modules/schedule/routeInfo";
 import { buildSavedTransitProgressFromSteps, getTransitRouteSummaryAccessibilityLabel } from "../src/modules/schedule/transitRouteProgress";
+import recordedDongjak from "./fixtures/dongjak-retained-rail-timetable.json";
+
+test("keeps the confirmed timetable basis on the same ODsay route after the departure alarm", () => {
+    const status = recordedDongjak.status as unknown as ScheduleDepartureStatus;
+    const info = recordedDongjak.savedRouteInfo as RouteInfo;
+    const now = Date.parse(recordedDongjak.readAt);
+    const route = applyMatchedTransitTimeline(info, status, now);
+    expect(route?.matchedTimelineBasis).toBe("TIMETABLE");
+    expect(buildPlannedJourneyArrivalPresentation(status, now)?.compactSummary)
+        .toBe("11:53 도착 예상 · 운행 시간표 · 탑승 미확인");
+    expect(route?.steps.filter(step => step.type === "SUBWAY").map(step => step.matchedTimeline?.startAt))
+        .toEqual(["2026-12-04T02:34:30.000Z", "2026-12-04T02:45:00.000Z"]);
+});
 
 const at = (minute: number) => new Date(Date.UTC(2026, 10, 15, 0, minute)).toISOString();
 const info: RouteInfo = {
@@ -43,6 +56,30 @@ function status(): ScheduleDepartureStatus {
         },
     };
 }
+
+test("matches a Line 2 direction across providers only with the same ordered station path", () => {
+    const names = ["사당", "낙성대", "서울대입구", "봉천", "신림"];
+    const saved: RouteInfo = {...info, provider: "odsay", steps: info.steps.map(step => step.id === "second"
+        ? {...step, directionCode: "DOWN", passStops: names.map(name => ({name}))} : step)};
+    const current = status();
+    const route = current.effectiveTransitRoute!;
+    const line2 = route.segments[2];
+    line2.rideTiming!.timetable.line = "LINE_2";
+    line2.orderedStopNames = [...names];
+    expect(applyMatchedTransitTimeline(saved, current)?.matchedTimeline).toBe(true);
+    route.segments.push({sequence: 3, kind: "WALK", walkingScope: "EGRESS", durationMinutes: 2,
+        walkingGeometry: {distanceMeters: 78}, walkingTiming: {source: "ODSAY_EXIT_WALK_SECONDS",
+            movementSeconds: 73, originalDurationMinutes: 0, sameOrderedPathVerified: false}});
+    route.arrivalAt = new Date(Date.parse(at(32)) + 73000).toISOString();
+    current.predictedArrivalAt = route.arrivalAt;
+    current.travelMinutes = route.totalMinutes = 33;
+    const matched = applyMatchedTransitTimeline(saved, current);
+    expect(matched?.steps.at(-2)).toMatchObject({type: "WALK", distanceMeters: 78, durationSeconds: 73});
+    expect(matched?.steps.at(-2)?.coordinates).toBeUndefined();
+    expect(matched?.arrivalTime).toBe(route.arrivalAt);
+    line2.orderedStopNames[1] = "방배";
+    expect(applyMatchedTransitTimeline(saved, current)).toBe(saved);
+});
 
 test("matches both vehicle clocks without adding transfer wait twice or changing saved geometry", () => {
     const result = applyMatchedTransitTimeline(info, status());
@@ -376,7 +413,29 @@ test("updates the same saved rail from fresh provisional ride clocks without pro
     expect(result.steps[3].matchedTimeline).toMatchObject({ startAt: at(19), endAt: at(32), provisionalPlan: true });
     expect(planned.recommendedDepartureAt).toBe(at(0));
     expect(applyMatchedTransitTimeline(saved, planned, nowMs + 121_000)).toBe(saved);
-    expect(applyMatchedTransitTimeline(saved, { ...planned, plannedJourneyTimingFailureReason: "TIMELINE_INCONSISTENT" }, nowMs)).toBe(saved);
+    const dated: RouteInfo = { ...saved, steps: saved.steps.map((step, index) => index === 1
+        ? { ...step, scheduledRide: { trainNumber: "4321", boardingAt: at(8), arrivalAt: at(14) } } : step) };
+    const expired = applyMatchedTransitTimeline(dated, planned, nowMs + 121_000)!;
+    expect(expired.matchedTimelineBasis).toBe("UNVERIFIED_PLAN");
+    expect(expired.departureTime).toBe(planned.recommendedDepartureAt);
+    expect(expired.arrivalTime).toBe("");
+    expect(expired.steps.find(step => step.id === dated.steps[1].id)?.scheduledRide).toBeUndefined();
+    expect(expired.steps.map(step => step.id)).toEqual(dated.steps.map(step => step.id));
+    const waiting = applyMatchedTransitTimeline(dated, { ...planned, plannedJourneyArrivalPrediction: null,
+        plannedJourneyTimingFailureReason: "TRAIN_STILL_BEFORE_TRANSFER" }, nowMs)!;
+    expect(waiting.matchedTimelineBasis).toBe("UNVERIFIED_PLAN");
+    expect(waiting.steps[1].scheduledRide).toBeUndefined();
+    expect(applyMatchedTransitTimeline(saved, { ...planned, plannedJourneyTimingFailureReason: "TIMELINE_INCONSISTENT" }, nowMs))
+        .toMatchObject({ matchedTimelineBasis: "UNVERIFIED_PLAN", arrivalTime: "" });
+});
+
+test("a failed refresh before the alarm cannot bring back the superseded registration clock", () => {
+    const saved = { ...info, departureTime: at(55), arrivalTime: at(73) };
+    const failed: ScheduleDepartureStatus = { ...status(), evaluatedAt: at(41), etaRefreshDueAt: at(42),
+        recommendedDepartureAt: at(45), predictedArrivalAt: null, effectiveTransitRoute: null,
+        failureReason: "TRANSIT_ARRIVAL_API_ERROR", source: "TIMETABLE_PROVIDER", stale: true };
+    const route = applyMatchedTransitTimeline(saved, failed, Date.parse(at(42)));
+    expect(route).toMatchObject({ departureTime: at(45), arrivalTime: "", matchedTimelineBasis: "UNVERIFIED_PLAN" });
 });
 
 test("aligns a verified future timetable on the saved route and leaves its alarm alone", () => {
@@ -455,4 +514,28 @@ test.each(["alternative", "stale", "incomplete", "wrong-station", "infeasible", 
     if (condition === "infeasible") segments[2].rideTiming!.predictedBoardingAt = at(11);
     if (condition === "wrong-arrival") candidate.predictedArrivalAt = at(40);
     expect(applyMatchedTransitTimeline(info, candidate)).toBe(info);
+});
+
+test.each(["EARLY_BOARDING_UNCONFIRMED", "TRAIN_STILL_BEFORE_TRANSFER", "TRANSFER_RECONNECTION_UNAVAILABLE", "TIMELINE_INCONSISTENT"])(
+    "does not rebuild old minute-based clocks while the saved trip needs a boarding or transfer recheck (%s)", reason => {
+        const saved: RouteInfo = { ...info, provider: "odsay", departureTime: at(17) };
+        const current: ScheduleDepartureStatus = { ...status(), stale: true, effectiveTransitRoute: null,
+            plannedJourneyArrivalPrediction: null, recommendedDepartureAt: at(0), plannedJourneyTimingFailureReason: reason };
+        const result = applyMatchedTransitTimeline(saved, current, Date.parse(at(21)))!;
+        expect(result.matchedTimelineBasis).toBe("UNVERIFIED_PLAN");
+        expect(result.departureTime).toBe(at(0));
+        expect(result.arrivalTime).toBe("");
+        expect(result.steps.map(step => step.title)).toEqual(saved.steps.map(step => step.title));
+        expect(result.steps.every(step => !step.matchedTimeline && step.durationMinutes === undefined)).toBe(true);
+    },
+);
+
+test("does not restore the registration clocks when a rescheduled alarm has passed and the latest ETA is unavailable", () => {
+    const saved = { ...info, departureTime: at(17) };
+    const current: ScheduleDepartureStatus = { ...status(), source: "SELECTED_ROUTE", stale: true,
+        effectiveTransitRoute: null, predictedArrivalAt: null, recommendedDepartureAt: at(0) };
+    expect(applyMatchedTransitTimeline(saved, current, Date.parse(at(20)))).toMatchObject({
+        matchedTimelineBasis: "UNVERIFIED_PLAN", departureTime: at(0), arrivalTime: "",
+    });
+    expect(applyMatchedTransitTimeline(info, current, Date.parse(at(20)))).toBe(info);
 });

@@ -1,6 +1,8 @@
+import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import { startOfDay } from "../../../lib/util/data";
 import { getRouteInfoFromRoute, isRouteInfo, type RouteInfo } from "./routeInfo";
 import { resolveSavedDepartureAt } from "./scheduleRouteTiming";
+import { canManagePresentedSchedule } from "./schedulePermissions";
 import type { ScheduleItem, TravelMode } from "./types";
 
 export const DAY_MINUTES = 24 * 60;
@@ -41,6 +43,17 @@ export type PositionedEvent = {
     lane: number;
     laneCount: number;
 };
+
+export function getSingleDayTimelineEntryOffset(
+    firstEvent: PositionedEvent | undefined,
+    fallbackOffset: number,
+) {
+    if (!firstEvent) return fallbackOffset;
+
+    const firstHour = Math.floor(firstEvent.startMinute / 60);
+    // The hour label is centered on its grid line.
+    return Math.max(0, (firstHour - 1) * DAY_TIMELINE_HOUR_HEIGHT - 10);
+}
 
 export type TimelineOverlap = {
     events: PositionedEvent[];
@@ -126,11 +139,19 @@ export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEven
         ?? validPositiveMinutes(routeInfo?.totalDurationMinutes);
     const travelMode = item.travelMode ?? inferTravelMode(routeInfo);
     const fixedService = Boolean(routeInfo?.intercityJourney);
-    let departureAt = resolveSavedDepartureAt({ ...item, travelMinutes, travelMode, fixedService, routeInfo })?.toISOString();
+    let departureAt = resolveSavedDepartureAt({ ...item, startAt: arrivalDeadline(item.startAt, routeArrivalLead(item.route)), travelMinutes, travelMode, fixedService, routeInfo })?.toISOString();
 
     // 이전 버전이 현재 시각으로 저장한 nested routeInfo보다 일정 시각 기반 계산을 우선한다.
     if (!departureAt && (travelMode !== "TRANSIT" || fixedService)) {
         departureAt = validDateString(persistedRouteInfo?.departureTime);
+    }
+    const summary = item.departureSummary;
+    const hasCalendarRecommendation = (travelMode === "TRANSIT" || travelMode === "CAR") && !fixedService &&
+        summary !== undefined && String(summary.scheduleId) === item.id &&
+        Date.parse(summary.targetArrivalAt) === Date.parse(item.startAt) &&
+        Date.parse(summary.recommendedDepartureAt) <= Date.parse(item.startAt);
+    if (hasCalendarRecommendation) {
+        departureAt = summary.recommendedDepartureAt;
     }
 
     const locationCandidate = firstNonEmpty(
@@ -150,7 +171,7 @@ export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEven
 
     return {
         location,
-        travelMinutes,
+        travelMinutes: hasCalendarRecommendation ? validPositiveMinutes(summary.travelMinutes) : travelMinutes,
         departureAt,
         travelMode,
         isTravel,
@@ -260,4 +281,18 @@ export function formatDayTimelineDeparture(value?: string) {
     const meridiem = date.getHours() < 12 ? "오전" : "오후";
     const hour = date.getHours() % 12 || 12;
     return `${meridiem} ${hour}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** Deliberately keep the planned clock available to ETA calculations after a member has left. */
+export function getCalendarDepartureLabel(item: ScheduleItem, planned: string | undefined, memberId: number | null,
+                                          showRecommendation: boolean, nowMs = Date.now()) {
+    const actual = item.travelCollaborationEnabled === false ? undefined : validDateString(item.myDepartedAt)
+        ?? (canManagePresentedSchedule(item, memberId) ? validDateString(item.departedAt) : undefined);
+    const date = actual ?? planned;
+    const departureText = formatDayTimelineDeparture(date);
+    const departurePassed = Boolean(actual || (date && Date.parse(date) < nowMs));
+    const recommendsDeparture = showRecommendation && !departurePassed;
+    const departureLabel = !departureText ? "" : actual ? `실제 출발 ${departureText}`
+        : recommendsDeparture ? `권장 출발 ${departureText}` : `${departureText} 출발`;
+    return { departureText, departurePassed, recommendsDeparture, departureLabel };
 }

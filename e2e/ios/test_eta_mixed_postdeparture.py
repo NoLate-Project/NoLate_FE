@@ -2,7 +2,10 @@ import copy
 import datetime as dt
 import unittest
 
-from eta_mixed_postdeparture import mixed_observation_window, mixed_postdeparture_audit, qualifying_mixed_observation
+from eta_mixed_postdeparture import (
+    deferred_rail_bus_plan, deferred_rail_bus_window, mixed_observation_window,
+    mixed_postdeparture_audit, qualifying_mixed_observation,
+)
 
 
 def at(seconds):
@@ -61,6 +64,61 @@ def fixture(order, stage):
 
 
 class MixedPostdepartureEvidenceTest(unittest.TestCase):
+    def test_first_real_bus_binding_can_follow_pending_rail_only_evidence(self):
+        worker = fixture('rail-bus', 'INBOUND_CONNECTION')
+        snapshot = worker['effectiveSnapshot']
+        route = snapshot['inProgressPlannedRoute']
+        legs = route['segments']
+        service = snapshot['plannedSeoulBusJourney']['rides'][0]['service']
+        pending = {
+            'railPlan': {**route, 'arrivalAt': legs[1]['rideTiming']['predictedArrivalAt'], 'segments': legs[:2]},
+            'transferWalk': legs[2:3], 'bus': {**legs[3], 'busRidePrediction': None}, 'egressWalk': legs[4:],
+            'stops': {'routeId': service['routeId'], 'from': service['boarding']['stationId'], 'to': service['alighting']['stationId'],
+                      'fromArs': service['boarding']['arsId'], 'toArs': service['alighting']['arsId']},
+            'trackingUntil': worker['targetArrivalAt'],
+        }
+        initial = dict(worker, evaluatedAt=at(-60), nextCheckAt=at(20), recommendedDepartureAt=at(0),
+                       effectiveSnapshot={'accepted': False, 'deferredSeoulBusTransfer': pending})
+        self.assertEqual(deferred_rail_bus_plan(initial), pending)
+        window = deferred_rail_bus_window(pending, initial, evaluation_index=1, now=dt.datetime.fromisoformat(at(-60)))
+        self.assertEqual(window['at'], at(60))
+        late = deferred_rail_bus_window(pending, initial, evaluation_index=2, now=dt.datetime.fromisoformat(at(250)))
+        self.assertEqual(late['at'], at(290))
+        self.assertIsNone(deferred_rail_bus_window(pending, initial, evaluation_index=2,
+                                                   now=dt.datetime.fromisoformat(at(380))))
+        self.assertIsNone(deferred_rail_bus_plan(dict(initial, predictedArrivalAt=at(680))))
+        worker['mixedPlanBeforeEvaluation'] = {'deferredTransfer': pending, 'route': None, 'busJourney': None}
+        self.assertEqual(qualifying_mixed_observation(worker)['mixedStage'], 'INBOUND_CONNECTION')
+        pending['stops']['toArs'] = '01005'
+        self.assertIsNone(qualifying_mixed_observation(worker))
+
+    def test_reported_inbound_train_alighting_requires_a_fresh_bus_and_the_same_service(self):
+        worker = fixture('rail-bus', 'INBOUND_CONNECTION')
+        update = worker['effectiveSnapshot']['plannedRouteUpdate']
+        prediction = worker['mixedPredictionAtEvaluation']
+        worker['evaluatedAt'] = prediction['presentedAt'] = at(282)
+        update['sourceUpdatedAt'] = prediction['sourceUpdatedAt'] = at(280)
+        for route in (update['route'], prediction['effectiveTransitRoute']):
+            train = route['segments'][1]['rideTiming']
+            del train['observationSourceUpdatedAt']
+            train.update(basis='PLANNED_RIDE_BASELINE', reportedAlightingAt=at(260))
+            route['segments'][3]['busRidePrediction']['sourceUpdatedAt'] = at(280)
+        service = {'provider': 'seoul-openapi', 'line': 'LINE_4', 'serviceDate': '2026-11-27', 'trainNumber': '4703',
+                   'directionCode': 'DOWN', 'serviceClass': 'LOCAL', 'terminalName': '오이도',
+                   'boardingStationName': '동작', 'alightingStationName': '사당'}
+        report = {'segmentSequence': 1, 'routeIdentity': update['routeIdentity'], 'routeDepartureAt': at(0),
+                  'sourceUpdatedAt': at(260), 'checkedAt': at(281), 'recordedAt': at(280), 'service': service}
+        update['reportedAlightings'] = [report]
+        observed = qualifying_mixed_observation(worker)
+        self.assertEqual((observed['mixedStage'], observed['alightingEvidence'], observed['sourceUpdatedAt']),
+                         ('INBOUND_CONNECTION', 'STOP_REPORTED', at(280)))
+
+        service['trainNumber'] = '4704'
+        self.assertIsNone(qualifying_mixed_observation(worker))
+        service['trainNumber'] = '4703'
+        prediction['sourceUpdatedAt'] = at(260)  # The report clock must not stand in for the bus forecast.
+        self.assertIsNone(qualifying_mixed_observation(worker))
+
     def test_both_orders_require_independently_qualified_forecasts_for_each_stage(self):
         for order in ('bus-rail', 'rail-bus'):
             for stage in ('INBOUND_CONNECTION', 'FINAL_ALIGHTING'):

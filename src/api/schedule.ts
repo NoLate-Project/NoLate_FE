@@ -2,6 +2,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from "./api";
 import { assertApiSuccess, type ApiEnvelope, unwrapApiResponse } from "./response";
 import type {
     QuickScheduleReliabilityFeedback,
+    ScheduleDepartureSummary,
     ScheduleItem,
     ScheduleParseResult,
 } from "../modules/schedule/types";
@@ -17,7 +18,7 @@ import {
 } from "../modules/schedule/calendarScheduleCache";
 import { emitScheduleMutation } from "../modules/schedule/scheduleMutationEvents";
 
-export type SchedulePayload = Omit<ScheduleItem, "id" | "updatedAt">;
+export type SchedulePayload = Omit<ScheduleItem, "id" | "updatedAt" | "departureSummary">;
 
 export type CalendarImportSourcePayload = {
     provider: "APPLE_DEVICE" | "ANDROID_DEVICE" | "GOOGLE";
@@ -211,6 +212,8 @@ export type ScheduleDepartureStatus = {
     recommendedDepartureAt: string | null;
     /** Saved transit route clock when realtime is uncertain, independent of the protected departure. */
     savedRouteEstimatedDepartureAt?: string | null;
+    savedTimetableArrivalAt?: string | null;
+    savedRouteEstimatedArrivalAt?: string | null;
     evaluatedAt: string;
     liveFetchedAt: string | null;
     source: ScheduleDepartureEtaSource | null;
@@ -501,6 +504,21 @@ export async function getScheduleDepartureStatus(
         `/api/schedules/${scheduleId}/departure-status`,
     );
     return unwrapApiResponse(response);
+}
+
+export async function getScheduleDepartureSummaries(
+    scheduleIds: string[],
+    signal: AbortSignal,
+): Promise<ScheduleDepartureSummary[]> {
+    const requests: Promise<ScheduleDepartureSummary[]>[] = [];
+    for (let offset = 0; offset < scheduleIds.length; offset += 50) {
+        const ids = scheduleIds.slice(offset, offset + 50);
+        requests.push(apiGet<ApiEnvelope<ScheduleDepartureSummary[]>>("/api/schedules/departure-summaries", {
+            params: { scheduleIds: ids.join(",") },
+            signal,
+        }).then(unwrapApiResponse));
+    }
+    return (await Promise.all(requests)).flat();
 }
 
 export async function createSchedule(payload: SchedulePayload): Promise<ScheduleItem> {

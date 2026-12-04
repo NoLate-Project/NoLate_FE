@@ -399,10 +399,11 @@ export default function ShareInboxLibraryView({
         {largeText && searchTools}
 
         <View style={[styles.listToolbar, largeText && selectedTab === "calendar" && styles.listToolbarLarge]}>
-          <Text maxFontSizeMultiplier={1.8} style={[styles.resultLabel, { color: colors.textSecondary }]}>
-            {selectedTab === 'schedule' ? '공유 일정' : '공유 캘린더'}
-            {hasData || largeText ? ` · ${resultCount}개` : null}
-          </Text>
+          {largeText || (hasData && resultCount > 0) ? (
+            <Text maxFontSizeMultiplier={1.8} style={[styles.resultLabel, { color: colors.textSecondary }]}>
+              {selectedTab === 'schedule' ? '공유 일정' : '공유 캘린더'} · {resultCount}개
+            </Text>
+          ) : null}
           {selectedTab === 'calendar' ? (
             <Pressable
               accessibilityRole="button"
@@ -411,6 +412,7 @@ export default function ShareInboxLibraryView({
               onPress={onOpenCalendarManager}
               style={({ pressed }) => [
                 styles.calendarManageAction,
+                { marginLeft: 'auto' },
                 { opacity: pressed ? 0.62 : 1 },
               ]}
             >
@@ -418,7 +420,7 @@ export default function ShareInboxLibraryView({
                 maxFontSizeMultiplier={1.8}
                 style={[styles.calendarManageActionText, { color: accent }]}
               >
-                전체 관리
+                캘린더 관리
               </Text>
             </Pressable>
           ) : null}
@@ -500,7 +502,7 @@ export default function ShareInboxLibraryView({
         <View pointerEvents="box-none" style={[styles.pinnedErrorPosition, { bottom: Math.max(bottomInset, 18) }]}>
           <InlineErrorCard
             colors={colors}
-            text={refreshing ? '공유함을 확인하고 있어요.' : pinnedError}
+            text={refreshing ? '새로고침 중' : pinnedError}
             onRetry={onRefresh}
             pinned
             refreshing={refreshing}

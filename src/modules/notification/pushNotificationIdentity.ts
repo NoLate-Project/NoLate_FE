@@ -28,7 +28,7 @@ export type PushNotificationIdentityCandidate = {
     providerMessageId?: unknown;
 };
 
-function canonicalActionIdentity(data: Record<string, unknown> | undefined): string | undefined {
+export function canonicalActionIdentity(data: Record<string, unknown> | undefined): string | undefined {
     const candidate = data?.actionEventKey ?? data?.logicalEventKey;
     const normalized = normalizedText(candidate, MAX_LOGICAL_EVENT_KEY_LENGTH);
     return normalized && CANONICAL_ACTION_EVENT_KEY.test(normalized) ? normalized : undefined;

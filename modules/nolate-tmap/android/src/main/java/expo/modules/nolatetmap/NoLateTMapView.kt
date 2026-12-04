@@ -3,6 +3,7 @@ package expo.modules.nolatetmap
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -12,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Looper
+import android.util.Base64
 import android.view.ViewGroup
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReadableMap
@@ -807,14 +809,31 @@ class NoLateTMapView(
       })
     } else {
       canvas.drawCircle(center, center, center - dp(3.1f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
-      val glyph = when (item.string("markerStyle")) {
-        "bus" -> "B"
-        "walk" -> "W"
-        else -> "M"
+      if (item.string("stationVariant") == "current-location") {
+        drawCurrentLocationGlyph(canvas, item, center, size * 0.58f)
+      } else {
+        val glyph = when (item.string("markerStyle")) {
+          "bus" -> "B"
+          "walk" -> "W"
+          else -> "M"
+        }
+        drawCenteredText(canvas, glyph, center, center, dp(11f), Color.WHITE, true)
       }
-      drawCenteredText(canvas, glyph, center, center, dp(11f), Color.WHITE, true)
     }
     return MarkerBitmap(bitmap, 0.5f, 0.5f)
+  }
+
+  private fun drawCurrentLocationGlyph(canvas: Canvas, item: Map<String, Any?>, center: Float, size: Float) {
+    val glyph = (item.string("walkGlyphPng") ?: item.string("transportGlyphPng"))?.takeIf { it.length <= 4096 }
+      ?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
+      ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+    if (glyph != null) {
+      val half = size / 2f
+      val bounds = RectF(center - half, center - half, center + half, center + half)
+      canvas.drawBitmap(glyph, null, bounds, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    } else {
+      canvas.drawCircle(center, center, dp(3f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+    }
   }
 
   private fun createBadgeMarker(item: Map<String, Any?>): MarkerBitmap {

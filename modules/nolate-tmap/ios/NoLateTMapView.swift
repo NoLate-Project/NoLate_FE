@@ -196,7 +196,8 @@ public final class NoLateTMapView: ExpoView, TMapViewDelegate {
 
   private func applyMarkers(_ data: [String: Any]) {
     let markerItems = data["markers"] ?? []
-    let nextSignature = NoLateTMapValue.stableSignature(markerItems)
+    let dark = themeSignature == true
+    let nextSignature = "\(dark):\(NoLateTMapValue.stableSignature(markerItems))"
     guard markerSignature != nextSignature else {
       return
     }
@@ -221,7 +222,7 @@ public final class NoLateTMapView: ExpoView, TMapViewDelegate {
         hasHeading = true
         continue
       }
-      let configurationSignature = markerConfigurationSignature(item, fallbackZIndex: index)
+      let configurationSignature = "\(dark):\(markerConfigurationSignature(item, fallbackZIndex: index))"
       let existingMarker = markersByID[id]
       let configurationChanged = existingMarker == nil ||
         markerConfigurationSignaturesByID[id] != configurationSignature
@@ -230,7 +231,7 @@ public final class NoLateTMapView: ExpoView, TMapViewDelegate {
         : existingMarker!
 
       if configurationChanged {
-        let artwork = NoLateTMapMarkerRenderer.artwork(for: item)
+        let artwork = NoLateTMapMarkerRenderer.artwork(for: item, dark: dark)
         marker.position = coordinate
         marker.icon = artwork.image
         marker.isUseImage = true

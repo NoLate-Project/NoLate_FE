@@ -194,7 +194,7 @@ export default function NotificationSettingsCard({
                     </Text>
                     {!flat ? (
                         <Text style={[styles.usage, { color: colors.textSecondary }]}>
-                            교통 상황을 반영해 출발 시간을 알려드려요.
+                            교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.
                         </Text>
                     ) : null}
                 </View>
@@ -230,7 +230,7 @@ export default function NotificationSettingsCard({
                             <View testID="notification-flat-summary-main" style={styles.flatSummaryMain}>
                                 <View style={styles.flatSummaryCopy}>
                                     <Text style={[styles.flatSummaryLabel, { color: colors.textSecondary }]}>
-                                        추천 출발 시간
+                                        권장 출발 시각
                                     </Text>
                                     <Text style={[styles.flatSummaryTime, { color: colors.textPrimary }]}>
                                         {recommendedDepartureAt ? formatRouteClock(recommendedDepartureAt) : "-"}
@@ -285,7 +285,7 @@ export default function NotificationSettingsCard({
                                 ]}
                             >
                             <View style={styles.recommendationCol}>
-                                <Text style={[styles.label, { color: colors.textSecondary }]}>추천 출발</Text>
+                                <Text style={[styles.label, { color: colors.textSecondary }]}>권장 출발</Text>
                                 <Text style={[styles.recommendationValue, { color: colors.textPrimary }]}>
                                     {recommendedDepartureAt ? formatRouteClock(recommendedDepartureAt) : "-"}
                                 </Text>
@@ -361,12 +361,12 @@ export default function NotificationSettingsCard({
                     {!flat && alertMode === "ALARM" ? (
                         <View
                             accessible
-                            accessibilityLabel="교통 상황이 바뀌면 푸시로 알려드려요"
+                            accessibilityLabel="교통 상황이 바뀌면 푸시 알림을 보내요"
                             style={styles.modeFootnote}
                         >
                             <Ionicons accessible={false} name="notifications-outline" size={16} color={accentBlue} />
                             <Text style={[styles.modeFootnoteText, { color: colors.textSecondary }]}>
-                                교통 상황이 바뀌면 푸시로 알려드려요.
+                                교통 상황이 바뀌면 푸시 알림을 보내요.
                             </Text>
                         </View>
                     ) : null}

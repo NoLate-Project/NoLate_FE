@@ -10,6 +10,22 @@ import subprocess
 
 DEVICE = '9EFFB87E-1E6D-4C2B-A81C-2D38CCF6EC69'
 BUNDLE = 'com.anonymous.nolatefe'
+TEST_SOURCE = Path(__file__).resolve().parent
+DERIVED_DATA = Path('/private/tmp/nolate-eta-xcuitest-20261003')
+
+
+def pinned_xctestrun(path):
+    products = DERIVED_DATA / 'Build/Products'
+    run_file = Path(path).resolve(strict=True)
+    runner = products / 'Debug-iphonesimulator/NoLateE2ETests-Runner.app/PlugIns/NoLateE2ETests.xctest/NoLateE2ETests'
+    project = TEST_SOURCE / 'NoLateE2E.xcodeproj'
+    inputs = [*TEST_SOURCE.glob('*.swift'), project / 'project.pbxproj',
+              *project.glob('xcshareddata/xcschemes/*.xcscheme')]
+    if (run_file.parent != products or not run_file.name.startswith('NoLateE2E_iphonesimulator') or
+            run_file.suffix != '.xctestrun' or not runner.is_file() or
+            runner.stat().st_mtime_ns < max(p.stat().st_mtime_ns for p in inputs)):
+        raise ValueError('Build the pinned NoLateE2E simulator runner from the current test sources first')
+    return run_file
 
 
 def verify_lifecycle_summary(summary):
@@ -20,7 +36,7 @@ def verify_lifecycle_summary(summary):
     assert all(row['device']['deviceId'] == DEVICE for row in summary['devicesAndConfigurations'])
 
 
-def open_private_client_with_xcuitest(device, output, *, restore=False):
+def open_private_client_with_xcuitest(device, output, *, restore=False, prebuilt=None):
     """Use public iOS XCTest lifecycle APIs when the host simctl bridge stalls.
 
     A passed transport test proves reset/URL dispatch only. Callers must still
@@ -38,13 +54,17 @@ def open_private_client_with_xcuitest(device, output, *, restore=False):
                TEST_RUNNER_E2E_RESTORE_DEVELOPMENT_ENDPOINT='1' if restore else '0')
     env.pop('TEST_RUNNER_E2E_EXPECT_PRIVATE_ENDPOINT_OFFLINE', None)
     method = 'testRestoreDevelopmentClientEndpoint' if restore else 'testOpenPrivateDevelopmentClient'
-    command = ['xcodebuild', '-project', str(Path(__file__).with_name('NoLateE2E.xcodeproj')),
-               '-scheme', 'NoLateE2E', '-destination', 'platform=iOS Simulator,id=' + device,
+    options = ['-project', str(TEST_SOURCE / 'NoLateE2E.xcodeproj'), '-scheme', 'NoLateE2E',
+               '-derivedDataPath', str(DERIVED_DATA)]
+    action = 'test'
+    if prebuilt is not None:
+        options = ['-xctestrun', str(pinned_xctestrun(prebuilt))]
+        action = 'test-without-building'
+    command = ['xcodebuild', *options, '-destination', 'platform=iOS Simulator,id=' + device,
                '-parallel-testing-enabled', 'NO', '-jobs', '2',
-               '-derivedDataPath', '/private/tmp/nolate-eta-xcuitest-20261003',
                '-resultBundlePath', str(output / 'result.xcresult'),
                '-only-testing:NoLateE2ETests/NoLatePinnedDeviceControlsTests/' + method,
-               'test']
+               action]
     with os.fdopen(os.open(output / 'run.log', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as log:
         subprocess.run(command, cwd=Path(__file__).resolve().parents[2], env=env,
                        stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)

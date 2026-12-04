@@ -119,6 +119,107 @@ struct NoLateScheduleWidget: Widget {
   }
 }
 
+struct NoLateQuickScheduleWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "NoLateQuickScheduleWidget", provider: QuickScheduleWidgetProvider()) { entry in
+      QuickScheduleWidgetView(entry: entry)
+    }
+    .configurationDisplayName("빠른 일정 생성")
+    .description("텍스트, 사진 또는 음성으로 일정을 만들어요.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+    .contentMarginsDisabled()
+  }
+}
+
+private struct QuickScheduleWidgetProvider: TimelineProvider {
+  func placeholder(in context: Context) -> NoLateWidgetEntry {
+    NoLateWidgetEntry(date: Date(), snapshot: nil, isPlaceholder: false)
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (NoLateWidgetEntry) -> Void) {
+    completion(placeholder(in: context))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<NoLateWidgetEntry>) -> Void) {
+    let entry = placeholder(in: context)
+    let calendar = Calendar.current
+    let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))
+    let policy: TimelineReloadPolicy = context.family == .systemMedium
+      ? .after(nextDay ?? entry.date.addingTimeInterval(3600))
+      : .never
+    completion(Timeline(entries: [entry], policy: policy))
+  }
+}
+
+private struct QuickScheduleWidgetView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: NoLateWidgetEntry
+  private let destination = NoLateQuickCalendarLinks.compose
+  private let title = "빠른 일정 생성"
+
+  var body: some View {
+    if family == .systemMedium {
+      NoLateQuickCalendarCard(date: entry.date, isLockScreen: false) { code, size in
+        NoLateWidgetIcons.image(code, size: size)
+      }
+      .widgetURL(destination)
+      .modifier(NoLateWidgetBackgroundModifier(isAccessory: false))
+    } else {
+      shortcutContent
+        .modifier(NoLateWidgetBackgroundModifier(isAccessory: family != .systemSmall))
+        .widgetURL(destination)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
+    }
+  }
+
+  private var shortcutContent: some View {
+    Group {
+      switch family {
+      case .accessoryCircular:
+        ZStack {
+          AccessoryWidgetBackground()
+          icon(size: 26)
+        }
+      case .accessoryRectangular:
+        HStack(spacing: 8) {
+          icon(size: 22)
+          Text(title)
+            .font(.headline)
+            .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+      default:
+        VStack(alignment: .leading, spacing: 4) {
+          icon(size: 24)
+            .foregroundStyle(noLateDepartureInk)
+            .frame(width: 40, height: 40)
+            .background(noLateAccent.opacity(0.12), in: Circle())
+          Spacer(minLength: 8)
+          Text(title)
+            .font(.headline)
+            .lineLimit(2)
+          Text("텍스트 · 사진 · 음성")
+            .font(.caption)
+            .foregroundStyle(noLateSecondaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(16)
+      }
+    }
+  }
+
+  private func icon(size: CGFloat) -> some View {
+    NoLateWidgetIcons.image(62234, size: size) // Ionicons flash-outline
+      .widgetAccentable()
+      .accessibilityHidden(true)
+  }
+}
+
 private extension NoLateWidgetEntry {
   var featured: NoLateWidgetSchedule? {
     NoLateWidgetPresentation.featured(in: schedules, at: date)
@@ -312,6 +413,7 @@ private struct NoLateDepartureLabel: View {
     default: return false
     }
   }
+
 
   var body: some View {
     HStack(spacing: 5) {

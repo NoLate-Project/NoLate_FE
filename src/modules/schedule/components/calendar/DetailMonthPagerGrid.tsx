@@ -1,18 +1,21 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { DateData } from "react-native-calendars";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 
 import {
     formatLunarCalendarDay,
     type CalendarDayMetadata,
 } from "../../calendarMetadata";
 import { getStackEventBackground } from "./stackCalendarAppearance";
-import { getCalendarTodayAccent } from "./calendarTodayAccent";
+import { getCalendarTodayAccent, getCalendarTodayBadge } from "./calendarTodayAccent";
 import { useCalendarYearDateTarget } from "./CalendarYearDateHandoff";
+import { CalendarWeekBlur } from "./CalendarWeekBlur";
 import {
     DETAIL_MONTH_GRID_COLUMN_COUNT,
     DETAIL_MONTH_GRID_ROW_COUNT,
     getDetailMonthCellGeometry,
+    getAgendaWeekFocusOffset,
     getDetailMonthPageModel,
     type DetailMonthCellGeometry,
     type DetailMonthPageModel,
@@ -67,6 +70,7 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
     const isDisabled = date.dateString.slice(0, 7) !== model.monthKey;
     const handoffTarget = useCalendarYearDateTarget(isSelected && !isDisabled ? date.dateString : undefined, "grid");
     const isToday = date.dateString === todayDateString;
+    const { fontScale } = useWindowDimensions();
     const weekday = new Date(
         date.year,
         date.month - 1,
@@ -80,13 +84,15 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
     const hasHoliday = holidayNames.length > 0;
     const lunarText = formatLunarCalendarDay(metadata);
     const events = marking?.events ?? [];
-    const todayAccent = getCalendarTodayAccent(colorMode);
+    const todayBadge = fontScale <= 1.35
+        ? getCalendarTodayBadge(colorMode, isSelected)
+        : { backgroundColor: getCalendarTodayAccent(colorMode), textColor: "#ffffff" };
     const holidayAccent = colorMode === "dark" ? "#ff6961" : "#d92d20";
     const weekendDateColor = colorMode === "dark"
         ? "rgba(235,235,245,0.52)"
         : "rgba(60,60,67,0.52)";
     const dateTextColor = isToday
-        ? "#ffffff"
+        ? todayBadge.textColor
         : hasHoliday || isSunday
             ? holidayAccent
             : isWeekend
@@ -138,7 +144,7 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
                             borderRadius: geometry.circleSize / 2,
                             marginTop: geometry.circleTop,
                             backgroundColor: isToday
-                                ? todayAccent
+                                ? todayBadge.backgroundColor
                                 : selectionFill ?? "transparent",
                         },
                     ]}
@@ -166,9 +172,9 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
                             style={[
                                 styles.detailMonthGridLunarText,
                                 {
-                                    color: selectionInk ?? (hasHoliday || isSunday
-                                        ? isToday ? "#ffffff" : holidayAccent
-                                        : isToday ? "#ffffff" : textSecondary),
+                                    color: selectionInk ?? (isToday
+                                        ? todayBadge.textColor
+                                        : hasHoliday || isSunday ? holidayAccent : textSecondary),
                                     maxWidth: geometry.lunarMaxWidth,
                                     fontSize: geometry.lunarFontSize,
                                     lineHeight: geometry.lunarLineHeight,
@@ -253,6 +259,9 @@ export function areDetailMonthPagerGridPropsEqual(
         || previous.textPrimary !== next.textPrimary
         || previous.textSecondary !== next.textSecondary
         || previous.colorMode !== next.colorMode
+        || previous.calendarBackground !== next.calendarBackground
+        || previous.monthAgendaFocus !== next.monthAgendaFocus
+        || previous.monthAgendaExpanded !== next.monthAgendaExpanded
         || previous.onPress !== next.onPress
         || previous.onShift !== next.onShift
     ) return false;
@@ -285,6 +294,9 @@ export const DetailMonthPagerGrid = React.memo(
         textPrimary,
         textSecondary,
         colorMode,
+        calendarBackground,
+        monthAgendaFocus,
+        monthAgendaExpanded = false,
         onPress,
         onShift,
     }: DetailMonthPagerGridProps) {
@@ -294,64 +306,104 @@ export const DetailMonthPagerGrid = React.memo(
             detailCellHeight ?? CALENDAR_DAY_HEIGHTS.detail
         );
         const geometry = React.useMemo(() => getDetailMonthCellGeometry(cellHeight), [cellHeight]);
+        const selectedIndex = model.dates.findIndex((date) => date.dateString === selectedDay);
+        const selectedRow = Math.floor(selectedIndex / DETAIL_MONTH_GRID_COLUMN_COUNT);
+        const rowsAfterSelection = model.weekCount - selectedRow - 1;
+        const focusOffset = getAgendaWeekFocusOffset(selectedRow, cellHeight);
+        const visibleWeekCount = model.weekCount;
+        // Keep the month's layout intact as its rows slide under the sheet.
+        // Shrinking its clipping view and translating the dates independently
+        // can clip the focused week before its position has caught up.
+        const weekFocusStyle = useAnimatedStyle(() => ({
+            transform: [{ translateY: -focusOffset * (monthAgendaFocus?.value ?? 0) }],
+        }));
         return (
             <View
                 testID={`detail-month-grid-${model.monthKey}`}
                 accessible={false}
                 style={styles.detailMonthGrid}
             >
-                {Array.from(
-                    { length: DETAIL_MONTH_GRID_ROW_COUNT },
-                    (_, rowIndex) => (
-                        <View
-                            key={`${model.monthKey}-row-${rowIndex}`}
-                            testID={`detail-month-grid-row-${model.monthKey}-${rowIndex}`}
-                            accessibilityElementsHidden={
-                                rowIndex >= model.weekCount
+                <View
+                    testID="detail-month-week-viewport"
+                    style={[styles.detailMonthWeekViewport, { height: cellHeight * visibleWeekCount }]}
+                >
+                    <Reanimated.View style={weekFocusStyle}>
+                        {Array.from(
+                            { length: DETAIL_MONTH_GRID_ROW_COUNT },
+                            (_, rowIndex) => {
+                                const outsideMonth = rowIndex >= visibleWeekCount;
+                                const hidden = outsideMonth || (
+                                    monthAgendaExpanded && selectedRow >= 0 && rowIndex !== selectedRow
+                                );
+                                return (
+                                    <View
+                                        key={`${model.monthKey}-row-${rowIndex}`}
+                                        testID={`detail-month-grid-row-${model.monthKey}-${rowIndex}`}
+                                        accessibilityElementsHidden={hidden}
+                                        aria-hidden={hidden}
+                                        importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+                                        pointerEvents={hidden ? "none" : "auto"}
+                                        style={[
+                                            styles.detailMonthGridRow,
+                                            { height: cellHeight },
+                                            monthAgendaExpanded && rowIndex === selectedRow && {
+                                                borderRadius: 12,
+                                                backgroundColor: colorMode === "dark" ? "#152030" : "#F1F6FF",
+                                            },
+                                            outsideMonth && styles.detailMonthGridHiddenRow,
+                                        ]}
+                                    >
+                                        {model.dates.slice(
+                                            rowIndex * DETAIL_MONTH_GRID_COLUMN_COUNT,
+                                            (rowIndex + 1)
+                                                * DETAIL_MONTH_GRID_COLUMN_COUNT
+                                        ).map((date) => (
+                                            <DetailMonthGridCell
+                                                key={`${model.monthKey}-${date.dateString}`}
+                                                model={model}
+                                                date={date}
+                                                cellHeight={cellHeight}
+                                                geometry={geometry}
+                                                marking={markedDates?.[date.dateString]}
+                                                metadata={
+                                                    calendarDaysByDate[date.dateString]
+                                                }
+                                                todayDateString={todayDateString}
+                                                isSelected={date.dateString === selectedDay}
+                                                textPrimary={textPrimary}
+                                                textSecondary={textSecondary}
+                                                colorMode={colorMode}
+                                                onPress={onPress}
+                                            />
+                                        ))}
+                                    </View>
+                                );
                             }
-                            aria-hidden={rowIndex >= model.weekCount}
-                            importantForAccessibility={
-                                rowIndex >= model.weekCount
-                                    ? "no-hide-descendants"
-                                    : "auto"
-                            }
-                            pointerEvents={
-                                rowIndex >= model.weekCount ? "none" : "auto"
-                            }
-                            style={[
-                                styles.detailMonthGridRow,
-                                { height: cellHeight },
-                                rowIndex >= model.weekCount
-                                    ? styles.detailMonthGridHiddenRow
-                                    : undefined,
-                            ]}
-                        >
-                            {model.dates.slice(
-                                rowIndex * DETAIL_MONTH_GRID_COLUMN_COUNT,
-                                (rowIndex + 1)
-                                    * DETAIL_MONTH_GRID_COLUMN_COUNT
-                            ).map((date) => (
-                                <DetailMonthGridCell
-                                    key={`${model.monthKey}-${date.dateString}`}
-                                    model={model}
-                                    date={date}
-                                    cellHeight={cellHeight}
-                                    geometry={geometry}
-                                    marking={markedDates?.[date.dateString]}
-                                    metadata={
-                                        calendarDaysByDate[date.dateString]
-                                    }
-                                    todayDateString={todayDateString}
-                                    isSelected={date.dateString === selectedDay}
-                                    textPrimary={textPrimary}
-                                    textSecondary={textSecondary}
-                                    colorMode={colorMode}
-                                    onPress={onPress}
-                                />
-                            ))}
-                        </View>
-                    )
-                )}
+                        )}
+                        {monthAgendaFocus && selectedRow >= 0 ? (
+                            <>
+                                {selectedRow > 0 ? (
+                                    <CalendarWeekBlur
+                                        top={0}
+                                        height={selectedRow * cellHeight}
+                                        dark={colorMode === "dark"}
+                                        focus={monthAgendaFocus}
+                                        backgroundColor={calendarBackground}
+                                    />
+                                ) : null}
+                                {rowsAfterSelection > 0 ? (
+                                    <CalendarWeekBlur
+                                        top={(selectedRow + 1) * cellHeight}
+                                        height={rowsAfterSelection * cellHeight}
+                                        dark={colorMode === "dark"}
+                                        focus={monthAgendaFocus}
+                                        backgroundColor={calendarBackground}
+                                    />
+                                ) : null}
+                            </>
+                        ) : null}
+                    </Reanimated.View>
+                </View>
                 <View
                     testID={`detail-month-adjuster-${model.monthKey}`}
                     accessible

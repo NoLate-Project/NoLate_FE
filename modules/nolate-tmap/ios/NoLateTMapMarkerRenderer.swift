@@ -28,7 +28,7 @@ enum NoLateTMapMarkerRenderer {
     arrow.stroke()
   }
 
-  static func artwork(for item: [String: Any]) -> NoLateTMapMarkerArtwork {
+  static func artwork(for item: [String: Any], dark: Bool) -> NoLateTMapMarkerArtwork {
     let displayType = NoLateTMapValue.string(item["displayType"]) ?? "pin"
     switch displayType {
     case "dot":
@@ -38,7 +38,7 @@ enum NoLateTMapMarkerRenderer {
     case "badge":
       return badgeArtwork(item)
     case "routeLabel":
-      return routeLabelArtwork(item)
+      return routeLabelArtwork(item, dark: dark)
     default:
       return pinArtwork(item)
     }
@@ -144,7 +144,9 @@ enum NoLateTMapMarkerRenderer {
       } else {
         tint.setFill()
         UIBezierPath(ovalIn: outer.insetBy(dx: 3.1, dy: 3.1)).fill()
-        drawTransportGlyph(style, in: outer.insetBy(dx: diameter * 0.27, dy: diameter * 0.27))
+        let glyphInset = diameter * (style == "walk" ? 0.21 : 0.27)
+        drawTransportGlyph(style, in: outer.insetBy(dx: glyphInset, dy: glyphInset),
+                           walkGlyphPng: item["walkGlyphPng"] as? String)
       }
     }
     return NoLateTMapMarkerArtwork(
@@ -208,7 +210,8 @@ enum NoLateTMapMarkerRenderer {
       )
       drawTransportGlyph(
         NoLateTMapValue.string(item["markerStyle"]) ?? "default",
-        in: CGRect(x: circleCenterX - 7 * scale, y: size.height / 2 - 7 * scale, width: 14 * scale, height: 14 * scale)
+        in: CGRect(x: circleCenterX - 7 * scale, y: size.height / 2 - 7 * scale, width: 14 * scale, height: 14 * scale),
+        walkGlyphPng: item["walkGlyphPng"] as? String
       )
     }
     let anchor = CGPoint(x: circleCenterX, y: size.height / 2)
@@ -218,61 +221,61 @@ enum NoLateTMapMarkerRenderer {
     )
   }
 
-  private static func routeLabelArtwork(_ item: [String: Any]) -> NoLateTMapMarkerArtwork {
+  private static func routeLabelArtwork(_ item: [String: Any], dark: Bool) -> NoLateTMapMarkerArtwork {
     let label = markerLabel(item, fallback: "노선")
     let sublabel = NoLateTMapValue.string(item["badgeSubLabel"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let context = NoLateTMapValue.string(item["badgeVariant"]) == "context"
+    let variant = NoLateTMapValue.string(item["badgeVariant"]) ?? "route"
+    let context = variant == "context"
+    let style = NoLateTMapValue.string(item["markerStyle"]) ?? ""
+    let showsGlyph = variant == "route" && (style == "bus" || style == "subway")
     let side = NoLateTMapValue.string(item["badgeSide"]) == "left" ? "left" : "right"
     let scale = markerScale(item)
-    let accent = UIColor.noLateMapColor(item["tintColor"], fallback: UIColor(red: 0.18, green: 0.50, blue: 1, alpha: 1))
-    let font = UIFont.systemFont(ofSize: 10.5 * scale, weight: .semibold)
-    let labelWidth = min(168 * scale, max(context ? 90 * scale : 42 * scale, textWidth(label, font: font) + 22 * scale))
-    let gap = 11 * scale
-    let size = CGSize(width: labelWidth + gap, height: context ? 44 * scale : 30 * scale)
+    let accent = UIColor.noLateMapColor(item["tintColor"], fallback: .systemBlue)
+    let surface = dark ? UIColor(white: 0.11, alpha: 1) : .white
+    let ink = dark ? UIColor(white: 0.96, alpha: 1) : UIColor(white: 0.12, alpha: 1)
+    let font = UIFont.systemFont(ofSize: 11 * scale, weight: .semibold)
+    let captionFont = UIFont.systemFont(ofSize: 9.5 * scale, weight: .medium)
+    let glyphSpace = showsGlyph ? 17 * scale : 0
+    let width = max(textWidth(label, font: font) + glyphSpace, textWidth(sublabel, font: captionFont))
+    let labelWidth = min(168 * scale, max(36 * scale, width + 16 * scale))
+    let gap = 7 * scale
+    let height: CGFloat = (context && !sublabel.isEmpty ? 40 : 26) * scale
+    let size = CGSize(width: labelWidth + gap, height: height)
     let boxX = side == "left" ? 0 : gap
     let anchorX = side == "left" ? size.width : 0
+    let centerY = size.height / 2
     let image = render(size: size) { _ in
       accent.setStroke()
       let connector = UIBezierPath()
-      connector.move(to: CGPoint(x: anchorX, y: size.height / 2))
-      connector.addLine(to: CGPoint(x: side == "left" ? labelWidth : gap, y: size.height / 2))
+      connector.move(to: CGPoint(x: anchorX, y: centerY))
+      connector.addLine(to: CGPoint(x: side == "left" ? labelWidth : gap, y: centerY))
       connector.lineWidth = 1.6 * scale
       connector.stroke()
 
       let card = UIBezierPath(
-        roundedRect: CGRect(x: boxX + 0.5, y: context ? 2.5 : 3.5, width: labelWidth - 1, height: context ? 39 * scale : 23 * scale),
+        roundedRect: CGRect(x: boxX + 0.5, y: 1.5 * scale, width: labelWidth - 1, height: height - 3 * scale),
         cornerRadius: 6 * scale
       )
-      UIColor.white.setFill()
+      surface.setFill()
       card.fill()
-      accent.withAlphaComponent(0.72).setStroke()
+      accent.withAlphaComponent(0.8).setStroke()
       card.lineWidth = 1
       card.stroke()
-      if context {
-        accent.setFill()
-        UIBezierPath(roundedRect: CGRect(x: boxX + 2, y: 5, width: 4, height: 34 * scale), cornerRadius: 2).fill()
+
+      if showsGlyph {
+        drawTransportGlyph(style, in: CGRect(x: boxX + 7 * scale, y: centerY - 6.5 * scale,
+          width: 13 * scale, height: 13 * scale), color: ink)
       }
-      drawText(
-        label,
-        in: CGRect(x: boxX + (context ? 12 : 7) * scale, y: context ? 5 * scale : 6 * scale, width: labelWidth - 18 * scale, height: 16 * scale),
-        font: font,
-        color: UIColor(red: 0.07, green: 0.09, blue: 0.14, alpha: 1),
-        alignment: context ? .left : .center
-      )
+      let top = context && !sublabel.isEmpty ? 5 * scale : centerY - font.lineHeight / 2
+      let leading = boxX + 8 * scale + glyphSpace
+      drawText(label, in: CGRect(x: leading, y: top, width: labelWidth - 16 * scale - glyphSpace, height: font.lineHeight),
+        font: font, color: ink, alignment: showsGlyph || context ? .left : .center)
       if context, !sublabel.isEmpty {
-        drawText(
-          String(sublabel.prefix(28)),
-          in: CGRect(x: boxX + 12 * scale, y: 21 * scale, width: labelWidth - 18 * scale, height: 15 * scale),
-          font: .systemFont(ofSize: 9.5 * scale, weight: .medium),
-          color: UIColor(red: 0.29, green: 0.35, blue: 0.45, alpha: 1),
-          alignment: .left
-        )
+        drawText(sublabel, in: CGRect(x: boxX + 8 * scale, y: 21 * scale, width: labelWidth - 16 * scale, height: captionFont.lineHeight),
+          font: captionFont, color: ink.withAlphaComponent(0.75), alignment: .left)
       }
     }
-    return NoLateTMapMarkerArtwork(
-      image: image,
-      offset: CGSize(width: anchorX, height: size.height / 2)
-    )
+    return NoLateTMapMarkerArtwork(image: image, offset: CGSize(width: anchorX, height: centerY))
   }
 
   private static func render(size: CGSize, draw: (CGContext) -> Void) -> UIImage {
@@ -351,21 +354,43 @@ enum NoLateTMapMarkerRenderer {
     )
   }
 
-  private static func drawTransportGlyph(_ style: String, in rect: CGRect) {
-    let symbolName: String
+  private static func drawTransportGlyph(
+    _ style: String, in rect: CGRect, color: UIColor = .white, walkGlyphPng: String? = nil
+  ) {
+    if style == "walk", let png = walkGlyphPng, png.utf8.count <= 4096,
+       let data = Data(base64Encoded: png), let image = UIImage(data: data) {
+      image.withTintColor(color, renderingMode: .alwaysOriginal).draw(in: rect)
+      return
+    }
+    // Codepoints from the app's bundled Ionicons glyph map.
+    let glyph: String
+    let fallbackSymbol: String
     switch style {
     case "bus":
-      symbolName = "bus.fill"
+      glyph = "\u{F1C4}" // bus-outline
+      fallbackSymbol = "bus"
     case "walk":
-      symbolName = "figure.walk"
+      glyph = "\u{F623}" // walk-outline
+      fallbackSymbol = "figure.walk"
     case "subway":
-      symbolName = "tram.fill"
+      glyph = "\u{F5ED}" // train-outline
+      fallbackSymbol = "tram"
     default:
-      symbolName = "circle.fill"
+      glyph = "\u{F2CC}" // ellipse-outline
+      fallbackSymbol = "circle"
     }
-    let configuration = UIImage.SymbolConfiguration(pointSize: min(rect.width, rect.height), weight: .bold)
-    UIImage(systemName: symbolName, withConfiguration: configuration)?
-      .withTintColor(.white, renderingMode: .alwaysOriginal)
+    let size = min(rect.width, rect.height)
+    if let font = UIFont(name: "Ionicons", size: size)
+      ?? UIFont.fontNames(forFamilyName: "ionicons").first.flatMap({ UIFont(name: $0, size: size) }) {
+      let height = ceil(font.lineHeight)
+      drawCenteredText(glyph, in: CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width, height: height),
+        font: font, color: color)
+      return
+    }
+    // The map can appear before Expo finishes loading its icon font.
+    let configuration = UIImage.SymbolConfiguration(pointSize: size, weight: .medium)
+    UIImage(systemName: fallbackSymbol, withConfiguration: configuration)?
+      .withTintColor(color, renderingMode: .alwaysOriginal)
       .draw(in: rect)
   }
 }

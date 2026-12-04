@@ -9,6 +9,7 @@ import {
     type NativeScrollEvent,
     type NativeSyntheticEvent,
     Text,
+    useWindowDimensions,
     View,
 } from "react-native";
 import CustomDay from "./CustomDay";
@@ -91,6 +92,8 @@ export function useScheduleCalendarStack({
     savedDateTarget,
     onSavedStackPositionReady,
 }: UseScheduleCalendarStackParams) {
+    const { fontScale } = useWindowDimensions();
+    const compactMonth = fontScale <= 1.35;
     const {
         colors,
         todayDateString,
@@ -133,10 +136,11 @@ export function useScheduleCalendarStack({
                     CALENDAR_DAY_HEIGHTS[viewMode],
                     monthKey === anchorMonthKey ? 0 : STACK_MONTH_HEADER_HEIGHT,
                     day => stackCalendarLayout.byDate[day] !== undefined,
+                    compactMonth ? STACK_CALENDAR_GEOMETRY.compactEmptyRowHeight : undefined,
                 );
             }
         );
-    }, [firstDay, stackCalendarLayout, stackListAnchorMonth, viewMode]);
+    }, [compactMonth, firstDay, stackCalendarLayout, stackListAnchorMonth, viewMode]);
     const stackMonthLayouts = useMemo(() => {
         let offset = 0;
         return stackMonths.map((month, index) => {
@@ -432,6 +436,7 @@ export function useScheduleCalendarStack({
                                                 ? stackCalendarLayout.byDate[date.dateString]
                                                 : undefined}
                                             stackEventTop={stackEventTop}
+                                            tintStackSingleDay={compactMonth}
                                             hideStackEventLabels
                                             isSelectedDay={date?.dateString === selectedDay}
                                             onPress={(day) => onOpenDay(day.dateString)}
@@ -454,6 +459,7 @@ export function useScheduleCalendarStack({
         colors.calendarBackground,
         colors.monthTextColor,
         calendarDaysByDate,
+        compactMonth,
         markedDates,
         onOpenDay,
         selectedDay,

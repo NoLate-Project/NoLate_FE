@@ -71,7 +71,7 @@ export function JourneyNavigationOptions({ dark, onClose, sessionId, onStop, onP
                     <View style={[styles.settingRow, { borderBottomColor: border }]}>
                         <View style={styles.settingCopy}>
                             <Text style={[styles.rowText, { color: ink }]}>음성 안내</Text>
-                            <Text style={[styles.description, { color: muted }]}>앱을 보고 있을 때 음성으로 알려드려요</Text>
+                            <Text style={[styles.description, { color: muted }]}>앱 사용 중에만 안내해요</Text>
                         </View>
                         <Switch testID="journey-option-voice" accessibilityLabel="음성 안내"
                             disabled={busy || !mode} value={mode === 'VOICE_AND_NOTIFICATIONS'}
@@ -84,7 +84,7 @@ export function JourneyNavigationOptions({ dark, onClose, sessionId, onStop, onP
                     </View>
                     <View style={[styles.settingRow, { borderBottomColor: border }]}>
                         <View style={styles.settingCopy}>
-                            <Text style={[styles.rowText, { color: ink }]}>길안내 알림</Text>
+                            <Text style={[styles.rowText, { color: ink }]}>알림</Text>
                         </View>
                         <Switch testID="journey-option-notifications" accessibilityLabel="길안내 알림"
                             disabled={busy || !mode} value={!!mode && mode !== 'OFF'}

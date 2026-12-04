@@ -6,13 +6,15 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 import urllib.request
 from eta_fixture_scope import DATED_TIMETABLE_API_BASES, INCIDENT_API_BASE, PRIVATE_API_BASE, QUOTA_ALTERNATE_API_BASE, REAL_ALTERNATE_API_BASE, require_memory_fixture_api
 from eta_timetable_preview import preview_exclusion
 from eta_diagnostic_warning import diagnostic_warning
 from eta_planned_route_evidence import _duration, accepted_departure_plan, accepted_ride_labels, first_ride_intervals, transfer_ride_labels, qualifying_planned_observation, verified_timetable_plan
 from eta_observed_service import selected_train_number
-from eta_mixed_postdeparture import qualifying_mixed_observation
+from eta_mixed_postdeparture import deferred_rail_bus_plan, qualifying_mixed_observation
+from eta_pinned_app import DERIVED_DATA, pinned_xctestrun
 
 def set_real_ride_intervals(expected, route):
     if intervals := first_ride_intervals(route):
@@ -34,6 +36,7 @@ METHODS += ('testVerifyUnverifiedTransferPresentation',)
 METHODS += ('testPrepareTimetableEtaReschedule', 'testVerifyTimetableEtaPresentation')
 METHODS += ('testVerifyCurrentTimetableEtaPresentation',)
 METHODS += ('testVerifyIsolatedEtaFixture',)
+METHODS += ('testVerifyIsolatedCalendarDepartureSummary',)
 METHODS += ('testSaveIsolatedEtaTarget',)
 METHODS += ('testDismissPrivateSharingDisabledNotice',)
 METHODS += ('testCreateIsolatedEtaJourney',)
@@ -67,6 +70,7 @@ SAVE_METHODS += ('testSaveUnlocatedDestinationRoute',)
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--device', required=True)
+parser.add_argument('--prebuilt-xctestrun', type=Path, help='Run a current build of the dedicated simulator test bundle')
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--only', choices=METHODS, required=True)
 parser.add_argument('--title', required=True)
@@ -80,7 +84,7 @@ parser.add_argument('--assert-quota-failure', action='store_true')
 parser.add_argument('--inspect-tmap-after-login', action='store_true')
 parser.add_argument('--expected-diagnostic', choices=('TRANSIT_ARRIVAL_UNAVAILABLE', 'TRANSIT_ARRIVAL_OUT_OF_HORIZON'))
 parser.add_argument('--api-base', choices=('http://127.0.0.1:5522', PRIVATE_API_BASE, INCIDENT_API_BASE, REAL_ALTERNATE_API_BASE, QUOTA_ALTERNATE_API_BASE, *DATED_TIMETABLE_API_BASES), default='http://127.0.0.1:5522')
-parser.add_argument('--fixture-phase', choices=('success', 'reconnect', 'early-transfer', 'dwell-transfer', 'first-alighting-late', 'onward-delay', 'early-transfer-risk', 'transfer-observed', 'transfer-first-unobserved', 'planned-postdeparture', 'planned-alighting', 'planned-first-alighting', 'reported-boarding', 'unknown', 'missed', 'recovered', 'late'))
+parser.add_argument('--fixture-phase', choices=('success', 'reconnect', 'early-transfer', 'dwell-transfer', 'first-alighting-late', 'onward-delay', 'early-transfer-risk', 'transfer-observed', 'transfer-first-unobserved', 'departure-boundary', 'planned-postdeparture', 'planned-alighting', 'planned-first-alighting', 'planned-upstream-warning', 'reported-boarding', 'unknown', 'missed', 'recovered', 'late', 'subminute-odsay'))
 parser.add_argument('--fixture-evidence', type=Path, help='Private H2 phase result; verifies exact displayed time/duration')
 parser.add_argument('--fixture-first-timetable-alighting', action='store_true')
 parser.add_argument('--natural-evidence', type=Path, help='Private natural due-time Worker result')
@@ -88,6 +92,7 @@ parser.add_argument('--native-evidence', type=Path, help='Private Worker result,
 parser.add_argument('--native-mode', choices=('inspect', 'foreground', 'background', 'terminated', 'locked', 'state'))
 parser.add_argument('--real-evidence', type=Path, help='Scoped read-only real member-296 DB snapshot; accepted results only')
 parser.add_argument('--real-isolated', action='store_true', help='Explicit separate H2 DB with real ETA providers, not mock fixture')
+parser.add_argument('--create-driving', action='store_true', help='Select a real TMAP car route in the private installed-app creation flow')
 parser.add_argument('--real-automatic', action='store_true', help='Real feeds + automatic scheduler + UI creation/native delivery in H2 only')
 parser.add_argument('--real-isolated-evidence', type=Path)
 parser.add_argument('--real-isolated-previous-evidence', type=Path,
@@ -148,6 +153,18 @@ if quota_ui:
         'TEST_RUNNER_E2E_QUOTA_DEPARTURE_AT': dt.datetime.fromisoformat(quota['recommendedDepartureAt']).isoformat(),
         'TEST_RUNNER_E2E_QUOTA_DEPARTURE_CLOCK': dt.datetime.fromisoformat(quota['recommendedDepartureAt']).astimezone(
             dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M')}
+    if quota['scenario'] in ('quality-unobserved', 'quality-departed', 'quality-stale'):
+        snapshot = quota.get('effectiveSnapshot') or {}
+        route = snapshot.get('effectiveTransitRoute') or {}
+        if snapshot.get('transitTimingBasis') != 'TIMETABLE_ONLY' or not route.get('arrivalAt'):
+            parser.error('The timetable UI case requires its measured fixture arrival')
+        seoul = dt.timezone(dt.timedelta(hours=9))
+        arrival = dt.datetime.fromisoformat(route['arrivalAt']).astimezone(seoul)
+        saved_minutes = json.loads(quota['savedScheduleInput']['selectedRouteJson'])['minutes']
+        saved_departure = dt.datetime.fromisoformat(quota['targetArrivalAt']) - dt.timedelta(minutes=saved_minutes)
+        protected_departure = dt.datetime.fromisoformat(quota['recommendedDepartureAt'])
+        quota_expected['TEST_RUNNER_E2E_QUOTA_TIMETABLE_DEPARTURE'] = min(saved_departure, protected_departure).astimezone(seoul).strftime('%H:%M')
+        quota_expected['TEST_RUNNER_E2E_QUOTA_TIMETABLE_SUMMARY'] = arrival.strftime('%H:%M') + ' 도착 예상 · 운행 시간표'
     if accepted_quota:
         epoch = dt.datetime.fromisoformat(quota['epoch'])
         for name, seconds in (('FIRST_BOARDING', 210), ('FIRST_ALIGHTING', 1410),
@@ -158,6 +175,8 @@ elif args.quota_evidence is not None:
     parser.error('Quota evidence is valid only for the explicit synthetic UI method')
 real_expected = {}
 mixed = False
+if args.create_driving and not (args.real_automatic and args.only == 'testCreateIsolatedEtaJourney' and args.allow_save):
+    parser.error('Driving creation requires the real isolated new schedule flow')
 if args.real_automatic and not args.real_isolated:
     parser.error('Automatic real delivery requires explicit real isolation')
 if args.api_base == REAL_ALTERNATE_API_BASE and (not args.real_isolated or args.real_automatic):
@@ -187,6 +206,18 @@ if args.real_isolated:
             prior_route = accepted_departure_plan(original_snapshot) if original_snapshot.get('accepted') else verified_timetable_plan(previous)
         mixed = current.get('mixedRouteOrder') in ('bus-rail', 'rail-bus')
         observation = (qualifying_mixed_observation(current) if mixed else qualifying_planned_observation(current)) or {}
+        pending = deferred_rail_bus_plan(previous) if mixed and observation else None
+        if pending and plan:
+            rail, stops = pending['railPlan'], pending['stops']
+            bound_bus = (snapshot.get('plannedSeoulBusJourney') or {}).get('rides') or []
+            service = bound_bus[0]['service'] if len(bound_bus) == 1 else None
+            if (service and (rail['identity'], rail['departureAt']) == (plan['identity'], plan['departureAt']) and
+                    (service['routeId'], service['boarding']['stationId'], service['alighting']['stationId'],
+                     service['boarding']['arsId'], service['alighting']['arsId']) ==
+                    tuple(stops[k] for k in ('routeId', 'from', 'to', 'fromArs', 'toArs'))):
+                prior_route = plan
+            else:
+                pending = None
         evaluated = dt.datetime.fromisoformat(current['evaluatedAt'])
         source = dt.datetime.fromisoformat(observation['sourceUpdatedAt']) if observation.get('sourceUpdatedAt') else None
         same_train_mode = args.only == 'testVerifyIsolatedRealProviderPlannedArrival'
@@ -194,7 +225,7 @@ if args.real_isolated:
         update = snapshot.get('plannedRouteUpdate') or {}
         failure = update.get('failure')
         if warning_mode:
-            if (not failure or failure not in ('EARLY_BOARDING_UNCONFIRMED', 'TRANSFER_RECONNECTION_UNAVAILABLE', 'TIMELINE_INCONSISTENT')
+            if (not failure or failure not in ('EARLY_BOARDING_UNCONFIRMED', 'TRANSFER_RECONNECTION_UNAVAILABLE', 'TRAIN_STILL_BEFORE_TRANSFER', 'TIMELINE_INCONSISTENT')
                     or current_path == previous_path or update.get('route') or update.get('routeIdentity') != plan.get('identity')):
                 parser.error('A retained timing conflict for the same evaluated route is required')
         elif failure:
@@ -208,7 +239,8 @@ if args.real_isolated:
                 row.get('database') != 'H2_MEMORY_ONLY' or row.get('providersMocked') is not False or
                 row.get('clockMode') != 'SYSTEM_WALL_CLOCK' or row.get('memberId') != 296 or
                 row.get('scheduleId') != 363 or row.get('processed') != 1 for row in (previous, current)) or
-                (previous.get('stale') is not False or previous.get('source') != 'LIVE_PROVIDER') and verified_timetable_plan(previous) is None or
+                (previous.get('stale') is not False or previous.get('source') != 'LIVE_PROVIDER') and
+                verified_timetable_plan(previous) is None and pending is None or
                 not prior_route or plan != prior_route or
                 preserved_plan.get('identity') != plan.get('identity') or
                 preserved_plan.get('departureAt') != plan.get('departureAt') or
@@ -326,7 +358,7 @@ if args.real_isolated:
         elif timetable_preview:
             def seoul_clock(value):
                 return dt.datetime.fromisoformat(value).astimezone(dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M')
-            real_expected['TEST_RUNNER_E2E_REAL_FUTURE_SUMMARY'] = seoul_clock(future['arrivalAt']) + ' 도착 예상 · 시간표 기준'
+            real_expected['TEST_RUNNER_E2E_REAL_FUTURE_SUMMARY'] = seoul_clock(future['arrivalAt']) + ' 도착 예상 · 운행 시간표'
             real_expected['TEST_RUNNER_E2E_REAL_FUTURE_DEPARTURE_AT'] = future['departureAt']
             set_real_ride_intervals(real_expected, future)
             if diagnostic['effectiveSnapshot'].get('transitRouteProvenance') == 'SELECTED_ROUTE_PRESERVED':
@@ -369,11 +401,19 @@ if args.real_isolated:
                          'TEST_RUNNER_E2E_REAL_MINUTES': str(isolated['travelMinutes'])}
         effective_snapshot = isolated['effectiveSnapshot']
         route = effective_snapshot['effectiveTransitRoute']
+        direct_bus = isolated.get('publicDirectSeoulBus') is True
         try:
             labels = accepted_ride_labels(route)
         except (KeyError, TypeError, ValueError):
             parser.error('Actual first and transfer ride clocks are required')
-        if len(labels) < 2:
+        if direct_bus:
+            if (len(labels) != 1 or route['provider'] != 'odsay' or effective_snapshot.get('routeChanged') is not False or
+                    [segment['kind'] for segment in route['segments']] != ['WALK', 'BUS', 'WALK'] or
+                    route['segments'][1].get('lineName') != '360' or
+                    effective_snapshot.get('transitTimingBasis') != 'SAME_BUS_BOARDING_AND_ALIGHTING_REALTIME'):
+                parser.error('The scoped direct 360 must have a real matched boarding and alighting forecast')
+            real_expected['TEST_RUNNER_E2E_REAL_DIRECT_BUS'] = '1'
+        elif len(labels) < 2:
             parser.error('Actual first and transfer ride clocks are required')
         real_expected['TEST_RUNNER_E2E_REAL_RIDE_TEXT'] = json.dumps(labels, ensure_ascii=False)
         def boarding_clock_label(timing):
@@ -416,9 +456,9 @@ if args.real_isolated:
                         duration.append(str(seconds % 60) + '초')
                     tokens.append('약 ' + ' '.join(duration))
                 walking.append(tokens)
-        if isolated.get('journeyProvider') == 'odsay' and [tokens[0] for tokens in walking] != [
-                '접근 도보', '환승 도보', '도착 도보']:
-            parser.error('Recorded public-station ODsay fixture must preserve all three walking distances')
+        expected_walks = ['접근 도보', '도착 도보'] if direct_bus else ['접근 도보', '환승 도보', '도착 도보']
+        if isolated.get('journeyProvider') == 'odsay' and [tokens[0] for tokens in walking] != expected_walks:
+            parser.error('Recorded public ODsay fixture must preserve the walking distances for its route')
         real_expected['TEST_RUNNER_E2E_REAL_WALK_TEXT'] = json.dumps(walking, ensure_ascii=False)
 elif args.real_isolated_evidence is not None or args.real_isolated_previous_evidence is not None or args.only in PLANNED_REAL_METHODS + ('testVerifyIsolatedRealProviderEta', 'testVerifyIsolatedRealProviderDiagnostic', 'testVerifyIsolatedRealProviderObservationExpiry'):
     parser.error('Real-isolated verification requires its explicit mode')
@@ -488,19 +528,24 @@ if args.only in ('testPrepareNaverComparisonJourney', 'testCommitNaverComparison
         parser.error('Real map comparison creates a new synthetic member-296 schedule on 5522 only')
 native_methods = ('testInspectIsolatedNativeAlarm', 'testObserveIsolatedNativeAlarmDelivery', 'testVerifyIsolatedNativeAlarmState')
 native_expected = {}
-if args.only in native_methods:
+native_with_fixture = (args.only == 'testVerifyIsolatedEtaFixture' and args.fixture_phase == 'subminute-odsay'
+                       and args.native_mode == 'state' and args.native_evidence is not None
+                       and args.native_evidence == args.fixture_evidence and not args.real_automatic)
+if args.only in native_methods or native_with_fixture:
     native_title = 'ETA E2E real isolated fixture' if args.real_automatic else 'ETA E2E isolated fixture'
     if args.api_base not in (PRIVATE_API_BASE, QUOTA_ALTERNATE_API_BASE) or args.schedule_id != 363 or args.title != native_title:
         parser.error('Native delivery tests require the isolated H2 fixture only')
     if args.native_evidence is None or args.native_mode is None:
         parser.error('Explicit native evidence and mode are required')
     if ((args.only == native_methods[0]) != (args.native_mode == 'inspect') or
-            (args.only == native_methods[2]) != (args.native_mode == 'state')):
+            (args.only == native_methods[2] or native_with_fixture) != (args.native_mode == 'state')):
         parser.error('Inspection and delivery are separate methods')
     native_path = args.native_evidence.resolve(strict=True)
     if not str(native_path).startswith('/private/tmp/nolate-eta-real-e2e.' if args.real_automatic else '/private/tmp/nolate-eta-mock-e2e.'):
         parser.error('Only private evidence is accepted')
     native = json.loads(native_path.read_text())
+    if native_with_fixture and native.get('subminuteBus') is not True:
+        parser.error('Combined state inspection requires the sub-minute bus fixture')
     if args.real_automatic and (native.get('providersMocked') is not False or native.get('automaticScheduling') is not True
             or not native.get('executionThread', '').startswith('nolate-scheduler-')
             or native.get('successfulUiCreateCount') != 1 or native.get('database') != 'H2_MEMORY_ONLY'):
@@ -560,10 +605,11 @@ unlocated_route_test = args.only in ('testSaveUnlocatedDestinationRoute', 'testV
 if unlocated_route_test and (args.api_base != 'http://127.0.0.1:5523' or args.title != 'ETA E2E unlocated' or
                              args.schedule_id != 363 or args.existing_title != 'E2E 도착지만 저장'):
     parser.error('Unlocated-destination route E2E is restricted to its private H2 fixture')
-if args.fixture_phase is not None and (args.only != 'testVerifyIsolatedEtaFixture' or (
+fixture_methods = ('testVerifyIsolatedEtaFixture', 'testVerifyIsolatedCalendarDepartureSummary')
+if args.fixture_phase is not None and (args.only not in fixture_methods or (
         args.api_base != PRIVATE_API_BASE and not (args.api_base == QUOTA_ALTERNATE_API_BASE and alternate_fixture_assertion))):
     parser.error('Mock fixture assertions require the private H2 server and their explicit UI method')
-if args.only == 'testVerifyIsolatedEtaFixture' and args.fixture_phase is None:
+if args.only in fixture_methods and args.fixture_phase is None:
     parser.error('Explicit fixture phase is required')
 fixture_expected = {}
 natural_ui = args.only == 'testVerifyNaturalEtaFixture'
@@ -613,6 +659,17 @@ if args.fixture_phase:
             'TEST_RUNNER_E2E_FIXTURE_MINUTES': '27' if args.fixture_phase == 'transfer-observed' else
                 '28' if args.fixture_phase == 'early-transfer' else '41' if args.fixture_phase == 'success' else '46',
         }
+        if args.only == 'testVerifyIsolatedCalendarDepartureSummary':
+            if (args.fixture_phase != 'success' or args.api_base != PRIVATE_API_BASE or args.schedule_id != 363 or
+                    args.title != 'ETA E2E isolated fixture' or evidence.get('source') != 'LIVE_PROVIDER' or evidence.get('stale')):
+                parser.error('Calendar parity requires the exact accepted isolated fixture')
+            departure = dt.datetime.fromisoformat(evidence['recommendedDepartureAt']).astimezone(
+                dt.timezone(dt.timedelta(hours=9)))
+            meridiem = '오전' if departure.hour < 12 else '오후'
+            fixture_expected.update(
+                TEST_RUNNER_E2E_FIXTURE_AGENDA_DEPARTURE=f'{meridiem} {departure.hour % 12 or 12}:{departure.minute:02d} 출발',
+                TEST_RUNNER_E2E_FIXTURE_WORKER_CLOCK=departure.strftime('%H:%M'),
+            )
         transfers = [leg['transferTiming'] for leg in evidence['effectiveSnapshot']['effectiveTransitRoute']['segments']
                      if leg.get('transferTiming')]
         if intervals := first_ride_intervals(evidence['effectiveSnapshot']['effectiveTransitRoute']):
@@ -682,14 +739,38 @@ if args.fixture_phase:
                 for event, offset in (('BOARD', board), ('ALIGHT', alight)):
                     fixture_expected[f'TEST_RUNNER_E2E_RAIL_{event}_{leg}'] = (
                         epoch + dt.timedelta(seconds=offset)).astimezone(dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M')
+    elif args.fixture_phase == 'subminute-odsay':
+        epoch = dt.datetime.fromisoformat(evidence['epoch'])
+        zone = dt.timezone(dt.timedelta(hours=9))
+        direct_bus = evidence.get('subminuteBus') is True
+        fixture_expected = {
+            'TEST_RUNNER_E2E_FIXTURE_DEPARTURE_CLOCK': (epoch - dt.timedelta(seconds=9 if direct_bus else 35)).astimezone(zone).strftime('%H:%M'),
+            'TEST_RUNNER_E2E_FIXTURE_ARRIVAL_CLOCK': (epoch + dt.timedelta(seconds=333 if direct_bus else 1080)).astimezone(zone).strftime('%H:%M'),
+            'TEST_RUNNER_E2E_FIXTURE_MINUTES': '6' if direct_bus else '19',
+        }
     elif args.fixture_phase == 'early-transfer-risk':
         estimated = dt.datetime.fromisoformat(evidence['targetArrivalAt']) - dt.timedelta(minutes=65)
         fixture_expected = {'TEST_RUNNER_E2E_FIXTURE_DEPARTURE_CLOCK':
                             estimated.astimezone(dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M')}
-    elif args.fixture_phase in ('planned-postdeparture', 'planned-alighting', 'planned-first-alighting', 'reported-boarding'):
+    elif args.fixture_phase in ('unknown', 'planned-upstream-warning'):
+        if args.fixture_phase == 'planned-upstream-warning' and (
+                (evidence.get('plannedRouteUpdate') or {}).get('failure') != 'TRAIN_STILL_BEFORE_TRANSFER'
+                or evidence.get('provisionalPrediction') is not None):
+            parser.error('An upstream position must withhold the provisional arrival')
+        fixture_expected = {'TEST_RUNNER_E2E_FIXTURE_DEPARTURE_CLOCK': dt.datetime.fromisoformat(
+            evidence['recommendedDepartureAt']).astimezone(dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M')}
+    elif args.fixture_phase == 'late':
+        seoul = dt.timezone(dt.timedelta(hours=9))
+        fixture_expected = {'TEST_RUNNER_E2E_FIXTURE_ARRIVAL_CLOCK': dt.datetime.fromisoformat(
+            evidence['predictedArrivalAt']).astimezone(seoul).strftime('%H:%M')}
+    elif args.fixture_phase in ('departure-boundary', 'planned-postdeparture', 'planned-alighting', 'planned-first-alighting', 'reported-boarding'):
         prediction = evidence.get('provisionalPrediction') or {}
-        if prediction.get('basis') not in (('OBSERVED_SERVICE_CONNECTION',) if args.fixture_phase == 'reported-boarding' else ('MATCHED_TRAIN_REALTIME', 'MATCHED_RIDE_AND_ONWARD_TIMETABLE')) or not prediction.get('predictedArrivalAt'):
-            parser.error('A same-train post-departure observation is required')
+        allowed_bases = {
+            'departure-boundary': ('LAST_ACCEPTED_PLAN',),
+            'reported-boarding': ('OBSERVED_SERVICE_CONNECTION',),
+        }.get(args.fixture_phase, ('MATCHED_TRAIN_REALTIME', 'MATCHED_RIDE_AND_ONWARD_TIMETABLE'))
+        if prediction.get('basis') not in allowed_bases or not prediction.get('predictedArrivalAt'):
+            parser.error('A verified post-departure plan is required')
         fixture_expected = {
             'TEST_RUNNER_E2E_FIXTURE_DEPARTURE_CLOCK': dt.datetime.fromisoformat(evidence['recommendedDepartureAt']).astimezone(
                 dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M'),
@@ -707,11 +788,24 @@ if args.fixture_phase:
         if args.fixture_phase == 'planned-first-alighting':
             epoch = dt.datetime.fromisoformat(evidence['epoch'])
             clock_at = lambda s: (epoch + dt.timedelta(seconds=s)).astimezone(dt.timezone(dt.timedelta(hours=9))).strftime('%H:%M:%S')
+            reported = evidence.get('reportedFirstAlighting') is True
+            recovered = evidence.get('previousUpstreamWarningAt') is not None
+            first_alighting = (dt.datetime.fromisoformat(evidence['evaluatedAt']) - epoch).total_seconds() - 30 if reported else 700
+            if recovered:
+                first_alighting = (dt.datetime.fromisoformat(evidence['evaluatedAt']) - epoch).total_seconds() + 120
+            onward_boarding = 1700 if recovered else 1450 if reported else 1300
+            onward_alighting = onward_boarding + 481
+            first_ride = (f'4012열차 · {clock_at(210)} 승차역 열차 도착 계획 → {clock_at(first_alighting)} 하차역 도착 보고'
+                          if reported else f'4012열차 · 하차역 실시간 · 승차 계획 유지 · {clock_at(210)} 승차역 열차 도착 계획 → {clock_at(first_alighting)} 하차 예측')
+            wait_minutes, wait_seconds = divmod(int(onward_boarding - first_alighting - 243 + 0.5), 60)
+            wait = ' '.join(value for value in (f'{wait_minutes}분' if wait_minutes else '', f'{wait_seconds}초' if wait_seconds else '') if value)
             fixture_expected.update(
-                TEST_RUNNER_E2E_FIXTURE_FIRST_RIDE_TEXT=f'4012열차 · 하차역 실시간 · 승차 계획 유지 · {clock_at(210)} 승차역 열차 도착 계획 → {clock_at(700)} 하차 예측',
-                TEST_RUNNER_E2E_FIXTURE_TRANSFER_RIDE_TEXT=f'2014열차 · 시간표 · {clock_at(1300)} 승차 → {clock_at(1781)} 하차 예측',
+                TEST_RUNNER_E2E_FIXTURE_FIRST_RIDE_TEXT=first_ride,
+                TEST_RUNNER_E2E_FIXTURE_TRANSFER_RIDE_TEXT=f'2014열차 · 시간표 · {clock_at(onward_boarding)} 승차 → {clock_at(onward_alighting)} 하차 예측',
+                TEST_RUNNER_E2E_FIXTURE_TRANSFER_WAIT='환승 대기 약 ' + wait,
+                TEST_RUNNER_E2E_FIXTURE_FIRST_ALIGHTED='1' if reported else '0',
             )
-            for leg, board, alight in ((1, 210, 700), (3, 1300, 1781)):
+            for leg, board, alight in ((1, 210, first_alighting), (3, onward_boarding, onward_alighting)):
                 fixture_expected[f'TEST_RUNNER_E2E_RAIL_BOARD_{leg}'] = clock_at(board)[:5]
                 fixture_expected[f'TEST_RUNNER_E2E_RAIL_ALIGHT_{leg}'] = clock_at(alight)[:5]
 
@@ -796,6 +890,7 @@ env.update({
     'TEST_RUNNER_E2E_PRIVATE_CREATE': '1' if private_create else '0',
     'TEST_RUNNER_E2E_PRIVATE_LOGIN': '1' if (private_fixture or args.real_isolated) and args.only == 'testLoginDedicatedEtaAccount' else '0',
     'TEST_RUNNER_E2E_NATURAL_UI': '1' if natural_ui else '0',
+    'TEST_RUNNER_E2E_CREATE_DRIVING': '1' if args.create_driving else '0',
     'TEST_RUNNER_E2E_REAL_AUTOMATIC': '1' if args.real_automatic else '0',
 })
 env.update(fixture_expected)
@@ -815,16 +910,26 @@ if args.only == 'testLoginDedicatedEtaAccount':
                 'TEST_RUNNER_E2E_PASSWORD': fixture['password']})
 elif args.credentials is not None:
     parser.error('Credentials may only be passed to the explicit UI login method')
+test_source = Path(__file__).resolve().parent
+build_options = ['-project', str(test_source / 'NoLateE2E.xcodeproj'), '-scheme', 'NoLateE2E',
+                 '-derivedDataPath', str(DERIVED_DATA)]
+test_action = 'test'
+if args.prebuilt_xctestrun is not None:
+    try:
+        run_file = pinned_xctestrun(args.prebuilt_xctestrun)
+    except (OSError, ValueError):
+        parser.error('Build the pinned NoLateE2E simulator runner from the current test sources first')
+    build_options = ['-xctestrun', str(run_file)]
+    test_action = 'test-without-building'
 command = [
-    'xcodebuild', '-project', str(Path(__file__).resolve().parent / 'NoLateE2E.xcodeproj'),
-    '-scheme', 'NoLateE2E', '-destination', 'platform=iOS Simulator,id=' + args.device,
-    '-parallel-testing-enabled', 'NO', '-derivedDataPath', '/private/tmp/nolate-eta-xcuitest-20261003',
+    'xcodebuild', *build_options, '-destination', 'platform=iOS Simulator,id=' + args.device,
+    '-parallel-testing-enabled', 'NO',
     # Scoped UI attachments already preserve failures. A full simulator sysdiagnose can
     # block the next dedicated run for ten minutes without adding ETA-specific evidence.
     '-collect-test-diagnostics', 'never',
     '-resultBundlePath', str(args.output / 'result.xcresult'),
     '-only-testing:NoLateE2ETests/NoLateEtaJourneyE2ETests/' + args.only,
-    'test',
+    test_action,
 ]
 metadata = {'device': args.device, 'memberScope': 296, 'method': args.only,
             'title': args.title, 'targetArrival': args.target_arrival,
@@ -834,8 +939,12 @@ metadata = {'device': args.device, 'memberScope': 296, 'method': args.only,
 metadata['nativeMode'] = args.native_mode
 metadata['realIsolated'] = args.real_isolated
 metadata['nativeTriggerAt'] = native_expected.get('TEST_RUNNER_E2E_NATIVE_TRIGGER')
+metadata['xcodeAction'] = test_action
 (args.output / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
-if args.fixture_phase or private_target_save or natural_ui or quota_ui:
+if native_with_fixture:
+    # Login already opened this isolated app. Keep the short bus forecast valid through both reads.
+    subprocess.run(['xcrun', 'simctl', 'openurl', args.device, 'nolate://schedule/363'], check=True, timeout=10)
+elif args.fixture_phase or private_target_save or natural_ui or quota_ui:
     navigation = command.copy()
     navigation[navigation.index('-resultBundlePath') + 1] = str(args.output / 'navigation-reset.xcresult')
     navigation[-2] = '-only-testing:NoLateE2ETests/NoLateEtaJourneyE2ETests/testResetIsolatedEtaNavigation'
@@ -843,7 +952,8 @@ if args.fixture_phase or private_target_save or natural_ui or quota_ui:
         reset = subprocess.run(navigation, env=env, stdout=log, stderr=subprocess.STDOUT)
     if reset.returncode:
         raise SystemExit('Private navigation reset failed; inspect its result bundle')
-    subprocess.run(['xcrun', 'simctl', 'openurl', args.device, 'nolate://schedule/363'], check=True)
+    if args.only != 'testVerifyIsolatedCalendarDepartureSummary':
+        subprocess.run(['xcrun', 'simctl', 'openurl', args.device, 'nolate://schedule/363'], check=True)
 elif args.real_isolated and (
         (args.only == 'testVerifyIsolatedOdsayTimetableSelection'
          and env.get('TEST_RUNNER_E2E_SEOLLEUNG_ACCESS') == '1')
@@ -852,8 +962,24 @@ elif args.real_isolated and (
     # An accepted observation has a short lifetime. Open the normal detail route
     # without relying on the calendar mode or scrolling to the synthetic event.
     subprocess.run(['xcrun', 'simctl', 'openurl', args.device, 'nolate://schedule/363'], check=True)
-with (args.output / 'run.log').open('w') as log:
-    result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT)
+run_log = args.output / 'run.log'
+with run_log.open('w') as log:
+    if native_with_fixture:
+        with subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT) as child:
+            try:
+                deadline = dt.datetime.fromisoformat(native_expected['TEST_RUNNER_E2E_NATIVE_TRIGGER']) - dt.timedelta(seconds=5)
+                while child.poll() is None and dt.datetime.now(dt.timezone.utc) < deadline:
+                    if 'ETA_ISOLATED_SUBMINUTE_ODSAY_UI_VERIFIED:' in run_log.read_text():
+                        subprocess.run(['xcrun', 'simctl', 'openurl', args.device, 'nolate://internal/eta-alarm-verification'],
+                                       check=True, timeout=10)
+                        break
+                    time.sleep(0.25)
+                result = subprocess.CompletedProcess(command, child.wait(timeout=40))
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+    else:
+        result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT)
 if result.returncode == 0 and natural_ui:
     # Freeze the real GET response before the following UI edit invalidates this generation.
     public_path = path.parent / 'success-status.json'

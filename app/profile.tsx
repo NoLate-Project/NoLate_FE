@@ -1,12 +1,12 @@
+import ProfileAppSettings from "../src/modules/profile/ProfileAppSettings";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
 import React from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanimated";
 
 import CalendarGlassSurface from "../src/modules/schedule/components/calendar/CalendarGlassSurface";
 import ProfileRouteAccessibilityRoot from "../src/modules/profile/ProfileRouteAccessibilityRoot";
-import ThemeModeSwitch from "../src/modules/theme/ThemeModeSwitch";
 import BrandedLoader from "../src/ui/BrandedLoader";
 import { AccountInfoRow, CalendarConnectionStat, ProfileLoadingView } from "../src/routeSupport/ProfileComponents";
 import ProfileAccountSheet from "../src/routeSupport/ProfileAccountSheet";
@@ -221,7 +221,7 @@ export function ProfileScreen() {
                     </Pressable>
                 </ProfileSurface>
 
-                <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>프로필</Text>
+                <Text key={fontScale} style={[styles.headerTitle, { color: colors.textPrimary }]}>프로필</Text>
 
                 {compactProfile ? <View style={styles.headerSpacer} /> : <ProfileSurface flat={compactProfile}
                     interactive
@@ -372,6 +372,13 @@ export function ProfileScreen() {
                         </Animated.ScrollView>
                     </KeyboardAvoidingView>
                 </Modal>
+
+                <View style={styles.section}>
+                    <Text key={fontScale} accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textSecondary }]}>앱 설정</Text>
+                    <ProfileAppSettings key={displayMemberId ?? "guest"} memberId={displayMemberId}
+                        defaultOriginName={defaultOriginName} placesRef={placesLink}
+                        onOpenPlaces={() => { returnFocus.current = placesLink; openPlacesSettings(); }} />
+                </View>
 
                 <View style={styles.section}>
                     <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{compactProfile ? "계정" : "계정 정보"}</Text>
@@ -587,8 +594,8 @@ export function ProfileScreen() {
                                     </Text>
                                     <Text style={[styles.calendarConnectionHint, { color: colors.textSecondary }]}>
                                         {calendarConnectionError
-                                            ? "탭해서 다시 확인해 주세요"
-                                            : "휴대폰 캘린더나 Google Calendar의 일정을 추가할 수 있어요"}
+                                            ? "다시 확인"
+                                            : "휴대폰 또는 Google Calendar에서 가져오기"}
                                     </Text>
                                 </View>
                                 <Ionicons name="chevron-forward-outline" size={20} color={colors.textSecondary} />
@@ -598,62 +605,8 @@ export function ProfileScreen() {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>앱 설정</Text>
+                    <Text key={fontScale} accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textSecondary }]}>이용 안내</Text>
                     <View style={[styles.settingsList, compactProfile && styles.compactSettingsList]}>
-                        <ProfileSurface flat={compactProfile}
-                            interactive
-                            variant="card"
-                            tone="solidCard"
-                            style={[styles.legalCard, { borderColor: colors.border }]}
-                        >
-                            <Pressable
-                                ref={placesLink}
-                                accessibilityRole="button"
-                                accessibilityLabel="내 장소 관리"
-                                accessibilityValue={defaultOriginName ? { text: `기본주소 · ${defaultOriginName}` } : undefined}
-                                accessibilityHint="기본주소와 즐겨찾기 카테고리를 관리합니다"
-                                onPress={() => { returnFocus.current = placesLink; openPlacesSettings(); }}
-                                style={({ pressed }) => [
-                                    styles.legalButton,
-                                    compactProfile && styles.compactSettingRow,
-                                    compactProfile && { borderBottomColor: colors.border },
-                                    { opacity: pressed ? 0.62 : 1 },
-                                ]}
-                            >
-                                <View style={styles.appSettingRowContent}>
-                                    {!compactProfile && <View style={[styles.appSettingIcon, { backgroundColor: "rgba(37,99,235,0.12)" }]}>
-                                        <Ionicons name="location-outline" size={20} color="#2563EB" />
-                                    </View>}
-                                    <View style={styles.settingTextWrap}>
-                                        <Text style={[styles.settingTitle, compactProfile && styles.compactSettingTitle, { color: colors.textPrimary }]}>내 장소</Text>
-                                        {(!compactProfile || defaultOriginName) && <Text style={[styles.settingHint, { color: colors.textSecondary }]}>
-                                            {defaultOriginName ? `기본주소 · ${defaultOriginName}` : "기본주소와 즐겨찾기 카테고리 관리"}
-                                        </Text>}
-                                    </View>
-                                </View>
-                                <View
-                                    accessibilityElementsHidden
-                                    importantForAccessibility="no-hide-descendants"
-                                >
-                                    <Ionicons name="chevron-forward-outline" size={20} color={colors.textSecondary} />
-                                </View>
-                            </Pressable>
-                        </ProfileSurface>
-
-                        <ProfileSurface flat={compactProfile}
-                            variant="card"
-                            tone="solidCard"
-                            style={[styles.settingsCard, { borderColor: colors.border }]}
-                        >
-                            <View style={[styles.settingTextWrap, compactProfile && styles.compactThemeHeading]}>
-                                <Text style={[styles.settingTitle, compactProfile && styles.compactSettingTitle, { color: colors.textPrimary }]}>화면 테마</Text>
-                                {!compactProfile && <Text style={[styles.settingHint, { color: colors.textSecondary }]}>시스템 설정을 따르거나 밝기를 직접 선택하세요</Text>}
-                            </View>
-                            <View style={styles.settingSwitchWrap}>
-                                <ThemeModeSwitch showIcons={!compactProfile} style={styles.settingSwitch} />
-                            </View>
-                        </ProfileSurface>
-
                         <ProfileSurface flat={compactProfile}
                             interactive
                             variant="card"
@@ -727,6 +680,29 @@ export function ProfileScreen() {
                                 >
                                     <Ionicons name="chevron-forward-outline" size={20} color={colors.textSecondary} />
                                 </View>
+                            </Pressable>
+                        </ProfileSurface>
+                        <ProfileSurface flat={compactProfile}
+                            interactive
+                            variant="card"
+                            tone="solidCard"
+                            style={[styles.legalCard, { borderColor: colors.border }]}
+                        >
+                            <Pressable
+                                accessibilityRole="link"
+                                accessibilityLabel="철도 선로 데이터 출처"
+                                onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => {})}
+                                style={({ pressed }) => [
+                                    styles.legalButton,
+                                    compactProfile && styles.compactSettingRow,
+                                    compactProfile && { borderBottomColor: colors.border },
+                                    { opacity: pressed ? 0.62 : 1 },
+                                ]}
+                            >
+                                <Text style={[styles.settingTitle, compactProfile && styles.compactSettingTitle, { color: colors.textPrimary }]}>
+                                    철도 선로 데이터 출처
+                                </Text>
+                                <Ionicons accessible={false} name="open-outline" size={18} color={colors.textSecondary} />
                             </Pressable>
                         </ProfileSurface>
                     </View>

@@ -1,4 +1,8 @@
+import { buildRouteInfoFromAlternative } from "../src/modules/schedule/routeInfo";
+import { applyDrivingDepartureStatus } from "../src/modules/schedule/savedRouteDetailPresentation";
 import type { EffectiveTransitRideTiming, ScheduleDepartureStatus } from "../src/api/schedule";
+import observedDongjakDeparture from "./fixtures/eta-dongjak-protected-departure-20261130.json";
+import dongjakAlarm from "./fixtures/dongjak-earlier-alarm-timetable.json";
 import {
     buildEffectiveTransitRoutePresentation,
     getFutureTimetableArrivalSummary,
@@ -68,6 +72,31 @@ function departureStatus(
         ...overrides,
     };
 }
+
+test("uses both traffic clocks for the current car schedule and preserves the plan for a stale or unrelated result", () => {
+    const plan = buildRouteInfoFromAlternative({ id: "car-api-0", mode: "CAR", source: "api", minutes: 52 },
+        undefined, undefined, new Date("2026-12-01T12:23:00Z"));
+    const live = departureStatus({ scheduleId: 363, effectiveTransitRoute: null, travelMinutes: 52,
+        recommendedDepartureAt: "2026-12-01T12:23:05Z", predictedArrivalAt: "2026-12-01T13:15:00Z" });
+    expect(applyDrivingDepartureStatus(plan, live, "363")).toMatchObject({
+        departureTime: "2026-12-01T12:23:05.000Z", arrivalTime: "2026-12-01T13:15:00.000Z", steps: plan.steps,
+    });
+    expect(applyDrivingDepartureStatus(plan, live, "364")).toBe(plan);
+    expect(applyDrivingDepartureStatus(plan, { ...live, stale: true }, "363")).toBe(plan);
+    expect(applyDrivingDepartureStatus(plan, { ...live, predictedArrivalAt: null }, "363")).toBe(plan);
+});
+
+test("shows how late the reachable train arrives without implying the passenger has boarded", () => {
+    const status = dongjakAlarm.status as unknown as ScheduleDepartureStatus;
+    const now = Date.parse(dongjakAlarm.readAt);
+    const target = "2026-12-04T03:48:13Z";
+    const view = buildPlannedJourneyArrivalPresentation(status, now, target);
+    expect(view?.compactSummary).toBe("12:53 도착 예상 · 약속 12:48 · 운행 시간표 · 탑승 미확인");
+    expect(view?.clockSummary).toContain("약속 12:48");
+    expect(buildPlannedJourneyArrivalPresentation(status, now, "2026-12-04T03:54:00Z")?.compactSummary)
+        .toBe("12:53 도착 예상 · 운행 시간표 · 탑승 미확인");
+    expect(buildPlannedJourneyArrivalPresentation(status, now + 360_000, target)).toBeUndefined();
+});
 
 test("shows that a deferred bus transfer is pending without showing the original departure replan as an arrival", () => {
     const status = departureStatus({ plannedJourneyTimingFailureReason: "TRANSFER_FORECAST_PENDING",
@@ -163,8 +192,8 @@ describe("effective transit route presentation", () => {
                 sourceUpdatedAt: "2026-08-10T09:44:30+09:00",
             } });
         const presentation = buildPlannedJourneyArrivalPresentation(status, nowMs)!;
-        expect(presentation.guidanceTitle).toBe("계획 경로 기준 · 잠정 도착");
-        expect(presentation.compactSummary).toBe("10:08 도착 예상 · 탑승 미확인");
+        expect(presentation.guidanceTitle).toBe("선택한 경로의 예상 도착");
+        expect(presentation.compactSummary).toBe("10:08 도착 예상 · 운행 정보 반영 · 탑승 미확인");
         expect(presentation.waitMeta).toContain("출발 알림 시각은 바뀌지 않아요");
         expect(getFreshDepartureTiming(status)).toBeUndefined();
         expect(resolveScheduleDetailDepartureTiming({ status,
@@ -199,12 +228,20 @@ describe("effective transit route presentation", () => {
             failureReason: "TRANSIT_TRAIN_NOT_YET_OBSERVED: safe", effectiveTransitRoute: null,
             futureTimetablePrediction: route, futureTimetableRouteProvenance: "SELECTED_ROUTE_PRESERVED" });
         const departureMs = Date.parse(route.departureAt);
-        expect(getFutureTimetableArrivalSummary(status, departureMs)).toBe("10:08 도착 예상 · 시간표 기준");
+        expect(getFutureTimetableArrivalSummary(status, departureMs)).toBe("10:08 도착 예상 · 운행 시간표");
         expect(getFutureTimetableArrivalSummary({ ...status, futureTimetableRouteProvenance: "ODSAY_ALTERNATIVE_ROUTE" }, departureMs))
-            .toBe("대안 경로 10:08 도착 예상 · 시간표 기준");
+            .toBe("대안 경로 10:08 도착 예상 · 운행 시간표");
         const staleStatus = { ...status, failureReason: "TRANSIT_ARRIVAL_SOURCE_STALE: safe" };
-        expect(getFutureTimetableArrivalSummary(staleStatus, departureMs - 1)).toBe("10:08 도착 예상 · 시간표 기준");
+        expect(getFutureTimetableArrivalSummary(staleStatus, departureMs - 1)).toBe("10:08 도착 예상 · 운행 시간표");
         expect(getFreshDepartureTiming(staleStatus)).toBeUndefined();
+        const quotaStatus = { ...status, failureReason: "TRANSIT_ARRIVAL_RATE_LIMITED: safe" };
+        expect(getFutureTimetableArrivalSummary(quotaStatus, departureMs)).toBe("10:08 도착 예상 · 운행 시간표");
+        expect(getFreshDepartureTiming(quotaStatus)).toBeUndefined();
+        expect(getFutureTimetableArrivalSummary({ ...quotaStatus, futureTimetablePrediction: null }, departureMs)).toBeUndefined();
+        const outsideWindow = { ...status, failureReason: "TRANSIT_ARRIVAL_OUT_OF_HORIZON: safe" };
+        expect(getFutureTimetableArrivalSummary(outsideWindow, departureMs)).toBe("10:08 도착 예상 · 운행 시간표");
+        expect(getFutureTimetableArrivalSummary({ ...outsideWindow, futureTimetablePrediction: null }, departureMs)).toBeUndefined();
+        expect(getFreshDepartureTiming(outsideWindow)).toBeUndefined();
         expect(getFreshDepartureTiming(status)).toBeUndefined();
         expect(buildEffectiveTransitRoutePresentation(status)).toBeUndefined();
         expect(getFutureTimetableArrivalSummary({ ...status, failureReason: "TRANSIT_ARRIVAL_API_ERROR: safe" }, departureMs)).toBeUndefined();
@@ -337,6 +374,11 @@ describe("effective transit route presentation", () => {
         expect(early.itinerary).toContain("계획대로 탈 수 있을지");
         expect(failed.guidanceTitle).toBe("계획 경로 재확인 필요");
         expect(failed.summary).not.toContain("09:56");
+        const upstream = buildPlannedJourneyArrivalPresentation({ ...status,
+            plannedJourneyTimingFailureReason: "TRAIN_STILL_BEFORE_TRANSFER" }, nowMs)!;
+        expect(upstream.compactSummary).toBe("환승 재확인 필요");
+        expect(upstream.itinerary).toContain("다음 편을 확인하고 있어요");
+        expect(upstream.summary).not.toContain("09:56");
     });
 
     it("shows exact predicted ride clocks and distinguishes first boarding realtime from a future timetable", () => {
@@ -374,8 +416,15 @@ describe("effective transit route presentation", () => {
                 segments: [{ sequence: 0, kind: "SUBWAY", durationMinutes: 31, rideTiming: timing }] } } });
         const result = buildPlannedJourneyArrivalPresentation(status, now)!;
         expect(result.itinerary).toContain("이전 계획");
+        const earlyStart = "2026-08-10T09:15:00+09:00";
+        const early = { ...status, plannedJourneyArrivalPrediction: {
+            ...status.plannedJourneyArrivalPrediction!, presentedAt: earlyStart,
+        } };
+        expect(buildPlannedJourneyArrivalPresentation(early, Date.parse(earlyStart))?.clockSummary)
+            .toBe("09:20 경로 출발 · 09:50 도착 예상");
+        expect(buildPlannedJourneyArrivalPresentation(early, Date.parse(earlyStart) + 301_000)).toBeUndefined();
         expect(result.itinerary).not.toContain("실시간");
-        expect(result.waitMeta).toContain("도착시각은 이전 계획을 기준으로");
+        expect(result.waitMeta).toContain("전에 확인한 경로로 예상");
         timing.basis = "PLANNED_RIDE_ALIGHTING_REALTIME";
         timing.observationSourceUpdatedAt = "2026-08-10T09:44:59+09:00";
         expect(buildPlannedJourneyArrivalPresentation(status, now)).toBeUndefined();
@@ -492,6 +541,17 @@ describe("effective transit route presentation", () => {
             .toContain(`${clock(rideTiming().predictedBoardingAt)} 승차역 열차 도착 예측 → ${clock(rideTiming().predictedArrivalAt)} 하차 예측`);
     });
 
+    it("keeps the evaluated alarm clock when the server withholds the arrival without a failure code", () => {
+        const alarm = "2026-12-04T08:36:00+09:00";
+        const saved = "2026-12-04T08:53:00+09:00";
+        const status = departureStatus({ source: "SELECTED_ROUTE", stale: true, failureReason: null,
+            predictedArrivalAt: null, plannedJourneyArrivalPrediction: null, plannedJourneyTimingFailureReason: null,
+            recommendedDepartureAt: alarm, savedRouteEstimatedDepartureAt: saved,
+            evaluatedAt: "2026-12-04T09:04:42+09:00", etaRefreshDueAt: "2026-12-04T09:05:42+09:00" });
+        expect(resolveScheduleDetailDepartureTiming({ status, isInspectingTravelPlan: false,
+            savedRecommendedDepartureAt: new Date(saved) }).recommendedDepartureAt).toEqual(new Date(alarm));
+    });
+
     it("keeps an earlier protected departure after failure without adopting stale duration or a live label", () => {
         const failed = departureStatus({ stale: true, failureReason: "TRANSIT_ARRIVAL_UNAVAILABLE: unavailable" });
         const result = resolveScheduleDetailDepartureTiming({ status: failed,
@@ -515,6 +575,20 @@ describe("effective transit route presentation", () => {
             status: { ...status, recommendedDepartureAt: "2026-08-10T09:19:41+09:00" },
         })).toEqual({ recommendedDepartureAt: new Date("2026-08-10T09:19:41+09:00"),
             travelMinutes: 48, preservingEarlierDeparture: true });
+    });
+
+    it("shows the evaluated departure from Dongjak when its saved estimate differs", () => {
+        const status = observedDongjakDeparture as ScheduleDepartureStatus;
+        const input = { status, savedRecommendedDepartureAt: new Date(status.savedRouteEstimatedDepartureAt!),
+            savedTravelMinutes: 39, isInspectingTravelPlan: false };
+        expect(resolveScheduleDetailDepartureTiming(input)).toEqual({
+            recommendedDepartureAt: new Date("2026-11-30T13:00:00+09:00"), travelMinutes: 39,
+        });
+        expect(getFreshDepartureTiming(status)).toBeUndefined();
+        expect(buildEffectiveTransitRoutePresentation(status)).toBeUndefined();
+        expect(resolveScheduleDetailDepartureTiming({ ...input,
+            status: { ...status, etaRefreshDueAt: "2026-11-30T12:56:00+09:00" },
+        }).recommendedDepartureAt).toEqual(new Date("2026-11-30T12:59:00+09:00"));
     });
 
     it.each(["2026-08-10T09:20:00+09:00", "2026-08-10T09:30:00+09:00", "invalid", null])(
@@ -541,7 +615,10 @@ describe("effective transit route presentation", () => {
 
         expect(presentation).toEqual({
             guidanceTitle: "실시간 추천 경로",
+            basisLabel: "실시간 정보 반영",
+            clockSummary: "09:10 출발 · 10:08 도착",
             summary: "09:10 출발 · 10:08 도착 · 총 58분",
+            compactSummary: "10:08 도착 예상",
             itinerary: "도보 · 현재 위치→강남역  →  간선 740 · 강남역→교대역  →  2호선 · 교대역→시청역 · 외선순환",
             waitMeta: "첫 승차 대기 6분 · 총시간에 포함",
             mapNote: "지도에는 저장한 경로가 표시돼요",

@@ -4,6 +4,11 @@ import { presentSavedJourneyGuidance } from './savedJourneyGuidance';
 import { presentSavedJourneyRouteLayout } from './savedJourneyRouteLayout';
 
 export type SavedJourneyRoutePosition = { legIndex: number; legProgress: number; barFraction: number; waiting: boolean };
+
+export function getSavedJourneyPositionMode(input: JourneyRouteInput, position: SavedJourneyRoutePosition | null) {
+    const kind = position && !position.waiting ? input.legs[position.legIndex]?.kind : null;
+    return kind === 'WALK' || kind === 'SUBWAY' || kind === 'BUS' ? kind : null;
+}
 /** Same first-walk/boundary/v2 confirmed-ride policy as native. No clock-driven movement. */
 export function presentSavedJourneyRoutePosition(snapshot: AutomaticJourneySnapshot | null,
     binding: AutomaticJourneyBinding | null, input: JourneyRouteInput, now: number): SavedJourneyRoutePosition | null {
@@ -52,7 +57,7 @@ export function presentSavedJourneyRoutePosition(snapshot: AutomaticJourneySnaps
                     || index >= legs.length - 1)) return null;
             const length = automaticRecord(routeLegs[positionIndex])?.walkingLengthMeters;
             if (typeof length !== 'number' || !Number.isFinite(length)
-                || length < (view.phase === 'FINAL_WALK' ? 70 : 1) || length > 10_000) return null;
+                || length < (view.phase === 'FINAL_WALK' ? (legs[positionIndex - 1]?.kind === 'SUBWAY' ? 35 : 70) : 1) || length > 10_000) return null;
             if (snapshot?.guidance?.schemaVersion === 7) {
                 const arrival = automaticRecord(snapshot.guidance.arrival);
                 const kind = arrival?.kind ?? 'BUS';

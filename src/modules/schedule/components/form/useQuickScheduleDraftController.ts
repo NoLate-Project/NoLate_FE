@@ -1,3 +1,4 @@
+import { newRouteArrivalLead } from "../../arrivalLeadPreference";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { Alert, Keyboard } from "react-native";
 import { usePathname, useRouter } from "expo-router";
@@ -56,6 +57,7 @@ type QuickScheduleDraftControllerOptions = {
   isVoiceRecording: boolean;
   onAnalyze: (text: string, media?: QuickScheduleMediaInput) => Promise<ScheduleParseResult>;
   onFeedback?: (feedback: QuickScheduleReliabilityFeedback) => void | Promise<void>;
+  onRetryCategories?: () => void;
   onSave: (payload: Omit<ScheduleItem, "id">) => void | Promise<void>;
   photoRecognitionConfidence?: number;
   photoTranscript: string;
@@ -96,6 +98,7 @@ export function useQuickScheduleDraftController({
   isVoiceRecording,
   onAnalyze,
   onFeedback,
+  onRetryCategories,
   onSave,
   photoRecognitionConfidence,
   photoTranscript,
@@ -260,7 +263,7 @@ export function useQuickScheduleDraftController({
   }, []);
 
   /** 현재 초안을 세션에 저장하고 경로 선택 화면으로 이동한다. */
-  const openRoutePlannerFromPreview = useCallback(() => {
+  const openRoutePlannerFromPreview = useCallback(async () => {
     if (!previewDraft || submitting) return;
     const routeDraft = editingField === "location"
       ? updateQuickSchedulePreviewDraft(previewDraft, "location", editingValue)
@@ -270,6 +273,7 @@ export function useQuickScheduleDraftController({
     routePlannerAwayRef.current = false;
     setRoutePlannerInitial(sessionId, {
       returnToScheduleDraft: true,
+      arrivalLeadMinutes: await newRouteArrivalLead(routeDraft.route ?? routeDraft.parsed?.route),
       origin: routeDraft.origin, destination,
       travelMode: routeDraft.travelMode ?? routeDraft.parsed?.travelMode ?? "TRANSIT",
       travelMinutes: routeDraft.travelMinutes ?? routeDraft.parsed?.travelMinutes,
@@ -329,7 +333,15 @@ export function useQuickScheduleDraftController({
   const savePreview = useCallback(async () => {
     if (!previewDraft || submitting || saveInFlightRef.current) return;
     if (!selectedCategory || !canWriteScheduleCategory(selectedCategory)) {
-      Alert.alert("카테고리가 필요해요", categoryError ? "카테고리를 다시 불러온 뒤 일정을 저장해 주세요." : "카테고리를 만든 뒤 일정을 저장해 주세요."); return;
+      if (categoryError && onRetryCategories) {
+        Alert.alert("카테고리를 불러오지 못했어요", undefined, [
+          { text: "취소", style: "cancel" },
+          { text: "다시 불러오기", onPress: onRetryCategories },
+        ]);
+      } else {
+        Alert.alert("카테고리가 필요해요", "카테고리를 만든 뒤 일정을 저장해 주세요.");
+      }
+      return;
     }
     const blocking = getQuickScheduleBlockingReviewField(previewDraft);
     if (blocking) { if (blocking !== "review") openEditField(blocking); return; }
@@ -355,7 +367,7 @@ export function useQuickScheduleDraftController({
       else Alert.alert("일정 저장 실패", error instanceof Error ? error.message : "일정을 저장하지 못했습니다.");
       setFlowStep("preview");
     } finally { saveInFlightRef.current = false; setSubmitting(false); }
-  }, [categoryError, inlineSaveErrors, onFeedback, onSave, openEditField, previewDraft, selectedCategory, setSubmitting, submitting]);
+  }, [categoryError, inlineSaveErrors, onFeedback, onRetryCategories, onSave, openEditField, previewDraft, selectedCategory, setSubmitting, submitting]);
 
   useEffect(() => invalidatePendingAnalysis, [invalidatePendingAnalysis]);
 
@@ -377,9 +389,11 @@ export function useQuickScheduleDraftController({
     saveFailed,
     savePreview,
     setEditingAlertMode,
+    setEditingField,
     setEditingValue,
     setFlowStep,
     setPreviewDraft,
+    setPreviewSourceText,
     setTimeEditMode,
     submit,
     timeEditMode,

@@ -1,3 +1,4 @@
+import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import { applyOdsayBusPreview, applyOdsayEntranceEstimate, buildOdsayBusPreviewInput, buildOdsayTimetablePreviewInput,
     getOdsayBusPreview, getOdsayTimetablePreview } from "../../api/transitTimetablePreview";
 import type { RouteAlternativeOption } from "../map/tmapApiCore";
@@ -20,7 +21,7 @@ export async function refreshOdsayScheduleTiming(input: TimingInput) {
     if (candidate.provider !== "odsay" || candidate.mode !== "TRANSIT" || !Array.isArray(candidate.transitLegs)) return fallback;
 
     try {
-        const targetArrivalAt = new Date(input.nextArrivalAt).toISOString();
+        const targetArrivalAt = arrivalDeadline(new Date(input.nextArrivalAt).toISOString(), routeArrivalLead(input.route));
         const busRequest = buildOdsayBusPreviewInput(candidate, { targetArrivalAt }, input.origin, input.destination);
         if (busRequest) {
             const preview = await getOdsayBusPreview(busRequest);

@@ -1,16 +1,19 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons as ExpoIonicons } from '@expo/vector-icons';
-import { shouldShowRequiredMapAttribution } from '../../map/routingService';
+import { getHighSpeedRailCorridor } from '../../map/highSpeedRailCorridor';
+import { hasRailLineGeometry } from '../../map/transitRouteGeometry';
 import styles from './styles';
 import TransitRouteProgressBar from '../components/route/TransitRouteProgressBar';
 import BrandedLoader from '../../../ui/BrandedLoader';
+import RouteWalkGlyph from '../../../ui/RouteWalkGlyph';
 import type { RoutePlannerController } from './useRoutePlannerController';
 import { RoutePlannerAlternativeSection } from './RoutePlannerAlternativeSection';
 import { LARGE_TRANSIT_DETAIL_HANDLE_TOUCH_HEIGHT, TRANSIT_OVERVIEW_HANDLE_TOUCH_HEIGHT } from './bottomSheetLayout';
 import { getRouteOverviewAccessWalk, getRoutePlannerQualityNotice, shouldShowTransitDurationOnly } from './presentation';
 import { formatArrivalClock } from '../components/route/RouteStepTimeline.helpers';
 import { getTransitRouteSegmentAccessibilityLabel, getTransitRouteSummaryAccessibilityLabel } from '../transitRouteProgress';
+import { trainStationLabel } from '../intercityTimetableModel';
 
 function Ionicons(props: React.ComponentProps<typeof ExpoIonicons>) {
   return (
@@ -22,10 +25,13 @@ function Ionicons(props: React.ComponentProps<typeof ExpoIonicons>) {
   );
 }
 
-type Props = { controller: RoutePlannerController };
+type Props = {
+  controller: RoutePlannerController;
+  onOpenTrainBooking?: (target: RoutePlannerController['trainBookingOptions'][number]) => void;
+};
 
 /** 경로 후보와 상세 타임라인을 담은 하단 시트를 렌더링합니다. */
-export function RoutePlannerBottomSheet({ controller }: Props) {
+export function RoutePlannerBottomSheet({ controller, onOpenTrainBooking }: Props) {
   const { fontScale, height: windowHeight } = useWindowDimensions();
   const largeRouteText = fontScale > 1.35;
   const {
@@ -68,7 +74,6 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
     selectedRouteInfo,
     selectedTransitMeta,
     canSubmitRoute,
-    openSelectedRouteAttribution,
     selectedAlternativeQualityNotice,
     selectedCollapsedRouteSummary,
     selectedRouteDuration,
@@ -137,6 +142,43 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
     return () => animation.stop();
   }, [overviewRouteId, reduceMotion, summaryProgress]);
   const isNotOperating = selectedAlternative?.transitServiceState === 'not_operating';
+  const firstTrain = controller.showsTrainMapOverview
+    ? selectedAlternative?.transitLegs?.find(leg => leg.kind === 'TRAIN')
+    : undefined;
+  const trainsWithoutProviderShape = firstTrain
+    ? (selectedAlternative?.transitLegs ?? []).filter(leg => leg.kind === 'TRAIN' && !hasRailLineGeometry(leg))
+    : [];
+  const trainWithoutMapLine = trainsWithoutProviderShape.some(leg => !getHighSpeedRailCorridor(leg));
+  const trainEndpointLabel = (start?: string, end?: string) =>
+    [start && trainStationLabel(start), end && trainStationLabel(end)].filter(Boolean).join(' → ');
+  const railAccent = isDark ? '#9FC8FF' : '#185ACC';
+  const railBookingActions = onOpenTrainBooking && !!controller.trainBookingOptions?.length && (
+    <View style={styles.railMapBookingActions}>
+      {controller.trainBookingOptions.map(target => {
+        const endpoint = trainEndpointLabel(target.leg.startName, target.leg.endName);
+        const label = controller.trainBookingOptions.length === 1 ? '기차 예매' : `${endpoint} 예매`;
+        return <Pressable key={target.legIndex} accessibilityRole="button" accessibilityLabel={label}
+          accessibilityHint={controller.trainBookingOptions.length === 1 ? endpoint : undefined}
+          onPress={() => onOpenTrainBooking(target)}
+          style={({ pressed }) => [
+            styles.railMapBookingButton, { borderColor: railAccent, opacity: pressed ? 0.65 : 1 },
+          ]}>
+          <Ionicons name="train-outline" size={19} color={railAccent} />
+          <Text style={[styles.railMapBookingText, { color: railAccent }]}>
+            {label}
+          </Text>
+        </Pressable>;
+      })}
+    </View>
+  );
+  const missingRailLineNote = trainWithoutMapLine && (
+    <View style={styles.railMapGeometryNote}>
+      <Ionicons name="help-circle-outline" size={15} color={detailSecondaryText} />
+      <Text style={[styles.railMapSummaryText, { color: detailSecondaryText }]}>
+        선로 정보가 없어 역 위치만 표시해요
+      </Text>
+    </View>
+  );
   const accessWalk = isMapOverview
     ? getRouteOverviewAccessWalk(selectedAlternative, selectedRouteInfo?.originName)
     : undefined;
@@ -148,7 +190,7 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
     ? `${departureClock} 예상 출발`
     : `${departureClock} 출발 기준`);
   const collapsedDuration = isNotOperating ? selectedRouteDuration : `예상 ${selectedRouteDuration}`;
-  const collapsedMeta = [
+  const collapsedMeta = firstTrain && !isNotOperating ? selectedTransitMeta?.fareText : [
     isMapOverview && compactDeparture,
     !isNotOperating && selectedCollapsedRouteSummary?.arrivalText,
     selectedCollapsedRouteSummary?.metricsText,
@@ -164,7 +206,7 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
       ? `지도 선택: ${getTransitRouteSegmentAccessibilityLabel(selectedTransitProgressSegments, focusedTransitLegIndex)}`
       : undefined,
   ].filter(Boolean).join(', ');
-  const showExpandedTransitSummary = !isMapOverview && !etaLoading &&
+  const showExpandedTransitSummary = !firstTrain && !isMapOverview && !etaLoading &&
     selectedAlternative?.mode === 'TRANSIT' && selectedRouteInfo &&
     !selectedRouteInfo.intercityJourney && !isNotOperating &&
     Boolean(departureClock);
@@ -172,7 +214,7 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
     shouldShowTransitDurationOnly(selectedAlternative) ? collapsedDuration : `총 ${selectedRouteDuration}`,
     selectedTransitMeta?.fareText,
   ].filter(Boolean).join(' · ');
-  const qualityNotice = getRoutePlannerQualityNotice(
+  const qualityNotice = trainsWithoutProviderShape.length > 0 && selectedAlternative?.routePlausibility === 'geometry_suspected' ? undefined : getRoutePlannerQualityNotice(
     selectedAlternative, selectedAlternativeQualityNotice, isRouteDetailMode,
   );
   return (
@@ -296,6 +338,8 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
               </View>
             ) : (
               <>
+                {missingRailLineNote}
+                {railBookingActions}
                 {!!qualityNotice && !etaLoading && (
                   <View
                     style={[
@@ -327,33 +371,11 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
                     </Text>
                   </View>
                 )}
-                {shouldShowRequiredMapAttribution(selectedAlternative) &&
-                  !!selectedAlternative?.attributionText &&
-                  !!selectedAlternative.attributionUrl &&
-                  !etaLoading && (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={`${selectedAlternative.attributionText} 지도 정보 열기`}
-                      onPress={openSelectedRouteAttribution}
-                      style={styles.routeAttributionLink}
-                    >
-                      <Text
-                        style={[
-                          styles.routeAttributionText,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        {selectedAlternative.attributionText} · 지도 수정
-                      </Text>
-                      <Ionicons
-                        name="open-outline"
-                        size={13}
-                        color={colors.textSecondary}
-                      />
-                    </Pressable>
-                  )}
-
-                <RoutePlannerAlternativeSection controller={controller} onRevealFirstStop={revealFirstStop} />
+                <RoutePlannerAlternativeSection
+                  controller={controller}
+                  onRevealFirstStop={revealFirstStop}
+                  hidePlanningClocks={!!firstTrain}
+                />
 
               </>
             )}
@@ -424,7 +446,7 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
                   >
                     <Text
                       numberOfLines={largeRouteText ? undefined : 1}
-                      adjustsFontSizeToFit={!largeRouteText}
+                      adjustsFontSizeToFit={!largeRouteText && !firstTrain}
                       minimumFontScale={0.82}
                       lineBreakStrategyIOS="hangul-word"
                       style={[
@@ -455,6 +477,15 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
                       style={styles.transitCollapsedSummaryChevron}
                     />
                   </Pressable>
+                  {!!firstTrain && (
+                    <View style={styles.railMapSummary}>
+                      <Text style={[styles.railMapSummaryText, { color: detailSecondaryText }]}>
+                        {trainEndpointLabel(firstTrain.startName, firstTrain.endName)}
+                      </Text>
+                      {missingRailLineNote}
+                    </View>
+                  )}
+                  {railBookingActions}
                   {selectedTransitProgressSegments.length > 0 && (
                     <Pressable
                       testID="route-planner-overview-segments"
@@ -484,8 +515,11 @@ export function RoutePlannerBottomSheet({ controller }: Props) {
                       ].filter(Boolean).join(', ')}
                       style={[styles.transitOverviewWalk, { borderTopColor: detailBorderColor }]}
                     >
-                      <Ionicons name={accessOrigin ? 'radio-button-on-outline' : 'walk-outline'} size={19}
-                        color={accessOrigin ? (isDark ? '#52D895' : '#168052') : detailSecondaryText} />
+                      {accessOrigin ? (
+                        <Ionicons name="navigate-outline" size={19} color={isDark ? '#8ABAFB' : '#1468D4'} />
+                      ) : (
+                        <RouteWalkGlyph size={20} color={detailSecondaryText} />
+                      )}
                       <View style={styles.transitOverviewWalkText}>
                         {accessOrigin && (
                           <Text lineBreakStrategyIOS="hangul-word" style={[styles.transitOverviewWalkDestination, { color: transitDetailControlText }]}>

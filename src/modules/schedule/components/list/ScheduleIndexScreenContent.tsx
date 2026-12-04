@@ -1,19 +1,19 @@
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
-import { AGENDA_WEEK_HEIGHT } from '../calendar/viewMode';
 import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
-import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
+import Reanimated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import CalendarWrapper from '../calendar/CalendarWrapper';
 import CalendarYearOverviewModal from '../calendar/CalendarYearOverviewModal';
 import { CalendarYearDateHandoff, CalendarYearDateTargets, type CalendarDatePoint } from '../calendar/CalendarYearDateHandoff';
 import { getYearMonthSelection } from '../../calendarNavigation';
 import CalendarScopeSheet from '../calendar/CalendarScopeSheet';
 import ScheduleRouteFocusBoundary from '../ScheduleRouteFocusBoundary';
-import { type CalendarViewModePreference } from '../calendar/viewMode';
+import { CALENDAR_DAY_HEIGHTS, MONTH_AGENDA_FIRST_ROW_HEIGHT, MONTH_AGENDA_GRID_GAP, MONTH_AGENDA_SHEET_HEADER_HEIGHT, supportsMonthAgendaSheet, type CalendarViewModePreference } from '../calendar/viewMode';
+import { CALENDAR_HEADER_SPACING } from '../calendar/scheduleCalendarModel';
 import GlobalFloatingActionBar from '../shared/GlobalFloatingActionBar';
+import { getFloatingActionBarClearance } from '../shared/floatingActionBarLayout';
 import ShareInvitationSheet from '../share/ShareInvitationSheet';
 import ScheduleNewModal from '../form/ScheduleAddModal';
-import CategoryLoadErrorBanner from '../form/CategoryLoadErrorBanner';
 import QuickScheduleModal from '../form/QuickScheduleModal';
 import { recordQuickScheduleReliabilityFeedbackDurably } from '../../quickScheduleReliabilityFeedbackQueue';
 import { getScheduleAccessibilityVisibility } from '../../accessibilityVisibility';
@@ -116,6 +116,7 @@ const styles = createScheduleIndexStyles({
 });
 import { useScheduleIndexController } from '../../hooks/useScheduleIndexController';
 import { ScheduleIndexCalendarPrimaryLayer } from './ScheduleIndexCalendarPrimaryLayer';
+import CalendarScopeFilters from '../calendar/CalendarScopeFilters';
 import { ScheduleIndexCalendarOverlayMenus } from './ScheduleIndexCalendarOverlayMenus';
 
 type Props = { initialCalendarViewMode: CalendarViewModePreference };
@@ -131,6 +132,7 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     state,
     modalVisible,
     quickModalVisible,
+    quickInputRequest,
     addFormsPrewarmed,
     formInitialValues,
     calendarViewMode,
@@ -181,6 +183,7 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     calendarContentTodayTranslateY,
     calendarContentScale,
     monthAgendaIsOpen,
+    monthDisplayHeight,
     detailMonthPageLayouts,
     monthAgendaPanelOpacity,
     monthAgendaSwapOutgoingOpacity,
@@ -200,6 +203,8 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     handleScheduleModalClosed,
     calendarOverlayOwnsAccessibility,
     calendarHeaderOffset,
+    calendarScopeFilterTop,
+    showsCalendarScopeFilters,
     bottomBarHidden,
     stackBottomContentInset,
     isAnyDepthTransitionActive,
@@ -228,33 +233,75 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     selectOverviewMonth,
     updateSharedCalendarContentMode,
     handleFirstDayChange,
+    handleCalendarViewModeChange,
     bottomLeftActions,
     bottomRightActions,
     renderMonthAgendaPanelContent,
+    agendaSheetRevealKey,
   } = controller;
-  const { fontScale } = useWindowDimensions();
-  const [weekExpanded, setWeekExpanded] = React.useState(false);
-  const [categoryBannerHeight, setCategoryBannerHeight] = React.useState(54);
-  const categoryBannerInset = categoryError ? categoryBannerHeight + 10 : 0;
-  const showAgendaWeek = weekExpanded && calendarViewMode === 'detail' && calendarDepth === 'month';
-  const weekHeight = calendarHeaderOffset + AGENDA_WEEK_HEIGHT;
+  const { fontScale, height: windowHeight } = useWindowDimensions();
+  const [agendaExpanded, setAgendaExpanded] = React.useState(false);
+  const agendaExpansion = useSharedValue(0);
+  const agendaDrag = useSharedValue(0);
+  const monthHeight = monthDisplayHeight || windowHeight;
+  const usesAgendaSheet = retainedMonthAgendaPanelKind === 'detail'
+    && supportsMonthAgendaSheet(fontScale, monthHeight);
+  const minimumAgendaHeight = MONTH_AGENDA_SHEET_HEADER_HEIGHT
+    + MONTH_AGENDA_FIRST_ROW_HEIGHT + getFloatingActionBarClearance(insets.bottom);
+  const expandedAgendaTop = useDerivedValue(() => (
+    calendarHeaderOffset + CALENDAR_HEADER_SPACING
+    + (monthCalendarAnimatedDayHeight.value || CALENDAR_DAY_HEIGHTS.detail)
+    + MONTH_AGENDA_GRID_GAP
+  ));
   const monthCalendarAnimatedStyle = useAnimatedStyle(() => {
-    const height = showAgendaWeek ? weekHeight : monthCalendarAnimatedHeight.value;
+    const height = monthCalendarAnimatedHeight.value;
     return height > 0 ? { height } : {};
   });
+  const restingAgendaTop = useDerivedValue(() => (
+    Math.max(expandedAgendaTop.value, Math.min(
+      monthHeight - minimumAgendaHeight,
+      monthCalendarAnimatedHeight.value + MONTH_AGENDA_GRID_GAP,
+    ))
+  ));
+  const monthAgendaTop = useDerivedValue(() => {
+    if (!usesAgendaSheet) return monthCalendarAnimatedHeight.value;
+
+    const restingTop = restingAgendaTop.value;
+    const expandedTop = expandedAgendaTop.value;
+    const movingTop = restingTop + (expandedTop - restingTop) * agendaExpansion.value + agendaDrag.value;
+    return Math.max(expandedTop, Math.min(restingTop, movingTop));
+  });
+  const monthAgendaFocus = useDerivedValue(() => {
+    const availableTravel = restingAgendaTop.value - expandedAgendaTop.value;
+    if (!usesAgendaSheet) return 0;
+    if (availableTravel <= 0) return agendaExpansion.value;
+    return (restingAgendaTop.value - monthAgendaTop.value) / availableTravel;
+  });
   const monthAgendaSlotAnimatedStyle = useAnimatedStyle(() => {
-    const top = showAgendaWeek ? weekHeight : monthCalendarAnimatedHeight.value;
+    const top = monthAgendaTop.value;
     return { top: Math.max(0, top), opacity: top > 0 ? 1 : 0 };
   });
   const monthCalendarTargetLayerStyle = useAnimatedStyle(() => {
-    const height = showAgendaWeek ? weekHeight : detailMonthMotionActive.value
+    const height = detailMonthMotionActive.value
       ? monthCalendarAnimatedHeight.value : monthCalendarTargetHeight.value;
     return height > 0 ? { height } : {};
   });
 
   React.useEffect(() => {
-    if (calendarViewMode !== 'detail' || calendarDepth !== 'month') setWeekExpanded(false);
-  }, [calendarViewMode, calendarDepth]);
+    if (calendarViewMode !== 'detail' || calendarDepth !== 'month') setAgendaExpanded(false);
+    else if (agendaSheetRevealKey) setAgendaExpanded(true);
+  }, [agendaSheetRevealKey, calendarViewMode, calendarDepth]);
+  React.useEffect(() => {
+    const target = agendaExpanded ? 1 : 0;
+    const timing = { duration: 200, easing: Easing.out(Easing.cubic) };
+    agendaExpansion.value = reduceMotionEnabled ? target : withTiming(target, timing);
+    agendaDrag.value = reduceMotionEnabled ? 0 : withTiming(0, timing);
+  }, [agendaExpanded, agendaDrag, agendaExpansion, reduceMotionEnabled]);
+  const dragAgenda = React.useCallback((distance: number) => {
+    agendaDrag.value = distance === 0 && !reduceMotionEnabled
+      ? withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) })
+      : distance;
+  }, [agendaDrag, reduceMotionEnabled]);
   const yearDateTargets = React.useRef(new Map<string, View | Text>()).current;
   const yearHandoffMonthLayer = React.useRef<View>(null);
   const [yearHandoff, setYearHandoff] = React.useState<{ day: string; from: CalendarDatePoint } | null>(null);
@@ -280,32 +327,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
       />
 
-      {categoryError ? (
-        <View
-          onLayout={event => setCategoryBannerHeight(event.nativeEvent.layout.height)}
-          accessibilityElementsHidden={calendarOverlayOwnsAccessibility}
-          importantForAccessibility={
-            calendarOverlayOwnsAccessibility ? 'no-hide-descendants' : 'auto'
-          }
-          style={[
-            styles.categoryErrorLayer,
-            {
-              top:
-                insets.top +
-                LIQUID_TOOLBAR_TOP_OFFSET +
-                LIQUID_TOOLBAR_BUTTON_SIZE +
-                CALENDAR_CONTEXT_HEIGHT +
-                10,
-            },
-          ]}
-        >
-          <CategoryLoadErrorBanner
-            retrying={categoryLoading}
-            onRetry={retryCategoryLoad}
-          />
-        </View>
-      ) : null}
-
       <View
         pointerEvents="none"
         style={[
@@ -325,7 +346,22 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         style={styles.toolbarLayer}
       >
         <ScheduleIndexCalendarPrimaryLayer controller={controller} />
-        <ScheduleIndexCalendarOverlayMenus controller={controller} categoryBannerInset={categoryBannerInset} />
+        {showsCalendarScopeFilters && !isAnyDepthTransitionActive && (
+          <View
+            pointerEvents="box-none"
+            style={{ position: 'absolute', left: 0, right: 0, top: calendarScopeFilterTop }}
+          >
+            <CalendarScopeFilters
+              calendars={scheduleCalendars}
+              value={activeCalendarScope}
+              onChange={changeCalendarScope}
+              dark={mode === 'dark'}
+              textColor={colors.textSecondary}
+              selectedColor={mode === 'dark' ? '#A8CBFF' : '#1758C8'}
+            />
+          </View>
+        )}
+        <ScheduleIndexCalendarOverlayMenus controller={controller} />
       </View>
 
       <Animated.View
@@ -336,7 +372,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         style={[
           styles.calendarContent,
           {
-            marginTop: categoryBannerInset,
             opacity: calendarContentTodayOpacity,
             transform: [
               { translateX: calendarContentTranslateX },
@@ -404,7 +439,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
                     onSelectDay={handleSelectDay}
                     onOpenDay={handleOpenDay}
                     viewMode={calendarViewMode}
-                    agendaWeekOnly={showAgendaWeek}
                     firstDay={firstDay}
                     scrollRequest={calendarScrollRequest}
                     savedDateTarget={savedAgendaTarget}
@@ -427,6 +461,8 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
                     detailMonthMotionActive={detailMonthMotionActive}
                     animatedCalendarHeight={monthCalendarAnimatedHeight}
                     animatedDayHeight={monthCalendarAnimatedDayHeight}
+                    monthAgendaFocus={usesAgendaSheet ? monthAgendaFocus : undefined}
+                    monthAgendaExpanded={usesAgendaSheet && agendaExpanded}
                     detailMonthPageLayouts={detailMonthPageLayouts}
                     bottomContentInset={stackBottomContentInset}
                   />
@@ -437,7 +473,10 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             {(monthAgendaIsOpen || isMonthViewTransitionActive) && (
               <Reanimated.View
                 collapsable={false}
-                style={[styles.monthAgendaSlot, monthAgendaSlotAnimatedStyle]}
+                style={[
+                  styles.monthAgendaSlot,
+                  monthAgendaSlotAnimatedStyle,
+                ]}
               >
                 <Animated.View
                   pointerEvents={
@@ -479,7 +518,11 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
                         : null,
                     ]}
                   >
-                    {renderMonthAgendaPanelContent(retainedMonthAgendaPanelKind, { expanded: showAgendaWeek, onChange: setWeekExpanded })}
+                    {renderMonthAgendaPanelContent(retainedMonthAgendaPanelKind, usesAgendaSheet ? {
+                      expanded: agendaExpanded,
+                      onChange: setAgendaExpanded,
+                      onDrag: dragAgenda,
+                    } : undefined)}
                   </Animated.View>
                 </Animated.View>
               </Reanimated.View>
@@ -567,7 +610,7 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
           selectedDay={selectedDay}
           firstDay={firstDay}
           items={yearOverviewItems}
-          topInset={insets.top + CALENDAR_CONTEXT_HEIGHT + categoryBannerInset}
+          topInset={insets.top + CALENDAR_CONTEXT_HEIGHT}
           presentationRequest={yearOverviewPresentationRequest}
           todayRequest={yearTodayRequest}
           visible={yearOverviewVisible}
@@ -601,6 +644,10 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         onCloseShare={() => setCalendarShareTarget(null)}
         firstDay={firstDay}
         onChangeFirstDay={handleFirstDayChange}
+        calendarLayout={calendarDepth === 'month' ? {
+          value: calendarViewMode,
+          onChange: handleCalendarViewModeChange,
+        } : undefined}
         onClose={() => setCalendarScopeSelectorVisible(false)}
         shareContent={calendarShareTarget ? (
           <ShareInvitationSheet
@@ -620,7 +667,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
 
       <MemoizedQuickScheduleModal
         visible={quickModalVisible}
+        requestedInput={quickInputRequest}
         prewarm={addFormsPrewarmed}
+        resumeDrafts
         morphPresenterRef={quickMorphPresenterRef}
         onClose={handleQuickModalClosed}
         onCloseStart={handleQuickModalCloseStart}
@@ -633,7 +682,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         defaultCategory={writableCategories[0]}
         categories={writableCategories}
         categoryError={categoryError}
-        categoryLoading={categoryLoading}
         onRetryCategories={retryCategoryLoad}
         sourceTopOffset={LIQUID_TOOLBAR_TOP_OFFSET}
         sourceWidth={addMenuSourceWidth}

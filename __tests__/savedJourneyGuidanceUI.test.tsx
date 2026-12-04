@@ -1,11 +1,12 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Dimensions, StyleSheet, Text, View } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 import type { AutomaticJourneyBinding, AutomaticJourneySnapshot } from "../src/modules/journey/automaticJourney";
 import type { JourneyRouteInput } from "../src/modules/journey/journeyRouteInput";
 import { SavedJourneyGuidanceCard, SavedJourneyInstruction } from "../src/modules/journey/SavedJourneyGuidanceCard";
 import { SavedJourneyRouteTimeline } from "../src/modules/journey/SavedJourneyRouteTimeline";
 import { SavedJourneyRouteBar } from "../src/modules/journey/SavedJourneyRouteBar";
+import { getBusArrivals } from "../src/api/transitArrivals";
 import type { RouteInfo } from "../src/modules/schedule/routeInfo";
 
 const mockRead = jest.fn(); const mockDetach = jest.fn(); const mockBinding = jest.fn(); const mockTrialInput = jest.fn();
@@ -196,6 +197,30 @@ it("uses common native arrival, updates display countdown only, and hides after 
     act(() => view.unmount()); expect(mockDetach).toHaveBeenCalledTimes(1);
 });
 
+it('shows the upcoming bus on an owned guidance timeline, then hides the board after boarding', async () => {
+    const route = { id: 'saved', steps: [
+        { id: 'leg-0', type: 'WALK', title: '걷기' },
+        { id: 'leg-1', type: 'BUS', title: '구로역 승차', lineName: '503', boardingBusArrival: { arsId: '17001' } },
+        { id: 'leg-2', type: 'WALK', title: '걷기' },
+    ] } as RouteInfo;
+    const lookup = jest.mocked(getBusArrivals);
+    lookup.mockResolvedValueOnce([{ kind: 'BUS', provider: 'seoul-bus', waitSeconds: 120, destinationName: '서울역' }]);
+    const render = (phase: 'WAITING' | 'RIDING') => <SavedJourneyRouteTimeline input={input}
+        scheduleId="9001" routeInfo={route} compact inlineStationRail
+        guidance={{
+            eligible: true,
+            stage: { title: '구로역', action: '', activeLegIndex: 1 },
+            value: { phase } as NonNullable<React.ComponentProps<typeof SavedJourneyRouteTimeline>['guidance']>['value'],
+        }} />;
+    let view!: ReactTestRenderer;
+    await act(async () => { view = TestRenderer.create(render('WAITING')); });
+    expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ arsId: '17001', routeName: '503' }));
+    expect(view.root.findAllByType(Text).some(node => node.props.children === '곧 도착')).toBe(true);
+    await act(async () => { view.update(render('RIDING')); });
+    expect(view.root.findAllByType(Text).some(node => node.props.children === '곧 도착')).toBe(false);
+    act(() => view.unmount());
+});
+
 it('timeline current step follows GPS, not map selection, and disappears on stale/route mismatch', async () => {
     const route = { id: 'saved', steps: [{ id: 'origin', type: 'ORIGIN', title: '출발' },
         ...input.legs.map(leg => ({ id: `leg-${leg.index}`, type: leg.kind, title: leg.kind })),
@@ -205,11 +230,11 @@ it('timeline current step follows GPS, not map selection, and disappears on stal
     mockRead.mockResolvedValue({ ...snapshot, guidance: { ...snapshot.guidance, phase: 'WALKING_TO_STOP', activeLegIndex: 0, walkProgress: 0.5 } });
     let view!: ReactTestRenderer;
     await act(async () => { view = TestRenderer.create(<SavedJourneyRouteTimeline input={input} scheduleId="9001" routeInfo={route}
-        selectedStepId="leg-2" onStepPress={onStepPress} currentGuidanceRowRef={currentRow} compact />,
+        selectedStepId="leg-2" onStepPress={onStepPress} currentGuidanceRowRef={currentRow} compact realtimeArrivalsEnabled={false} />,
         { createNodeMock: () => ({}) }); });
     expect(view.root.findAllByProps({ testID: 'journey-current-step-leg-0' }).length).toBeGreaterThan(0);
     const marker = view.root.findByProps({ testID: 'journey-current-step-leg-0' });
-    expect(marker.findByProps({ name: 'navigate-outline' }).props.accessible).toBe(false);
+    expect(marker.findByProps({ name: 'radio-button-on-outline' }).props.accessible).toBe(false);
     expect(view.root.findByProps({ testID: 'route-step-row-leg-0' }).props.accessibilityLabel).toContain('현재 구간');
     expect(view.root.findByProps({ testID: 'route-step-row-leg-0' }).props.accessibilityLabel).not.toContain('도보 약 100m');
     expect(currentRow.current).not.toBeNull();
@@ -259,8 +284,8 @@ it('renders native-budgeted time proportions, provider color/name and matching G
     await act(async () => { view = TestRenderer.create(<SavedJourneyGuidanceCard input={route} scheduleId="9001" />); });
     expect(view.root.findByProps({ testID: 'saved-journey-route-leg-1' }).props.style[1]).toMatchObject({ flex: 5 / 9, backgroundColor: '#E8752B' });
     expect(view.root.findByProps({ testID: 'saved-journey-route-marker' }).props.style[1].left).toBe(`${0.6 * (2 / 9) * 100}%`);
-    const arrow = view.root.findByProps({ testID: 'saved-journey-route-marker' }).findByProps({ name: 'navigate-outline' });
-    expect(arrow.props.accessible).toBe(false);
+    const walk = view.root.findByProps({ testID: 'saved-journey-route-marker' }).findByProps({ testID: 'route-walk-glyph' });
+    expect(walk.props.accessible).toBe(false);
     const track = view.root.findAll(node => typeof node.props.accessibilityLabel === 'string' && node.props.accessibilityLabel.includes('예정 시간 비례'))[0];
     expect(track.props.accessibilityLabel).toContain('601 예정 5분'); expect(track.props.accessibilityLabel).toContain('현재 위치는 도보 구간입니다');
     expect(track.props.accessibilityLabel).toContain('전체 여정 완료율이 아닙니다');
@@ -275,4 +300,34 @@ it('long routes retain every original segment and accessible ordinal without dis
     expect(track.props.accessibilityLabel).toContain('32. 버스'); expect(track.props.accessibilityLabel).toContain('구간 동일 폭');
     expect(view.root.findAllByProps({ allowFontScaling: false })).toHaveLength(0);
     act(() => view.unmount());
+});
+
+it('shows the travelled rail only for a confirmed position in the navigation dock', () => {
+    const window = Dimensions.get('window');
+    const originalFontScale = window.fontScale;
+    window.fontScale = 1;
+    const position = { legIndex: 0, legProgress: 0.6, barFraction: 0.2, waiting: false };
+    let view: ReactTestRenderer | undefined;
+    const render = (confirmed: typeof position | null, docked = true) =>
+        <SavedJourneyRouteBar input={input} position={confirmed} compact navigation docked={docked} showCopy={false} />;
+    try {
+        act(() => { view = TestRenderer.create(render(position)); });
+        expect(view!.root.findByProps({ testID: 'saved-journey-travelled-rail' }).props.accessibilityElementsHidden).toBe(true);
+        const marker = () => view!.root.findByProps({ testID: 'saved-journey-route-marker' });
+        expect(marker().findByProps({ testID: 'route-walk-glyph' })).toBeDefined();
+        act(() => view!.update(render({ ...position, legIndex: 1 })));
+        expect(marker().findByProps({ name: 'bus-outline' })).toBeDefined();
+        act(() => view!.update(render({ ...position, waiting: true })));
+        expect(marker().findByProps({ name: 'radio-button-on-outline' })).toBeDefined();
+
+        act(() => view!.update(render(null)));
+        expect(view!.root.findAllByProps({ testID: 'saved-journey-travelled-rail' })).toHaveLength(0);
+        expect(view!.root.findAllByProps({ testID: 'saved-journey-route-marker' })).toHaveLength(0);
+
+        act(() => view!.update(render(position, false)));
+        expect(view!.root.findAllByProps({ testID: 'saved-journey-travelled-rail' })).toHaveLength(0);
+    } finally {
+        act(() => view?.unmount());
+        window.fontScale = originalFontScale;
+    }
 });

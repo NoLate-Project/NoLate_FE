@@ -65,6 +65,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFetch.mockReset().mockResolvedValue(route);
   jest.spyOn(AppState, 'addEventListener').mockImplementation(() =>
     ({ remove: jest.fn() }) as ReturnType<typeof AppState.addEventListener>);
   jest.useFakeTimers();
@@ -81,7 +82,7 @@ test('real watcher observations drive the selected maneuver; a GPS gap removes i
   const remove = jest.fn();
   mockWatch.mockResolvedValue({ remove });
   const screen = await mount();
-  expect(mockFetch).not.toHaveBeenCalled();
+  expect(mockFetch).toHaveBeenCalledWith(origin, destination, '0');
   expect(mockWatch).toHaveBeenCalledTimes(1);
   const receive = mockWatch.mock.calls[0][1];
   const sample = (lat: number) =>
@@ -98,6 +99,23 @@ test('real watcher observations drive the selected maneuver; a GPS gap removes i
   expect(value.freshFix).toBeNull();
   act(() => screen.unmount());
   expect(remove).toHaveBeenCalledTimes(1);
+});
+
+test('a saved drive starts with current traffic for the selected route option', async () => {
+  mockFetch.mockResolvedValueOnce({ ...route, minutes: 6 });
+  const screen = await mount({ ...route, providerRouteOption: '2' });
+  expect(mockFetch).toHaveBeenCalledWith(origin, destination, '2');
+  expect(value.route?.totalSeconds).toBe(360);
+  expect(value.usingSavedRoute).toBe(false);
+  act(() => screen.unmount());
+});
+
+test('when departure lookup fails, guidance can use the saved route for the same endpoints', async () => {
+  mockFetch.mockRejectedValueOnce(new Error('offline'));
+  const screen = await mount();
+  expect(value.route?.totalSeconds).toBe(180);
+  expect(value.usingSavedRoute).toBe(true);
+  act(() => screen.unmount());
 });
 
 test('missing legacy maneuvers refresh from the saved endpoints; exiting during permission does not start GPS', async () => {
@@ -187,11 +205,13 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function leaveRoad(native: boolean) {
+async function leaveRoad(native: boolean, setupReroute: () => void) {
   const remove = jest.fn();
   if (native) mockNativeWatch.mockResolvedValue({ remove });
   else mockWatch.mockResolvedValue({ remove });
   const screen = await mount();
+  mockFetch.mockClear();
+  setupReroute();
   const send = (latitude: number, longitude: number) => act(() => {
     jest.advanceTimersByTime(2000);
     if (native) {
@@ -213,8 +233,7 @@ async function leaveRoad(native: boolean) {
 
 test.each([true, false])('keeps the location feed and map while rerouting, then advances on the new road (native=%s)', async native => {
   const response = deferred<typeof replacement>();
-  mockFetch.mockReturnValue(response.promise);
-  const { screen, send, remove } = await leaveRoad(native);
+  const { screen, send, remove } = await leaveRoad(native, () => mockFetch.mockReturnValue(response.promise));
   const old = value.route;
   expect(old).not.toBeNull();
   expect(value.rerouting).toBe(true);
@@ -240,8 +259,8 @@ test.each([true, false])('keeps the location feed and map while rerouting, then 
 test('a failed reroute retains the car and retries from the latest fix; a late reply after rejoining is discarded', async () => {
   const first = deferred<typeof replacement>();
   const retry = deferred<typeof replacement>();
-  mockFetch.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise);
-  const { screen, send, remove } = await leaveRoad(false);
+  const { screen, send, remove } = await leaveRoad(false, () =>
+    mockFetch.mockReturnValueOnce(first.promise).mockReturnValueOnce(retry.promise));
   const old = value.route;
   await act(async () => first.reject(new Error('offline')));
   expect(value.routeError).toBe(true);
@@ -266,8 +285,8 @@ test('a failed reroute retains the car and retries from the latest fix; a late r
 test('a route for other endpoints keeps the current road and automatically retries after the cooldown', async () => {
   const invalid = deferred<typeof route>();
   const valid = deferred<typeof replacement>();
-  mockFetch.mockReturnValueOnce(invalid.promise).mockReturnValueOnce(valid.promise);
-  const { screen, send } = await leaveRoad(false);
+  const { screen, send } = await leaveRoad(false, () =>
+    mockFetch.mockReturnValueOnce(invalid.promise).mockReturnValueOnce(valid.promise));
   const original = value.route;
   // Structurally sound but returned for another city.
   const elsewhere = { lat: 36.8, lng: 126.9 };

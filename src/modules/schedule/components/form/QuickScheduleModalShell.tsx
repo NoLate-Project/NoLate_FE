@@ -13,13 +13,10 @@ import {
 } from "react-native";
 import Reanimated from "react-native-reanimated";
 
-import CategoryLoadErrorBanner from "./CategoryLoadErrorBanner";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
 import {
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
   type FlowStep,
 } from "./quickScheduleModalModel";
 
@@ -39,8 +36,6 @@ type QuickScheduleModalShellProps = {
   cardMotionStyle: StyleProp<ViewStyle>;
   cardRasterized: boolean;
   cardSurfaceBackground: string;
-  categoryError?: string | null;
-  categoryLoading: boolean;
   colors: ShellColors;
   contentMounted: boolean;
   contentRevealCurtainAnimatedStyle: StyleProp<ViewStyle>;
@@ -48,13 +43,12 @@ type QuickScheduleModalShellProps = {
   flowStep: FlowStep;
   presentedStep: FlowStep;
   flowTitle: string;
-  inputModeDescription: string;
+  inputModeDescription?: string;
   isPrewarmOnly: boolean;
   mode: string;
   onCancelAnalysis: () => void;
   onCancelEditField: () => void;
   onRequestClose: () => void;
-  onRetryCategories?: () => void;
   onSeedLayout: (event: LayoutChangeEvent) => void;
   presentationStyle: StyleProp<ViewStyle>;
   submitting: boolean;
@@ -70,8 +64,6 @@ export function QuickScheduleModalShell({
   cardMotionStyle,
   cardRasterized,
   cardSurfaceBackground,
-  categoryError,
-  categoryLoading,
   colors,
   contentMounted,
   contentRevealCurtainAnimatedStyle,
@@ -85,7 +77,6 @@ export function QuickScheduleModalShell({
   onCancelAnalysis,
   onCancelEditField,
   onRequestClose,
-  onRetryCategories,
   onSeedLayout,
   presentationStyle,
   submitting,
@@ -165,11 +156,8 @@ export function QuickScheduleModalShell({
                         </Pressable>
                       )}
                       <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" maxFontSizeMultiplier={largeText ? 2.4 : undefined} style={[styles.title, usePreviewHeader && styles.flowHeaderTitle, largeText && styles.titleLarge, { color: colors.textPrimary }]}>{flowTitle}</Text>
-                      {presentedStep === "input" && !largeText && <Text style={[styles.headerDescription, { color: colors.textSecondary }]}>{inputModeDescription}</Text>}
+                      {presentedStep === "input" && !largeText && inputModeDescription && <Text style={[styles.headerDescription, { color: colors.textSecondary }]}>{inputModeDescription}</Text>}
                     </View>
-                    {categoryError && onRetryCategories ? (
-                      <CategoryLoadErrorBanner compact retrying={categoryLoading} onRetry={onRetryCategories} />
-                    ) : null}
                     <View style={styles.handoffBody}>{currentStep}</View>
                   </>
                 )}
@@ -186,8 +174,6 @@ export function QuickScheduleModalShell({
 const styles = createQuickScheduleModalStyles({
   BLUE,
   EXPANDED_CARD_RADIUS,
-  VOICE_SPECTRUM_INNER_RADIUS,
-  VOICE_SPECTRUM_SIZE,
 });
 const shellStyles = StyleSheet.create({
   transparentSurface: { backgroundColor: "transparent" },

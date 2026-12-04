@@ -20,10 +20,14 @@ import urllib.request
 from eta_pinned_app import (
     require_private_development_client,
     open_private_client_with_xcuitest,
+    pinned_xctestrun,
 )
 from eta_fixture_snapshot import wait_for_phase_snapshot
 from eta_train_position_slots import JourneyPositionSlots, MAX_READS
-from eta_mixed_postdeparture import mixed_observation_window, mixed_postdeparture_audit, qualifying_mixed_observation
+from eta_mixed_postdeparture import (
+    deferred_rail_bus_plan, deferred_rail_bus_window, mixed_observation_window,
+    mixed_postdeparture_audit, qualifying_mixed_observation,
+)
 from eta_planned_route_evidence import (accepted_departure_plan, fresh_final_alighting, next_planned_observation_window, qualifying_planned_observation,
                                         SAVED_ROUTE_TRACKING_CODE, verified_timetable_plan, verify_expired_plan_status)
 from eta_fixture_scope import DATED_TIMETABLE_API_BASES, DATED_TIMETABLE_PORTS, PRIVATE_API_BASE, REAL_ALTERNATE_API_BASE
@@ -125,8 +129,36 @@ def provider_error_requires_stop(value):
     # A transport-level 401/403 is recorded under "error" by the server.
     return (any(w['outcome'] in ('error', 'application_error', 'rate_limited', 'local_rate_limited')
                 for w in value['providerWire'])
+            or any(call['provider'] == 'odsay_route' and call['outcome'] in ('http_error', 'timeout', 'invalid')
+                   for call in value.get('journeyAdapterCalls', []))
             or any(walking.get(code, 0) > 0 for code in
                    ('HTTP_AUTH', 'HTTP_QUOTA', 'PROVIDER_APPLICATION_ERROR')))
+
+
+def direct_bus_route(worker):
+    snapshot = worker['effectiveSnapshot']
+    route = snapshot['effectiveTransitRoute']
+    assert worker['publicDirectSeoulBus'] is True and worker['journeyProvider'] == route['provider'] == 'odsay'
+    assert worker['source'] == 'LIVE_PROVIDER' and worker['stale'] is False and worker['failureReason'] is None
+    assert snapshot['accepted'] is True and snapshot['routeChanged'] is False
+    assert snapshot['transitTimingBasis'] == 'SAME_BUS_BOARDING_AND_ALIGHTING_REALTIME'
+    access, bus, egress = route['segments']
+    assert [segment['kind'] for segment in (access, bus, egress)] == ['WALK', 'BUS', 'WALK']
+    assert (access['walkingScope'], bus['lineName'], egress['walkingScope']) == ('ACCESS', '360', 'EGRESS')
+    prediction = bus['busRidePrediction']
+    instant = dt.datetime.fromisoformat
+    assert instant(route['departureAt']) <= instant(prediction['boardingAt']) < instant(prediction['alightingAt'])
+    assert instant(prediction['alightingAt']) <= instant(route['arrivalAt']) == instant(worker['predictedArrivalAt'])
+    assert instant(route['arrivalAt']) <= instant(worker['targetArrivalAt'])
+    assert route['totalMinutes'] == worker['travelMinutes']
+    return route
+
+
+def verify_direct_bus_status(worker, public):
+    assert public['effectiveTransitRoute'] == direct_bus_route(worker) and public['routeChanged'] is False
+    assert public['transitTimingBasis'] == worker['effectiveSnapshot']['transitTimingBasis']
+    for key in ('source', 'stale', 'failureReason', 'recommendedDepartureAt', 'predictedArrivalAt', 'travelMinutes'):
+        assert worker[key] == public[key]
 
 
 def postdeparture_audit(evaluations, same_train_provisional, *, require_final_alighting=False,
@@ -200,6 +232,7 @@ def verify_planned_timing_failure(worker, public):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java', required=True)
+    parser.add_argument('--prebuilt-xctestrun', type=Path, help='Use the current dedicated simulator test bundle')
     parser.add_argument('--observe-train-positions', action='store_true',
                         help='Budget up to 16 added public position reads across the four station events')
     parser.add_argument('--verify-first-boarding-recheck', action='store_true',
@@ -215,15 +248,23 @@ def main():
                          help='Use the public Nowon–Sillim coordinates for a fixed-departure ODsay comparison')
     fixture.add_argument('--public-map-points', action='store_true',
                          help='Use the exact numeric points in a fresh public Naver route detail')
+    fixture.add_argument('--public-gangnam-yeoksam-bus', action='store_true',
+                         help='Use the scoped public 360 bus route for one actual Worker and installed-app check')
+    parser.add_argument('--observe-direct-bus-positions', action='store_true',
+                        help='After accepting the direct 360, observe the same vehicle at both stops with up to 20 public reads')
     parser.add_argument('--max-evaluations', type=int, choices=(1, 2, 3), default=3,
                         help='Bound actual provider calls; fewer than two accepted UI cases remains PARTIAL')
     parser.add_argument('--journey-provider', choices=('odsay', 'tmap'), default='odsay',
                         help='Defaults to a fresh ODsay selected route; choose Tmap explicitly for legacy route verification')
     parser.add_argument('--mixed-route-order', choices=('bus-rail', 'rail-bus'),
                         help='Select a matching ODsay journey with one Seoul bus and one subway ride')
+    parser.add_argument('--verify-deferred-rail-bus', action='store_true',
+                        help='Keep an actual pending rail-to-bus transfer until its real forecast window')
     parser.add_argument('--map-route-evidence', type=Path, help='Select the route described by this fresh Naver public observation')
     parser.add_argument('--map-route-snapshot', type=Path, help='Saved public UI snapshot of the expanded route')
-    parser.add_argument('--target-lead-minutes', type=int, choices=(70, 75, 90), default=75,
+    parser.add_argument('--select-odsay-at-public-points', action='store_true',
+                        help='Use verified public pins to observe an ODsay mixed route without map route scoring')
+    parser.add_argument('--target-lead-minutes', type=int, choices=(20, 70, 75, 90),
                         help='Future test appointment only; real clock and provider acceptance remain unchanged')
     parser.add_argument('--planned-departure-at',
                         help='Future ISO-8601 saved departure input for matching the map query; never overrides the computed result')
@@ -245,6 +286,8 @@ def main():
                         help='Use the two remaining actual evaluations for a reported boarding state and a later same-vehicle alighting forecast')
     parser.add_argument('--verify-planned-cache-expiry', action='store_true',
                         help='Read API/app after snapshot expiry without another provider evaluation, then continue the bounded run')
+    parser.add_argument('--verify-accepted-departure-boundary', action='store_true',
+                        help='After one accepted rail evaluation, verify the preserved plan across departure with no second Worker')
     parser.add_argument('--verify-odsay-timetable-selection', action='store_true',
                         help='Check the installed app route-picker timetable and apply it to the private draft only')
     parser.add_argument('--timetable-target-arrival',
@@ -270,7 +313,29 @@ def main():
     parser.add_argument('--verify-live-bus-preview', action='store_true',
                         help='Compare the live bus preview on the private Gangnam–Yeoksam schedule with the saved route')
     args = parser.parse_args()
+    if args.prebuilt_xctestrun is not None:
+        try:
+            args.prebuilt_xctestrun = pinned_xctestrun(args.prebuilt_xctestrun)
+        except (OSError, ValueError):
+            parser.error('Build the pinned NoLateE2E simulator runner from the current test sources first')
     args.verify_planned_postdeparture |= args.verify_timetable_planned_postdeparture
+    if args.observe_direct_bus_positions and not args.public_gangnam_yeoksam_bus:
+        parser.error('Direct bus positions require the scoped public 360 test')
+    if args.public_gangnam_yeoksam_bus and (
+            args.api_port != 5523 or args.journey_provider != 'odsay' or args.max_evaluations != 1
+            or args.target_lead_minutes not in (None, 20)
+            or args.mixed_route_order or args.planned_departure_at or args.target_arrival_at or args.evaluation_not_before
+            or args.map_route_evidence or args.map_route_snapshot or args.verify_short_first_ride
+            or args.verify_odsay_timetable_selection or args.verify_accepted_departure_boundary
+            or args.verify_planned_postdeparture or args.verify_observation_expiry
+            or os.environ.get('NOLATE_ETA_ISOLATED_RAIL_ONLY') == '1'):
+        parser.error('The public 360 bus fixture requires exactly one isolated ODsay/5523 evaluation')
+    if args.target_lead_minutes == 20 and not args.public_gangnam_yeoksam_bus:
+        parser.error('A 20-minute target is reserved for the scoped direct bus')
+    args.target_lead_minutes = args.target_lead_minutes or (20 if args.public_gangnam_yeoksam_bus else 75)
+    if args.verify_deferred_rail_bus and (args.mixed_route_order != 'rail-bus' or not args.verify_planned_postdeparture
+                                         or args.map_route_evidence or args.map_route_snapshot):
+        parser.error('Deferred bus verification requires its own real rail-bus continuation without map scoring')
     if args.mixed_route_order and (args.journey_provider != 'odsay' or args.api_port != 5523
             or args.verify_short_first_ride or args.verify_odsay_timetable_selection
             or args.verify_timetable_planned_postdeparture or args.verify_planned_cache_expiry
@@ -291,6 +356,11 @@ def main():
         parser.error('Position sampling requires the isolated ODsay/5523 timetable postdeparture run')
     if args.verify_planned_cache_expiry and not args.verify_planned_postdeparture:
         parser.error('Plan cache expiry requires an explicit post-departure run')
+    if args.verify_accepted_departure_boundary and (
+            args.api_port != 5523 or args.journey_provider != 'odsay' or args.max_evaluations != 1
+            or args.mixed_route_order or args.verify_planned_postdeparture or args.verify_observation_expiry
+            or args.verify_odsay_timetable_selection):
+        parser.error('The departure boundary check uses one isolated ODsay rail evaluation')
     base = {5523: PRIVATE_API_BASE, 5527: REAL_ALTERNATE_API_BASE,
             **dict(zip(DATED_TIMETABLE_PORTS, DATED_TIMETABLE_API_BASES))}[args.api_port]
     if args.verify_short_first_ride and (args.api_port != 5523 or args.journey_provider != 'odsay'
@@ -299,6 +369,8 @@ def main():
     if args.public_map_points and (args.api_port != 5523 or args.journey_provider != 'odsay'
                                   or args.verify_short_first_ride or args.verify_odsay_timetable_selection):
         parser.error('The public map points use the isolated ODsay run on port 5523')
+    if args.select_odsay_at_public_points and not (args.public_map_points and args.mixed_route_order):
+        parser.error('Provider route selection requires a verified public mixed-route observation')
     if args.verify_odsay_timetable_selection and (
             args.journey_provider != 'odsay' or args.verify_observation_expiry or args.verify_planned_postdeparture
             or args.planned_departure_at or args.evaluation_not_before):
@@ -316,7 +388,8 @@ def main():
         try:
             if not args.planned_departure_at:
                 raise ValueError('The reported-boarding comparison requires an explicit public-map departure')
-            require_public_comparison_departure(args.planned_departure_at)
+            if not args.public_map_points:
+                require_public_comparison_departure(args.planned_departure_at)
         except ValueError as error:
             parser.error(str(error))
     try:
@@ -412,11 +485,10 @@ def main():
             parser.error(str(error))
         fixture_input = '--public-nowon-sillim'
     elif args.public_map_points:
-        try:
-            require_public_comparison_departure(departure.astimezone(SEOUL).isoformat())
-        except ValueError as error:
-            parser.error(str(error))
+        # The fresh expanded public snapshot has already proved this departure minute.
         fixture_input = '--public-map-points'
+    elif args.public_gangnam_yeoksam_bus:
+        fixture_input = '--public-gangnam-yeoksam-bus'
     else:
         copied = args.copied_input.resolve(strict=True)
         if not str(copied).startswith('/private/tmp/nolate-real-naver-requery-04-'):
@@ -457,6 +529,7 @@ def main():
             source_hashes[str(relative)] = hashlib.sha256(original).hexdigest()
     root = Path(tempfile.mkdtemp(prefix='nolate-eta-real-e2e.', dir='/private/tmp')).resolve()
     server = metro = None
+    bus_observer = bus_observation_root = None
     endpoint_open_attempted = False
     report = {'classification': 'REAL_PROVIDER_WORKER_API_SIMULATOR_E2E', 'result': 'PARTIAL',
               'productionDatabaseModified': False, 'existingServersStopped': False, 'evaluations': [],
@@ -465,10 +538,14 @@ def main():
     report['journeyProvider'] = args.journey_provider
     if args.mixed_route_order:
         report['mixedRouteOrder'] = args.mixed_route_order
+    public_point_request = (public_rail_request or public_mixed_request) if args.public_map_points else None
+    if args.select_odsay_at_public_points:
+        public_point_request = {**public_point_request, 'providerRouteSelectionOnly': True}
+        public_mixed_request = None
+        report['mapComparisonExcluded'] = 'PUBLIC_PINS_ONLY_PROVIDER_ROUTE_SELECTION'
     if public_mixed_request:
         (root / 'public-mixed-route-request.json').write_text(json.dumps(public_mixed_request, ensure_ascii=False, indent=2))
         report['publicMixedRouteSeedMatched'] = False
-    public_point_request = (public_rail_request or public_mixed_request) if args.public_map_points else None
     if public_point_request:
         (root / 'public-map-point-request.json').write_text(json.dumps(public_point_request, ensure_ascii=False, indent=2))
         report['publicMapPointSeedMatched'] = False
@@ -561,6 +638,8 @@ def main():
         cmd = ['python3', 'e2e/ios/run-eta.py', '--device', DEVICE, '--output', str(root / name),
                '--only', method, '--title', TITLE, '--target-arrival', target, '--api-base', base,
                '--real-isolated'] + list(extra)
+        if args.prebuilt_xctestrun is not None:
+            cmd += ['--prebuilt-xctestrun', str(args.prebuilt_xctestrun)]
         emit(state='ui_start', case=name)
         with log(name + '-launcher.log') as output:
             ui_environment = os.environ.copy()
@@ -642,7 +721,7 @@ def main():
             server = subprocess.Popen([args.java, '-Xmx1536m', '-Dnolate.eta.real-isolated=true',
                 f'-Dnolate.eta.real-isolated.port={args.api_port}'] + dated_option + ['-classpath',
                 (root / 'classpath.txt').read_text(), 'com.noLate.eta.simulator.EtaRealProviderSimulatorServer',
-                str(root), fixture_input, args.journey_provider, str(args.target_lead_minutes)] +
+                str(root), fixture_input, args.journey_provider, str(report['targetLeadMinutes'])] +
                 ([args.planned_departure_at] if args.planned_departure_at else []) +
                 ([target_arrival_at] if target_arrival_at else []), cwd=BE, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.STDOUT,
                 text=True, start_new_session=True)
@@ -652,6 +731,8 @@ def main():
         assert prepared['providersMocked'] is False and prepared['database'] == 'H2_MEMORY_ONLY'
         assert prepared['alertMode'] == 'STANDARD' and prepared['nativeAlarmDeliveryTest'] is False
         assert prepared['journeyProvider'] == args.journey_provider
+        if args.public_gangnam_yeoksam_bus:
+            assert prepared['publicDirectSeoulBus'] is True and prepared['targetLeadMinutes'] == 20
         if args.mixed_route_order:
             assert prepared['mixedRouteOrder'] == args.mixed_route_order
         if public_mixed_request:
@@ -668,8 +749,9 @@ def main():
             assert prepared['publicMapPointSeedMatched'] is True and prepared['copiedFromScheduleId'] is None
             assert prepared['requestedCoordinates'] == public_point_request['coordinates']
             report['publicMapPointSeedMatched'] = True
-        if args.journey_provider == 'odsay' and args.planned_departure_at:
+        if args.journey_provider == 'odsay' and (args.planned_departure_at or args.public_gangnam_yeoksam_bus):
             seed = json.loads((root / 'odsay-seed-journey.json').read_text())
+        if args.journey_provider == 'odsay' and args.planned_departure_at:
             report['odsaySeedRequestedDepartureAt'] = verify_odsay_departure_input(args.planned_departure_at, prepared, seed)
         if target_arrival_at:
             assert dt.datetime.fromisoformat(prepared['targetArrivalAt']) == dt.datetime.fromisoformat(target_arrival_at)
@@ -708,7 +790,8 @@ def main():
         wait(metro_ready, metro)
         emit(state='reset_and_open_pinned_via_xcuitest')
         endpoint_open_attempted = True
-        report['startupTransport'] = open_private_client_with_xcuitest(DEVICE, root / 'ui-private-lifecycle')
+        report['startupTransport'] = open_private_client_with_xcuitest(
+            DEVICE, root / 'ui-private-lifecycle', prebuilt=args.prebuilt_xctestrun)
         login_arguments = ('--credentials', str(root / 'credentials.json'))
         if args.verify_first_boarding_recheck:
             login_arguments += ('--schedule-id', '363', '--existing-title', TITLE)
@@ -977,6 +1060,7 @@ def main():
         accepted_streak = 0
         previous = None
         initial_plan = None
+        initial_deferred = None
         observation_plan = None
         max_evaluations = 0 if args.verify_odsay_timetable_selection else args.max_evaluations
         if evaluation_not_before and dt.datetime.now(dt.timezone.utc) < evaluation_not_before:
@@ -1008,7 +1092,8 @@ def main():
                       'subwayArrivalCallsAfterWorker': value['subwayArrivalCallsAfterWorker']}
             report['evaluations'].append(record)
             emit(state='real_evaluation', **record)
-            if provider_error_requires_stop(value) or ((position_slots is not None or args.mixed_route_order) and value.get('providerFailures')):
+            if provider_error_requires_stop(value) or (
+                    (position_slots is not None or args.mixed_route_order or args.public_gangnam_yeoksam_bus) and value.get('providerFailures')):
                 report['providerErrorRetriesStopped'] = True
                 raise RuntimeError('provider_error_stopped_real_run')
             if public_mixed_request and index == 1:
@@ -1024,7 +1109,29 @@ def main():
             if position_slots is not None:
                 position_slots.apply_evaluation(index, value, dt.datetime.now(dt.timezone.utc))
                 observe_due_position()
-            if args.verify_planned_postdeparture and index > 1:
+            waiting_for_bus_binding = False
+            if args.verify_deferred_rail_bus and index == 1 and not is_accepted:
+                initial_deferred = deferred_rail_bus_plan(value)
+                if initial_deferred:
+                    record['deferredRailBusTransfer'] = 'PENDING_WITH_BOUND_STOPS'
+            if initial_deferred and index > 1 and initial_plan is None:
+                current_deferred = deferred_rail_bus_plan(value)
+                if current_deferred:
+                    record['originSearchCalls'] = verify_no_postdeparture_origin_search(previous, value)
+                    if (any(current_deferred[k] != initial_deferred[k] for k in ('railPlan', 'transferWalk', 'bus', 'egressWalk', 'stops'))
+                            or value['recommendedDepartureAt'] != report['evaluations'][0]['recommendedDepartureAt']):
+                        raise RuntimeError('pending_bus_changed_saved_ride_or_departure')
+                    record['deferredRailBusTransfer'] = 'STILL_PENDING_NO_ADMISSIBLE_CONNECTION'
+                    waiting_for_bus_binding = True
+                else:
+                    observation = qualifying_mixed_observation(value)
+                    if not observation or observation['mixedStage'] != 'INBOUND_CONNECTION':
+                        record['deferredRailBusTransfer'] = 'NO_PROVEN_CONNECTION'
+                        break
+                    initial_plan = value['effectiveSnapshot']['inProgressPlannedRoute']
+                    observation_plan = initial_plan
+                    record['deferredRailBusTransfer'] = 'CONNECTED'
+            if args.verify_planned_postdeparture and index > 1 and not waiting_for_bus_binding:
                 record['originSearchCalls'] = verify_no_postdeparture_origin_search(previous, value)
                 plan = (value.get('effectiveSnapshot') or {}).get('inProgressPlannedRoute')
                 observation = qualifying_mixed_observation(value) if args.mixed_route_order else qualifying_planned_observation(value)
@@ -1083,7 +1190,9 @@ def main():
                 timing_failure = ((value.get('effectiveSnapshot') or {}).get('plannedRouteUpdate') or {}).get('failure')
                 preserved_plan = (value.get('effectiveSnapshot') or {}).get('lastUpdatedPlannedRoute') or plan
                 active_for_ui = dt.datetime.fromisoformat(preserved_plan['arrivalAt']) > dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=2)
-                if timing_failure:
+                if initial_deferred and not observation:
+                    record['uiResult'] = 'DEFERRED_CONNECTION_WITHOUT_NEW_QUALIFYING_FORECAST'
+                elif timing_failure:
                     record['plannedTimingFailure'] = timing_failure
                     if active_for_ui:
                         ui('testVerifyIsolatedRealProviderPlannedTimingFailure', f'ui-planned-warning-{index}',
@@ -1119,7 +1228,44 @@ def main():
                 if record['uiResult'] == 'NOT_RUN':
                     record['uiResult'] = ('NO_QUALIFYING_MIXED_FORECAST' if args.mixed_route_order
                                           else 'NO_QUALIFYING_SAME_TRAIN_DELAY_OBSERVATION')
+            elif is_accepted and args.verify_accepted_departure_boundary:
+                plan = value['effectiveSnapshot']['effectiveTransitRoute']
+                depart = dt.datetime.fromisoformat(plan['departureAt'])
+                arrival = dt.datetime.fromisoformat(plan['arrivalAt'])
+                grace = dt.datetime.fromisoformat(value['etaRefreshDueAt']) + dt.timedelta(minutes=value['etaSnapshotGraceMinutes'])
+                now = dt.datetime.now(dt.timezone.utc)
+                if max(now, depart) + dt.timedelta(minutes=2) >= min(arrival, grace) or depart - now > dt.timedelta(minutes=5):
+                    raise RuntimeError('No bounded pre-expiry app read across departure')
+                wait(lambda: dt.datetime.now(dt.timezone.utc) >= depart, server, max(0, (depart - now).total_seconds()) + 5)
+                ui('testVerifyIsolatedRealProviderPlannedFallback', 'ui-departure-boundary',
+                   ('--real-isolated-evidence', str(path), '--real-isolated-previous-evidence', str(path),
+                    '--schedule-id', '363', '--existing-title', TITLE))
+                public = json.loads((root / 'ui-status.json').read_text())
+                verify_postdeparture_status_split(value, public)
+                prediction = public['plannedJourneyArrivalPrediction']
+                assert depart <= dt.datetime.fromisoformat(prediction['presentedAt']) < min(grace, arrival)
+                assert prediction['basis'] == 'LAST_ACCEPTED_PLAN' and prediction.get('sourceUpdatedAt') is None
+                assert prediction['routeIdentity'] == plan['identity'] and dt.datetime.fromisoformat(prediction['predictedArrivalAt']) == arrival
+                assert public['recommendedDepartureAt'] == value['recommendedDepartureAt']
+                assert not (root / 'evaluation-2.json').exists()
+                record['uiResult'] = 'DEPARTURE_BOUNDARY_PLAN_VERIFIED'
+                report['departureBoundaryPlan'] = {'departureAt': plan['departureAt'], 'arrivalAt': plan['arrivalAt'],
+                                                   'presentedAt': prediction['presentedAt'], 'historyCount': value['historyCount']}
             elif is_accepted:
+                if args.public_gangnam_yeoksam_bus:
+                    spec = importlib.util.spec_from_file_location('audit', Path(__file__).with_name('verify-real-isolated-eta.py'))
+                    bus_audit = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(bus_audit)
+                    bus_audit.verify_odsay_selection(seed, json.loads((root / 'selected-route.json').read_text()),
+                        direct_bus_route(value), bus_binding=value['effectiveSnapshot']['lastAcceptedSeoulBusJourney'],
+                        direct_bus=True)
+                    if args.observe_direct_bus_positions:
+                        bus_observation_root = Path(tempfile.mkdtemp(prefix='nolate-accepted-bus-observation.', dir='/private/tmp'))
+                        report['directBusObservationRoot'] = str(bus_observation_root)
+                        with log('observe-direct-bus.log') as observation_log:
+                            bus_observer = subprocess.Popen([args.java, '-classpath', (root / 'classpath.txt').read_text(),
+                                'com.noLate.eta.simulator.ObserveAcceptedSeoulBusJourney', str(bus_observation_root), str(path)],
+                                cwd=BE, stdout=observation_log, stderr=subprocess.STDOUT, start_new_session=True)
                 # Export the calculation's actual departure anchor and train IDs.
                 # This is evidence for a subsequent map comparison, not a pass:
                 # station-platform coverage and external clock precision remain unknown.
@@ -1134,6 +1280,9 @@ def main():
                 public_path = root / f'ui-status-{index}.json'
                 public_path.write_bytes((root / 'ui-status.json').read_bytes())
                 record['uiResult'] = 'PASSED'
+                if args.public_gangnam_yeoksam_bus:
+                    verify_direct_bus_status(value, json.loads(public_path.read_text()))
+                    report['directBusStatusMatchesWorker'] = True
                 if (public_mixed_request or public_rail_request) and index == 1:
                     display = display_comparison.compare(value, json.loads(public_path.read_text()), mapped_route,
                         public_snapshot)
@@ -1142,6 +1291,8 @@ def main():
                     display_path.write_text(json.dumps(display, ensure_ascii=False, indent=2))
                     key = 'publicMixedRouteDisplay' if public_mixed_request else 'publicRailRouteDisplay'
                     report[key] = {'result': display['result'], 'evidence': display_path.name}
+                    if 'publicRailTimingEvidence' in display:
+                        report[key]['sameConditionDisplaySample'] = display['publicRailTimingEvidence']['sameConditionDisplaySample']
                 accepted_streak += 1
                 if args.verify_planned_postdeparture:
                     initial_plan = accepted_departure_plan(value['effectiveSnapshot'])
@@ -1173,9 +1324,12 @@ def main():
                         display_path = root / 'public-rail-route-timetable-preview-comparison.json'
                         display_path.write_text(json.dumps(display, ensure_ascii=False, indent=2))
                         report['publicRailRouteDisplay'] = {'result': display['result'], 'evidence': display_path.name}
+                        if 'publicRailTimingEvidence' in display:
+                            report['publicRailRouteDisplay']['sameConditionDisplaySample'] = (
+                                display['publicRailTimingEvidence']['sameConditionDisplaySample'])
             if not is_accepted:
                 accepted_streak = 0
-            if args.verify_planned_postdeparture and index == 1 and initial_plan is None:
+            if args.verify_planned_postdeparture and index == 1 and initial_plan is None and initial_deferred is None:
                 break
             if initial_plan and index == 1:
                 observation_plan = initial_plan
@@ -1201,8 +1355,10 @@ def main():
                 break
             if args.mixed_route_order and args.verify_planned_postdeparture:
                 latest = (value.get('effectiveSnapshot') or {}).get('lastUpdatedPlannedRoute') or observation_plan
-                window = mixed_observation_window(latest, value, evaluation_index=index,
-                                                  now=dt.datetime.now(dt.timezone.utc))
+                pending_bus = deferred_rail_bus_plan(value) if initial_deferred and latest is None else None
+                now = dt.datetime.now(dt.timezone.utc)
+                window = (deferred_rail_bus_window(pending_bus, value, evaluation_index=index, now=now) if pending_bus else
+                          mixed_observation_window(latest, value, evaluation_index=index, now=now))
                 if window is None:
                     record['nextWindowUnavailable'] = 'NO_FUTURE_MIXED_ALIGHTING_WINDOW'
                     break
@@ -1267,6 +1423,14 @@ def main():
             report['audit'] = {'result': 'PASSED', 'timetableSelectionUiVerified': True, 'timetableMapUiVerified': True,
                                'timetableScheduleSaveVerified': report.get('timetableScheduleSaveVerified', False),
                                'workerEvaluations': 0}
+        elif args.public_gangnam_yeoksam_bus:
+            report['audit'] = {'result': 'PASSED' if report.get('directBusStatusMatchesWorker') else 'PARTIAL',
+                               'classification': 'DIRECT_BUS_WORKER_STATUS_AND_APP',
+                               'workerEvaluations': len(report['evaluations'])}
+        elif args.verify_accepted_departure_boundary:
+            report['audit'] = {'result': 'PASSED' if 'departureBoundaryPlan' in report else 'PARTIAL',
+                               'classification': 'ACCEPTED_PLAN_BEFORE_NEXT_WORKER_NOT_LIVE_CORRECTION',
+                               'workerEvaluations': len(report['evaluations'])}
         elif public_mixed_request and report.get('publicMixedRouteWorkerMatch') != 'MATCHED':
             report['audit'] = {'result': 'PARTIAL', 'reason': report.get('publicMixedRouteWorkerMatch', 'MAP_ROUTE_NOT_EVALUATED')}
         elif args.mixed_route_order and args.verify_planned_postdeparture:
@@ -1315,13 +1479,37 @@ def main():
         report['endpointRestoreRequired'] = endpoint_open_attempted
         if endpoint_open_attempted:
             try:
-                open_private_client_with_xcuitest(DEVICE, root / 'ui-restore-endpoint', restore=True)
+                open_private_client_with_xcuitest(DEVICE, root / 'ui-restore-endpoint',
+                                                  restore=True, prebuilt=args.prebuilt_xctestrun)
                 report['originalAppEndpointRestored'] = True
             except (OSError, ValueError, AssertionError, subprocess.SubprocessError) as error:
                 report['originalAppEndpointRestored'] = False
                 report['endpointRestoreFailureKind'] = type(error).__name__
                 report['result'] = 'PARTIAL'
+        if bus_observer is not None:
+            report['workerAndAppResult'] = report['result']
+            report['result'] = 'PARTIAL'
+            report['directBusStopTransitionsVerified'] = False
         (root / 'report.json').write_text(json.dumps(report, indent=2))
+        if bus_observer is not None:
+            try:
+                exit_code = bus_observer.wait(timeout=27 * 60)
+                completed = subprocess.run([sys.executable, '-B', str(BE / 'e2e/verify_accepted_bus_observation.py'),
+                    '--root', str(bus_observation_root)], capture_output=True, check=True, timeout=30)
+                bounds = json.loads(completed.stdout)
+                (root / 'direct-bus-observation-audit.json').write_bytes(completed.stdout)
+                bounded = (exit_code == 0 and bounds['collection']['failureCode'] is None and
+                           bounds['stopToStopComparison'] is not None)
+                report['directBusStopTransitionsVerified'] = bounded
+                if bounded:
+                    seed_bus, = (leg for leg in seed['legs'] if leg['mode'] == 'BUS')
+                    report['directBusRideComparison'] = {**bounds['stopToStopComparison'],
+                        'odsaySeedRideEstimateSeconds': seed_bus['durationMinutes'] * 60}
+                    report['result'] = report['workerAndAppResult']
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                stop(bus_observer)
+                report['directBusObservationAuditFailure'] = type(error).__name__
+            (root / 'report.json').write_text(json.dumps(report, indent=2))
         if position_slots is not None and position_slots.plans:
             report['workerAndAppResult'] = report['result']
             try:

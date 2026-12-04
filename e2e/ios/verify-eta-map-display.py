@@ -13,6 +13,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from eta_planned_route_evidence import verified_timetable_plan
+
 comparison_spec = importlib.util.spec_from_file_location('eta_comparison', Path(__file__).with_name('verify-eta-comparison.py'))
 comparison = importlib.util.module_from_spec(comparison_spec)
 comparison_spec.loader.exec_module(comparison)
@@ -68,6 +70,9 @@ def compare_timetable_preview(worker, public, map_display, map_snapshot=None):
     """Separate future timetable display evidence; never an accepted real-time ETA pass."""
     snapshot = worker.get('effectiveSnapshot') or {}
     route = snapshot.get('effectiveTransitRoute') or {}
+    saved_plan = snapshot.get('lastTimetablePlannedRoute')
+    if saved_plan is not None and saved_plan != route:
+        route = verified_timetable_plan(worker)
     reason = worker.get('failureReason') or ''
     if (worker.get('classification') != 'REAL_PROVIDER_ISOLATED_WORKER'
             or worker.get('database') != 'H2_MEMORY_ONLY' or worker.get('clockMode') != 'SYSTEM_WALL_CLOCK'
@@ -79,6 +84,7 @@ def compare_timetable_preview(worker, public, map_display, map_snapshot=None):
             or worker.get('predictedArrivalAt') is not None
             or public.get('source') != worker['source'] or public.get('stale') is not True
             or public.get('failureReason') != reason or public.get('scheduleId') != worker['scheduleId']
+            or not public.get('evaluatedAt') or instant(public['evaluatedAt']) != instant(worker['evaluatedAt'])
             or public.get('predictedArrivalAt') is not None or public.get('effectiveTransitRoute') is not None
             or public.get('firstBoardingObservation') is not None or public.get('confidence') != 'LOW'
             or public.get('futureTimetablePrediction') != route or not route):
@@ -131,6 +137,42 @@ def visible_route_components(map_display):
             if total is not None and all(walk is not None for walk in walks) else None}
 
 
+def first_boarding_readiness(worker, route, displayed_boarding_at):
+    segments = route['segments']
+    first_ride = next(i for i, segment in enumerate(segments) if segment['kind'] != 'WALK')
+    timing = segments[first_ride]['rideTiming']
+    table = timing['timetable']
+    departure = instant(route['departureAt'])
+    evaluation = instant(worker['evaluatedAt'])
+    events = (worker.get('firstBoardingSelectionTrace') or {}).get('events', [])
+    matches = [(instant(row['evaluatedAt']), instant(row['readyAt'])) for row in events
+               if row.get('kind') == 'SELECTION' and row.get('expectedTrainNumber') == table['trainNumber']
+               and row.get('readyAt') and row.get('evaluatedAt') and row.get('departureAt')
+               and row.get('scheduledBoardingAt')
+               and instant(row['departureAt']) == departure
+               and instant(row['scheduledBoardingAt']) == instant(table['boardingAt'])
+               and 0 <= (evaluation - instant(row['evaluatedAt'])).total_seconds() <= 120]
+    if not matches:
+        return None
+    selection_time = max(at for at, _ in matches)
+    readiness = {ready for at, ready in matches if at == selection_time}
+    if len(readiness) != 1:
+        return None
+    ready, = readiness
+    walk = sum(row['durationSeconds'] if row.get('durationSeconds') is not None else row['durationMinutes'] * 60
+               for row in segments[:first_ride])
+    margin = (ready - departure).total_seconds() - walk
+    if margin < 0 or ready > instant(timing['predictedBoardingAt']):
+        return None
+    return {
+        'departureAt': route['departureAt'], 'selectionEvaluatedAt': selection_time.isoformat(),
+        'accessWalkSeconds': walk, 'boardingMarginSeconds': margin, 'appReadyAt': ready.isoformat(),
+        'mapDisplayedBoardingAt': displayed_boarding_at,
+        'appReadyMinusMapDisplayedBoardingSeconds': (ready - instant(displayed_boarding_at)).total_seconds(),
+        'mapVehicleDoorClosingTimeVerified': False,
+    }
+
+
 def compare_inputs(worker, route, map_display, snapshot=None):
     if (map_display.get('provider') != 'NAVER_MAP_PUBLIC_UI'
             or map_display.get('mocked') is not False
@@ -155,7 +197,7 @@ def compare_inputs(worker, route, map_display, snapshot=None):
             timing = leg['rideTiming']
             line = timing['timetable']['line']
             app_trains.append({'number': timing['timetable']['trainNumber'], 'boardingAt': timing['predictedBoardingAt'],
-                               'arrivalAt': timing['predictedArrivalAt']})
+                               'arrivalAt': timing['predictedArrivalAt'], 'serviceClass': timing['timetable'].get('serviceClass')})
         elif kind == 'BUS':
             line = leg['lineName']
             service = services[leg['sequence']]
@@ -182,6 +224,8 @@ def compare_inputs(worker, route, map_display, snapshot=None):
     exclusions = []
     if app_departure != map_query:
         exclusions.append('COMPUTED_DEPARTURE_MISMATCH')
+    if map_departure != map_query:
+        exclusions.append('DISPLAYED_DOOR_DEPARTURE_DIFFERS')
     original_departure = worker.get('comparisonRequestedDepartureAt')
     if original_departure and instant(original_departure) != map_query:
         exclusions.append('ORIGINAL_COMPARISON_DEPARTURE_MISMATCH')
@@ -230,10 +274,43 @@ def compare_inputs(worker, route, map_display, snapshot=None):
     if contains_bus or components:
         result['naverVisibleComponents'] = components
     if not contains_bus and topology == map_topology:
-        details_verified = rail_detail_matches(map_display, snapshot)
-        result['publicRailTimingEvidence'] = rail_display_evidence(
+        displayed_service_classes = displayed_rail_service_classes(map_display, snapshot)
+        details_verified = displayed_service_classes is not None
+        diagnostics = rail_display_evidence(
             app_trains, map_rides, components, public_points, comparable, details_verified,
             app_departure == map_departure)
+        if comparable and details_verified:
+            readiness = first_boarding_readiness(worker, route, map_rides[0]['displayedBoardingAt'])
+            if readiness:
+                diagnostics['firstBoardingReadiness'] = readiness
+        map_exits = displayed_rail_endpoint_exits(map_rides, snapshot) if details_verified else None
+        app_exits = traced_rail_endpoint_exits(worker, route)
+        same_condition_reasons = diagnostics['exclusionReasons'].copy()
+        app_service_classes = [train['serviceClass'] for train in app_trains]
+        if details_verified:
+            if any(service not in ('LOCAL', 'EXPRESS') for service in app_service_classes):
+                same_condition_reasons.append('RAIL_SERVICE_CLASSES_UNVERIFIED')
+            elif app_service_classes != displayed_service_classes:
+                same_condition_reasons.append('RAIL_SERVICE_CLASS_DIFFERS')
+        if app_exits is None or map_exits is None:
+            same_condition_reasons.append('RAIL_ENDPOINT_EXITS_UNVERIFIED')
+        else:
+            for index, side in enumerate(('ACCESS', 'EGRESS')):
+                if app_exits[index] != map_exits[index]:
+                    same_condition_reasons.append(f'RAIL_{side}_EXIT_DIFFERS')
+        displayed_app_walks = [math.ceil(seconds / 60) for seconds in result['appWalkingSeconds']]
+        if diagnostics['allWalkingStagesDisplayed']:
+            visible = components['visibleWalkingMinutes']
+            displayed_map_walks = [visible['access'], *visible['transfers'], visible['egress']]
+            if displayed_app_walks != displayed_map_walks:
+                same_condition_reasons.append('DISPLAYED_WALK_MINUTES_DIFFER')
+        diagnostics.update(naverEndpointExits=map_exits, odsayEndpointExits=app_exits,
+                           naverDisplayedServiceClasses=displayed_service_classes, appServiceClasses=app_service_classes,
+                           appWalkingMinutesRoundedUp=displayed_app_walks,
+                           sameConditionDisplaySample=not same_condition_reasons,
+                           sameConditionExclusionReasons=same_condition_reasons,
+                           sameConditionArrivalDeltaSeconds=None if same_condition_reasons else delta)
+        result['publicRailTimingEvidence'] = diagnostics
     if bus_legs:
         app = comparison.worker_prediction(worker, 'effectiveSnapshot.effectiveTransitRoute')
         result['appTimingComponents'] = comparison.timeline_budget(app)
@@ -272,28 +349,64 @@ def public_point_alignment(map_display, snapshot):
     return 'MATCHED_PUBLIC_NUMERIC_POINTS'
 
 
-def rail_detail_matches(map_display, snapshot):
+def displayed_rail_service_classes(map_display, snapshot):
+    """Validate the selected ride rows and retain the public 급 service marker."""
     if not snapshot or not map_display.get('routeEvidenceLabel'):
-        return False
+        return None
     rows = [match.groups() for match in re.finditer(r'^\s*-\s+\'?button "([^"]+)"(.*)$', snapshot, re.MULTILINE)]
     cards = [i for i, (label, _) in enumerate(rows) if label.endswith(' 상세보기')]
     if [rows[i][0] for i in cards if '[expanded]' in rows[i][1]] != [map_display['routeEvidenceLabel']]:
-        return False
+        return None
     view = iter(label for label, _ in rows[cards[-1] + 1:])
+    service_classes = []
     for ride in map_display['rides']:
         line = re.fullmatch(r'LINE_([1-9])', ride['line'])
         if line is None or not ride.get('visibleTerminal'):
-            return False
-        boarding = rf'{line[1]}호선\s*{re.escape(ride["fromName"])}(?:역)?\s+승차(?:\s|$)'
+            return None
+        boarding = rf'{line[1]}호선\s*(?P<express>\(급\))?\s*{re.escape(ride["fromName"])}(?:역)?\s+승차(?:\s|$)'
         alighting = rf'(?<!\S){re.escape(ride["toName"])}(?:역)?\s+하차(?:\s|$)'
         boarding_clock = instant(ride['displayedBoardingAt']).astimezone(SEOUL).strftime('%H:%M') + ride['visibleTerminal']
         from_label = next((label for label in view if re.search(r'\s승차(?:\s|$)', label)), '')
-        if not re.search(boarding, from_label) or boarding_clock not in from_label:
-            return False
+        service = re.search(boarding, from_label)
+        if not service or boarding_clock not in from_label:
+            return None
         to_label = next((label for label in view if re.search(r'\s하차(?:\s|$)', label)), '')
         if not re.search(alighting, to_label):
-            return False
-    return True
+            return None
+        service_classes.append('EXPRESS' if service['express'] else 'LOCAL')
+    return service_classes
+
+
+def displayed_rail_endpoint_exits(rides, snapshot):
+    """Extract the exits in the expanded itinerary, separately from the minute chips."""
+    first_station = re.escape(rides[0]['fromName'])
+    last_station = re.escape(rides[-1]['toName'])
+    access = re.findall(rf'button "도보 [^"\n]* 출발 [^"\n]* {first_station}(?:역)? (\d+)\s*번출구까지', snapshot)
+    egress = re.findall(rf'button "도보 [^"\n]* 하차 [^"\n]*?{last_station}(?:역)? (\d+)\s*번출구에서', snapshot)
+    return (access[0], egress[0]) if len(access) == len(egress) == 1 else None
+
+
+def traced_rail_endpoint_exits(worker, route):
+    """Use exits only when a passive ODsay trace unambiguously matches this published route."""
+    trace = worker.get('journeyTimingTrace') or {}
+    if (route.get('provider') != 'odsay' or trace.get('classification') != 'PASSIVE_REAL_JOURNEY_TIMING_TRACE'
+            or trace.get('additionalHttpCalls') != 0 or trace.get('responseModified') is not False):
+        return None
+    topology = [(leg['kind'], leg.get('fromName'), leg.get('toName')) for leg in route['segments'] if leg['kind'] != 'WALK']
+    clocks = (instant(route['departureAt']), instant(route['arrivalAt']))
+    candidates = set()
+    for event in trace['events']:
+        if event.get('provider') != 'odsay' or (instant(event['departureAt']), instant(event['arrivalAt'])) != clocks:
+            continue
+        rides = [leg for leg in event['legs'] if leg['mode'] != 'WALK']
+        if [(leg['mode'], leg['from'], leg['to']) for leg in rides] != topology:
+            continue
+        candidates.add(((rides[0].get('boardingStationExit') or {}).get('number'),
+                        (rides[-1].get('alightingStationExit') or {}).get('number')))
+    if len(candidates) != 1:
+        return None
+    exits, = candidates
+    return exits if all(isinstance(exit_number, str) and exit_number.isdecimal() for exit_number in exits) else None
 
 
 def rail_display_evidence(app_trains, map_rides, components, public_points, comparable, details_verified, same_suggested_departure):
@@ -330,6 +443,32 @@ def matches_full_visible_label(snapshot, label):
                for line in snapshot.splitlines())
 
 
+def expanded_first_bus_matches(ride, chosen, snapshot):
+    """A live first-bus card can omit alighting from its collapsed summary."""
+    rows = [match.groups() for match in re.finditer(r'^\s*-\s+\'?button "([^"]+)"(.*)$', snapshot, re.MULTILINE)]
+    cards = [index for index, (label, _) in enumerate(rows) if label.endswith(' 상세보기')]
+    if [rows[i][0] for i in cards if '[expanded]' in rows[i][1]] != [chosen]:
+        return False
+    boarding, alighting = (ride.get(f'{side}ArsLabel') for side in ('from', 'to'))
+    if not boarding or not alighting or not ride.get('fromArs') or not ride.get('toArs'):
+        return False
+    after = [label for label, _ in rows[cards[-1] + 1:]]
+    if after.count(boarding) != 1 or after.count(alighting) != 1 or after.index(alighting) != after.index(boarding) + 1:
+        return False
+    next_rail = after[after.index(alighting) + 1:]
+    if not next_rail or not re.search(r'호선.*역 승차(?:\s|$)', next_rail[0]):
+        return False
+    if (f'{ride["fromName"]} 승차 {ride["fromArs"]} ' not in boarding or
+            f'{ride["toName"]} 하차 {ride["toArs"]} ' not in alighting):
+        return False
+    board_summary = re.search(re.escape(ride['fromName']) + r' 도착정보 (.+?) 지하철 ', chosen)
+    if board_summary is None or not board_summary[1].startswith('버스 '):
+        return False
+    arrivals = re.findall(r'버스 (\S+) \d+분', board_summary[1])
+    return (set(arrivals) == {ride['line']} and len(arrivals) == board_summary[1].count('버스 ') and
+            bool(re.search(rf'(?<!\S){re.escape(ride["line"])} \d+분', boarding)))
+
+
 def verify_bus_route_snapshot(map_display, snapshot, arrival):
     chosen = map_display.get('routeEvidenceLabel') or ''
     if not chosen or not matches_full_visible_label(snapshot, chosen):
@@ -363,6 +502,9 @@ def verify_bus_route_snapshot(map_display, snapshot, arrival):
             raise ValueError('This mixed-route snapshot format requires a numbered subway line')
         location = re.search(pattern, chosen[cursor:])
         if location is None:
+            if cursor == 0 and ride['kind'] == 'BUS' and expanded_first_bus_matches(ride, chosen, snapshot):
+                cursor = chosen.index(ride['fromName']) + len(ride['fromName'])
+                continue
             raise ValueError('The selected card must show each boarding in order and a single bus with both stops')
         cursor += location.end()
 
@@ -375,21 +517,25 @@ def verify_snapshot(map_display, snapshot):
         raise ValueError('Map labels must exist in the saved public UI snapshot')
     zone = SEOUL
     query = instant(map_display['requestedDepartureAt']).astimezone(zone)
+    if query.second or query.microsecond:
+        raise ValueError('Public map evidence shows the departure minute without seconds')
     observed = instant(map_display['observedAt']).astimezone(zone)
     period = '오전' if query.hour < 12 else '오후'
-    if query.date() == observed.date():
-        day_label = '오늘'
-    elif query.date() == observed.date() + dt.timedelta(days=1):
-        day_label = f'{query.month}월 {query.day}일'
-    else:
+    same_day = query.date() == observed.date()
+    if not same_day and query.date() != observed.date() + dt.timedelta(days=1):
         raise ValueError('Use the visible today label or explicit date for a departure after midnight')
+    day_labels = [f'{query.month}월 {query.day}일']
+    if same_day:
+        day_labels.append('오늘')
     displayed_hour = 0 if query.hour == 0 else query.hour % 12 or 12
-    query_label = f'{day_label} {period} {displayed_hour:02}:{query.minute:02} 출발'
+    query_labels = tuple(f'{day} {period} {displayed_hour:02}:{query.minute:02} 출발' for day in day_labels)
+    if not any(label.startswith(query_labels) for label in labels):
+        raise ValueError('Structured departure must match a visible date and clock')
     arrival = instant(map_display['displayedArrivalAt']).astimezone(zone)
     contains_bus = any(ride['kind'] == 'BUS' for ride in map_display['rides'])
     if contains_bus:
         verify_bus_route_snapshot(map_display, snapshot, arrival)
-    required = [query_label] if contains_bus else [query_label, f'도착 {arrival:%H:%M} ']
+    required = [] if contains_bus else [f'도착 {arrival:%H:%M} ']
     for ride in map_display['rides']:
         if contains_bus and not ride.get('displayedBoardingAt'):
             continue
@@ -462,6 +608,8 @@ def public_rail_point_request(map_display, snapshot, *, departure, now):
     if (instant(map_display['requestedDepartureAt']) != departure or
             not observed <= now < departure or (now - observed).total_seconds() > 300):
         raise ValueError('The same future departure and a public capture within five minutes are required')
+    if instant(map_display['suggestedDepartureAt']) != departure:
+        raise ValueError('The suggested door departure must match the requested departure')
     verify_snapshot(map_display, snapshot)
     require_public_endpoint_walks(map_display, snapshot)
     rides = map_display['rides']
@@ -470,7 +618,7 @@ def public_rail_point_request(map_display, snapshot, *, departure, now):
     first, second = rides
     if ((first['line'], first['toName'], second['line'], second['fromName'], second['toName']) !=
             ('LINE_4', '사당', 'LINE_2', '사당', '신림') or first['fromName'] not in ('노원', '동작') or
-            not rail_detail_matches(map_display, snapshot)):
+            displayed_rail_service_classes(map_display, snapshot) is None):
         raise ValueError('The selected visible boarding and alighting stops must match the observed corridor')
     return {'departureAt': departure.astimezone(dt.timezone.utc).isoformat(), 'observedAt': observed.isoformat(),
             'coordinates': {name: {'lat': float(lat), 'lng': float(lng)} for name, (lat, lng) in

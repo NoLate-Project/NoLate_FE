@@ -1,4 +1,4 @@
-import { presentSavedJourneyRoutePosition } from '../src/modules/journey/savedJourneyRoutePosition';
+import { getSavedJourneyPositionMode, presentSavedJourneyRoutePosition } from '../src/modules/journey/savedJourneyRoutePosition';
 import type { AutomaticJourneyBinding, AutomaticJourneySnapshot } from '../src/modules/journey/automaticJourney';
 import type { JourneyRouteInput } from '../src/modules/journey/journeyRouteInput';
 
@@ -18,6 +18,14 @@ it('waiting stays at walk/bus boundary, never claims riding', () => {
     expect(position({ phase: 'WAITING', activeLegIndex: 1, walkProgress: 1 }))
         .toEqual({ legIndex: 0, legProgress: 1, barFraction: 0.2, waiting: true });
     expect(position({ phase: 'WAITING', activeLegIndex: 1 })).toBeNull();
+});
+it('reads the current symbol from the confirmed leg, with a neutral symbol while waiting', () => {
+    const walk = position();
+    expect(getSavedJourneyPositionMode(input, walk)).toBe('WALK');
+    expect(getSavedJourneyPositionMode(input, { ...walk!, legIndex: 1 })).toBe('BUS');
+    expect(getSavedJourneyPositionMode(input, { ...walk!, legIndex: 3 })).toBe('SUBWAY');
+    expect(getSavedJourneyPositionMode(input, position({ phase: 'WAITING', activeLegIndex: 1, walkProgress: 1 }))).toBeNull();
+    expect(getSavedJourneyPositionMode(input, position({}, 1035))).toBeNull();
 });
 it('time passing cannot move a marker and expiry hides it', () => {
     expect(position({}, 1021)).toEqual(position({}, 1034));

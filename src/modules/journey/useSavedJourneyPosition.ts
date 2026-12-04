@@ -1,9 +1,8 @@
-import { freshLocationCourse, updateLocationCourse, type LocationCourse } from '../map/locationCourse';
 import { useEffect, useState } from "react";
 import { automaticRecord, getAutomaticJourneySnapshot, isAutomaticJourneyDevelopment, subscribeAutomaticJourney, type AutomaticJourneyBinding, type AutomaticJourneySnapshot } from "./automaticJourney";
 import { getAutomaticJourneyTrialBinding, getAutomaticJourneyTrialInput, getAutomaticJourneyTrialDisplayRoute, subscribeAutomaticJourneySync } from "./automaticJourneyTrial";
 import type { JourneyRouteInput } from "./journeyRouteInput";
-import { presentSavedJourneyRoutePosition } from './savedJourneyRoutePosition';
+import { getSavedJourneyPositionMode, presentSavedJourneyRoutePosition } from './savedJourneyRoutePosition';
 import { presentSavedJourneyGuidance } from "./savedJourneyGuidance";
 import { presentSavedJourneyWalkingMap } from './savedJourneyWalkingMap';
 import { trustedOffRouteFix } from './journeyRerouteEligibility';
@@ -59,35 +58,20 @@ export function useSavedJourneyMapView(input: JourneyRouteInput | null, schedule
     const admitted = enabled && input ? getAutomaticJourneyTrialInput(input) : null;
     const display = enabled && input && matched ? getAutomaticJourneyTrialDisplayRoute(input, scheduleId) : null;
     const now = Date.now() / 1000;
-    const position = matched ? presentSavedJourneyPosition(snapshot, matched, now, admitted ?? input) : null;
-    // Station/segment positions can come from the train observation. Only use
-    // accepted passenger fixes on map-followed legs to orient the person's marker.
+    const routeInput = admitted ?? input;
+    const position = matched ? presentSavedJourneyPosition(snapshot, matched, now, routeInput) : null;
+    const routePosition = matched && position && routeInput
+        ? presentSavedJourneyRoutePosition(snapshot, matched, routeInput, now)
+        : null;
     const phase = snapshot?.guidance?.phase;
-    const followsPassenger = ['READY', 'WALKING_TO_STOP', 'APPROACHING_STOP', 'TRANSFER_WALK', 'FINAL_WALK', 'RIDING'].includes(String(phase));
-    const fix = followsPassenger && !snapshot?.guidance?.subwaySegment && position ? snapshot?.guidancePosition : null;
-    const latitude = position?.latitude, longitude = position?.longitude;
-    const observedAt = fix?.observedAt, accuracy = fix?.accuracyMeters;
-    const scope = matched && fix ? JSON.stringify([matched.sessionId, matched.generation, matched.routeRevision,
-        matched.routeInputDigest, snapshot?.guidance?.activeLegIndex, phase === 'RIDING']) : null;
-    const [motion, setMotion] = useState<{scope: string; course: LocationCourse} | null>(null);
-    useEffect(() => {
-        if (!scope || latitude == null || longitude == null || typeof observedAt !== 'number' || typeof accuracy !== 'number') {
-            setMotion(null);
-            return;
-        }
-        setMotion(previous => {
-            const course = updateLocationCourse(previous?.scope === scope ? previous.course : null,
-                { latitude, longitude, accuracyMeters: accuracy, observedAtMs: observedAt * 1000 });
-            return previous?.scope === scope && previous.course === course ? previous : {scope, course};
-        });
-    }, [scope, latitude, longitude, observedAt, accuracy]);
-    const courseDegrees = scope && motion?.scope === scope ? freshLocationCourse(motion.course, now * 1000) : null;
+    const followingWalk = !!position && ['READY', 'WALKING_TO_STOP', 'APPROACHING_STOP', 'TRANSFER_WALK', 'FINAL_WALK'].includes(String(phase));
     return {
         guidanceActive: !!matched && (!snapshot || (snapshot.sessionId === matched.sessionId &&
             (snapshot.status === 'ARMED' || snapshot.status === 'ACTIVE'))),
         position,
-        courseDegrees,
-        walkingScope: phase === 'RIDING' ? null : scope,
+        mode: routeInput ? getSavedJourneyPositionMode(routeInput, routePosition) : null,
+        legIndex: routePosition?.legIndex,
+        followingWalk,
         offRouteLocation: matched ? presentSavedJourneyOffRouteLocation(snapshot, matched, now) : null,
         walkingPaths: matched ? presentSavedJourneyWalkingMap(snapshot, matched, admitted, now) : [],
         rerouteDisplay: display,

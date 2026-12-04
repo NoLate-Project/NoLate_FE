@@ -36,13 +36,13 @@ describe('schedule route detail information hierarchy', () => {
   });
 
   test('own-route base time is delegated to the timeline while participant plans retain it', () => {
-    expect(routeSummarySource).toContain('routeDetailInfo && inspectedTravelPlan ? (');
+    expect(routeSummarySource).toContain('routeDetailInfo && inspectedTravelPlan && largeRouteHeader ? (');
     expect(routeSummarySource).toMatch(
-      /\{hhmmText\(fromISO\(routeDetailInfo\.departureTime\)\)\}\s+출발\s+기준/,
+      /\{hhmmText\(fromISO\(routeDetailInfo\.departureTime\)\)\}\s+출발\s+예정/,
     );
     expect(detailSource).toContain('<SavedJourneyRouteTimeline');
     const timelineSource = readFileSync('src/modules/journey/SavedJourneyRouteTimeline.tsx', 'utf8');
     expect(timelineSource).toContain('<RouteStepTimeline {...props}');
-    expect(timelineSource).toContain('currentGuidance={savedJourneyTimelineHighlight');
+    expect(timelineSource).toContain('const highlight = savedJourneyTimelineHighlight');
   });
 });

@@ -34,6 +34,7 @@ import { clearScheduleCalendarMemoryCache } from "../schedule/scheduleCalendarMe
 import { clearPersistedCalendarScheduleCacheForAccount } from "../schedule/calendarScheduleCache";
 import { disableRouteDetailAdvertising } from "../advertising/routeDetailInterstitial";
 import { clearNoLateWidgetSnapshot } from "../widget/nativeWidgetBridge";
+import { clearQuickScheduleResume, setQuickCalendarVisibility } from "../schedule/quickScheduleResume";
 import { getAuthMember } from "./authStorage";
 
 /** Clears data that belongs to the signed-in member before another account can load. */
@@ -46,6 +47,8 @@ export async function clearAccountScopedLocalData(): Promise<void> {
     // republish private schedule data after cleanup has started. Native mutations are
     // serialized, making this clear run after any write that already crossed the bridge.
     const widgetCleanup = clearNoLateWidgetSnapshot();
+    const draftCleanup = clearQuickScheduleResume().catch(() => undefined);
+    const quickCalendarCleanup = setQuickCalendarVisibility(false).catch(() => undefined);
     const memberId = await getAuthMember()
         .then(member => member?.id)
         .catch(() => undefined);
@@ -53,6 +56,8 @@ export async function clearAccountScopedLocalData(): Promise<void> {
     // The widget is also a lock-screen privacy surface. Do not remove credentials or
     // journals until its account-owned snapshot has been removed successfully.
     await widgetCleanup;
+    await draftCleanup;
+    await quickCalendarCleanup;
 
     // Commit the lock-screen privacy boundary before the alarm coordinator clears
     // its durable departure-action journal. If Live Activity end or remote token

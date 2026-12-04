@@ -174,6 +174,11 @@ public enum NoLateGuidancePresentationPolicy {
         symbol: "location.slash", compact: "안내 종료")
     }
     if !isStale && isPrepared(content, legs: legs, now: now) {
+      if legs[1].kind == "SUBWAY", let length = legs[0].walkingLengthMeters, length > 0, length < 70,
+        let station = NoLateGuidanceRouteLayoutPolicy.safeName(legs[1].boardingStopName) {
+        let line = NoLateGuidanceRouteLayoutPolicy.legendLabel(legs[1])
+        return .init(title: "\(station)에서 \(line) 승차", action: "승강장으로 이동하세요", symbol: "tram", compact: "승차 준비")
+      }
       return .init(title: "출발 대기", action: "이동하면 출발을 감지합니다", symbol: "figure.walk", compact: "출발 대기")
     }
     guard let position = NoLateGuidanceRoutePositionPolicy.position(content, legs: legs, now: now, isStale: isStale) else {
@@ -341,8 +346,8 @@ public enum NoLateGuidanceRoutePositionPolicy {
       } else if ["WALKING_TO_STOP","APPROACHING_STOP"].contains(content.phase) {
         guard i % 2 == 0, i < legs.count - 1, ["BUS","SUBWAY"].contains(legs[i + 1].kind) else { return nil }; walkIndex = i
       } else { return nil }
-      guard let length = legs[walkIndex].walkingLengthMeters, length.isFinite,
-        (content.phase == "FINAL_WALK" ? 70.0 : 1.0)...10_000 ~= length else { return nil }
+      let minimum = content.phase == "FINAL_WALK" ? (legs[walkIndex - 1].kind == "SUBWAY" ? 35.0 : 70.0) : 1.0
+      guard let length = legs[walkIndex].walkingLengthMeters, length.isFinite, (minimum...10_000).contains(length) else { return nil }
       return .init(legIndex:walkIndex,legProgress:p,barFraction:layout.start(walkIndex) + p * layout.fractions[walkIndex])
     }
     if content.phase == "TRANSFER_WALK" {
@@ -360,7 +365,7 @@ public enum NoLateGuidanceRoutePositionPolicy {
         (legs.map(\.kind) == ["WALK","BUS","WALK"] || legs.map(\.kind) == ["WALK","SUBWAY","WALK"]),
         content.activeLegIndex == 2, !content.boardingConfirmed, content.rideProgress == nil,
         content.alighting == nil, content.arrival == nil,
-        let length = legs[2].walkingLengthMeters, length.isFinite, (70...10_000).contains(length),
+        let length = legs[2].walkingLengthMeters, length.isFinite, (legs[1].kind == "SUBWAY" ? 35.0 : 70.0)...10_000 ~= length,
         let progress = content.walkProgress, progress.isFinite, (0...1).contains(progress) else { return nil }
       return .init(legIndex:2,legProgress:progress,barFraction:layout.start(2) + progress * layout.fractions[2])
     }

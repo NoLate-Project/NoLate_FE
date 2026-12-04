@@ -133,6 +133,9 @@ export function createDayHeaderStyles(options: ScheduleIndexStylesOptions) {
         fontWeight: "700",
         letterSpacing: 0,
     },
+        compactDayDateTitle: {
+        fontSize: 17,
+    },
         dayAllDaySection: {
         minHeight: 50,
         borderBottomWidth: StyleSheet.hairlineWidth,

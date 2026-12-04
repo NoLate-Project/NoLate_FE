@@ -31,6 +31,20 @@ export type JourneyRouteAssessmentResult =
     | { available: true; summary: JourneyRouteAssessmentSummary }
     | { available: false; reason: string };
 
+export function canRequestSavedJourneyPreparation(input: JourneyRouteInput, summary: JourneyRouteAssessmentSummary,
+    scope: "LOCAL_ONLY" | "SANDBOX" | "AUTHENTICATED"): boolean {
+    const first = summary.legs[0];
+    if (scope === "LOCAL_ONLY" || input.context !== "SAVED_ROUTE" || first?.kind !== "WALK" || !first.geometryUsable) return false;
+    const reasons = new Set(summary.reasonCodes);
+    if (reasons.size !== summary.reasonCodes.length || !reasons.delete("SAVED_ROUTE_REVALIDATION_REQUIRED")) return false;
+    if (input.provider === "odsay" && input.serviceState === "UNKNOWN") reasons.delete("ROUTE_SERVICE_UNVERIFIED");
+    if (reasons.delete("STATION_BOARDING_VERIFICATION_REQUIRED")) {
+        if (scope !== "AUTHENTICATED" || input.provider !== "odsay" || !input.walkingSnapshot || input.legs[1]?.kind !== "SUBWAY"
+            || typeof first.geometryLengthMeters !== "number" || !(first.geometryLengthMeters > 0 && first.geometryLengthMeters < 70)) return false;
+    } else if (typeof first.geometryLengthMeters === "number" && !(first.geometryLengthMeters >= 70 && first.geometryLengthMeters <= 100_000)) return false;
+    return reasons.size === 0;
+}
+
 const record = (value: unknown): Record<string, unknown> | null =>
     value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const code = (value: unknown): value is string => typeof value === "string" && /^[A-Z][A-Z0-9_]{0,95}$/.test(value);

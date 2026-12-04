@@ -144,7 +144,7 @@ export function ScheduleGuidanceEndedDetail({
                     }]}>
                       <View style={[styles.glyph, { backgroundColor: schematic }]}
                         accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                        <StepIconGlyph type={transfer ? 'WALK' : step.type} color={walking ? secondaryText : topCardAccentText} compact />
+                        <StepIconGlyph type={transfer ? 'WALK' : step.type} color={walking ? secondaryText : topCardAccentText} />
                       </View>
                       <View style={styles.copy}>
                         <Text style={[styles.rowTitle, { color: primaryText }]}>{title}</Text>

@@ -26,6 +26,7 @@ import type {
     TransitRouteOption,
     RouteAlternativeOption,
     ParsedRoadRoute,
+    RouteProviderSearchOptions,
 } from "./tmapApiCore.ts";
 
 import {
@@ -113,9 +114,29 @@ export async function getBicycleAlternativesViaOpenStreetMap(
 export async function getDrivingRouteViaTmap(
     origin: Place,
     destination: Place,
-    searchOption: string
+    searchOption: string,
+    timing?: RouteProviderSearchOptions,
 ): Promise<ParsedRoadRoute> {
     const client = tmapClient();
+    const clock = timing?.targetArrivalAt ?? timing?.departureAt;
+    if (clock && clock.getTime() > Date.now()) {
+        // TMAP names the time to be predicted. An arrival deadline asks for a departure prediction.
+        const predictionType = timing?.targetArrivalAt ? "departure" : "arrival";
+        const predictionTime = new Date(clock.getTime() + 9 * 3_600_000).toISOString().slice(0, 19) + "+0900";
+        const response = await client.post("/tmap/routes/prediction", { routesInfo: {
+            departure: { lat: String(origin.lat), lon: String(origin.lng), name: origin.name || "출발지", depSearchFlag: "03" },
+            destination: { lat: String(destination.lat), lon: String(destination.lng), name: destination.name || "도착지", destSearchFlag: "03" },
+            predictionType, predictionTime, searchOption: searchOption.padStart(2, "0"), trafficInfo: "Y",
+        } }, { params: { version: 1, reqCoordType: "WGS84GEO", resCoordType: "WGS84GEO" } });
+        const total = response.data?.features?.[0]?.properties;
+        const referenceTime = predictionType === "departure" ? total?.arrivalTime : total?.departureTime;
+        if (typeof referenceTime !== "string" ||
+            Date.parse(referenceTime.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) !== Math.floor(clock.getTime() / 1000) * 1000 ||
+            !(typeof total.totalTime === "number" && total.totalTime > 0)) {
+            throw new Error("요청한 시각의 자동차 경로를 확인할 수 없어요.");
+        }
+        return parseTmapRoadRouteResponse(response.data, "driving");
+    }
     const payload = new URLSearchParams({
         startX: String(origin.lng),
         startY: String(origin.lat),
@@ -230,12 +251,12 @@ export async function getTransitRouteViaPreferredProvider(
 }
 
 /** 지도 공급자 호출과 대체 경로를 조율해 `getDrivingAlternatives` 결과를 반환합니다. */
-export async function getDrivingAlternatives(origin: Place, destination: Place, mode: "CAR" | "ETC"): Promise<RouteAlternativeOption[]> {
+export async function getDrivingAlternatives(origin: Place, destination: Place, mode: "CAR" | "ETC", timing?: RouteProviderSearchOptions): Promise<RouteAlternativeOption[]> {
     const searchOptions = mode === "CAR" ? ["0", "1", "2"] : ["0", "1"];
     let failedRequestCount = 0;
     const results = await Promise.all(searchOptions.map(async (searchOption, index) => {
         try {
-            const parsed = await getDrivingRouteViaTmap(origin, destination, searchOption);
+            const parsed = await getDrivingRouteViaTmap(origin, destination, searchOption, mode === "CAR" ? timing : undefined);
             if (
                 typeof parsed.minutes !== "number" &&
                 typeof parsed.distanceMeters !== "number" &&
@@ -248,6 +269,7 @@ export async function getDrivingAlternatives(origin: Place, destination: Place, 
                 id: buildAlternativeId(`${mode.toLowerCase()}-api`, index),
                 mode,
                 minutes: parsed.minutes,
+                totalDurationSeconds: parsed.totalDurationSeconds,
                 distanceMeters: parsed.distanceMeters,
                 tollFareWon: parsed.tollFareWon,
                 taxiFareWon: parsed.taxiFareWon,
