@@ -60,10 +60,10 @@ export default function NotificationSettingsCard({
         inactiveSwitchTrack,
         warningColor,
     } = getNotificationSettingsPalette({ dark: mode === "dark", surface: colors.surface });
-    const routeMinutes = routeInfo?.totalDurationMinutes;
+    const routeMinutes = savedAlarmEstimate ? savedAlarmEstimate.travelMinutes : routeInfo?.totalDurationMinutes;
     const { recommendedDepartureAt, arrivalAt } = getNotificationRouteTiming(routeInfo, startAt, routePlannedArrivalAt, savedAlarmEstimate);
     const arrivalText = formatRouteClock(isOdsayTimetableRouteInfo(routeInfo) ? roundRouteArrivalMinute(arrivalAt) : arrivalAt);
-    const showTiming = !!routeInfo && (!savedAlarmEstimate || !!recommendedDepartureAt);
+    const showTiming = savedAlarmEstimate ? !!recommendedDepartureAt : !!routeInfo;
     const showAlarmControls = enabled && alertMode === "ALARM";
     const flat = variant === "flat";
 
@@ -233,15 +233,15 @@ export default function NotificationSettingsCard({
                                     <Text style={[styles.flatSummaryTime, { color: colors.textPrimary }]}>
                                         {recommendedDepartureAt ? formatRouteClock(recommendedDepartureAt) : "-"}
                                     </Text>
-                                    <Text style={[styles.flatSummaryArrival, { color: colors.textSecondary }]}>
+                                    {(!!arrivalText || !savedAlarmEstimate) && <Text style={[styles.flatSummaryArrival, { color: colors.textSecondary }]}>
                                         {arrivalText ? `${arrivalText} 도착 예정` : "도착 시간 미정"}
-                                    </Text>
+                                    </Text>}
                                 </View>
-                                <View style={[styles.flatDurationPill, { backgroundColor: colors.border }]}>
+                                {routeMinutes != null && <View style={[styles.flatDurationPill, { backgroundColor: colors.border }]}>
                                     <Text style={[styles.flatDurationText, { color: colors.textSecondary }]}>
                                         {`${formatRouteDuration(routeMinutes)} 소요`}
                                     </Text>
-                                </View>
+                                </View>}
                             </View>
                             ) : null}
                             {showTiming && <View style={[styles.flatSummaryDivider, { backgroundColor: colors.border }]} />}

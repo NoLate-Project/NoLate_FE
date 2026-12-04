@@ -1,3 +1,4 @@
+import type { ScheduleDepartureStatus } from "../../../api/schedule";
 import { formatScheduleFormDate } from "../scheduleFormDate";
 import type { ScheduleItem } from "../types";
 
@@ -7,6 +8,7 @@ export const CATEGORY_PICKER_MARGIN = 12;
 export const SCHEDULE_EDIT_DARK_PAGE_BACKGROUND = "#101217";
 export type PickerType = "startDate" | "endDate" | "startTime" | "endTime";
 export type ScheduleEditScreenProps = {
+    departureStatus?: ScheduleDepartureStatus;
     initialFocusMemo?: boolean;
     initialScrollToEnd?: boolean;
     initialCategoryPickerOpen?: boolean;

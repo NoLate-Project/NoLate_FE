@@ -1,3 +1,5 @@
+import { getScheduleAlarmEstimate, matchesAlarmAppointment, type ScheduleAlarmEstimate } from "../scheduleAlarmEstimate";
+import { expireSeoulBusDepartureStatus } from "../effectiveTransitRoutePresentation";
 import { hasAlarmPlaces, isDepartureAlarmRoute, supportsDepartureAlarm } from "../departureAlarmInputs";
 import { SCHEDULE_NOTIFICATION_POLICY } from "../scheduleNotificationPolicy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -102,6 +104,7 @@ import {
 
 /** 일정 편집 화면의 로딩·폼·경로·저장·삭제 상태와 탐색 차단을 관리합니다. */
 export function useScheduleEditScreen({
+    departureStatus,
     initialScrollToEnd = false,
     initialCategoryPickerOpen = false,
     onPreviewClose,
@@ -508,6 +511,17 @@ export function useScheduleEditScreen({
         } as const;
     }
 
+    const alarmOnly = isDepartureAlarmRoute(route);
+    let savedAlarmEstimate: ScheduleAlarmEstimate | undefined;
+    if (alarmOnly || (travelMode === "CAR" && !routeDraftChange)) {
+        const matchesSavedRoute = !routeDraftChange && travelMode === item.travelMode && departAt === item.departAt;
+        const sameAppointment = matchesAlarmAppointment(item.startAt, mergeDateTime(startDay, startTime));
+        savedAlarmEstimate = matchesSavedRoute && sameAppointment
+            ? getScheduleAlarmEstimate(item, expireSeoulBusDepartureStatus(departureStatus, Date.now()))
+            : { scheduleStartAt: item.startAt };
+    }
+    const displayedTravelMinutes = savedAlarmEstimate ? savedAlarmEstimate.travelMinutes : routeInfo?.totalDurationMinutes ?? travelMinutes;
+
     // 캘린더에서 선택한 날짜를 시작/종료 날짜에 반영한다.
     /** 캘린더에서 선택한 날짜를 시작일 또는 종료일에 반영하고 범위 역전을 보정합니다. */
     const onDayPress = (day: { dateString: string }) => {
@@ -681,7 +695,8 @@ export function useScheduleEditScreen({
         category,
         routeInfo,
         routeReady,
-        savedAlarmEstimate: isDepartureAlarmRoute(route) && item ? { scheduleStartAt: item.startAt, departureAt: departAt } : undefined,
+        savedAlarmEstimate,
+        displayedTravelMinutes,
         routePlannedArrivalAt: routeTimingTargetArrivalRef.current,
         retryCategoryLoad,
         handleEndTimeEnabledChange,

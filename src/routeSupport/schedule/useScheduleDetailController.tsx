@@ -72,19 +72,41 @@ import { buildSavedTransitProgressFromSteps } from '../../modules/schedule/trans
 import { useCurrentTransitEstimate } from './useCurrentTransitEstimate';
 import { useScheduleDepartureStatusController } from './useScheduleDepartureStatusController';
 
+/** 상세와 수정 화면이 같은 일정의 출발 상태 조회와 경로 저장 상태를 공유한다. */
+export function useScheduleRouteDeparture({ previewItem, initialItem }: ScheduleDetailPreviewProps = {}) {
+  const { id: routeId } = useLocalSearchParams<{ id?: string }>();
+  const { state } = useScheduleStore();
+  const internalPreviewItem = typeof __DEV__ === 'boolean' && __DEV__ ? previewItem : undefined;
+  const id = internalPreviewItem?.id ?? routeId ?? initialItem?.id;
+  const item = internalPreviewItem ?? (id ? state.itemsById[id] : undefined) ?? initialItem;
+  const alarmEnabled = item?.myTravelPlan?.notificationEnabled ?? item?.notificationEnabled;
+  const mode = item?.myTravelPlan?.travelMode ?? item?.travelMode;
+  const [routePlannerSessionId, setRoutePlannerSessionId] = useState<string>();
+  const [routeSavePending, setRouteSavePending] = useState(false);
+  const { departureStatus } = useScheduleDepartureStatusController({
+    scheduleId: alarmEnabled && (mode === 'CAR' || mode === 'TRANSIT') ? id : undefined,
+    startAt: item?.startAt,
+    departAt: item?.departAt,
+    previewEnabled: Boolean(internalPreviewItem),
+    routePlannerSessionId,
+    routeSavePending,
+  });
+  return { id, item, internalPreviewItem, departureStatus, routePlannerSessionId, setRoutePlannerSessionId,
+    routeSavePending, setRouteSavePending };
+}
+
 /**
  * 일정 상세 화면의 데이터 로딩, 지도 초점, 출발 상태, 하단 시트와 경로 편집 동작을 관리한다.
  * 렌더러는 이 훅이 반환한 안정된 화면 모델과 명령만 사용해 표시 책임에 집중한다.
  */
 export function useScheduleDetailController({
-  previewItem,
   initialItem,
   initialSheetMode = 'compact',
   initialParticipantsExpanded = false,
   previewNowMs,
   previewCurrentMemberId,
   onPreviewOpenEditor,
-}: ScheduleDetailPreviewProps = {}) {
+}: ScheduleDetailPreviewProps, departure: ReturnType<typeof useScheduleRouteDeparture>) {
   const { id: routeId, openRouteSetup, entrySource, guidanceSession, departureAlarmTap } = useLocalSearchParams<{
     id: string;
     entrySource?: string;
@@ -96,9 +118,8 @@ export function useScheduleDetailController({
   }>();
   const pathname = usePathname();
   const router = useRouter();
-  const internalPreviewItem =
-    typeof __DEV__ === 'boolean' && __DEV__ ? previewItem : undefined;
-  const id = internalPreviewItem?.id ?? routeId ?? initialItem?.id;
+  const { id, item, internalPreviewItem, departureStatus: fetchedDepartureStatus,
+    routePlannerSessionId, setRoutePlannerSessionId, routeSavePending, setRouteSavePending } = departure;
   const [navigationScheduleId, setNavigationScheduleId] = useState<string | null>(null);
   const [guidanceStartedAt, setGuidanceStartedAt] = useState<number>();
   const { runWithTransitionShell } = useImmediateNavigationTransition();
@@ -117,7 +138,7 @@ export function useScheduleDetailController({
   const { height: windowHeight } = useWindowDimensions();
   const { colors, mode } = useTheme();
   const isDark = mode === 'dark';
-  const { state, dispatch } = useScheduleStore();
+  const { dispatch } = useScheduleStore();
   const [loading, setLoading] = useState(false);
   const [loadedDetailId, setLoadedDetailId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -147,8 +168,6 @@ export function useScheduleDetailController({
       : Date.now(),
   );
   const [previewDepartedAt, setPreviewDepartedAt] = useState<string>();
-  const [routePlannerSessionId, setRoutePlannerSessionId] = useState<string>();
-  const [routeSavePending, setRouteSavePending] = useState(false);
   const [confirmedRouteScheduleId, setConfirmedRouteScheduleId] = useState<string>();
   const routeSaveConfirmed = !!id && confirmedRouteScheduleId === id;
   const [failedRouteSave, setFailedRouteSave] = useState<{
@@ -171,19 +190,6 @@ export function useScheduleDetailController({
 
   useEffect(() => () => routePlannerFocusTask.current?.cancel(), []);
 
-  const item =
-    internalPreviewItem
-    ?? (id ? state.itemsById[id] : undefined)
-    ?? initialItem;
-  const { departureStatus: fetchedDepartureStatus } =
-    useScheduleDepartureStatusController({
-      scheduleId: (item?.myTravelPlan?.notificationEnabled ?? item?.notificationEnabled) && ['TRANSIT', 'CAR'].includes(item?.myTravelPlan?.travelMode ?? item?.travelMode ?? '') ? id : undefined,
-      startAt: item?.startAt,
-      departAt: item?.departAt,
-      previewEnabled: Boolean(internalPreviewItem),
-      routePlannerSessionId,
-      routeSavePending,
-    });
   const departureStatus = useMemo(
     () => expireSeoulBusDepartureStatus(fetchedDepartureStatus, nowMs),
     [fetchedDepartureStatus, nowMs],
@@ -766,6 +772,7 @@ export function useScheduleDetailController({
     item,
     routeOption,
     routeSavePending,
+    setRoutePlannerSessionId,
     router,
     runWithTransitionShell,
   ]);
@@ -822,7 +829,7 @@ export function useScheduleDetailController({
       routeSaveInFlight.current = false;
       setRouteSavePending(false);
     }
-  }, [canEditSchedule, dispatch, item]);
+  }, [canEditSchedule, dispatch, item, setRouteSavePending]);
 
   const canRetryRouteSave = failedRouteSave !== undefined && failedRouteSave.scheduleId === id;
   useEffect(() => {
@@ -858,7 +865,7 @@ export function useScheduleDetailController({
         restoreFocus();
       });
     }
-  }, [item, pathname, routePlannerSessionId, saveSelectedRoute]);
+  }, [item, pathname, routePlannerSessionId, saveSelectedRoute, setRoutePlannerSessionId]);
 
   return {
     id,

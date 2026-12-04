@@ -1,3 +1,4 @@
+import { getAlarmTravelMinutes } from "../../modules/schedule/scheduleAlarmEstimate";
 import { formatRouteClock } from "../../modules/schedule/routeInfo";
 import { getExternalMapRoute, mapPlaceLabel } from "../../modules/schedule/externalMapRoute";
 import { getDepartureAlertLabel } from "../../modules/schedule/plainScheduleDetailPresentation";
@@ -119,15 +120,10 @@ export function ScheduleDetailBackground({
   }, [externalRoute, presentation.scheduleScreenVisible, presentation.departureAlarmTap, item.id, presentation.currentMemberId]);
   const alarmEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled;
   const ownEstimate = !presentation.inspectedTravelPlan || presentation.inspectedTravelPlan.memberId === presentation.currentMemberId;
+  const personalPlan = item.myTravelPlan ?? item;
   const departureTime = alarmEnabled && ownEstimate && presentation.recommendedDepartureAt
     ? formatRouteClock(presentation.recommendedDepartureAt) : undefined;
-  const status = presentation.departureStatus;
-  const departureMs = presentation.recommendedDepartureAt?.getTime();
-  const personalPlan = item.myTravelPlan ?? item;
-  const freshStatusMatches = status && !status.stale && String(status.scheduleId) === String(item.id)
-    && Date.parse(status.recommendedDepartureAt ?? "") === departureMs;
-  const travelMinutes = freshStatusMatches ? status.travelMinutes
-    : Date.parse(personalPlan.departAt ?? "") === departureMs ? personalPlan.travelMinutes : undefined;
+  const travelMinutes = getAlarmTravelMinutes(item, presentation.departureStatus, presentation.recommendedDepartureAt);
   const mapActionSurface = {
     backgroundColor: isDark ? '#20242C' : '#FFFFFF',
     borderColor: sheetBorder,

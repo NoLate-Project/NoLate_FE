@@ -1,4 +1,7 @@
 import React from "react";
+import type { ScheduleDepartureStatus } from "../src/api/schedule";
+import type { ScheduleItem } from "../src/modules/schedule/types";
+import { getScheduleAlarmEstimate } from "../src/modules/schedule/scheduleAlarmEstimate";
 import { AppState, Linking, Modal, StyleSheet, Switch } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
@@ -350,11 +353,43 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(root.findAllByProps({ accessibilityLabel: "추천 알림 설정 적용" })).toHaveLength(0);
     });
 
+    test.each([
+        ["expired", 2, "오전 1:12", undefined],
+        ["fresh", 2, "오전 1:12", 38],
+        ["fresh", 3, "오전 1:22", 28],
+    ] as const)("자차 상세와 편집이 같은 %s 상태와 일정 %i의 추천 시각을 사용한다", async (kind, scheduleId, clock, minutes) => {
+        const item: ScheduleItem = {
+            id: "2", title: "동작역 → 신림역", startAt: "2026-12-04T17:00:00Z", endAt: "2026-12-04T17:00:00Z",
+            category: { id: "test", title: "검증", color: "#2463DB" }, travelMode: "CAR", notificationEnabled: true,
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 10 }, travelMinutes: 28, departAt: "2026-12-04T16:22:00Z",
+        };
+        const stale = kind === "expired";
+        const status: ScheduleDepartureStatus = {
+            scheduleId, recommendedDepartureAt: "2026-12-04T16:12:00Z", savedRouteEstimatedDepartureAt: item.departAt,
+            evaluatedAt: "2026-12-04T16:07:00Z", etaRefreshDueAt: "2026-12-04T16:08:00Z", stale,
+            travelMinutes: stale ? 28 : 38, source: stale ? "SAVED_FALLBACK" : "LIVE_PROVIDER",
+            failureReason: stale ? "ETA_SNAPSHOT_EXPIRED" : null, safetyBufferMinutes: 10, timeZone: "Asia/Seoul",
+            liveFetchedAt: null, nextCheckAt: null, confidence: null, lastTrafficChangeMinutes: null,
+            lastChangedAt: null, preparationMinutes: null, preparationStartAt: null,
+        };
+        const estimate = getScheduleAlarmEstimate(item, status);
+        await renderCard("ALARM", "flat", { startAt: new Date(item.startAt), savedAlarmEstimate: estimate });
+        const root = renderer!.root;
+        expect(root.findByProps({ children: clock })).toBeTruthy();
+        if (minutes) {
+            expect(root.findByProps({ children: `${minutes}분 소요` })).toBeTruthy();
+            expect(root.findByProps({ children: "오전 1:50 도착 예정" })).toBeTruthy();
+        } else {
+            expect(root.findAllByProps({ children: "28분 소요" })).toHaveLength(0);
+            expect(root.findAllByProps({ children: "오전 1:50 도착 예정" })).toHaveLength(0);
+        }
+    });
+
     test.each([["09:30", true], ["10:00", false]] as const)("편집 시각 %s에는 같은 약속의 저장된 알림만 표시한다", async (time, sameAppointment) => {
         const scheduleStartAt = "2026-12-05T09:30:00+09:00";
         await renderCard("STANDARD", "flat", {
             startAt: new Date(`2026-12-05T${time}:00+09:00`),
-            savedAlarmEstimate: { scheduleStartAt, departureAt: "2026-12-05T08:40:00+09:00" },
+            savedAlarmEstimate: { scheduleStartAt, departureAt: "2026-12-05T08:40:00+09:00", travelMinutes: 36 },
         });
         const root = renderer!.root;
         if (sameAppointment) {
