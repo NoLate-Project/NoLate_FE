@@ -1,6 +1,7 @@
+import { alarmRoute, supportsDepartureAlarm } from "../schedule/departureAlarmInputs";
+import { readArrivalLeadPreference } from "../schedule/arrivalLeadPreference";
 import type { SchedulePayload } from "../../api/schedule";
-import type { RouteAlternativeOption, RoutePathCoord } from "../map/routingService";
-import { buildRouteInfoFromAlternative } from "../schedule/routeInfo";
+import type { RoutePathCoord } from "../map/routingService";
 import type { Place } from "../schedule/types";
 import {
     buildSchedulePayloadFromCandidate,
@@ -33,12 +34,6 @@ export type CalendarRouteEnrichmentResult = {
 
 export type CalendarRouteEnrichmentDependencies = {
     resolvePlace: (query: string, center?: RoutePathCoord) => Promise<Place | undefined>;
-    findRoutes: (
-        origin: Place,
-        destination: Place,
-        settings: CalendarImportSettings,
-        departureAt: Date
-    ) => Promise<RouteAlternativeOption[]>;
 };
 
 /** Optional route enrichment is ready only after the user has a usable origin. */
@@ -97,9 +92,8 @@ export async function enrichCalendarCandidateWithRoute(
     const fallbackPayload = buildSchedulePayloadFromCandidate(candidate, settings);
     const hints = extractCalendarRouteHints(candidate);
     const startDate = new Date(candidate.startAt);
-    const eligible = settings.prepareDepartureAlert &&
+    const eligible = settings.prepareDepartureAlert && supportsDepartureAlarm(settings.travelMode) &&
         !candidate.allDay &&
-        settings.travelMinutes > 0 &&
         Number.isFinite(startDate.getTime()) &&
         startDate.getTime() > Date.now();
 
@@ -137,45 +131,10 @@ export async function enrichCalendarCandidateWithRoute(
         return { payload: fallbackPayload, routePrepared: false, hints, failure: "destination_not_resolved" };
     }
 
-    const estimatedDepartureAt = new Date(startDate.getTime() - settings.travelMinutes * 60_000);
-    let routes: RouteAlternativeOption[];
-    try {
-        routes = await dependencies.findRoutes(origin, destination, settings, estimatedDepartureAt);
-    } catch {
-        return { payload: fallbackPayload, routePrepared: false, hints, failure: "route_not_found" };
-    }
-
-    const selectedRoute = selectFastestUsableRoute(routes);
-    if (!selectedRoute || typeof selectedRoute.minutes !== "number") {
-        return { payload: fallbackPayload, routePrepared: false, hints, failure: "route_not_found" };
-    }
-
-    const travelMinutes = Math.max(1, Math.ceil(selectedRoute.minutes));
-    const departAt = new Date(startDate.getTime() - travelMinutes * 60_000);
-    const routeInfo = buildRouteInfoFromAlternative(selectedRoute, origin, destination, departAt);
-
     return {
-        payload: {
-            ...fallbackPayload,
-            travelMinutes,
-            departAt: departAt.toISOString(),
-            travelMode: settings.travelMode,
-            origin,
-            destination,
-            locationName: `${displayPlace(origin, "출발지")} → ${displayPlace(destination, "도착지")}`,
-            // 다른 경로 선택 흐름과 같은 저장 형식을 사용해 상세 지도에서 provider geometry를
-            // 그대로 복원할 수 있게 한다. routeInfo는 타임라인/알림 표시용으로 함께 보존한다.
-            route: {
-                ...selectedRoute,
-                routeInfo,
-            },
-            // 구독 잔여량을 확인한 뒤 호출 화면에서 켠다. 경로 생성과 알림 quota 소비를 분리한다.
-            notificationEnabled: false,
-            notificationLeadMinutes: undefined,
-            notificationIntervalMinutes: undefined,
-        },
-        routePrepared: true,
-        hints,
+        payload: { ...fallbackPayload, origin, destination, locationName: destination.name, travelMode: settings.travelMode,
+            route: alarmRoute(await readArrivalLeadPreference()), travelMinutes: undefined, departAt: undefined, notificationEnabled: false },
+        routePrepared: true, hints,
     };
 }
 
@@ -187,7 +146,7 @@ export function enableCalendarImportNotification(
     if (
         !hasCoordinates(payload.origin) ||
         !hasCoordinates(payload.destination) ||
-        !payload.travelMode ||
+        payload.allDay || !supportsDepartureAlarm(payload.travelMode) ||
         !payload.route
     ) {
         return { ...payload, notificationEnabled: false };
@@ -273,16 +232,6 @@ function placeMatchesQuery(place: Place, query: string): boolean {
         const normalizedValue = normalizeForMatch(value);
         return normalizedValue === normalizedQuery || normalizedValue.includes(normalizedQuery);
     });
-}
-
-function selectFastestUsableRoute(routes: RouteAlternativeOption[]): RouteAlternativeOption | undefined {
-    return routes
-        .filter((route) => typeof route.minutes === "number" && Number.isFinite(route.minutes) && route.minutes > 0)
-        .sort((a, b) => (a.minutes ?? Number.POSITIVE_INFINITY) - (b.minutes ?? Number.POSITIVE_INFINITY))[0];
-}
-
-function displayPlace(place: Place, fallback: string): string {
-    return place.name?.trim() || place.address?.trim() || fallback;
 }
 
 function escapeRegExp(value: string): string {

@@ -1,4 +1,3 @@
-import BrandedLoader from "../../src/ui/BrandedLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -548,15 +547,13 @@ function SocialButton({
             ]}
         >
             <View style={[styles.socialMark, markStyle]}>
-                {loading ? (
-                    <BrandedLoader size="inline" accessibilityLabel="로그인 중" />
-                ) : icon ? (
+                {icon ? (
                     <Ionicons name={icon} size={16} color={symbolColor ?? colors.textPrimary} />
                 ) : (
                     <Text style={[styles.socialSymbol, { color: symbolColor }]}>{symbol}</Text>
                 )}
             </View>
-            <Text style={styles.socialLabel}>{label}</Text>
+            <Text style={styles.socialLabel}>{loading ? "로그인 중" : label}</Text>
         </Pressable>
     );
 }

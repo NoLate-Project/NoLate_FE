@@ -1,0 +1,62 @@
+{
+  "environment": "iOS Simulator, local Spring Boot with H2, loopback ODsay and TMAP HTTP fixtures",
+  "observedProviderHTTP": [
+    "ODsay 30",
+    "TMAP 28",
+    "ODsay 40",
+    "TMAP 38"
+  ],
+  "transport": {
+    "TRANSIT": {
+      "scheduleId": "1",
+      "startAt": "2026-12-04T17:00:00Z",
+      "initialTravelMinutes": 30,
+      "initialRecommendedDepartureAt": "2026-12-04T16:20:00Z",
+      "updatedTravelMinutes": 40,
+      "updatedRecommendedDepartureAt": "2026-12-04T16:10:00Z",
+      "deviceAlarmOccurrencesUTC": [
+        "2026-12-04T15:55:00.000Z",
+        "2026-12-04T16:00:00.000Z",
+        "2026-12-04T16:05:00.000Z",
+        "2026-12-04T16:10:00.000Z"
+      ],
+      "mapLinkScheme": "nmap",
+      "mapLinkPath": "route/public",
+      "start": [
+        "37.503",
+        "126.981"
+      ],
+      "destination": [
+        "37.484",
+        "126.929"
+      ]
+    },
+    "CAR": {
+      "scheduleId": "2",
+      "startAt": "2026-12-04T17:00:00Z",
+      "initialTravelMinutes": 28,
+      "initialRecommendedDepartureAt": "2026-12-04T16:22:00Z",
+      "updatedTravelMinutes": 38,
+      "updatedRecommendedDepartureAt": "2026-12-04T16:12:00Z",
+      "deviceAlarmOccurrencesUTC": [
+        "2026-12-04T15:57:00.000Z",
+        "2026-12-04T16:02:00.000Z",
+        "2026-12-04T16:07:00.000Z",
+        "2026-12-04T16:12:00.000Z"
+      ],
+      "mapLinkScheme": "nmap",
+      "mapLinkPath": "route/car",
+      "start": [
+        "37.503",
+        "126.981"
+      ],
+      "destination": [
+        "37.484",
+        "126.929"
+      ]
+    }
+  },
+  "notificationInteraction": "simulated APNs advance notice, iOS Notification Center tap",
+  "mapReceiver": "local test app registered for nmap",
+  "carRememberedMapOpenedDirectly": true
+}

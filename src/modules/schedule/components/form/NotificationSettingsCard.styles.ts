@@ -29,7 +29,6 @@ const styles = StyleSheet.create({
     },
     headerText: { flex: 1, paddingRight: 12 },
     title: { fontSize: 15, lineHeight: 20, fontWeight: "700" },
-    usage: { marginTop: 3, fontSize: 11.5, lineHeight: 16, fontWeight: "600" },
     compactSwitch: {
         transform: [{ scaleX: 0.88 }, { scaleY: 0.88 }],
     },
@@ -221,9 +220,9 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     modeButton: {
-        minHeight: 76,
+        minHeight: 52,
         paddingHorizontal: 14,
-        paddingVertical: 11,
+        paddingVertical: 8,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -239,20 +238,10 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
-    modeTitleRow: {
-        flexDirection: "row",
-        alignItems: "center",
-    },
     modeTitle: {
         fontSize: 14,
         lineHeight: 19,
         fontWeight: "800",
-    },
-    modeDescription: {
-        marginTop: 3,
-        fontSize: 11.5,
-        lineHeight: 17,
-        fontWeight: "600",
     },
     modeFootnote: {
         minHeight: 38,

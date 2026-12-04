@@ -1,8 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import type { TmapLoadState } from "../../modules/map/TmapMapView";
-import { Platform, Pressable, Text, View } from "react-native";
-import LoadingIndicator from "../../ui/LoadingIndicator";
+import { AccessibilityInfo, Pressable, Text, View  } from "react-native";
 import {
   canSendDepartureNudge,
 } from "../../modules/schedule/detailPresentation";
@@ -21,15 +20,11 @@ import {
   travelPlanParticipantLabel,
 } from "./scheduleDetailModel";
 import { createScheduleDetailStyles } from "./schedule-detail.styles";
-import type { Place } from "../../modules/schedule/types";
 import type { ScheduleDetailPresentation } from "./scheduleDetailPresentationModel";
 import { ScheduleDetailAuxiliarySheets } from "./ScheduleDetailAuxiliarySheets";
 import { ScheduleDetailBackground } from "./ScheduleDetailBackground";
 import { ScheduleDetailHeader } from "./ScheduleDetailHeader";
-import { ScheduleDetailRouteSheet } from "./ScheduleDetailRouteSheet";
 
-import { DrivingNavigationScreen, canStartSavedDrive } from "../../modules/journey/DrivingNavigationScreen";
-import { isJourneyGuidanceEnabled } from "../../modules/journey/journeyFeature";
 
 type ScheduleDetailLayoutProps = {
   presentation: ScheduleDetailPresentation;
@@ -72,18 +67,6 @@ export function ScheduleDetailLayout({
     participantPresentations,
     travelPlanParticipants,
   } = presentation;
-  const [drivingTrip, setDrivingTrip] = useState<{
-    scheduleId: string; memberId: number; route: unknown; origin: Place; destination: Place;
-  } | null>(null);
-  const ownPlan = item.myTravelPlan;
-  const driveRoute = ownPlan?.route ?? item.route;
-  const driveOrigin = ownPlan?.origin ?? item.origin;
-  const driveDestination = ownPlan?.destination ?? item.destination;
-  const canStartDrive = Platform.OS === 'ios' && isJourneyGuidanceEnabled()
-    && presentation.authoritativeDetailLoaded && !presentation.loadError && !presentation.internalPreviewItem
-    && !inspectedTravelPlan && !item.routeSetupRequired && currentMemberId != null
-    && (ownPlan?.memberId ?? item.ownerMemberId) === currentMemberId
-    && (ownPlan?.travelMode ?? item.travelMode) === 'CAR' && canStartSavedDrive(driveOrigin, driveDestination);
   const departureByMember = new Map(participantPresentations.map(person => [person.memberId, person]));
   const planByMember = new Map(travelPlanParticipants.map(plan => [plan.memberId, plan]));
   const companionIds = [...new Set([...departureByMember.keys(), ...planByMember.keys()])];
@@ -135,7 +118,7 @@ export function ScheduleDetailLayout({
               accessibilityRole={canOpen ? 'button' : 'text'}
               accessibilityLabel={rowAccessibilityLabel}
               accessibilityState={canOpen ? { selected, busy: opening, disabled: openingTravelPlan } : undefined}
-              accessibilityHint={canOpen ? '이 사람의 경로를 지도에서 봅니다.' : undefined}
+              accessibilityHint={canOpen ? '이 사람의 이동 정보를 봅니다.' : undefined}
               onPress={plan && canOpen ? () => {
                 requestedCompanionId.current = memberId;
                 openParticipantTravelPlan(plan);
@@ -176,9 +159,7 @@ export function ScheduleDetailLayout({
                   >{feedback ?? routeLabel}</Reanimated.Text>
                 ) : null}
               </View>
-              {opening ? (
-                <LoadingIndicator size="inline" delayMs={150} />
-              ) : canOpen ? (
+              {canOpen ? (
                 <Ionicons
                   name={failed ? 'refresh-outline' : selected ? 'checkmark-circle-outline' : 'chevron-forward-outline'}
                   size={16}
@@ -195,8 +176,7 @@ export function ScheduleDetailLayout({
                 onPress={() => confirmDepartureNudge(memberId, label)}
                 style={({ pressed }) => [styles.routeCompanionAction, { opacity: pressed ? 0.62 : 1 }]}
               >
-                {sending ? <LoadingIndicator size="inline" delayMs={150} />
-                  : <Ionicons name="notifications-outline" size={19} color={topCardAccentText} />}
+                <Ionicons name="notifications-outline" size={19} color={topCardAccentText} />
               </Pressable>
             ) : null}
           </View>
@@ -206,6 +186,7 @@ export function ScheduleDetailLayout({
   );
 
   const renderTravelPlanRows = () => {
+    if (companionIds.length > 1) return renderRouteCompanions(() => undefined, message => AccessibilityInfo.sendAccessibilityEvent?.(message, 'focus'));
     if (travelPlanParticipants.length <= 1) return null;
 
     return (
@@ -299,9 +280,7 @@ export function ScheduleDetailLayout({
                     : [participant.originName, detail].filter(Boolean).join(' · ')}
                 </Text>
               </View>
-              {pending ? (
-                <LoadingIndicator size="inline" delayMs={150} />
-              ) : canOpen ? (
+              {canOpen ? (
                 <Ionicons
                   name={failed ? "refresh-outline" : "chevron-forward-outline"}
                   size={15}
@@ -315,17 +294,11 @@ export function ScheduleDetailLayout({
     );
   };
 
-  if (drivingTrip?.scheduleId === item.id && drivingTrip.memberId === currentMemberId && canStartDrive) {
-    return <DrivingNavigationScreen key={item.id} scheduleId={item.id} savedRoute={drivingTrip.route}
-      origin={drivingTrip.origin} destination={drivingTrip.destination} isDark={isDark}
-      departureRecorded={!!presentation.currentMemberDepartedAt || presentation.departureSubmissionStatus === 'recorded'}
-      onDeparted={presentation.completeDeparture} onExit={() => setDrivingTrip(null)} />;
-  }
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScheduleDetailBackground
         presentation={presentation}
+        participantCount={companionIds.length}
         renderTravelPlanRows={renderTravelPlanRows}
         mapReady={hasInteractiveMap && mapState === 'ready'}
         mapRevision={mapRevision}
@@ -335,14 +308,6 @@ export function ScheduleDetailLayout({
         presentation={presentation}
         mapState={hasInteractiveMap ? mapState : undefined}
         onRetryMap={retryMap}
-      />
-      <ScheduleDetailRouteSheet
-        presentation={presentation}
-        companionCount={companionIds.length}
-        onStartDriving={canStartDrive && driveOrigin && driveDestination && currentMemberId != null
-          ? () => setDrivingTrip({scheduleId:item.id, memberId:currentMemberId, route:driveRoute, origin:driveOrigin, destination:driveDestination})
-          : undefined}
-        renderRouteCompanions={renderRouteCompanions}
       />
       <ScheduleDetailAuxiliarySheets presentation={presentation} />
     </View>

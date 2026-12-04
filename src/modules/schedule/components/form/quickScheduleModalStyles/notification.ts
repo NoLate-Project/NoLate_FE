@@ -75,12 +75,6 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         lineHeight: 18,
         fontWeight: "700",
     },
-        notificationToggleBody: {
-        marginTop: 2,
-        fontSize: 12,
-        lineHeight: 16,
-        fontWeight: "500",
-    },
         notificationLeadSection: {
         marginTop: 10,
         paddingTop: 10,
@@ -133,7 +127,7 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
     },
         notificationModeButton: {
         minWidth: 0,
-        minHeight: 76,
+        minHeight: 52,
         borderRadius: 12,
         borderWidth: 1,
         paddingHorizontal: 10,
@@ -157,12 +151,6 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         fontSize: 11.5,
         fontWeight: "700",
     },
-        notificationModeDescription: {
-        marginTop: 3,
-        fontSize: 9.5,
-        lineHeight: 14,
-        fontWeight: "600",
-    },
         notificationModeNote: {
         marginTop: 8,
         paddingHorizontal: 2,
@@ -175,21 +163,6 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         flex: 1,
         fontSize: 9.5,
         lineHeight: 14,
-        fontWeight: "600",
-    },
-        notificationOffState: {
-        marginTop: 10,
-        paddingTop: 10,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        minHeight: 34,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 7,
-    },
-        notificationOffText: {
-        flex: 1,
-        fontSize: 10.5,
-        lineHeight: 15,
         fontWeight: "600",
     },
         notificationRouteRequired: {

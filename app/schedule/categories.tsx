@@ -702,17 +702,7 @@ export default function ScheduleCategoriesScreen() {
                                 },
                             ]}
                         >
-                            {saving ? (
-                                <BrandedLoader
-                                    size="button"
-                                    variant="schedule"
-                                    accessibilityLabel="카테고리를 추가하고 있어요"
-                                />
-                            ) : (
-                                <Text maxFontSizeMultiplier={1.8} style={[styles.primaryButtonText, { color: colors.selectedDayText }]}>
-                                    {largeText ? "추가" : "카테고리 추가"}
-                                </Text>
-                            )}
+                            <Text maxFontSizeMultiplier={1.8} style={[styles.primaryButtonText, { color: colors.selectedDayText }]}>{saving ? "추가 중" : largeText ? "추가" : "카테고리 추가"}</Text>
                         </Pressable>
                     </View>
                 ) : null}
@@ -721,7 +711,7 @@ export default function ScheduleCategoriesScreen() {
                     <Text accessibilityRole="header" maxFontSizeMultiplier={1.8} style={[styles.sectionTitle, { color: colors.textPrimary }]}>카테고리 목록</Text>
                     {loading || calendarAccessLoading ? (
                         <BrandedLoader
-                            size="button"
+                            size="inline"
                             variant="schedule"
                             accessibilityLabel="카테고리를 불러오고 있어요"
                         />

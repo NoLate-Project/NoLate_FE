@@ -165,9 +165,10 @@ export function QuickSchedulePreviewStep({
   /** 알림 경로가 없을 때는 분석 배지보다 경로 설정 안내를 우선 표시한다. */
   const getPreviewBadge = (field: PreviewField) => {
     if (field !== "notification" || canUseRouteNotification(previewDraft)) return previewDraft.badges[field];
+    if (previewDraft.location === "장소 미정") return undefined;
     if (destinationChanged) return undefined;
     const alertRequested = previewDraft.notificationLeadMinutes !== undefined || previewDraft.parsed?.notificationEnabled === true;
-    return largeText || alertRequested ? "경로 설정 필요" : undefined;
+    return largeText || alertRequested ? "장소 설정 필요" : undefined;
   };
 
   /** 보조기기가 읽을 필드 값과 검토 배지를 하나의 문장으로 결합한다. */
@@ -344,13 +345,14 @@ export function QuickSchedulePreviewStep({
           disabled={submitting}
           accessibilityRole="button"
           accessibilityLabel="장소 수정"
+          accessibilityHint="선택 항목이에요. 장소 없이도 일정을 저장할 수 있어요."
           accessibilityValue={{ text: getPreviewAccessibilityValue("location") }}
           accessibilityState={{ disabled: submitting }}
           style={({ pressed }) => [styles.previewInfoRow, styles.previewPlaceRow, { borderTopColor: previewDividerColor, opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
         >
           <View style={[styles.previewInfoIcon, { backgroundColor: previewIconBackground }]}><Ionicons accessible={false} name="location-outline" size={16} color={BLUE} /></View>
           <View style={styles.previewInfoCopy}>
-            <Text style={[styles.previewLabel, { color: previewLabelColor }]}>장소</Text>
+            <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>장소 (선택)</Text>
             <View style={styles.previewInfoValueRow}><Text numberOfLines={largeText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.previewInfoValue, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, "location")}</Text>{renderPreviewBadge("location")}</View>
           </View>
           {fieldChevron}
@@ -361,16 +363,16 @@ export function QuickSchedulePreviewStep({
             <Text accessibilityLiveRegion="polite" lineBreakStrategyIOS="hangul-word" style={[styles.previewRouteResetText, { color: colors.textSecondary }]}>
               {destinationChanged.hadAlert
                 ? "장소가 바뀌어 이전 경로와 출발 알림을 해제했어요."
-                : "장소가 바뀌어 이전 경로를 해제했어요."}
+                : "변경한 장소로 출발 알림을 설정해 주세요."}
             </Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="새 경로 설정"
+              accessibilityLabel="이동 정보 설정"
               disabled={submitting}
               onPress={onOpenRoutePlanner}
               style={({ pressed }) => [styles.previewRouteResetAction, { opacity: pressed ? 0.65 : 1 }]}
             >
-              <Text style={[styles.previewRouteResetActionText, { color: colors.textPrimary }]}>새 경로 설정</Text>
+              <Text style={[styles.previewRouteResetActionText, { color: colors.textPrimary }]}>이동 정보 설정</Text>
               <Ionicons accessible={false} name="chevron-forward-outline" size={15} color={colors.textSecondary} />
             </Pressable>
           </Reanimated.View>

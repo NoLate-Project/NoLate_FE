@@ -33,7 +33,7 @@ export function ScheduleDetailAuxiliarySheets({
         title={item.title}
         notes={notesText ?? ''}
         bottomInset={insets.bottom}
-        onEdit={canEditSchedule ? openScheduleEditor : undefined}
+        onEdit={canEditSchedule ? () => openScheduleEditor("memo") : undefined}
         onClose={() => setMemoSheetVisible(false)}
       />
 

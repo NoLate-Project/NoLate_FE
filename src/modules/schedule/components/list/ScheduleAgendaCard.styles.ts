@@ -1,8 +1,13 @@
 import { StyleSheet } from 'react-native';
+import { SCHEDULE_ICON_SIZES } from '../shared/ScheduleIcon';
 
-const dailyCategoryDotSize = 7;
+export const AGENDA_TIMELINE = { timeWidth: 72, gap: 8, dotSize: 7 } as const;
+export const AGENDA_DEPARTURE_COLUMN_WIDTH = 112;
+const dailyCategoryDotSize = AGENDA_TIMELINE.dotSize;
 const dailyCategoryDotTop = 19;
 const dailyCategoryDotCenter = dailyCategoryDotTop + dailyCategoryDotSize / 2;
+const metadataIconGap = 4;
+const metadataLineHeight = 18;
 
 const styles = StyleSheet.create({
   swipeContainer: { borderRadius: 16 },
@@ -22,7 +27,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     borderRadius: 0,
     backgroundColor: 'transparent',
-    columnGap: 8,
+    columnGap: AGENDA_TIMELINE.gap,
   },
   sheetEventRow: {
     flexDirection: 'row',
@@ -116,28 +121,30 @@ const styles = StyleSheet.create({
   context: { gap: 4 },
   sheetTravelContext: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
+    flexWrap: 'nowrap',
+    alignItems: 'flex-start',
     columnGap: 8,
-    rowGap: 0,
   },
-  sheetLocation: { minWidth: 0, maxWidth: '100%', flexShrink: 1 },
-  sheetTravelMetadata: { maxWidth: '100%' },
-  sheetMetadataText: { flex: 0 },
+  sheetTravelContextWithLocation: { paddingStart: SCHEDULE_ICON_SIZES.metadata + metadataIconGap },
+  sheetLocationIcon: { position: 'absolute', start: 0, top: 0, height: metadataLineHeight, justifyContent: 'center' },
+  sheetLocation: { maxWidth: '100%', flexShrink: 1 },
+  sheetTravelMetadata: { marginStart: 'auto', maxWidth: '100%', flexShrink: 0 },
+  sheetMetadataText: { flex: 0, flexShrink: 1 },
   metadataRow: {
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: metadataIconGap,
   },
   metadataText: {
     flex: 1,
     minWidth: 0,
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: metadataLineHeight,
     fontWeight: '500',
   },
   departureText: { fontWeight: '600' },
+  departureTime: { fontVariant: ['tabular-nums'] },
   routeSetupActionText: { flex: 0 },
   routeSetupAction: {
     alignSelf: 'flex-start',
@@ -165,7 +172,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   datedTimeColumn: { width: 126 },
-  dailyTimeColumn: { width: 72, paddingLeft: 0, paddingRight: 0, paddingTop: 12 },
+  dailyTimeColumn: { width: AGENDA_TIMELINE.timeWidth, paddingLeft: 0, paddingRight: 0, paddingTop: 12 },
   fullWidthTime: {
     width: '100%',
     flexDirection: 'row',

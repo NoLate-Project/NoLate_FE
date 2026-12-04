@@ -1,3 +1,4 @@
+import { hasAlarmPlaces, isDepartureAlarmRoute, supportsDepartureAlarm } from "../../departureAlarmInputs";
 import { SCHEDULE_NOTIFICATION_POLICY } from "../../scheduleNotificationPolicy";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScheduleRouteDraftChange } from './ScheduleRouteDraftNotice';
@@ -454,7 +455,7 @@ export function useScheduleAddFormState({
       travelMode,
     ],
   );
-  const routeReady = !!routeInfo;
+  const routeReady = !allDay && supportsDepartureAlarm(travelMode) && (!!routeInfo || (isDepartureAlarmRoute(route) && hasAlarmPlaces({name: originText, lat: originLat, lng: originLng}, {name: destinationText, lat: destinationLat, lng: destinationLng})));
   return {
     writableCategories,
     title,

@@ -12,7 +12,6 @@ import Reanimated, {
 } from "react-native-reanimated";
 import { useTheme } from "../../../theme/ThemeContext";
 import {
-    formatLunarCalendarDay,
     type CalendarDayMetadata,
 } from "../../calendarMetadata";
 import type { TravelMode } from "../../types";
@@ -263,51 +262,6 @@ function CustomDay({
         detailPagerMonthOrdinal,
         usesResponsiveDetailGeometry,
     ]);
-    const animatedLunarTextStyle = useAnimatedStyle(() => {
-        const selectedKey = resolveAnimatedSelectionKey(
-            animatedSelectedDayKey?.value ?? 0
-        );
-        const selectionStyle = usesAnimatedDetailSelection && !isToday
-            ? {
-                color: selectedKey === dateKey
-                    ? selectedTextColor
-                    : hasHoliday || isSunday
-                    ? holidayAccent
-                    : colors.textSecondary,
-            }
-            : {};
-        if (!usesResponsiveDetailGeometry) return selectionStyle;
-
-        const height = Math.max(
-            32,
-            Math.min(
-                cellHeight,
-                detailCellHeight ?? animatedCellHeight?.value ?? cellHeight
-            )
-        );
-        const progress = Math.max(0, Math.min(1, (height - 32) / (cellHeight - 32)));
-        return {
-            ...selectionStyle,
-            maxWidth: 14 + 24 * progress,
-            fontSize: 4.5 + 3.5 * progress,
-            lineHeight: 5 + 4 * progress,
-        };
-    }, [
-        animatedCellHeight,
-        animatedSelectedDayKey,
-        cellHeight,
-        colors.textSecondary,
-        dateKey,
-        detailCellHeight,
-        hasHoliday,
-        holidayAccent,
-        isSunday,
-        isToday,
-        selectedTextColor,
-        usesAnimatedDetailSelection,
-        detailPagerMonthOrdinal,
-        usesResponsiveDetailGeometry,
-    ]);
     const animatedHolidayStyle = useAnimatedStyle(() => {
         if (!usesResponsiveDetailGeometry) return {};
 
@@ -379,7 +333,6 @@ function CustomDay({
         );
     }
 
-    const lunarText = formatLunarCalendarDay(dayMetadata);
     const holidayNames = (dayMetadata?.holidays ?? []).map((holiday) => holiday.name);
     const holidayText = holidayNames.join(" · ");
 
@@ -414,7 +367,6 @@ function CustomDay({
         `${date.year}년 ${date.month}월 ${date.day}일`,
         isToday ? "오늘" : undefined,
         isSelected ? "선택됨" : undefined,
-        lunarText ?? undefined,
         hasHoliday ? `공휴일 ${holidayNames.join(", ")}` : undefined,
         events.length > 0 ? `${events.length}개의 일정` : "일정 없음",
         ...(viewMode === "stack"
@@ -474,27 +426,6 @@ function CustomDay({
                 >
                     {date.day}
                 </Reanimated.Text>
-                {lunarText && (
-                    <Reanimated.Text
-                        testID="calendar-lunar-date"
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        style={[
-                            styles.lunarText,
-                            {
-                                color: showsFilledCircle
-                                    ? selectedTextColor
-                                    : hasHoliday || isSunday
-                                    ? holidayAccent
-                                    : colors.textSecondary,
-                                opacity: isDisabled ? 0.28 : 0.88,
-                            },
-                            animatedLunarTextStyle,
-                        ]}
-                    >
-                        {lunarText}
-                    </Reanimated.Text>
-                )}
             </Reanimated.View>
 
             {hasHoliday && (

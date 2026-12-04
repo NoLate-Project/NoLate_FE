@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
@@ -291,15 +290,11 @@ export function ScheduleShareRow({
             ]}
           >
             <ShareInboxDecoration>
-              {safetyPending ? (
-                <BrandedLoader size="inline" accessibilityLabel="신고 또는 차단 처리 중" />
-              ) : (
-                <Ionicons
-                  name="ellipsis-horizontal"
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              )}
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={20}
+                color={colors.textSecondary}
+              />
             </ShareInboxDecoration>
           </ShareInboxButton>
         )}
@@ -446,15 +441,11 @@ export function CalendarShareRow({
             ]}
           >
             <ShareInboxDecoration>
-              {safetyPending ? (
-                <BrandedLoader size="inline" accessibilityLabel="신고 또는 차단 처리 중" />
-              ) : (
-                <Ionicons
-                  name="ellipsis-horizontal"
-                  size={20}
-                  color={colors.textSecondary}
-                />
-              )}
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={20}
+                color={colors.textSecondary}
+              />
             </ShareInboxDecoration>
           </ShareInboxButton>
         )}

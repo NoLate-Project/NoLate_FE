@@ -24,7 +24,7 @@ type LoadingStepProps = {
   isAnalyzing: boolean;
 };
 
-/** 분석과 저장에 같은 로고 모션을 사용하고, 저장할 때는 일정 이름을 표시한다. */
+/** 분석과 저장에 같은 로고를 사용하고, 저장할 때는 일정 이름을 표시한다. */
 export function QuickScheduleLoadingStep({
   colors,
   label,
@@ -32,6 +32,8 @@ export function QuickScheduleLoadingStep({
   isAnalyzing,
 }: LoadingStepProps) {
   const { logoDelayMs, logoSettleMs } = QUICK_ANALYSIS_MOTION;
+  const { height, fontScale } = useWindowDimensions();
+  const analysisSize = height < 720 || fontScale > 1.35 ? 96 : 120;
 
   return (
     <View
@@ -42,7 +44,12 @@ export function QuickScheduleLoadingStep({
       testID="quick-schedule-loading"
       style={styles.centerFlow}
     >
-      <NoLateLoadingMark size={82} delayMs={isAnalyzing ? logoDelayMs : 0} durationMs={logoSettleMs} />
+      <NoLateLoadingMark
+        size={isAnalyzing ? analysisSize : 82}
+        motion={isAnalyzing ? "analysis" : "save"}
+        delayMs={isAnalyzing ? logoDelayMs : 0}
+        durationMs={logoSettleMs}
+      />
       {description ? (
         <Text
           lineBreakStrategyIOS="hangul-word"

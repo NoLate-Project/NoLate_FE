@@ -40,19 +40,39 @@ const remoteDepartureTaps = new Map<string, {
 /** Only a default OS push interaction can issue this one-use route parameter. */
 export function remoteDepartureGuidanceTap(data: Record<string, unknown> | undefined, scheduleId: string) {
     const now = Date.now();
-    if (data?.type !== "SCHEDULE_DEPARTURE_REMINDER" || data.departureReminderDecision !== "DEPART_NOW" ||
-        data.departNow !== "true" || !isNotificationEtaEventFresh(data, now)) return;
+    if (data?.type !== "SCHEDULE_DEPARTURE_REMINDER" || !isNotificationEtaEventFresh(data, now)) return;
     const eventKey = canonicalActionIdentity(data);
     const memberId = Number(data.recipientMemberId);
     const departure = Date.parse(String(data.recommendedDepartureAt));
-    if (!eventKey || !Number.isSafeInteger(memberId) || memberId <= 0 || !Number.isFinite(departure) || departure > now) return;
-    cleanupExpiredCapabilities(now);
+    if (!eventKey || !Number.isSafeInteger(memberId) || memberId <= 0 || !Number.isFinite(departure)) return;
+    const decision = data.departureReminderDecision;
+    const advance = decision === "ADVANCE_NOTICE";
+    const due = ["DEPART_NOW", "SNOOZE", "AFTER_DEPARTURE_3", "AFTER_DEPARTURE_7", "BEFORE_SCHEDULE_3", "BEFORE_SCHEDULE_1"].includes(String(decision));
+    if (!(advance && String(data.departNow) !== "true") && !(due && String(data.departNow) === "true" && departure <= now)) return;
+    return registerMapTap(eventKey, scheduleId, memberId, Date.parse(String(data.etaEventExpiresAt)));
+}
+
+/** Called only after the native journal checks the signed-in recipient and a recorded tap. */
+export function nativeDepartureMapTap(event: { eventId: string; occurredAt: string; scheduleId: string; recipientMemberId: number }) {
+    const occurred = Date.parse(event.occurredAt);
+    const now = Date.now();
+    if (!Number.isFinite(occurred) || occurred > now || occurred + CAPABILITY_TTL_MS <= now) return;
+    return registerMapTap("native:" + event.eventId, event.scheduleId, event.recipientMemberId, occurred + CAPABILITY_TTL_MS);
+}
+
+export function releaseUndeliveredNativeMapTap(id: string) {
+    const tap = remoteDepartureTaps.get(id);
+    if (tap && !tap.consumed && tap.eventKey.startsWith("native:")) remoteDepartureTaps.delete(id);
+}
+
+function registerMapTap(eventKey: string, scheduleId: string, memberId: number, expiresAt: number) {
+    cleanupExpiredCapabilities();
     for (const tap of remoteDepartureTaps.values()) {
         if (tap.eventKey === eventKey && tap.scheduleId === scheduleId && tap.memberId === memberId) return { duplicate: true } as const;
     }
     const id = Crypto.randomUUID();
     if (remoteDepartureTaps.size >= MAX_CAPABILITIES) remoteDepartureTaps.delete(remoteDepartureTaps.keys().next().value!);
-    remoteDepartureTaps.set(id, { eventKey, scheduleId, memberId, expiresAt: Date.parse(String(data.etaEventExpiresAt)), consumed: false });
+    remoteDepartureTaps.set(id, { eventKey, scheduleId, memberId, expiresAt, consumed: false });
     return { id } as const;
 }
 
@@ -73,7 +93,7 @@ export function issueNoLateCustomAlarmCapability(
         expiresAt: Date.now() + CAPABILITY_TTL_MS,
         claimed: false,
         guidanceTap: guidanceTap && !target.isPreview && target.requestedAction === "open"
-            && target.occurrenceId === "M0" && target.nativeAlarmId === `${target.alarmId}:occurrence:M0`,
+            && !!target.occurrenceId && target.nativeAlarmId === `${target.alarmId}:occurrence:${target.occurrenceId}`,
     });
     trimOldestCapabilities();
     return authorizedTarget;
@@ -84,6 +104,14 @@ export function departureGuidanceRoute(target: NoLateCustomAlarmNavigationTarget
     if (!capability?.guidanceTap || !target.scheduleId) return undefined;
     const route = createScheduleDetailRoute(target.scheduleId);
     return { ...route, params: { ...route.params, departureAlarmTap: capability.target.capabilityId } };
+}
+
+/** An explicit tap on the alarm screen may open maps after the same account check as an OS tap. */
+export function mapRouteFromAlarmScreen(identity: NoLateCustomAlarmCapabilityIdentity) {
+    const capability = getMatchingCapability(identity);
+    if (!capability || capability.claimed || capability.target.isPreview || !capability.target.scheduleId) return;
+    capability.guidanceTap = true;
+    return departureGuidanceRoute(capability.target);
 }
 
 /** Only the freshly loaded, owned schedule can consume the user's OS notification tap. */

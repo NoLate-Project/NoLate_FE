@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
 import {
@@ -415,7 +414,7 @@ export function SearchSheet({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="장소 검색"
-              accessibilityState={{ disabled: searching || disabled }}
+              accessibilityState={{ busy: searching, disabled: searching || disabled }}
               disabled={searching || disabled}
               onPress={onSearch}
               style={({ pressed }) => [
@@ -425,11 +424,7 @@ export function SearchSheet({
                 { opacity: pressed || searching || disabled ? 0.55 : 1 },
               ]}
             >
-              {searching ? (
-                <BrandedLoader size="inline" accessibilityLabel="장소 검색 중" />
-              ) : (
-                <Ionicons name="arrow-forward-outline" size={19} color={dark ? '#111216' : '#FFFFFF'} />
-              )}
+              <Ionicons name="arrow-forward-outline" size={19} color={dark ? '#111216' : '#FFFFFF'} />
             </Pressable>
           </View>
           {(results.length > 0 || (standardLayout && searchCompleted)) ? (
@@ -670,11 +665,7 @@ export function PlaceEditor({
             { opacity: pressed || disabled ? 0.6 : 1 },
           ]}
         >
-          {disabled ? (
-            <BrandedLoader size="inline" accessibilityLabel="장소 저장 중" />
-          ) : (
-            <Ionicons name="checkmark-outline" size={20} color="#FFFFFF" />
-          )}
+          <Ionicons name="checkmark-outline" size={20} color="#FFFFFF" />
           <Text maxFontSizeMultiplier={1.8} style={styles.editorSaveText}>저장</Text>
         </Pressable>
       </ScrollView>
@@ -800,11 +791,7 @@ export function CategoryEditor({
             { opacity: pressed || disabled ? 0.6 : 1 },
           ]}
         >
-          {disabled ? (
-            <BrandedLoader size="inline" accessibilityLabel="카테고리 저장 중" />
-          ) : (
-            <Ionicons name={standardCreate ? 'checkmark-outline' : 'checkmark'} size={20} color="#FFFFFF" />
-          )}
+          <Ionicons name={standardCreate ? 'checkmark-outline' : 'checkmark'} size={20} color="#FFFFFF" />
           <Text style={styles.editorSaveText}>{standardCreate ? '카테고리 만들기' : '저장'}</Text>
         </Pressable>
       </ScrollView>

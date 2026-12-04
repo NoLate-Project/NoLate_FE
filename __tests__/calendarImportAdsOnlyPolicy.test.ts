@@ -49,7 +49,7 @@ test('all 102 eligible imported schedules receive notifications beyond both form
     const goToStep = jest.fn();
     const actions = createCalendarImportActions({
         selectedCategory: category, selectedCandidates: candidates, routesReadyForImport: true,
-        importing: false, categoryCreating: false, travelMode: 'CAR', travelMinutes: 30,
+        importing: false, categoryCreating: false, travelMode: 'CAR',
         categories: [category], categoryId: '1', categoryIdBySource: {},
         defaultOrigin: { name: '집', lat: 37.5, lng: 127 }, dispatch: jest.fn(),
         setImporting: jest.fn(), setImportProgress: jest.fn(), setAlreadyImportedCount: jest.fn(),

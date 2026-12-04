@@ -1,3 +1,4 @@
+import BrandedLoader from "../../../../ui/BrandedLoader";
 import styles from "./ScheduleAgendaViews.styles";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -31,6 +32,7 @@ import {
 } from "../../agendaLayout";
 import {
     MONTH_AGENDA_GESTURE,
+    formatCalendarCurrentTime,
     getMonthAgendaGestureTarget,
     getMonthAgendaSteppedTarget,
     shouldClaimMonthAgendaGesture,
@@ -40,6 +42,8 @@ import {
 import type { ScheduleItem } from "../../types";
 import { getFloatingActionBarClearance } from "../shared/floatingActionBarLayout";
 import { MONTH_AGENDA_SHEET_HEADER_HEIGHT } from "../calendar/viewMode";
+import { getTodayDateString } from "../calendar/scheduleCalendarModel";
+import { useCalendarMinute } from "../calendar/useCalendarMinute";
 import ScheduleAgendaCard from "./ScheduleAgendaCard";
 import type { ScheduleSwipeActionResolver } from "../ScheduleSwipeActions";
 import ScheduleIcon from "../shared/ScheduleIcon";
@@ -236,6 +240,7 @@ function AgendaInlineState({
                 accessibilityLabel="일정을 불러오는 중이에요"
                 style={[styles.emptyState, styles.loadingState]}
             >
+                <BrandedLoader size="inline" accessibilityLabel="일정을 불러오는 중이에요" />
                 <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                     일정을 불러오는 중이에요
                 </Text>
@@ -482,6 +487,23 @@ function MonthAgendaPanelGestureHandle({
     );
 }
 
+function AgendaNowLine({ now, before, after }: { now: Date; before: boolean; after: boolean }) {
+    const { colors, mode } = useTheme();
+    const color = mode === "dark" ? "#FF6961" : "#B42318";
+    const time = `${now.getHours() < 12 ? "오전" : "오후"} ${formatCalendarCurrentTime(now)}`;
+
+    return (
+        <View accessible accessibilityLabel={`현재 시각 ${time}`} testID="agenda-now-line" style={styles.nowRow}>
+            <Text maxFontSizeMultiplier={1.35} numberOfLines={1} style={[styles.nowTime, { color }]}>{time}</Text>
+            <View style={styles.nowRail}>
+                <View style={[styles.nowConnector, { backgroundColor: colors.border, top: before ? 0 : "50%", bottom: after ? 0 : "50%" }]} />
+                <View style={[styles.nowDot, { backgroundColor: color }]} />
+            </View>
+            <View style={[styles.nowLine, { backgroundColor: color }]} />
+        </View>
+    );
+}
+
 /** 월간 상세형 하단에 표시되는 선택일 일정 패널. */
 export function SelectedDayAgendaPanel({
     sheetDisclosure,
@@ -505,6 +527,8 @@ export function SelectedDayAgendaPanel({
     const { colors } = useTheme();
     const { fontScale } = useWindowDimensions();
     const useDailyCards = fontScale <= 1.35;
+    const showsNow = Boolean(sheetDisclosure?.expanded && useDailyCards && !loading && !error);
+    const now = useCalendarMinute(showsNow);
     const { selectedItems, allDayCount } = useMemo(() => {
         const dayItems = getSelectedDayAgendaItems(items, selectedDay);
         if (!useDailyCards) return { selectedItems: dayItems, allDayCount: 0 };
@@ -514,6 +538,11 @@ export function SelectedDayAgendaPanel({
             allDayCount: allDay.length,
         };
     }, [items, selectedDay, useDailyCards]);
+    let nowLineIndex = -1;
+    if (showsNow && selectedDay === getTodayDateString(now) && allDayCount < selectedItems.length) {
+        const next = selectedItems.findIndex(item => !item.allDay && Date.parse(item.startAt) > now.getTime());
+        nowLineIndex = next < 0 ? selectedItems.length : next;
+    }
     const selectedLabels = getCompactSectionLabels(selectedDay);
     const sheetStatus = error ? "불러오기 실패" : loading ? "불러오는 중" : `일정 ${selectedItems.length}개`;
     const heading = (
@@ -611,6 +640,7 @@ export function SelectedDayAgendaPanel({
                                         ]}
                                     />
                                 ) : null}
+                                {index === nowLineIndex ? <AgendaNowLine now={now} before={index > allDayCount} after /> : null}
                                 <ScheduleAgendaCard
                                     item={item}
                                     onOpenRouteSetup={onOpenRouteSetup ? () => onOpenRouteSetup(item.id) : undefined}
@@ -618,8 +648,8 @@ export function SelectedDayAgendaPanel({
                                     daily={useDailyCards}
                                     inAgendaSheet={Boolean(sheetDisclosure)}
                                     agendaTimeline={sheetDisclosure && useDailyCards && !item.allDay ? {
-                                        above: index > allDayCount,
-                                        below: index < selectedItems.length - 1,
+                                        above: index > allDayCount || index === nowLineIndex,
+                                        below: index < selectedItems.length - 1 || nowLineIndex === selectedItems.length,
                                     } : undefined}
                                     hideAllDayTime={useDailyCards && item.allDay && index > 0}
                                     showMultiDaySummary
@@ -636,6 +666,7 @@ export function SelectedDayAgendaPanel({
                                 />
                             </React.Fragment>
                         ))}
+                        {nowLineIndex === selectedItems.length ? <AgendaNowLine now={now} before after={false} /> : null}
                     </Animated.View>
                 )}
             </ScrollView>

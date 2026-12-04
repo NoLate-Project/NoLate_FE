@@ -26,7 +26,6 @@ export type DeviceCalendarCandidate = {
 export type CalendarImportSettings = {
     category: ScheduleCategory;
     travelMode: TravelMode;
-    travelMinutes: number;
     prepareDepartureAlert: boolean;
 };
 
@@ -197,21 +196,7 @@ export function buildSchedulePayloadFromCandidate(
 ): SchedulePayload {
     const startDate = new Date(candidate.startAt);
     const endDate = new Date(candidate.endAt);
-    const shouldPrepareDeparture =
-        !candidate.allDay &&
-        settings.prepareDepartureAlert &&
-        settings.travelMinutes > 0 &&
-        startDate.getTime() > Date.now();
-    const departAt = shouldPrepareDeparture
-        ? new Date(startDate.getTime() - settings.travelMinutes * 60 * 1000).toISOString()
-        : undefined;
-
-    // 외부 캘린더는 수정하지 않고 NoLate 일정만 생성한다.
-    // location 문자열은 좌표가 없으므로 destination 후보와 locationName에 동시에 넣어
-    // 이후 사용자가 장소 검색/경로 선택 화면에서 보강할 수 있게 한다.
-    // 실시간 출발 알림은 출발지와 도착지 좌표가 모두 필요하다. 외부 일정에는 보통
-    // 좌표와 출발지가 없으므로 이 기본 payload에서는 예상 출발값만 저장하고 알림은 끈다.
-    // 상위 가져오기 흐름이 실제 경로까지 만든 경우에만 좌표·경로·정책값을 더해 알림을 켠다.
+    // 좌표가 준비되고 사용자가 알림을 켠 일정만 서버에서 이동시간을 계산한다.
     return {
         calendarId: settings.category.calendarId ?? undefined,
         title: candidate.title,
@@ -219,9 +204,6 @@ export function buildSchedulePayloadFromCandidate(
         endAt: endDate.toISOString(),
         hasEndTime: !candidate.allDay,
         allDay: candidate.allDay,
-        travelMinutes: shouldPrepareDeparture ? settings.travelMinutes : undefined,
-        departAt,
-        travelMode: shouldPrepareDeparture ? settings.travelMode : undefined,
         locationName: candidate.locationName,
         destination: candidate.locationName
             ? {

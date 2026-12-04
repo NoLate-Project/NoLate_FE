@@ -441,8 +441,7 @@ export function ScheduleDetailRouteSheet({
         },
       ]}
     >
-      {departureActionBusy ? <LoadingIndicator size="inline" delayMs={2000} />
-        : (largeRouteHeader || onStartDriving) && <Ionicons name="navigate-outline" size={browseRoute ? 18 : 16} color="#FFFFFF" />}
+      {!departureActionBusy && (largeRouteHeader || onStartDriving) && <Ionicons name="navigate-outline" size={browseRoute ? 18 : 16} color="#FFFFFF" />}
       <Text
         maxFontSizeMultiplier={2}
         lineBreakStrategyIOS="hangul-word"
@@ -473,11 +472,10 @@ export function ScheduleDetailRouteSheet({
           : styles.routeSecondaryAction,
         { opacity: routeSavePending ? 0.35 : pressed ? 0.58 : 1 }]}
       >
-        {routeSavePending ? <LoadingIndicator size="inline" delayMs={150} />
-          : <Ionicons name="map-outline" size={16} color={routePlannerIsPrimary ? '#FFFFFF' : secondaryText} />}
+        <Ionicons name="map-outline" size={16} color={routePlannerIsPrimary ? '#FFFFFF' : secondaryText} />
         <Text style={routePlannerIsPrimary ? [styles.sheetDepartureActionText, { color: '#FFFFFF' }]
           : [styles.routeSecondaryActionLabel, { color: secondaryText }]}>
-          {routePlannerIsPrimary ? '경로 보기' : '길찾기'}
+          {routeSavePending ? '경로 여는 중' : routePlannerIsPrimary ? '경로 보기' : '길찾기'}
         </Text>
       </Pressable>
     </View>
@@ -527,14 +525,12 @@ export function ScheduleDetailRouteSheet({
         { opacity: pressed || departureActionDisabled ? 0.6 : 1 },
       ]}
     >
-      {departureActionPending ? <LoadingIndicator size="inline" delayMs={150} /> : (
-        <Ionicons
+      <Ionicons
           name={departureFailed ? 'refresh-outline' : sharedDeparture ? 'time-outline' : 'notifications-off-outline'}
           size={18}
           color={topCardAccentText}
         />
-      )}
-      <Text style={[styles.manualDepartureText, { color: topCardAccentText }]}>{manualDepartureLabel}</Text>
+      <Text style={[styles.manualDepartureText, { color: topCardAccentText }]}>{departureActionPending ? '출발 기록 중' : manualDepartureLabel}</Text>
     </Pressable>
   ) : null;
 
@@ -590,7 +586,7 @@ export function ScheduleDetailRouteSheet({
     <>
     {choosingMap && canChooseMapHere && externalRoute && !automaticGuidanceActive &&
       <ExternalMapChooser key={JSON.stringify([item.id, externalRoute, choosingMap])} fromAlarm={choosingMap === "alarm"} route={externalRoute} onClose={() => setChoosingMap(false)}
-        onStartNoLate={nativeStartAvailable ? () => { setChoosingMap(false); departNow(); } : undefined} />}
+        />}
     <Animated.View
       style={[
         styles.routeSheet,
@@ -1024,20 +1020,16 @@ export function ScheduleDetailRouteSheet({
                             hasDetailedRoute && !largeRouteHeader && styles.compactRoutePlannerLink,
                           ]}
                         >
-                          {routeSavePending ? (
-                            <LoadingIndicator size="inline" delayMs={150} />
-                          ) : (
-                            (largeRouteHeader || !hasDetailedRoute) && <Ionicons
+                          {(largeRouteHeader || !hasDetailedRoute) && <Ionicons
                               name="map-outline"
                               size={hasDetailedRoute ? 17 : 21}
                               color={hasDetailedRoute ? topCardAccentText : primaryText}
-                            />
-                          )}
+                            />}
                           <Text
                             maxFontSizeMultiplier={2}
                             style={[styles.sheetRouteMapButtonLabel, { color: topCardAccentText }]}
                           >
-                            {hasDetailedRoute ? '길찾기' : '경로 설정'}
+                            {routeSavePending ? '경로 여는 중' : hasDetailedRoute ? '길찾기' : '경로 설정'}
                           </Text>
                         </Pressable>
                       )}

@@ -1,4 +1,6 @@
 import React from "react";
+import { Redirect, useLocalSearchParams } from "expo-router";
+import { getRoutePlannerInitial } from "../../src/modules/schedule/routePlannerSession";
 
 import { RouteSelectScreenContent } from "../../src/routeSupport/schedule/RouteSelectScreenContent";
 import { useRouteSelectController } from "../../src/routeSupport/schedule/useRouteSelectController";
@@ -11,6 +13,12 @@ export default function RouteSelectScreen({
     sessionIdOverride?: string;
 } = {}) {
     useScreenFirstPaintPerformance('/schedule/route-select');
-    const controller = useRouteSelectController({ sessionIdOverride });
+    const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
+    const activeSession = sessionIdOverride ?? sessionId;
+    if (!activeSession || !getRoutePlannerInitial(activeSession)) return <Redirect href="/schedule" />;
+    return <AlarmPlaces sessionId={activeSession} />;
+}
+function AlarmPlaces({ sessionId }: { sessionId: string }) {
+    const controller = useRouteSelectController({ sessionIdOverride: sessionId });
     return <RouteSelectScreenContent controller={controller} />;
 }

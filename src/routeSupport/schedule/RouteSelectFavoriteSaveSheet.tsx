@@ -186,7 +186,7 @@ export function RouteSelectFavoriteSaveSheet({
                         <Text style={[styles.favoriteSectionLabel, { color: routeUi.textPrimary }]}>카테고리</Text>
                         {favoriteCategoryLoading && (
                             <BrandedLoader
-                                size="button"
+                                size="inline"
                                 variant="route"
                                 accessibilityLabel="즐겨찾기 카테고리를 불러오고 있어요"
                             />
@@ -406,17 +406,7 @@ export function RouteSelectFavoriteSaveSheet({
                                     { backgroundColor: routeUi.textPrimary },
                                 ]}
                             >
-                                {creatingFavoriteCategory ? (
-                                    <BrandedLoader
-                                        size="button"
-                                        variant="route"
-                                        accessibilityLabel="즐겨찾기 카테고리를 추가하고 있어요"
-                                    />
-                                ) : (
-                                    <Text style={[styles.favoriteCreateCategoryText, { color: routeUi.background }]}>
-                                        카테고리 추가
-                                    </Text>
-                                )}
+                                <Text style={[styles.favoriteCreateCategoryText, { color: routeUi.background }]}>{creatingFavoriteCategory ? "추가 중" : "카테고리 추가"}</Text>
                             </Pressable>
                         </View>
                     )}
@@ -441,17 +431,7 @@ export function RouteSelectFavoriteSaveSheet({
                             },
                         ]}
                     >
-                        {favoriteSheetSaving ? (
-                            <BrandedLoader
-                                size="button"
-                                variant="route"
-                                accessibilityLabel="즐겨찾기를 저장하고 있어요"
-                            />
-                        ) : (
-                            <Text maxFontSizeMultiplier={2} style={[styles.favoriteSaveButtonText, { color: modeSelectedText }]}>
-                                {saveLabel}
-                            </Text>
-                        )}
+                        <Text maxFontSizeMultiplier={2} style={[styles.favoriteSaveButtonText, { color: modeSelectedText }]}>{favoriteSheetSaving ? "저장 중" : saveLabel}</Text>
                     </Pressable>
                 </NativeAnimated.View>
             </View>

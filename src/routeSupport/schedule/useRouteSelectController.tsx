@@ -17,7 +17,7 @@ import {
     type PlaceSearchItem,
 } from "../../modules/map/routingService";
 import {
-    getRoutePlannerInitial,
+    getRoutePlannerInitial, setRoutePlannerResult,
     type RoutePlannerPayload,
 } from "../../modules/schedule/routePlannerSession";
 import {
@@ -26,9 +26,7 @@ import {
     removeRecentRoutePlace,
     saveRecentRoutePlace,
 } from "../../modules/schedule/favoriteDeparture";
-import {
-} from "../../modules/schedule/favoritePlaceSelection";
-import type { Place, TravelMode } from "../../modules/schedule/types";
+import type { Place } from "../../modules/schedule/types";
 import {
     resolveDefaultOriginUiUpdate,
     resolveInitialRoutePointTarget,
@@ -39,7 +37,6 @@ import {
 import { useTheme } from "../../modules/theme/ThemeContext";
 
 import {
-    SELECTABLE_TRAVEL_MODES,
     showLocationSettingsAlert,
 } from "./RouteSelectAnimatedControls";
 import {
@@ -54,6 +51,8 @@ import {
 import { buildRouteSelectTheme } from "./routeSelectTheme";
 import { useRouteSelectFavoriteController } from "./useRouteSelectFavoriteController";
 import { useRouteSelectMapPickerController } from "./useRouteSelectMapPickerController";
+import { alarmRoute } from "../../modules/schedule/departureAlarmInputs";
+import { newRouteArrivalLead } from "../../modules/schedule/arrivalLeadPreference";
 import { useRouteSelectRouteController } from "./useRouteSelectRouteController";
 
 
@@ -135,9 +134,7 @@ export function useRouteSelectController({
         params.travelMode,
     ]);
     const initial = placeEditor?.initial ?? sessionInitial ?? paramInitial;
-    const initialTravelMode = SELECTABLE_TRAVEL_MODES.includes(initial?.travelMode as TravelMode)
-        ? initial?.travelMode as TravelMode
-        : "TRANSIT";
+    const initialTravelMode = initial?.travelMode === "CAR" ? "CAR" : "TRANSIT";
     const initialHasOriginCoords =
         typeof initial?.origin?.lat === "number" &&
         typeof initial?.origin?.lng === "number";
@@ -171,6 +168,7 @@ export function useRouteSelectController({
     const [searching, setSearching] = useState(false);
     const [currentLocationPending, setCurrentLocationPending] = useState(false);
     const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const confirmedAlarm = useRef(false);
     const searchRequestIdRef = useRef(0);
     const automaticSearchKeyRef = useRef("");
     const currentLocationRequestGuardRef = useRef(createLatestRequestGuard());
@@ -253,13 +251,13 @@ export function useRouteSelectController({
     } = useRouteSelectRouteController({
         initial,
         returnFromMap: readParam(params.returnFromMap) === "1" && !forcedEditTarget,
-        deferRouteSearch: Boolean(placeEditor),
+        deferRouteSearch: true,
         initialTravelMode,
         sessionId,
         origin,
         destination,
         hasRouteCoords,
-        shouldShowRouteResults,
+        shouldShowRouteResults: false,
         bottomInset: insets.bottom,
         originText,
         originAddress,
@@ -749,6 +747,15 @@ export function useRouteSelectController({
         ? "light-content"
         : "dark-content";
     return {
+        async saveAlarmInputs() {
+            if (!sessionId || !hasRouteCoords || !origin || !destination || confirmedAlarm.current) return;
+            confirmedAlarm.current = true;
+            const lead = initial?.arrivalLeadMinutes ?? await newRouteArrivalLead(initial?.route);
+            setRoutePlannerResult(sessionId, { origin, destination, travelMode, locationName: destination.name,
+                targetArrivalAt: initial?.targetArrivalAt, appointmentAt: initial?.appointmentAt,
+                arrivalLeadMinutes: lead, route: alarmRoute(lead, importedTicket) });
+            close();
+        },
         returnsToScheduleDraft: initial?.returnToScheduleDraft === true,
         appliesToSchedule: Boolean(initial?.returnToScheduleDraft || initial?.appliesToExistingSchedule || readParam(params.entrySource) === "schedule-detail"),
         ...favoriteController,

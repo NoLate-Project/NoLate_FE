@@ -5,7 +5,6 @@ import {
     shouldPrepareCalendarImportRoutes,
 } from "../src/modules/onboarding/calendarImportRouteEnrichment";
 import type { DeviceCalendarCandidate } from "../src/modules/onboarding/deviceCalendarImport";
-import { buildSavedRouteMapPresentation } from "../src/modules/map/savedRouteMapPresentation";
 
 const CANDIDATE: DeviceCalendarCandidate = {
     id: "APPLE_DEVICE:calendar:event:2099-01-02T12:00:00.000Z",
@@ -25,7 +24,6 @@ const CANDIDATE: DeviceCalendarCandidate = {
 const SETTINGS = {
     category: { id: "1", title: "개인", color: "#2196f3" },
     travelMode: "TRANSIT" as const,
-    travelMinutes: 30,
     prepareDepartureAlert: true,
 };
 
@@ -78,71 +76,31 @@ describe("calendar import route enrichment", () => {
         }).destinationQuery).toBeUndefined();
     });
 
-    test("좌표 검색과 경로 조회가 성공하면 저장 가능한 경로 payload를 만든다", async () => {
+    test("좌표를 확인하면 경로 조회 없이 알림 설정값을 준비한다", async () => {
         const resolvePlace = jest.fn(async (query: string) => {
             if (query === "서울역") return { name: "서울역", address: "서울 중구", lat: 37.5547, lng: 126.9706 };
             if (query === "코엑스") return { name: "코엑스", address: "서울 강남구", lat: 37.5116, lng: 127.0595 };
             return undefined;
         });
-        const findRoutes = jest.fn(async () => [
-            {
-                id: "slow",
-                mode: "TRANSIT" as const,
-                minutes: 42,
-                source: "api" as const,
-                provider: "tmap" as const,
-                pathCoords: [{ lat: 37.5547, lng: 126.9706 }, { lat: 37.5116, lng: 127.0595 }],
-            },
-            {
-                id: "fast",
-                mode: "TRANSIT" as const,
-                minutes: 35,
-                source: "api" as const,
-                provider: "tmap" as const,
-                pathCoords: [{ lat: 37.5547, lng: 126.9706 }, { lat: 37.5116, lng: 127.0595 }],
-            },
-        ]);
+
 
         const result = await enrichCalendarCandidateWithRoute(
             CANDIDATE,
             SETTINGS,
             { name: "집", address: "서울 용산구", lat: 37.53, lng: 126.96 },
-            { resolvePlace, findRoutes }
+            { resolvePlace }
         );
 
         expect(result.routePrepared).toBe(true);
         expect(result.payload).toMatchObject({
-            travelMinutes: 35,
-            departAt: "2099-01-02T11:25:00.000Z",
-            travelMode: "TRANSIT",
+            travelMinutes: undefined, departAt: undefined, travelMode: "TRANSIT",
             origin: { name: "서울역", lat: 37.5547, lng: 126.9706 },
             destination: { name: "코엑스", lat: 37.5116, lng: 127.0595 },
-            locationName: "서울역 → 코엑스",
-            route: {
-                id: "fast",
-                mode: "TRANSIT",
-                source: "api",
-                pathCoords: [
-                    { lat: 37.5547, lng: 126.9706 },
-                    { lat: 37.5116, lng: 127.0595 },
-                ],
-                routeInfo: {
-                    id: "fast",
-                    totalDurationMinutes: 35,
-                },
-            },
+            locationName: "코엑스",
+            route: { departureAlarmOnly: true, departureCheckMode: "once", arrivalLeadMinutes: 10 },
             notificationEnabled: false,
         });
-
-        const presentation = buildSavedRouteMapPresentation({
-            route: result.payload.route,
-            origin: result.payload.origin,
-            destination: result.payload.destination,
-            mapZoom: 13,
-            isDark: false,
-        });
-        expect(presentation.pathOverlays).toHaveLength(1);
-        expect(presentation.pathOverlays[0]?.coords).toHaveLength(2);
+        expect(result.payload.route).not.toHaveProperty("pathCoords");
     });
 
     test("메모에 출발지가 없으면 사용자가 지정한 공통 출발지를 사용한다", async () => {
@@ -153,14 +111,6 @@ describe("calendar import route enrichment", () => {
             defaultOrigin,
             {
                 resolvePlace: async () => ({ name: "코엑스", lat: 37.5116, lng: 127.0595 }),
-                findRoutes: async () => [{
-                    id: "route",
-                    mode: "TRANSIT",
-                    minutes: 40,
-                    source: "api",
-                    provider: "tmap",
-                    pathCoords: [{ lat: 37.53, lng: 126.96 }, { lat: 37.5116, lng: 127.0595 }],
-                }],
             }
         );
 
@@ -175,14 +125,6 @@ describe("calendar import route enrichment", () => {
             { name: "집", lat: 37.53, lng: 126.96 },
             {
                 resolvePlace: async () => ({ name: "코엑스", lat: 37.5116, lng: 127.0595 }),
-                findRoutes: async () => [{
-                    id: "route",
-                    mode: "TRANSIT",
-                    minutes: 40,
-                    source: "api",
-                    provider: "tmap",
-                    pathCoords: [{ lat: 37.53, lng: 126.96 }, { lat: 37.5116, lng: 127.0595 }],
-                }],
             }
         );
 

@@ -30,6 +30,7 @@ export default function NotificationSettingsCard({
     routeInfo,
     startAt,
     routePlannedArrivalAt,
+    savedAlarmEstimate,
     onEnabledChange,
     onAlertModeChange,
     onLeadMinutesChange,
@@ -60,8 +61,9 @@ export default function NotificationSettingsCard({
         warningColor,
     } = getNotificationSettingsPalette({ dark: mode === "dark", surface: colors.surface });
     const routeMinutes = routeInfo?.totalDurationMinutes;
-    const { recommendedDepartureAt, arrivalAt } = getNotificationRouteTiming(routeInfo, startAt, routePlannedArrivalAt);
+    const { recommendedDepartureAt, arrivalAt } = getNotificationRouteTiming(routeInfo, startAt, routePlannedArrivalAt, savedAlarmEstimate);
     const arrivalText = formatRouteClock(isOdsayTimetableRouteInfo(routeInfo) ? roundRouteArrivalMinute(arrivalAt) : arrivalAt);
+    const showTiming = !!routeInfo && (!savedAlarmEstimate || !!recommendedDepartureAt);
     const showAlarmControls = enabled && alertMode === "ALARM";
     const flat = variant === "flat";
 
@@ -192,11 +194,6 @@ export default function NotificationSettingsCard({
                     <Text style={[styles.title, { color: colors.textPrimary }]}>
                         출발 알림
                     </Text>
-                    {!flat ? (
-                        <Text style={[styles.usage, { color: colors.textSecondary }]}>
-                            교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.
-                        </Text>
-                    ) : null}
                 </View>
                 <Switch
                     accessibilityLabel={flat ? "출발 알림 사용" : "출발 알림"}
@@ -211,7 +208,7 @@ export default function NotificationSettingsCard({
             </View>
 
             {!routeReady ? (
-                <Text style={[styles.notice, { color: colors.textSecondary }]}>경로를 선택하면 설정할 수 있어요.</Text>
+                <Text style={[styles.notice, { color: colors.textSecondary }]}>출발지와 도착지를 입력하면 알림을 켤 수 있어요.</Text>
             ) : null}
 
             {enabled ? (
@@ -227,6 +224,7 @@ export default function NotificationSettingsCard({
                                 },
                             ]}
                         >
+                            {showTiming ? (
                             <View testID="notification-flat-summary-main" style={styles.flatSummaryMain}>
                                 <View style={styles.flatSummaryCopy}>
                                     <Text style={[styles.flatSummaryLabel, { color: colors.textSecondary }]}>
@@ -245,7 +243,8 @@ export default function NotificationSettingsCard({
                                     </Text>
                                 </View>
                             </View>
-                            <View style={[styles.flatSummaryDivider, { backgroundColor: colors.border }]} />
+                            ) : null}
+                            {showTiming && <View style={[styles.flatSummaryDivider, { backgroundColor: colors.border }]} />}
                             <View
                                 testID="notification-alert-mode-picker"
                                 accessibilityRole="radiogroup"
@@ -275,6 +274,7 @@ export default function NotificationSettingsCard({
                         </View>
                     ) : (
                         <>
+                            {showTiming ? (
                             <View
                                 style={[
                                     styles.recommendationCard,
@@ -298,22 +298,25 @@ export default function NotificationSettingsCard({
                                 </Text>
                             </View>
                             </View>
+                            ) : null}
                             <View style={styles.reminderMetaRow}>
-                            <Text style={[styles.description, styles.reminderMetaText, { color: colors.textSecondary }]}>
-                                {`${formatRouteDuration(routeMinutes)} 소요 · ${leadMinutes}분 전부터 ${intervalMinutes}분 간격 확인`}
-                            </Text>
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel="추천 알림 설정 적용"
-                                onPress={() => {
-                                    onLeadMinutesChange(60);
-                                    onIntervalMinutesChange(Math.max(intervalMinutes, 10));
-                                }}
-                                style={[styles.useButton, { borderColor: accentBlue }]}
-                            >
-                                <Text style={[styles.useButtonText, { color: accentBlue }]}>추천 설정 적용</Text>
-                            </Pressable>
-                        </View>
+                                <Text style={[styles.description, styles.reminderMetaText, { color: colors.textSecondary }]}>
+                                    {`출발 ${formatRouteDuration(leadMinutes)} 전부터 확인`}
+                                </Text>
+                                {(leadMinutes !== 60 || intervalMinutes < 10) && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="추천 알림 설정 적용"
+                                        onPress={() => {
+                                            onLeadMinutesChange(60);
+                                            onIntervalMinutesChange(Math.max(intervalMinutes, 10));
+                                        }}
+                                        style={[styles.useButton, { borderColor: accentBlue }]}
+                                    >
+                                        <Text style={[styles.useButtonText, { color: accentBlue }]}>추천 설정 적용</Text>
+                                    </Pressable>
+                                )}
+                            </View>
 
                         <View
                             style={[styles.modeSection, { borderTopColor: colors.border }]}

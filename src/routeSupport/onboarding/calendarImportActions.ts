@@ -3,7 +3,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import { Alert } from 'react-native';
 
 import {
-  getRouteAlternativeOptions,
   searchAddressByKeyword,
   type RoutePathCoord,
 } from '../../modules/map/routingService';
@@ -36,7 +35,6 @@ import {
   getErrorMessage,
   IMPORT_BATCH_SIZE,
   PLACE_SEARCH_TIMEOUT_MS,
-  ROUTE_SEARCH_TIMEOUT_MS,
   type OnboardingStep,
 } from './calendarImportModel';
 
@@ -53,7 +51,6 @@ type CalendarImportActionParams = {
   setNotificationReadyCount: Dispatch<SetStateAction<number>>;
   setFailedImportCount: Dispatch<SetStateAction<number>>;
   travelMode: TravelMode;
-  travelMinutes: number;
   categories: ScheduleCategory[];
   categoryId: string;
   categoryIdBySource: Record<string, string>;
@@ -78,7 +75,6 @@ export function createCalendarImportActions({
   setNotificationReadyCount,
   setFailedImportCount,
   travelMode,
-  travelMinutes,
   categories,
   categoryId,
   categoryIdBySource,
@@ -120,7 +116,6 @@ export function createCalendarImportActions({
       const settings = {
         category: importCategory,
         travelMode,
-        travelMinutes,
         prepareDepartureAlert: shouldPrepareRoutes,
       };
       const placeCache = new Map<string, Promise<Place | undefined>>();
@@ -145,27 +140,6 @@ export function createCalendarImportActions({
         placeCache.set(key, request);
         return request;
       };
-      const findRoutes = (
-        origin: Place,
-        destination: Place,
-        routeSettings: typeof settings,
-        departureAt: Date,
-      ) =>
-        withCalendarImportTimeout(
-          getRouteAlternativeOptions(
-            origin,
-            destination,
-            routeSettings.travelMode,
-            { departureAt, searchFutureService: true },
-          ),
-          {
-            timeoutMs: ROUTE_SEARCH_TIMEOUT_MS,
-            operationName: '캘린더 일정 경로 생성',
-          },
-        );
-
-      // 장소·경로 공급자 요청은 세 개씩만 병렬 처리한다. 20개 일정을 한꺼번에 조회해
-      // rate limit에 걸리는 것을 막으면서도 일정 하나씩 기다리는 지연은 줄인다.
       for (
         let offset = 0;
         offset < selectedCandidates.length;
@@ -196,7 +170,7 @@ export function createCalendarImportActions({
                   candidate,
                   candidateSettings,
                   defaultOrigin,
-                  { resolvePlace, findRoutes },
+                  { resolvePlace },
                 )
               : {
                   payload: buildSchedulePayloadFromCandidate(

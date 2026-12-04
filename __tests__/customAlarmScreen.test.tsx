@@ -256,7 +256,7 @@ describe("NoLateCustomAlarmScreen", () => {
         await renderScreen();
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "경로 보기" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.onPress();
             await Promise.resolve();
         });
 
@@ -282,12 +282,12 @@ describe("NoLateCustomAlarmScreen", () => {
         expect(onCompleteDeparture).toHaveBeenCalledWith("42");
         expect(Vibration.cancel).toHaveBeenCalledTimes(1);
         expect(renderer!.root.findByProps({ children: "출발을 기록했어요" })).toBeTruthy();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 보기" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" })).toBeTruthy();
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "지금 출발 완료" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ children: "출발 완료로 기록했어요." })).toHaveLength(0);
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "경로 보기" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.onPress();
         });
         expect(onOpenRoute).toHaveBeenCalledWith("42");
     });
@@ -316,7 +316,7 @@ describe("NoLateCustomAlarmScreen", () => {
             }),
         ).toBeTruthy();
         expect(renderer!.root.findByProps({ accessibilityLabel: "출발 기록 다시 시도" }).props.accessibilityState).toEqual({
-            disabled: false,
+            busy: false, disabled: false,
         });
 
         onCompleteDeparture.mockResolvedValueOnce({ status: "completed" });
@@ -359,7 +359,7 @@ describe("NoLateCustomAlarmScreen", () => {
         expect(Vibration.cancel).not.toHaveBeenCalled();
         expect(mockUseKeepAwake).not.toHaveBeenCalled();
         expect(renderer!.root.findByProps({ accessibilityRole: "alert" })).toBeTruthy();
-        expect(renderer!.root.findAllByProps({ accessibilityLabel: "경로 보기" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "지도 앱 열기" })).toHaveLength(0);
 
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "알람 화면 닫기" }).props.onPress();

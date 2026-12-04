@@ -188,7 +188,7 @@ describe("QuickScheduleModal flow", () => {
 
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
         });
         await rerender();
 
@@ -241,6 +241,50 @@ describe("QuickScheduleModal flow", () => {
         return button;
     }
 
+    test.each([undefined, { name: "회사" }])("업무 일정은 장소 선택 여부와 관계없이 저장하며 장소를 만들어 넣지 않는다 (%j)", async (place) => {
+        const onSave = jest.fn().mockResolvedValue(undefined);
+        await renderAndAnalyze(jest.fn().mockResolvedValue(parsed({
+            title: "위클리 리포트 준비", destination: place,
+            missingFields: place ? [] : ["destination", "origin"], needsReview: !place,
+        })), onSave);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue.text)
+            .toBe(place ? "회사" : "미정");
+        await act(async () => { findButtonByText("일정 저장").props.onPress(); await Promise.resolve(); });
+        expect(onSave).toHaveBeenCalledTimes(1);
+        const payload = onSave.mock.calls[0][0];
+        expect(payload.title).toBe("위클리 리포트 준비");
+        expect(payload.destination).toEqual(place);
+        expect(payload.notificationEnabled).toBe(false);
+        expect(payload.departAt).toBeUndefined();
+        expect(mockRouterPush).not.toHaveBeenCalled();
+    });
+
+    test.each(["date", "time"] as const)("정정된 %s만 확인한 뒤 장소 없는 일정을 저장한다", async (field) => {
+        const onSave = jest.fn().mockResolvedValue(undefined);
+        const confirmed = { status: "CONFIRMED" as const, source: "RULE" as const, evidence: [], reasonCodes: [] };
+        await renderAndAnalyze(jest.fn().mockResolvedValue(parsed({
+            title: "보고서 작성", startAt: "2026-12-10T11:00:00Z", date: "2026-12-10", time: "20:00", destination: undefined,
+            needsReview: true, warnings: ["정정 표현을 감지해 뒤의 날짜와 시간으로 해석했습니다. 확인이 필요합니다."],
+            fieldEvidence: {
+                date: { ...confirmed, status: field === "date" ? "NEEDS_REVIEW" : "CONFIRMED" },
+                time: { ...confirmed, status: field === "time" ? "NEEDS_REVIEW" : "CONFIRMED" },
+                destination: { status: "ABSENT", source: "NONE", evidence: [], reasonCodes: ["NOT_MENTIONED"] },
+            },
+        })), onSave);
+        await act(async () => { findButtonByText(field === "date" ? "날짜 확인하기" : "시간 확인하기").props.onPress(); });
+        expect(onSave).not.toHaveBeenCalled();
+        const pickerValue = renderer!.root.findByProps({ mode: field }).props.value as Date;
+        if (field === "date") {
+            expect([pickerValue.getFullYear(), pickerValue.getMonth() + 1, pickerValue.getDate()]).toEqual([2026, 12, 10]);
+        } else {
+            expect([pickerValue.getHours(), pickerValue.getMinutes()]).toEqual([20, 0]);
+        }
+        await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "수정 확인" }).props.onPress(); });
+        await act(async () => { findButtonByText("일정 저장").props.onPress(); await Promise.resolve(); });
+        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: "보고서 작성", startAt: "2026-12-10T11:00:00.000Z", notificationEnabled: false }));
+        expect(onSave.mock.calls[0][0].destination).toBeUndefined();
+    });
+
     test("미리보기의 장소와 알림 행은 각각 편집을 먼저 연다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
 
@@ -249,7 +293,7 @@ describe("QuickScheduleModal flow", () => {
         });
         expect(mockRouterPush).not.toHaveBeenCalled();
         expect(renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 목적지" })).toBeDefined();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 찾기" })).toBeDefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "장소 설정" })).toBeDefined();
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "장소만 적용" })).toHaveLength(0);
 
         await act(async () => {
@@ -261,7 +305,7 @@ describe("QuickScheduleModal flow", () => {
         expect(mockRouterPush).not.toHaveBeenCalled();
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
         });
         expect(mockRouterPush).toHaveBeenCalledTimes(1);
         expect(mockRouterPush).toHaveBeenCalledWith({
@@ -286,10 +330,10 @@ describe("QuickScheduleModal flow", () => {
             renderer!.root.findByProps({ accessibilityLabel: "장소만 적용" }).props.onPress();
         });
 
-        expect(renderer!.root.findAllByProps({ children: "장소가 바뀌어 이전 경로를 해제했어요." }).length).toBeGreaterThan(0);
+        expect(renderer!.root.findAllByProps({ children: "변경한 장소로 출발 알림을 설정해 주세요." }).length).toBeGreaterThan(0);
         expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음");
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "새 경로 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "이동 정보 설정" }).props.onPress();
         });
         expect(mockRouterPush).toHaveBeenCalledTimes(2);
         const sessionId = mockRouterPush.mock.calls.at(-1)?.[0].params.sessionId as string;
@@ -314,22 +358,22 @@ describe("QuickScheduleModal flow", () => {
         mockPathname = "/schedule";
         await rerender();
 
-        expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 경로 설정" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "이동 정보 설정" })).toHaveLength(0);
         expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue.text).toBe("용산역");
         expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음, 알림 미설정");
-        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 경로가 반영돼요." }).length).toBeGreaterThan(0);
+        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." }).length).toBeGreaterThan(0);
     });
 
-    test("장소 수정에서 경로 찾기를 취소하면 장소 초안을 복원하고 새 경로에만 반영한다", async () => {
+    test("장소 수정에서 장소 설정를 취소하면 장소 초안을 복원하고 새 경로에만 반영한다", async () => {
         const initial = parsedWithReadyRoute();
         const rerender = await renderAndAnalyze(jest.fn().mockResolvedValue(initial));
         const openPlace = () => renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.onPress();
         const destination = () => renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 목적지" });
-        const openRoute = () => renderer!.root.findByProps({ accessibilityLabel: "경로 찾기" }).props.onPress();
+        const openRoute = () => renderer!.root.findByProps({ accessibilityLabel: "장소 설정" }).props.onPress();
 
         await act(async () => openPlace());
         await act(async () => destination().props.onChangeText("서울 역"));
-        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 변경" })).toBeDefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" })).toBeDefined();
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "장소만 적용" })).toHaveLength(0);
 
         await act(async () => destination().props.onChangeText("용산역"));
@@ -353,7 +397,7 @@ describe("QuickScheduleModal flow", () => {
         expect(previousNotification).not.toContain("없음");
 
         await act(async () => openPlace());
-        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "경로 변경" }).props.onPress());
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.onPress());
         const appliedSession = mockRouterPush.mock.calls.at(-1)?.[0].params.sessionId;
         expect(getRoutePlannerInitial(appliedSession)).toMatchObject({ destination: initial.destination, route: initial.route });
         mockPathname = "/schedule/route-select";
@@ -487,7 +531,7 @@ describe("QuickScheduleModal flow", () => {
     test("요청한 출발 알림에 경로가 없으면 미리보기에서 경로 필요를 표시한다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed({ notificationEnabled: true, notificationLeadMinutes: 30 })));
         const notification = renderer!.root.findByProps({ accessibilityLabel: "알림 수정" });
-        expect(notification.props.accessibilityValue).toEqual({ text: "없음, 경로 설정 필요" });
+        expect(notification.props.accessibilityValue).toEqual({ text: "없음, 장소 설정 필요" });
     });
 
     test("제목 옆 선택 박스에서 쓰기 가능한 카테고리를 고르고 그대로 저장한다", async () => {
@@ -729,7 +773,7 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ mode: "time" })).toBeDefined();
     });
 
-    test("빠른 일정의 목표 시각을 수정해 저장하면 같은 ODsay 경로를 조회한다", async () => {
+    test("빠른 일정의 목표 시각을 수정해 저장하면 저장된 이동시간으로 표시하고 교통 API를 호출하지 않는다", async () => {
         jest.setSystemTime(new Date("2026-11-15T10:30:00Z"));
         const onSave = jest.fn().mockResolvedValue(undefined);
         const base = parsedWithReadyRoute();
@@ -768,13 +812,10 @@ describe("QuickScheduleModal flow", () => {
         await act(async () => renderer!.root.findByProps({ accessibilityLabel: "수정 확인" }).props.onPress());
         await act(async () => findButtonByText("일정 저장").props.onPress());
 
-        expect(apiClient.post).toHaveBeenCalledTimes(1);
-        expect(apiClient.post).toHaveBeenCalledWith("/api/routes/transit/timetable-preview", expect.objectContaining({
-            targetArrivalAt: "2026-11-22T10:44:00.000Z", orderedStops: [["남영", "서울역"]],
-        }), expect.anything());
+        expect(apiClient.post).not.toHaveBeenCalled();
         expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
-            startAt: "2026-11-22T10:44:00.000Z", departAt: "2026-11-22T10:11:45.000Z",
-            travelMinutes: 29, notificationEnabled: true, notificationLeadMinutes: 30,
+            startAt: "2026-11-22T10:44:00.000Z", departAt: "2026-11-22T10:14:00.000Z",
+            travelMinutes: 30, notificationEnabled: true, notificationLeadMinutes: 30,
         }));
     });
 
@@ -1007,7 +1048,7 @@ describe("QuickScheduleModal flow", () => {
 
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
         });
 
         await rerender();
@@ -1019,7 +1060,7 @@ describe("QuickScheduleModal flow", () => {
                 accessibilityLabel: "일정 미리보기로 돌아가기",
             }),
         ).toBeDefined();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 설정" })).toBeDefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" })).toBeDefined();
     });
 
     test("경로 설정을 완료하면 적용된 경로의 알림 수정 화면으로 돌아온다", async () => {
@@ -1031,7 +1072,7 @@ describe("QuickScheduleModal flow", () => {
 
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
         });
         await rerender();
 
@@ -1077,7 +1118,7 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ accessibilityLabel: "수정 확인" })).toBeDefined();
         expect(
             renderer!.root.findAllByProps({
-                accessibilityLabel: "빠른 일정 경로 설정",
+                accessibilityLabel: "빠른 일정 출발지와 도착지 설정",
             }),
         ).toHaveLength(0);
     });
@@ -1133,7 +1174,7 @@ describe("QuickScheduleModal flow", () => {
         });
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 경로 변경" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 이동 정보 수정" }).props.onPress();
         });
         await rerender();
         const sessionId = mockRouterPush.mock.calls.at(-1)?.[0].params.sessionId as string;
@@ -1423,7 +1464,8 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findAllByProps({ testID: "quick-schedule-loading" })).toHaveLength(0);
         await act(async () => jest.advanceTimersByTime(1));
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "빠른 일정 문장" })).toHaveLength(0);
-        expect(renderer!.root.findByProps({ size: 82, delayMs: 90, durationMs: 320 })).toBeDefined();
+        const loader = renderer!.root.findByProps({ motion: "analysis", delayMs: 90, durationMs: 320 });
+        expect(loader.props.size).toBeGreaterThanOrEqual(96);
         const waitingCardFrame = renderer!.root.findByType(QuickScheduleModalShell).props.cardMotionStyle.__mockFactory();
         await act(async () => {
             resolveAnalysis(parsed());

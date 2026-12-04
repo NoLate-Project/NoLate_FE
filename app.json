@@ -1,7 +1,7 @@
 {
   "name": "NoLate",
   "icon": "./assets/icon.png",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "react-native-google-mobile-ads": {
     "android_app_id": "ca-app-pub-6334753209593250~2827340822",
     "ios_app_id": "ca-app-pub-6334753209593250~8546571360",
@@ -83,7 +83,7 @@
   ],
   "android": {
     "package": "com.anonymous.nolate_fe",
-    "versionCode": 43,
+    "versionCode": 44,
     "googleServicesFile": "./google-services.json",
       "intentFilters": [
         {
@@ -110,7 +110,7 @@
   },
   "ios": {
     "bundleIdentifier": "com.anonymous.nolatefe",
-    "buildNumber": "60",
+    "buildNumber": "61",
     "associatedDomains": [
       "applinks:nolate.jinuk.dev"
     ],

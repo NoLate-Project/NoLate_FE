@@ -1,0 +1,379 @@
+{
+  "serviceDate": "2026-11-30",
+  "timezone": "Asia/Seoul",
+  "device": "9EFFB87E-1E6D-4C2B-A81C-2D38CCF6EC69",
+  "environment": "Installed development client / local H2",
+  "dongjak": {
+    "request": {
+      "params": {
+        "SX": 126.98063,
+        "SY": 37.50265,
+        "EX": 126.93121,
+        "EY": 37.481531,
+        "SearchTime": "202611302220",
+        "SearchMethod": 2,
+        "lang": 0,
+        "output": "json"
+      },
+      "observedAt": "2026-11-30T21:57:05.458769+09:00"
+    },
+    "responseUncompressedSha256": "5c60de91351cc1a2708b2bb13a958f6f4b8cac2c1862dedda8834f2725a187d2",
+    "naver": {
+      "snapshotSha256": "e5f4583b8185f853940bc7b4e949f87cec3e1d175077bd97c7acd73e4f34c7a0",
+      "capturedAt": "2026-11-30T21:56:44+09:00",
+      "requested": "22:20",
+      "suggested": "22:24",
+      "arrival": "22:54",
+      "walkMeters": [
+        149,
+        155,
+        506
+      ],
+      "walkMinutes": [
+        2,
+        2,
+        8
+      ],
+      "boarding": [
+        "22:27",
+        "22:39"
+      ],
+      "rideMinutes": [
+        4,
+        7
+      ],
+      "inferredWholeMinuteWaits": [
+        1,
+        6
+      ]
+    },
+    "sameResponseRanking": {
+      "before": {
+        "id": "odsay-transit-9-43-2",
+        "departure": "2026-11-30T13:20:00.000Z",
+        "arrival": "2026-11-30T14:03:00.000Z",
+        "minutes": 43,
+        "legs": [
+          {
+            "kind": "WALK",
+            "minutes": 8,
+            "meters": 529
+          },
+          {
+            "kind": "BUS",
+            "minutes": 15,
+            "from": "동작대교전망카페",
+            "to": "사당역",
+            "meters": 3666
+          },
+          {
+            "kind": "WALK",
+            "minutes": 4,
+            "meters": 210
+          },
+          {
+            "kind": "SUBWAY",
+            "minutes": 8,
+            "from": "사당",
+            "to": "신림",
+            "meters": 4800
+          },
+          {
+            "kind": "WALK",
+            "minutes": 8,
+            "meters": 485
+          }
+        ]
+      },
+      "after": {
+        "id": "odsay-transit-0-38-2",
+        "departure": "2026-11-30T13:20:00.000Z",
+        "arrival": "2026-11-30T13:58:00.000Z",
+        "minutes": 38,
+        "legs": [
+          {
+            "kind": "WALK",
+            "minutes": 14,
+            "meters": 903
+          },
+          {
+            "kind": "SUBWAY",
+            "minutes": 5,
+            "from": "동작",
+            "to": "사당",
+            "meters": 2900
+          },
+          {
+            "kind": "WALK",
+            "minutes": 3,
+            "meters": 170
+          },
+          {
+            "kind": "SUBWAY",
+            "minutes": 8,
+            "from": "사당",
+            "to": "신림",
+            "meters": 4800
+          },
+          {
+            "kind": "WALK",
+            "minutes": 8,
+            "meters": 485
+          }
+        ]
+      },
+      "baselineRankingCommit": "6f9415f",
+      "mapArrivalDeltaMinutes": [
+        9,
+        4
+      ]
+    },
+    "nativeSeoulOffset": {
+      "input": "2026-11-30T22:20:00+09:00",
+      "encodedValue": "2026-11-30T22%3A20%3A00%2B09%3A00",
+      "before": {
+        "departure": "22:04",
+        "arrival": "22:42"
+      },
+      "after": {
+        "departure": "22:20",
+        "arrival": "22:58"
+      },
+      "sameInput": true,
+      "freshSearches": true
+    }
+  },
+  "gangnamBus": {
+    "request": {
+      "params": {
+        "SX": 127.027619,
+        "SY": 37.497952,
+        "EX": 127.036456,
+        "EY": 37.500622,
+        "SearchTime": "202611302208",
+        "SearchMethod": 2,
+        "output": "json",
+        "lang": 0
+      },
+      "observedAt": "2026-11-30T22:08:38.925390+09:00"
+    },
+    "responseUncompressedSha256": "5c6db43add69f107f569c4cb1aa22f6c94ee888a5353ad449002762b631f3ee4",
+    "naver": {
+      "snapshotSha256": "1f4c02d4676bfd3b71734cf98226c4da8ce43c3c874440ec61196f53f89fd254",
+      "requested": "22:08",
+      "arrival": "22:21",
+      "displayDurationMinutes": 12,
+      "accessMinutes": 5,
+      "rideMinutes": 1,
+      "egressMinutes": 5,
+      "lines": [
+        "360",
+        "341",
+        "146",
+        "040",
+        "740"
+      ]
+    },
+    "noLate": {
+      "id": "odsay-transit-1-15-1",
+      "departure": "2026-11-30T13:08:00.000Z",
+      "arrival": "2026-11-30T13:23:00.000Z",
+      "legs": [
+        {
+          "kind": "WALK",
+          "minutes": 3,
+          "meters": 173
+        },
+        {
+          "kind": "BUS",
+          "line": "8146(새벽맞춤버스.평일운행)",
+          "from": "강남역1번출구.역삼세무서",
+          "to": "역삼역.포스코타워역삼",
+          "minutes": 6,
+          "meters": 424
+        },
+        {
+          "kind": "WALK",
+          "minutes": 6,
+          "meters": 372
+        }
+      ]
+    },
+    "sameVehicleVerified": false
+  },
+  "liveAutomaticSchedule": {
+    "root": "/private/tmp/nolate-eta-real-e2e.zgfg2tdz",
+    "uiCreates": 1,
+    "httpMethod": "POST",
+    "initialCounts": {
+      "scheduleCountBeforeUi": 0,
+      "jobCountBeforeUi": 0
+    },
+    "scheduler": {
+      "targetArrivalAt": "2026-11-30T14:14:00Z",
+      "scheduledCheckAt": "2026-11-30T12:01:13Z",
+      "firstWorkerExecutionAt": "2026-11-30T12:57:55.767968Z",
+      "providerFetchedAt": "2026-11-30T12:57:25Z",
+      "odsayRouteCallOutcomes": {
+        "success": 4
+      },
+      "source": "LIVE_PROVIDER",
+      "failureCode": null,
+      "initialAlarmAt": "2026-11-30T13:01:13Z",
+      "alarmAfterFirstTickAt": "2026-11-30T12:59:08Z"
+    },
+    "manualWorkerInvocations": 0,
+    "status": {
+      "recommendedDepartureAt": "2026-11-30T12:59:08Z",
+      "predictedArrivalAt": "2026-11-30T14:10:13Z",
+      "failureReason": null,
+      "stale": false,
+      "source": "LIVE_PROVIDER"
+    },
+    "firstBoardingObservation": {
+      "provider": "seoul-openapi",
+      "stationName": "노원",
+      "lineName": "4호선",
+      "departureAt": "2026-11-30T12:59:08Z",
+      "readyAt": "2026-11-30T13:02:25Z",
+      "expectedBoardingAt": "2026-11-30T13:02:25Z",
+      "sourceUpdatedAt": "2026-11-30T12:57:25Z",
+      "evaluatedAt": "2026-11-30T12:57:53.626144Z",
+      "trainNumber": "4707"
+    },
+    "installedAppSummary": "21:59 출발 예정, 23:10 도착 예상, 1시간 12분",
+    "delivery": {
+      "mode": "background",
+      "result": "PASSED",
+      "scheduledAt": "2026-11-30T12:59:08+00:00",
+      "observedAt": "2026-11-30T12:59:09+00:00",
+      "deliveryDelaySeconds": 1.0,
+      "audibleSoundMeasured": false
+    },
+    "cleanup": "PASSED",
+    "restored": true,
+    "sourceSha256": {
+      "ui-created.json": "41b5f16ffe00456bbd37f2dbb6f4cb9f38ec6dfa7a6700a501564d160cdfccd4",
+      "evaluation-1.json": "7f759ade88ccb8b0f1d69ce5699cf3b2765dd1071d29b5c9257750dfcb04593b",
+      "ui-accepted-status.json": "e657860b9abe93b589ee5166290077c4d720712dee3d914f5d66d7c79175280d",
+      "report.json": "1ba0c34abfc0c0217b164c3ad63d37998fd143d91121478745014e0e5b13f51a"
+    }
+  },
+  "sameStatusUi": {
+    "root": "/private/tmp/nolate-eta-mock-e2e.7apjwon1",
+    "beforeWarning": null,
+    "afterWarning": "저장한 경로의 최신 정보를 확인하지 못했어요",
+    "collapsedAndExpanded": true,
+    "failure": {
+      "recommendedDepartureAt": "2026-11-30T13:11:00Z",
+      "predictedArrivalAt": null,
+      "failureReason": "TRANSIT_JOURNEY_PROVIDER_UNAVAILABLE: 선택한 대중교통 경로 공급자로 여정을 다시 조회할 수 없습니다.",
+      "stale": true,
+      "source": "SELECTED_ROUTE"
+    },
+    "recovered": {
+      "recommendedDepartureAt": "2026-11-30T13:11:00Z",
+      "predictedArrivalAt": "2026-11-30T13:51:52Z",
+      "failureReason": null,
+      "stale": false,
+      "source": "LIVE_PROVIDER"
+    }
+  },
+  "actualService": {
+    "source": "Seoul realtimePosition, 4호선 하행 오이도행 일반 4707",
+    "reads": [
+      {
+        "received": "2026-11-30T22:02:14.687127+09:00",
+        "matches": [
+          {
+            "subwayId": "1004",
+            "trainNo": "4707",
+            "updnLine": "1",
+            "statnTnm": "오이도",
+            "directAt": "0",
+            "trainSttus": "1",
+            "statnNm": "불암산",
+            "lastRecptnDt": "20261130",
+            "recptnDt": "2026-11-30 21:57:20"
+          }
+        ]
+      },
+      {
+        "received": "2026-11-30T22:03:15.735194+09:00",
+        "matches": []
+      },
+      {
+        "received": "2026-11-30T22:04:16.794949+09:00",
+        "matches": [
+          {
+            "subwayId": "1004",
+            "trainNo": "4707",
+            "updnLine": "1",
+            "statnTnm": "오이도",
+            "directAt": "0",
+            "trainSttus": "2",
+            "statnNm": "불암산",
+            "lastRecptnDt": "20261130",
+            "recptnDt": "2026-11-30 22:03:49"
+          }
+        ]
+      },
+      {
+        "received": "2026-11-30T22:06:11.220377+09:00",
+        "matches": [
+          {
+            "subwayId": "1004",
+            "trainNo": "4707",
+            "updnLine": "1",
+            "statnTnm": "오이도",
+            "directAt": "0",
+            "trainSttus": "1",
+            "statnNm": "상계",
+            "lastRecptnDt": "20261130",
+            "recptnDt": "2026-11-30 22:05:21"
+          }
+        ]
+      },
+      {
+        "received": "2026-11-30T22:07:12.284535+09:00",
+        "matches": [
+          {
+            "subwayId": "1004",
+            "trainNo": "4707",
+            "updnLine": "1",
+            "statnTnm": "오이도",
+            "directAt": "0",
+            "trainSttus": "0",
+            "statnNm": "노원",
+            "lastRecptnDt": "20261130",
+            "recptnDt": "2026-11-30 22:06:46"
+          }
+        ]
+      },
+      {
+        "received": "2026-11-30T22:08:13.571137+09:00",
+        "matches": [
+          {
+            "subwayId": "1004",
+            "trainNo": "4707",
+            "updnLine": "1",
+            "statnTnm": "오이도",
+            "directAt": "0",
+            "trainSttus": "1",
+            "statnNm": "노원",
+            "lastRecptnDt": "20261130",
+            "recptnDt": "2026-11-30 22:07:23"
+          }
+        ]
+      }
+    ],
+    "boardingForecast": "22:02:25",
+    "stationEntering": "22:06:46",
+    "stationArrived": "22:07:23",
+    "observedStateWindowMinusForecastSeconds": [
+      261,
+      298
+    ],
+    "passengerArrivalMeasured": false
+  }
+}

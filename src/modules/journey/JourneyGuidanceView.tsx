@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -99,8 +98,8 @@ export function JourneyGuidanceView({ progress, route, pending = false, onAdvanc
                 <Pressable testID="journey-advance" accessibilityRole="button" accessibilityState={{ disabled: pending, busy: pending }}
                     disabled={pending} onPress={onAdvance}
                     style={({ pressed }) => [styles.primaryButton, { backgroundColor: accent, opacity: pending || pressed ? 0.6 : 1 }]}>
-                    {pending ? <BrandedLoader size="inline" accessibilityLabel="길안내 처리 중" /> : null}
-                    <Text style={[styles.primaryLabel, { color: buttonForeground }]}>{actionLabel}</Text>
+
+                    <Text style={[styles.primaryLabel, { color: buttonForeground }]}>{pending ? "처리 중" : actionLabel}</Text>
                 </Pressable>
             ) : (
                 <Text accessibilityLiveRegion="polite" style={[styles.terminalCopy, { color: colors.textSecondary }]}>

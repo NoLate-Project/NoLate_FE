@@ -1,13 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Animated, FlatList, useWindowDimensions } from "react-native";
 import {
     useAnimatedStyle,
     useSharedValue,
 } from "react-native-reanimated";
-import {
-    formatLunarCalendarDay,
-    type CalendarDayMetadata,
-} from "../../calendarMetadata";
 import { useTheme } from "../../../theme/ThemeContext";
 import {
     DETAIL_MONTH_SWIPE_MOTION,
@@ -22,7 +18,6 @@ import type { StackMonth } from "./scheduleCalendarModel";
 import {
     DETAIL_MONTH_PAGER_POSITIONS,
     DETAIL_MONTH_PAGER_RADIUS,
-    EMPTY_CALENDAR_DAYS_BY_DATE,
     STACK_MONTH_RANGE,
     createDetailMonthPagerSlots,
     getCalendarDaySelectionKey,
@@ -43,7 +38,6 @@ type UseScheduleCalendarStateParams = {
     selectedDay: string;
     focusedMonth?: string;
     savedStackDay?: string;
-    calendarDaysByDate?: Readonly<Record<string, CalendarDayMetadata>>;
     onSelectDay: (day: string) => void;
     onOpenDay: (day: string) => void;
     viewMode: CalendarViewMode;
@@ -70,7 +64,6 @@ export function useScheduleCalendarState({
     selectedDay,
     focusedMonth,
     savedStackDay,
-    calendarDaysByDate = EMPTY_CALENDAR_DAYS_BY_DATE,
     onSelectDay,
     onOpenDay,
     viewMode,
@@ -91,17 +84,6 @@ export function useScheduleCalendarState({
     // 상위 화면은 분 단위로 다시 렌더링된다. 값을 mount 시점에 고정하면
     // 자정을 지난 뒤 주간 보기의 '오늘' 표시가 전날에 남는다.
     const todayDateString = getTodayDateString();
-    const detailMonthSelectionLunarTextByDayKey = useMemo(() => {
-        const lunarTextByDayKey: Record<number, string> = {};
-        Object.entries(calendarDaysByDate).forEach(([day, metadata]) => {
-            const lunarText = formatLunarCalendarDay(metadata);
-            if (!lunarText) return;
-
-            const dayKey = getCalendarDaySelectionKey(day);
-            if (dayKey > 0) lunarTextByDayKey[dayKey] = lunarText;
-        });
-        return lunarTextByDayKey;
-    }, [calendarDaysByDate]);
     const visibleMonth = normalizeMonthCandidate(transitionMonthKey)
         ?? normalizeMonthCandidate(focusedMonth)
         ?? selectedDay.slice(0, 7);
@@ -318,7 +300,6 @@ export function useScheduleCalendarState({
         colors,
         mode,
         todayDateString,
-        detailMonthSelectionLunarTextByDayKey,
         visibleMonth,
         stackTargetMonthKey,
         initialDate,

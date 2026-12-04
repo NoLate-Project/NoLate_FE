@@ -73,9 +73,7 @@ function SearchFavoriteButton({
             accessibilityState={{ disabled, busy: saving }}
             style={({ pressed }) => [styles.searchModeFavoriteButton, pressed && { opacity: 0.55 }]}
         >
-            {saving
-                ? <BrandedLoader size="button" variant="route" accessibilityLabel="즐겨찾기를 저장하고 있어요" />
-                : <Ionicons accessible={false} name={saved ? "pencil-outline" : "star-outline"} size={21} color={color} />}
+            <Ionicons accessible={false} name={saved ? "pencil-outline" : "star-outline"} size={21} color={color} />
         </Pressable>
     );
 }
@@ -320,15 +318,7 @@ export function RouteSelectSearchScreen({
                         style={({ pressed }) => [styles.searchModeActionButton, stackLocationActions && styles.searchModeActionStacked,
                             { backgroundColor: pressed ? routeUi.surface2 : routeUi.surface, borderColor: routeUi.border }]}
                     >
-                        {currentLocationPending ? (
-                            <BrandedLoader
-                                size="button"
-                                variant="route"
-                                accessibilityLabel="현재 위치를 확인하고 있어요"
-                            />
-                        ) : (
-                            <Ionicons name="locate-outline" size={22} color={routeUi.accentBlue} />
-                        )}
+                        <Ionicons name="locate-outline" size={22} color={routeUi.accentBlue} />
                         <Text style={[styles.searchModeActionText, { color: routeUi.textPrimary }]}>내 위치</Text>
                     </Pressable>
                     <Pressable
@@ -378,7 +368,7 @@ export function RouteSelectSearchScreen({
                             {searching && (
                                 <View style={styles.searchingRow}>
                                     <BrandedLoader
-                                        size="button"
+                                        size="inline"
                                         variant="route"
                                         accessibilityLabel="주소를 검색하고 있어요"
                                     />
@@ -655,20 +645,12 @@ export function RouteSelectSearchScreen({
                                                     disabled={Boolean(defaultOriginSavingKey) || Boolean(favoriteSavingKey)}
                                                     accessibilityRole="button"
                                                     accessibilityLabel={`${getPlaceDisplayText(place)} 기본 출발지로 설정`}
-                                                    accessibilityState={{
+                                                    accessibilityState={{ busy: isDefaultSaving,
                                                         disabled: Boolean(defaultOriginSavingKey) || Boolean(favoriteSavingKey),
                                                     }}
                                                     style={styles.searchModeFavoriteButton}
                                                 >
-                                                    {isDefaultSaving ? (
-                                                        <BrandedLoader
-                                                            size="button"
-                                                            variant="route"
-                                                            accessibilityLabel="기본 출발지를 저장하고 있어요"
-                                                        />
-                                                    ) : (
-                                                        <Ionicons name="home-outline" size={20} color={routeUi.textSecondary} />
-                                                    )}
+                                                    <Ionicons name="home-outline" size={20} color={routeUi.textSecondary} />
                                                 </Pressable>
                                             ) : null}
                                             <Pressable
@@ -676,20 +658,12 @@ export function RouteSelectSearchScreen({
                                                 disabled={Boolean(favoriteSavingKey) || Boolean(defaultOriginSavingKey)}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`${getPlaceDisplayText(place)} 즐겨찾기 해제`}
-                                                accessibilityState={{
+                                                accessibilityState={{ busy: isFavoriteSaving,
                                                     disabled: Boolean(favoriteSavingKey) || Boolean(defaultOriginSavingKey),
                                                 }}
                                                 style={styles.searchModeFavoriteButton}
                                             >
-                                                {isFavoriteSaving ? (
-                                                    <BrandedLoader
-                                                        size="button"
-                                                        variant="route"
-                                                        accessibilityLabel="즐겨찾기를 해제하고 있어요"
-                                                    />
-                                                ) : (
-                                                    <Ionicons name="star-outline" size={21} color={routeUi.accentBlue} />
-                                                )}
+                                                <Ionicons name="star-outline" size={21} color={routeUi.accentBlue} />
                                             </Pressable>
                                         </View>
                                     </View>

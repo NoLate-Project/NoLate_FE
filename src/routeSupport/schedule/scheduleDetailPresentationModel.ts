@@ -8,9 +8,7 @@ import {
   resolveScheduleCountdownEndAt,
 } from '../../modules/schedule/detailPresentation';
 import {
-  getScheduleDetailLayout,
   getSavedRouteSummaryKind,
-  shouldRenderScheduleDetailMap,
 } from '../../modules/schedule/savedRouteDetailPresentation';
 import { fromISO } from '../../../lib/util/data';
 import { APP_ACCENT_BLUE, hhmmText } from './ScheduleDetailChrome';
@@ -56,7 +54,6 @@ export function buildScheduleDetailPresentation(
     inspectedTravelPlan,
     isDark,
     item,
-    mapCoords,
     nowMs,
     recommendedDepartureAt,
     routeDetailInfo,
@@ -149,15 +146,8 @@ export function buildScheduleDetailPresentation(
   );
   const hasRouteSummary = routeSummaryKind !== 'none';
   const hasDetailedRoute = routeSummaryKind === 'detailed';
-  const shouldRenderMap = shouldRenderScheduleDetailMap(
-    hasDetailedRoute,
-    mapCoords.length,
-  );
-  const isPlainSchedule =
-    getScheduleDetailLayout({
-      routeSummaryKind,
-      routeSetupRequired: item.routeSetupRequired,
-    }) === 'plain';
+  const shouldRenderMap = false;
+  const isPlainSchedule = true;
   const plainHeaderHeight =
     insets.top + PLAIN_SCHEDULE_DETAIL_HEADER_BODY_HEIGHT;
   const showTopRouteBar = !isPlainSchedule;

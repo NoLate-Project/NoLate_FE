@@ -500,6 +500,7 @@ export function useScheduleAddModalController({
       });
       const finalTravelMinutes = reconciledRouteTiming.travelMinutes;
       const hasRoutePlan = hasPersistableScheduleRoute(reconciledRouteTiming.route, finalTravelMinutes, nextOrigin, nextDestination);
+      const alarmEnabled = hasRoutePlan && !normalizedRange.allDay && notificationEnabled;
       const importedTicket = getImportedTicket(reconciledRouteTiming.route);
       await onSubmit({
         title: t,
@@ -519,18 +520,18 @@ export function useScheduleAddModalController({
           ? { schemaVersion: 3, importedTicket }
           : undefined,
         routeSetupRequired: importedTicket ? !hasRoutePlan : undefined,
-        notificationEnabled: hasRoutePlan && notificationEnabled,
+        notificationEnabled: alarmEnabled,
         notificationLeadMinutes:
-          hasRoutePlan && notificationEnabled
+          alarmEnabled
             ? notificationLeadMinutes
             : undefined,
         notificationIntervalMinutes:
-          hasRoutePlan && notificationEnabled
+          alarmEnabled
             ? notificationIntervalMinutes
             : undefined,
         alertMode: resolveScheduleAlertModePayload({
           hasRoutePlan,
-          notificationEnabled,
+          notificationEnabled: alarmEnabled,
           selectedMode: alertMode,
         }),
         locationName,

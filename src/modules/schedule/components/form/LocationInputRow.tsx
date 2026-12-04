@@ -58,7 +58,7 @@ export default function LocationInputRow({
         : modeText;
     return (
         <View style={styles.section}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>이동 경로</Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>이동 정보</Text>
             <View
                 testID="location-input-card"
                 style={[
@@ -85,7 +85,7 @@ export default function LocationInputRow({
                         testID="location-input-pressable"
                         accessibilityRole="button"
                         accessibilityLabel={hasRoute ? `이동 경로 수정, ${routeText}` : "출발지와 도착지 추가"}
-                        accessibilityHint={hasRoute ? `${routeMeta}. 경로 선택 화면을 엽니다` : "경로 선택 화면을 엽니다"}
+                        accessibilityHint={hasRoute ? `${routeMeta}. 출발지와 도착지를 설정합니다` : "출발지와 도착지를 설정합니다"}
                         onPress={onPress}
                         style={({ pressed }) => [
                             styles.routeButton,
@@ -108,7 +108,7 @@ export default function LocationInputRow({
                                 </Text>
                             ) : (
                                 <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
-                                    경로와 출발 알림 설정
+                                    이동수단 선택
                                 </Text>
                             )}
                         </View>

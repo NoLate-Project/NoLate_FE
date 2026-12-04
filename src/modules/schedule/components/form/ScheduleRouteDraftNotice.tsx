@@ -22,8 +22,8 @@ export function ScheduleRouteDraftNotice({ change, color }: {
             )}
             <Text accessibilityLiveRegion="polite" lineBreakStrategyIOS="hangul-word" style={[styles.notice, { color }]}>
                 {change.kind === "applied"
-                    ? "일정을 저장하면 새 경로가 반영돼요."
-                    : "일정을 저장하면 경로가 삭제돼요."}
+                    ? "일정을 저장하면 새 이동 정보가 반영돼요."
+                    : "일정을 저장하면 이동 정보가 삭제돼요."}
             </Text>
         </Animated.View>
     );

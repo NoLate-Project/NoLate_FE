@@ -435,8 +435,7 @@ export function createStackMonth(
 }
 
 /** 로컬 시간대의 오늘 날짜를 캘린더용 YYYY-MM-DD 문자열로 반환한다. */
-export function getTodayDateString() {
-    const today = new Date();
+export function getTodayDateString(today = new Date()) {
     return toDateString(today.getFullYear(), today.getMonth() + 1, today.getDate());
 }
 

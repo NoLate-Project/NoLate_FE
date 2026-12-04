@@ -1,3 +1,4 @@
+import { hasAlarmPlaces, isDepartureAlarmRoute } from "./departureAlarmInputs";
 import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import { isTransitRideKind } from "../map/transitModes";
 import { buildRouteInfoFromAlternative, getRouteInfoFromRoute, isRouteInfo, type RouteInfo } from "./routeInfo";
@@ -45,6 +46,7 @@ export function hasPersistableScheduleRoute(
     origin?: Place,
     destination?: Place
 ) {
+    if (isDepartureAlarmRoute(route)) return hasAlarmPlaces(origin, destination);
     if (route === undefined || route === null) return false;
     const routeInfo = getRouteInfoFromRoute(route);
     const durationMinutes = normalizeSelectedTravelMinutes(travelMinutes)

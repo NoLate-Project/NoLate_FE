@@ -156,7 +156,7 @@ export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEven
 
     const locationCandidate = firstNonEmpty(
         item.destination?.name,
-        item.locationName,
+        item.locationName?.split(/\s*→\s*/).pop(),
         routeInfo?.destinationName
     );
     const normalizedTitle = item.title.trim().toLocaleLowerCase();
@@ -169,6 +169,10 @@ export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEven
         routeInfo
     );
 
+    const alarmEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled ?? hasCalendarRecommendation;
+    if (item.allDay || !alarmEnabled || (travelMode !== "CAR" && travelMode !== "TRANSIT")) {
+        return { location, isTravel: false, travelMode };
+    }
     return {
         location,
         travelMinutes: hasCalendarRecommendation ? validPositiveMinutes(summary.travelMinutes) : travelMinutes,
@@ -293,6 +297,6 @@ export function getCalendarDepartureLabel(item: ScheduleItem, planned: string | 
     const departurePassed = Boolean(actual || (date && Date.parse(date) < nowMs));
     const recommendsDeparture = showRecommendation && !departurePassed;
     const departureLabel = !departureText ? "" : actual ? `실제 출발 ${departureText}`
-        : recommendsDeparture ? `권장 출발 ${departureText}` : `${departureText} 출발`;
+        : recommendsDeparture ? `${departureText} 출발 권장` : `${departureText} 출발`;
     return { departureText, departurePassed, recommendsDeparture, departureLabel };
 }

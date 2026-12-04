@@ -1,0 +1,510 @@
+{
+  "before-compact": [
+    {
+      "identifier": "schedule-detail-route-name",
+      "label": "노원역 → 신림역",
+      "frame": {
+        "y": 117.66666650772095,
+        "width": 271.6666564941406,
+        "x": 110.33333587646484,
+        "height": 16.99999237060547
+      }
+    },
+    {
+      "identifier": "schedule-route-map-location",
+      "label": "지도에서 내 현재 위치 보기",
+      "frame": {
+        "x": 297.3333435058594,
+        "height": 44,
+        "width": 88.66665649414062,
+        "y": 529
+      }
+    },
+    {
+      "identifier": "schedule-route-sheet-handle",
+      "label": "경로 시트 펼치기",
+      "frame": {
+        "x": 20,
+        "height": 44,
+        "width": 362,
+        "y": 590
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-duration",
+      "label": "1시간 14분",
+      "frame": {
+        "x": 21,
+        "height": 32,
+        "width": 114.66667175292969,
+        "y": 634
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-departure",
+      "label": "06:38 출발 예정",
+      "frame": {
+        "x": 145.66666412353516,
+        "height": 19,
+        "width": 88.66665649414062,
+        "y": 644.3333330154419
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-status",
+      "label": "도착정보 API 한도 초과 · 저장 경로 기준",
+      "frame": {
+        "x": 21,
+        "height": 19,
+        "width": 360,
+        "y": 668
+      }
+    },
+    {
+      "identifier": "schedule-route-departure-action",
+      "label": "길안내 시작",
+      "frame": {
+        "height": 48,
+        "x": 20,
+        "y": 784.0000203549862,
+        "width": 362
+      }
+    }
+  ],
+  "before-expanded": [
+    {
+      "identifier": "schedule-route-sheet-handle",
+      "label": "경로 시트 접기",
+      "frame": {
+        "height": 44,
+        "width": 362,
+        "x": 20,
+        "y": 289
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-duration",
+      "label": "1시간 14분",
+      "frame": {
+        "height": 32,
+        "width": 114.66667175292969,
+        "x": 20,
+        "y": 333
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-departure",
+      "label": "06:38 출발 예정",
+      "frame": {
+        "y": 343.3333330154419,
+        "width": 88.66665649414062,
+        "x": 144.66666412353516,
+        "height": 19
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-status",
+      "label": "도착정보 API 한도 초과 · 저장 경로 기준",
+      "frame": {
+        "y": 367,
+        "width": 362,
+        "x": 20,
+        "height": 19
+      }
+    },
+    {
+      "identifier": "route-step-row-origin",
+      "label": "출발, 노원역",
+      "frame": {
+        "y": 390,
+        "width": 362,
+        "x": 20,
+        "height": 88
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-0",
+      "label": "도보 148m · 3분, 10번 출구로 진입",
+      "frame": {
+        "y": 478,
+        "width": 362,
+        "x": 20,
+        "height": 88
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-1",
+      "label": "4호선 노원 승차 06:42 07:30 예상 하차",
+      "frame": {
+        "y": 566,
+        "width": 314,
+        "x": 68,
+        "height": 28
+      }
+    },
+    {
+      "identifier": "route-step-disclosure-leg-1",
+      "label": "4호선 경유지 보기, 22정거장 · 48분",
+      "frame": {
+        "height": 52,
+        "width": 314,
+        "x": 68,
+        "y": 684.3333358764648
+      }
+    },
+    {
+      "identifier": "route-step-alighting-clock-leg-1",
+      "label": "시간표 하차 07:30",
+      "frame": {
+        "y": 759.3333282470703,
+        "width": 36.666656494140625,
+        "x": 339.3333435058594,
+        "height": 18
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-2",
+      "label": "환승 도보 170m · 3분, 2호선 타는 곳까지",
+      "frame": {
+        "width": 362,
+        "y": 820.6666564941406,
+        "x": 20,
+        "height": 88
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-3",
+      "label": "2호선 사당 승차 07:43 07:51 예상 하차",
+      "frame": {
+        "y": 908.6666870117188,
+        "width": 314,
+        "height": 28,
+        "x": 68
+      }
+    },
+    {
+      "identifier": "route-step-disclosure-leg-3",
+      "label": "2호선 경유지 보기, 4정거장 · 8분",
+      "frame": {
+        "y": 1007.0000228881836,
+        "width": 314,
+        "height": 52,
+        "x": 68
+      }
+    },
+    {
+      "identifier": "route-step-alighting-clock-leg-3",
+      "label": "시간표 하차 07:51",
+      "frame": {
+        "width": 36.666656494140625,
+        "x": 339.3333435058594,
+        "height": 18.00006103515625,
+        "y": 1082.000015258789
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-4",
+      "label": "도보 78m · 2분",
+      "frame": {
+        "width": 362,
+        "x": 20,
+        "height": 88,
+        "y": 1161.3333129882812
+      }
+    },
+    {
+      "identifier": "route-step-row-destination",
+      "label": "도착, 신림역, 07:52",
+      "frame": {
+        "y": 1249.3333129882812,
+        "x": 20,
+        "height": 56,
+        "width": 362
+      }
+    },
+    {
+      "identifier": "schedule-route-map-location",
+      "label": "지도에서 내 현재 위치 보기",
+      "frame": {
+        "width": 88.66665649414062,
+        "height": 44,
+        "y": 447,
+        "x": 297.3333435058594
+      }
+    },
+    {
+      "identifier": "schedule-route-departure-action",
+      "label": "길안내 시작",
+      "frame": {
+        "width": 362,
+        "y": 784.0000203549862,
+        "x": 20,
+        "height": 48
+      }
+    }
+  ],
+  "after-compact": [
+    {
+      "identifier": "schedule-detail-route-name",
+      "label": "노원역 → 신림역",
+      "frame": {
+        "width": 271.6666564941406,
+        "x": 110.33333587646484,
+        "y": 117.66666650772095,
+        "height": 16.99999237060547
+      }
+    },
+    {
+      "identifier": "schedule-route-map-location",
+      "label": "지도에서 내 현재 위치 보기",
+      "frame": {
+        "width": 88.66665649414062,
+        "height": 44,
+        "x": 297.3333435058594,
+        "y": 529
+      }
+    },
+    {
+      "identifier": "schedule-route-sheet-handle",
+      "label": "경로 시트 펼치기",
+      "frame": {
+        "width": 362,
+        "height": 44,
+        "x": 20,
+        "y": 590
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-duration",
+      "label": "1시간 14분",
+      "frame": {
+        "height": 32,
+        "x": 21,
+        "width": 114.66667175292969,
+        "y": 634
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-departure",
+      "label": "06:38 출발 예정",
+      "frame": {
+        "width": 88.66665649414062,
+        "x": 145.66666412353516,
+        "height": 19,
+        "y": 644.3333330154419
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-status",
+      "label": "07:52 도착 예상 · 시간표 기준",
+      "frame": {
+        "height": 19,
+        "x": 21,
+        "width": 360,
+        "y": 668
+      }
+    },
+    {
+      "identifier": "schedule-route-departure-action",
+      "label": "길안내 시작",
+      "frame": {
+        "y": 784.0000203549862,
+        "width": 362,
+        "height": 48,
+        "x": 20
+      }
+    }
+  ],
+  "after-expanded": [
+    {
+      "identifier": "schedule-route-sheet-handle",
+      "label": "경로 시트 접기",
+      "frame": {
+        "width": 362,
+        "y": 289,
+        "height": 44,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-duration",
+      "label": "1시간 14분",
+      "frame": {
+        "height": 32,
+        "y": 333,
+        "width": 114.66667175292969,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-departure",
+      "label": "06:38 출발 예정",
+      "frame": {
+        "width": 88.66665649414062,
+        "height": 19,
+        "y": 343.3333330154419,
+        "x": 144.66666412353516
+      }
+    },
+    {
+      "identifier": "route-sheet-overview-status",
+      "label": "07:52 도착 예상 · 시간표 기준",
+      "frame": {
+        "width": 362,
+        "y": 367,
+        "height": 19,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-step-row-origin",
+      "label": "출발, 노원역",
+      "frame": {
+        "width": 362,
+        "y": 390,
+        "height": 88,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-0",
+      "label": "도보 148m · 2분 17초, 10번 출구로 진입",
+      "frame": {
+        "height": 88,
+        "y": 478,
+        "width": 362,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-1",
+      "label": "4호선 노원 06:42 승차 계획 07:30 예상 하차",
+      "frame": {
+        "height": 28,
+        "y": 566,
+        "width": 314,
+        "x": 68
+      }
+    },
+    {
+      "identifier": null,
+      "label": "첫 승차 대기 약 1분 30초 (열차 출발 기준)",
+      "frame": {
+        "height": 17,
+        "y": 657,
+        "width": 314,
+        "x": 68
+      }
+    },
+    {
+      "identifier": "route-step-disclosure-leg-1",
+      "label": "4호선 경유지 보기, 22정거장 · 48분",
+      "frame": {
+        "x": 68,
+        "height": 52,
+        "y": 717,
+        "width": 314
+      }
+    },
+    {
+      "identifier": "route-step-alighting-clock-leg-1",
+      "label": "시간표 하차 07:30",
+      "frame": {
+        "x": 339.3333435058594,
+        "height": 18,
+        "y": 792,
+        "width": 36.666656494140625
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-2",
+      "label": "환승 도보 170m · 2분 37초, 2호선 타는 곳까지",
+      "frame": {
+        "x": 20,
+        "height": 88,
+        "width": 362,
+        "y": 853.3333435058594
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-3",
+      "label": "2호선 사당 07:43 승차 계획 07:51 예상 하차",
+      "frame": {
+        "x": 68,
+        "height": 28,
+        "width": 314,
+        "y": 941.3333129882812
+      }
+    },
+    {
+      "identifier": null,
+      "label": "환승 대기 예상 10분 53초",
+      "frame": {
+        "height": 17,
+        "y": 1012.3333129882812,
+        "width": 314,
+        "x": 68
+      }
+    },
+    {
+      "identifier": "route-step-disclosure-leg-3",
+      "label": "2호선 경유지 보기, 4정거장 · 7분 30초",
+      "frame": {
+        "height": 52,
+        "y": 1072.3333129882812,
+        "width": 314,
+        "x": 68
+      }
+    },
+    {
+      "identifier": "route-step-alighting-clock-leg-3",
+      "label": "시간표 하차 07:51",
+      "frame": {
+        "height": 18.00006103515625,
+        "y": 1147.3333129882812,
+        "width": 36.666656494140625,
+        "x": 339.3333435058594
+      }
+    },
+    {
+      "identifier": "route-step-row-leg-4",
+      "label": "도보 78m · 1분 13초",
+      "frame": {
+        "height": 88,
+        "y": 1226.6666870117188,
+        "width": 362,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "route-step-row-destination",
+      "label": "도착, 신림역, 07:52",
+      "frame": {
+        "height": 56,
+        "y": 1314.6666870117188,
+        "width": 362,
+        "x": 20
+      }
+    },
+    {
+      "identifier": "schedule-route-map-location",
+      "label": "지도에서 내 현재 위치 보기",
+      "frame": {
+        "y": 447,
+        "x": 297.3333435058594,
+        "height": 44,
+        "width": 88.66665649414062
+      }
+    },
+    {
+      "identifier": "schedule-route-departure-action",
+      "label": "길안내 시작",
+      "frame": {
+        "y": 784.0000203549862,
+        "x": 20,
+        "height": 48,
+        "width": 362
+      }
+    }
+  ]
+}

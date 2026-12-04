@@ -74,7 +74,7 @@ function rememberDepartureFire(target: NoLateCustomAlarmNavigationTarget | undef
     for (const [key, event] of verifiedDepartureFires) {
         if (now - event.deliveredAt > 30 * 60_000) verifiedDepartureFires.delete(key);
     }
-    if (!target || target.isPreview || target.occurrenceId !== "M0" || !Number.isSafeInteger(deliveredAt)
+    if (!target || target.isPreview || !target.occurrenceId || !Number.isSafeInteger(deliveredAt)
         || deliveredAt > now || now - deliveredAt > 30 * 60_000) return;
     const key = customAlarmOccurrenceDedupeKey(target);
     if (!verifiedDepartureFires.has(key)) verifiedDepartureFires.set(key, { deliveredAt, opened: false });

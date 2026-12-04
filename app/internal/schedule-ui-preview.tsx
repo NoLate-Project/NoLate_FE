@@ -372,9 +372,11 @@ function DetailPreview() {
 }
 
 function EditPreview({
+    initialFocusMemo = false,
     initialScrollToEnd = false,
     initialCategoryPickerOpen = false,
 }: {
+    initialFocusMemo?: boolean;
     initialScrollToEnd?: boolean;
     initialCategoryPickerOpen?: boolean;
 }) {
@@ -391,6 +393,7 @@ function EditPreview({
 
     return (
         <ScheduleEditScreen
+            initialFocusMemo={initialFocusMemo}
             initialScrollToEnd={initialScrollToEnd}
             initialCategoryPickerOpen={initialCategoryPickerOpen}
         />
@@ -432,6 +435,7 @@ function RouteInputPreview() {
 export default function ScheduleUiPreviewScreen() {
     const params = useLocalSearchParams<{
         view?: PreviewScreen;
+        editField?: "memo";
         transport?: "car";
         id?: string;
         preview?: string;
@@ -484,6 +488,7 @@ export default function ScheduleUiPreviewScreen() {
         return (
             <ScheduleProvider initialState={previewScheduleState}>
                 <EditPreview
+                    initialFocusMemo={params.editField === "memo"}
                     key={`edit-${params.section ?? "top"}-${params.category ?? "closed"}`}
                     initialScrollToEnd={params.section === "bottom"}
                     initialCategoryPickerOpen={params.category === "open"}
@@ -503,7 +508,8 @@ export default function ScheduleUiPreviewScreen() {
                 initialParticipantsExpanded={params.people === "expanded"}
                 previewNowMs={new Date("2026-08-08T11:06:00+09:00").getTime()}
                 previewCurrentMemberId={101}
-                onPreviewOpenEditor={() => router.setParams({
+                onPreviewOpenEditor={(editField) => router.setParams({
+                    editField,
                     view: "edit",
                     id: PREVIEW_ID,
                     preview: "1",

@@ -38,7 +38,6 @@ import {
 import {
   BRAND_BLUE,
   CANDIDATE_PAGE_SIZE,
-  TRAVEL_MINUTES,
   TRAVEL_MODES,
 } from '../../src/routeSupport/onboarding/calendarImportModel';
 
@@ -131,7 +130,6 @@ export default function CalendarImportOnboarding() {
     setExpandedCategorySourceKey,
     setIndividualSchedulesExpanded,
     setPrepareDepartureAlert,
-    setTravelMinutes,
     setTravelMode,
     setVisibleCandidateCount,
     step,
@@ -144,7 +142,6 @@ export default function CalendarImportOnboarding() {
     setLastCandidateId,
     toggleCandidateSourceGroup,
     toggleProvider,
-    travelMinutes,
     travelMode,
     visibleCandidateCount,
   } = useCalendarImportController();
@@ -576,17 +573,6 @@ export default function CalendarImportOnboarding() {
                         ))}
                       </View>
 
-                      <Text style={styles.departureFieldTitle}>경로가 없을 때 예상 이동시간</Text>
-                      <View style={styles.chipRow}>
-                        {TRAVEL_MINUTES.map(minutes => (
-                          <OptionChip
-                            key={minutes}
-                            label={`${minutes}분`}
-                            active={travelMinutes === minutes}
-                            onPress={() => setTravelMinutes(minutes)}
-                          />
-                        ))}
-                      </View>
                     </View>
                   ) : null}
                 </>
@@ -765,7 +751,7 @@ export default function CalendarImportOnboarding() {
             style={styles.importLoadingCard}
           >
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <BrandedLoader accessibilityLabel="일정을 가져오고 있어요" />
+              <BrandedLoader variant="calendar" accessibilityLabel="일정을 가져오고 있어요" />
             </View>
             <Text style={styles.importLoadingTitle}>일정 가져오는 중</Text>
             {importProgress > 0 && <Text style={styles.importLoadingText}>

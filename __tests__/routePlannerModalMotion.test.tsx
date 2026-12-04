@@ -235,7 +235,7 @@ it.each([false, true])('keeps search feedback in the sheet and settles the new r
     expect(renderer!.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityLabel)
       .toBe('경로를 찾고 있어요, 11월 15일 오후 1:30 출발');
     expect(renderer!.root.findByType('BrandedLoader' as never).props).toMatchObject({
-      size: 'button', settleMark: true,
+      size: 'inline',
     });
     await act(async () => { renderer!.update(renderSheet(controller)); });
     expect(renderer!.root.findAllByProps({ accessibilityRole: 'progressbar' })).toHaveLength(0);

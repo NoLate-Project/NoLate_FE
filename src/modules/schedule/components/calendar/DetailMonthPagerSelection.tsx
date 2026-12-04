@@ -1,12 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useLayoutEffect } from "react";
+import React from "react";
 import { TextInput } from "react-native";
 import { Calendar, type DateData } from "react-native-calendars";
 import Reanimated, {
     type SharedValue,
     useAnimatedProps,
     useAnimatedStyle,
-    useSharedValue,
 } from "react-native-reanimated";
 
 import type { CalendarDayMetadata } from "../../calendarMetadata";
@@ -66,9 +65,6 @@ export type DetailMonthCellGeometry = {
     circleTop: number;
     dayFontSize: number;
     dayLineHeight: number;
-    lunarMaxWidth: number;
-    lunarFontSize: number;
-    lunarLineHeight: number;
     holidayFontSize: number;
     holidayLineHeight: number;
 };
@@ -159,7 +155,7 @@ export function resolveDetailMonthSelectionKeyOnUI(
         + Math.min(selectedDate, lastDate);
 }
 
-/** 가변 셀 높이에 맞춰 선택 원, 양력·음력 글자와 공휴일 라벨의 크기를 연속적으로 보간한다. */
+/** 가변 셀 높이에 맞춰 선택 원, 날짜 숫자와 공휴일 라벨의 크기를 연속적으로 보간한다. */
 export function getDetailMonthCellGeometry(
     detailCellHeight: number
 ): DetailMonthCellGeometry {
@@ -181,9 +177,6 @@ export function getDetailMonthCellGeometry(
         circleTop: 1 + 3 * progress,
         dayFontSize: 10 + 5 * progress,
         dayLineHeight: 11 + 7 * progress,
-        lunarMaxWidth: 14 + 16 * progress,
-        lunarFontSize: 4.5 + 3.5 * progress,
-        lunarLineHeight: 5 + 4 * progress,
         holidayFontSize: 5.5 + 3 * progress,
         holidayLineHeight: 6 + 4 * progress,
     };
@@ -216,7 +209,6 @@ export type DetailMonthPagerSelectionLayerProps = {
     monthAgendaFocus?: SharedValue<number>;
     selectedDayBackground: string;
     selectedDayText: string;
-    lunarTextByDayKey: Readonly<Record<number, string>>;
     initialSelectedDayKey: number;
     initialVisualMonthOrdinal: number;
 };
@@ -235,9 +227,6 @@ export type DetailMonthPagerSelectionGlyphOptions = Pick<
     | "monthAgendaFocus"
 > & {
     position: DetailMonthPagerSelectionPosition;
-    animatedLunarTextByDayKey: SharedValue<
-        Readonly<Record<number, string>>
-    >;
 };
 
 export const DETAIL_MONTH_GREGORIAN_OFFSETS = [
@@ -295,7 +284,6 @@ export function useDetailMonthPagerSelectionGlyph({
     slotDayHeights,
     axis,
     monthAgendaFocus,
-    animatedLunarTextByDayKey,
 }: DetailMonthPagerSelectionGlyphOptions) {
     const animatedContainerStyle = useAnimatedStyle(() => {
         const targetOrdinal = visualMonthOrdinal.value + position;
@@ -387,33 +375,6 @@ export function useDetailMonthPagerSelectionGlyph({
             lineHeight: geometry.dayLineHeight,
         };
     }, [position]);
-    const animatedLunarStyle = useAnimatedStyle(() => {
-        const targetOrdinal = visualMonthOrdinal.value + position;
-        const slotId = targetOrdinal - windowStartOrdinal.value;
-        const dayHeights = slotDayHeights.value;
-        const isInWindow = slotId >= 0 && slotId < dayHeights.length;
-        const selectedKey = resolveDetailMonthSelectionKeyOnUI(
-            animatedSelectedDayKey.value,
-            targetOrdinal
-        );
-        const lunarText = isInWindow
-            ? animatedLunarTextByDayKey.value[selectedKey] ?? ""
-            : "";
-        const cellHeight = Math.max(
-            32,
-            isInWindow
-                ? dayHeights[slotId]
-                : CALENDAR_DAY_HEIGHTS.detail
-        );
-        const geometry = getDetailMonthCellGeometry(cellHeight);
-        return {
-            opacity: lunarText ? 1 : 0,
-            width: geometry.lunarMaxWidth,
-            height: lunarText ? geometry.lunarLineHeight : 0,
-            fontSize: geometry.lunarFontSize,
-            lineHeight: geometry.lunarLineHeight,
-        };
-    }, [position]);
     const animatedDayProps = useAnimatedProps(() => {
         const targetOrdinal = visualMonthOrdinal.value + position;
         const slotId = targetOrdinal - windowStartOrdinal.value;
@@ -433,31 +394,10 @@ export function useDetailMonthPagerSelectionGlyph({
             defaultValue: text,
         };
     }, [position]);
-    const animatedLunarProps = useAnimatedProps(() => {
-        const targetOrdinal = visualMonthOrdinal.value + position;
-        const slotId = targetOrdinal - windowStartOrdinal.value;
-        const isInWindow = slotId >= 0
-            && slotId < slotPageHeights.value.length
-            && slotId < slotDayHeights.value.length;
-        const selectedKey = resolveDetailMonthSelectionKeyOnUI(
-            animatedSelectedDayKey.value,
-            targetOrdinal
-        );
-        const text = isInWindow
-            ? animatedLunarTextByDayKey.value[selectedKey] ?? ""
-            : "";
-        return {
-            text,
-            defaultValue: text,
-        };
-    }, [position]);
-
     return {
         animatedContainerStyle,
         animatedDayStyle,
-        animatedLunarStyle,
         animatedDayProps,
-        animatedLunarProps,
     };
 }
 
@@ -476,14 +416,9 @@ export function DetailMonthPagerSelectionLayer({
     monthAgendaFocus,
     selectedDayBackground,
     selectedDayText,
-    lunarTextByDayKey,
     initialSelectedDayKey,
     initialVisualMonthOrdinal,
 }: DetailMonthPagerSelectionLayerProps) {
-    const animatedLunarTextByDayKey = useSharedValue(lunarTextByDayKey);
-    useLayoutEffect(() => {
-        animatedLunarTextByDayKey.value = lunarTextByDayKey;
-    }, [animatedLunarTextByDayKey, lunarTextByDayKey]);
     const sharedGlyphOptions = {
         pageWidth,
         firstDay,
@@ -495,8 +430,7 @@ export function DetailMonthPagerSelectionLayer({
         slotDayHeights,
         axis,
         monthAgendaFocus,
-        animatedLunarTextByDayKey,
-    };
+        };
     const previous = useDetailMonthPagerSelectionGlyph({
         ...sharedGlyphOptions,
         position: -1,
@@ -523,7 +457,6 @@ export function DetailMonthPagerSelectionLayer({
                     initialSelectedDayKey,
                     initialVisualMonthOrdinal + glyph.position
                 );
-                const initialLunarText = lunarTextByDayKey[initialKey] ?? "";
                 return (
                     <Reanimated.View
                         key={`selection-glyph-${glyph.key}`}
@@ -552,24 +485,6 @@ export function DetailMonthPagerSelectionLayer({
                                 styles.detailMonthSelectionDayText,
                                 { color: selectedDayText },
                                 glyph.animatedDayStyle,
-                            ]}
-                        />
-                        <DetailMonthAnimatedTextInput
-                            testID={`detail-month-selection-lunar-${glyph.key}`}
-                            allowFontScaling={false}
-                            editable={false}
-                            caretHidden
-                            pointerEvents="none"
-                            accessible={false}
-                            accessibilityElementsHidden
-                            importantForAccessibility="no-hide-descendants"
-                            defaultValue={initialLunarText}
-                            animatedProps={glyph.animatedLunarProps as never}
-                            underlineColorAndroid="transparent"
-                            style={[
-                                styles.detailMonthSelectionLunarText,
-                                { color: selectedDayText },
-                                glyph.animatedLunarStyle,
                             ]}
                         />
                     </Reanimated.View>

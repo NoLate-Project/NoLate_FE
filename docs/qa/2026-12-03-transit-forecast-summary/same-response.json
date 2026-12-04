@@ -1,0 +1,1308 @@
+{
+  "scope": "iOS 27 local installed development app, supplementary simulator 7E9AB10C-7F86-4700-8E6F-BC73E1C46341. Korean local time. Shifted timestamps of ODsay schedule 120434 to replay the same route. Local H2 schedule 563, provider horizon reason deliberately set; departure was posted to the normal product endpoint. No new field trip or live provider observation.",
+  "cases": {
+    "horizon": {
+      "statusSHA256": "5d946b012401cf378e720b3aee14f84d06564d1308004b2c181c64a8b5f60072",
+      "status": {
+        "scheduleId": 563,
+        "travelMinutes": 69,
+        "recommendedDepartureAt": "2026-12-03T13:58:00Z",
+        "evaluatedAt": "2026-12-03T13:44:18.391037Z",
+        "liveFetchedAt": null,
+        "source": "TIMETABLE_PROVIDER",
+        "stale": true,
+        "confidence": "LOW",
+        "failureReason": "TRANSIT_ARRIVAL_OUT_OF_HORIZON: 계획한 승차 시각 이후의 도착 차량을 확인할 수 없습니다.",
+        "lastTrafficChangeMinutes": null,
+        "lastChangedAt": null,
+        "nextCheckAt": "2026-12-03T13:45:18.391037Z",
+        "preparationMinutes": null,
+        "preparationStartAt": null,
+        "safetyBufferMinutes": null,
+        "timeZone": "Asia/Seoul",
+        "predictedArrivalAt": null,
+        "onTimeArrivalPossible": null,
+        "transitRouteProvenance": null,
+        "transitTimingBasis": null,
+        "firstBoardingWaitMinutes": null,
+        "routeChanged": false,
+        "effectiveTransitRoute": null,
+        "etaRefreshDueAt": "2026-12-03T13:45:18.391037Z",
+        "firstBoardingObservation": null,
+        "futureTimetablePrediction": {
+          "provider": "odsay",
+          "identity": "5efbee2d61165d6d5f6aaa7832284ed140d5a45d0e09db9da0602666f45f127b",
+          "departureAt": "2026-12-03T13:58:00Z",
+          "arrivalAt": "2026-12-03T15:04:13Z",
+          "totalMinutes": 67,
+          "segments": [
+            {
+              "sequence": 0,
+              "kind": "WALK",
+              "durationMinutes": 3,
+              "waitingMinutes": null,
+              "lineName": null,
+              "fromName": null,
+              "toName": null,
+              "directionName": null,
+              "walkingScope": "ACCESS",
+              "durationSeconds": 137,
+              "walkingGeometry": {
+                "from": {
+                  "lat": 37.65636121651711,
+                  "lng": 127.06342767617363
+                },
+                "to": {
+                  "lat": 37.65660244931353,
+                  "lng": 127.06400986889055
+                },
+                "distanceMeters": 148,
+                "endpointBasis": "PROVIDER_PATH_ENDPOINTS",
+                "pathEvidence": null,
+                "providerQueryEndpoints": {
+                  "start": {
+                    "lat": 37.65636195,
+                    "lng": 127.06342739
+                  },
+                  "end": {
+                    "lat": 37.656590053614906,
+                    "lng": 127.06400007271506
+                  },
+                  "originalEgressEndpoint": null
+                }
+              },
+              "rideTiming": null,
+              "walkingTiming": {
+                "source": "ODSAY_ENTRANCE_WALK_SECONDS",
+                "originalDurationMinutes": 1,
+                "movementSeconds": 137,
+                "fetchedAt": "2026-12-03T13:39:55.377298Z",
+                "sameOrderedPathVerified": false,
+                "transferReference": null
+              },
+              "transferTiming": null,
+              "busRidePrediction": null
+            },
+            {
+              "sequence": 1,
+              "kind": "SUBWAY",
+              "durationMinutes": 51,
+              "waitingMinutes": 3,
+              "lineName": "수도권 4호선",
+              "fromName": "노원",
+              "toName": "사당",
+              "directionName": null,
+              "walkingScope": null,
+              "durationSeconds": null,
+              "walkingGeometry": null,
+              "rideTiming": {
+                "timetable": {
+                  "provider": "seoul-timetable",
+                  "line": "LINE_4",
+                  "serviceDate": "2026-12-03",
+                  "trainNumber": "4683",
+                  "directionCode": "DOWN",
+                  "serviceClass": "LOCAL",
+                  "fromStationCode": "0411",
+                  "toStationCode": "0433",
+                  "terminalName": "오이도",
+                  "boardingAt": "2026-12-03T14:03:00Z",
+                  "arrivalAt": "2026-12-03T14:51:00Z",
+                  "fetchedAt": "2026-12-03T13:39:58.043584Z",
+                  "realtimeTrainNumber": null,
+                  "boardingStationArrivalAt": "2026-12-03T14:02:30Z"
+                },
+                "predictedBoardingAt": "2026-12-03T14:03:00Z",
+                "predictedArrivalAt": "2026-12-03T14:51:00Z",
+                "basis": "TIMETABLE",
+                "observationSourceUpdatedAt": null,
+                "plannedBoardingIsStationArrival": null,
+                "boardingObservationSourceUpdatedAt": null
+              },
+              "walkingTiming": null,
+              "transferTiming": null,
+              "busRidePrediction": null,
+              "orderedStopNames": [
+                "노원",
+                "창동",
+                "쌍문",
+                "수유(강북구청)",
+                "미아",
+                "미아사거리",
+                "길음",
+                "성신여대입구",
+                "한성대입구",
+                "혜화",
+                "동대문",
+                "동대문역사문화공원",
+                "충무로",
+                "명동",
+                "회현",
+                "서울역",
+                "숙대입구",
+                "삼각지",
+                "신용산",
+                "이촌",
+                "동작",
+                "총신대입구(이수)",
+                "사당"
+              ]
+            },
+            {
+              "sequence": 2,
+              "kind": "WALK",
+              "durationMinutes": 3,
+              "waitingMinutes": 0,
+              "lineName": null,
+              "fromName": null,
+              "toName": null,
+              "directionName": null,
+              "walkingScope": "TRANSFER",
+              "durationSeconds": 157,
+              "walkingGeometry": {
+                "from": null,
+                "to": null,
+                "distanceMeters": 170,
+                "endpointBasis": "UNKNOWN",
+                "pathEvidence": {
+                  "provider": "odsay",
+                  "status": "PROVIDED",
+                  "steps": [
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47679013032343,
+                          "lng": 126.98167283045825
+                        },
+                        {
+                          "lat": 37.47679030082541,
+                          "lng": 126.98166816752526
+                        },
+                        {
+                          "lat": 37.476790777126816,
+                          "lng": 126.98165346140914
+                        },
+                        {
+                          "lat": 37.47679834053122,
+                          "lng": 126.98144621239518
+                        }
+                      ],
+                      "distanceMeters": 20.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47679834053122,
+                          "lng": 126.98144621239518
+                        },
+                        {
+                          "lat": 37.47696413646154,
+                          "lng": 126.98122848234775
+                        }
+                      ],
+                      "distanceMeters": 26.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47696413646154,
+                          "lng": 126.98122848234775
+                        },
+                        {
+                          "lat": 37.47705003375247,
+                          "lng": 126.9811253077268
+                        }
+                      ],
+                      "distanceMeters": 13.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47705003375247,
+                          "lng": 126.9811253077268
+                        },
+                        {
+                          "lat": 37.47718564112053,
+                          "lng": 126.981319805645
+                        }
+                      ],
+                      "distanceMeters": 22.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47718564112053,
+                          "lng": 126.981319805645
+                        },
+                        {
+                          "lat": 37.4771776339575,
+                          "lng": 126.98126161487467
+                        },
+                        {
+                          "lat": 37.47708185925482,
+                          "lng": 126.9811270103682
+                        }
+                      ],
+                      "distanceMeters": 21.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47708185925482,
+                          "lng": 126.9811270103682
+                        },
+                        {
+                          "lat": 37.47701710373018,
+                          "lng": 126.98103630029293
+                        }
+                      ],
+                      "distanceMeters": 10.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47701710373018,
+                          "lng": 126.98103630029293
+                        },
+                        {
+                          "lat": 37.47701101142366,
+                          "lng": 126.98104471174815
+                        },
+                        {
+                          "lat": 37.47700267869859,
+                          "lng": 126.98105607926804
+                        },
+                        {
+                          "lat": 37.47683414407021,
+                          "lng": 126.98128638269647
+                        },
+                        {
+                          "lat": 37.476777038003036,
+                          "lng": 126.98131606995292
+                        },
+                        {
+                          "lat": 37.47659639019979,
+                          "lng": 126.98133315225579
+                        }
+                      ],
+                      "distanceMeters": 56.0,
+                      "description": null
+                    },
+                    {
+                      "coordinates": [
+                        {
+                          "lat": 37.47659639019979,
+                          "lng": 126.98133315225579
+                        },
+                        {
+                          "lat": 37.476593635930946,
+                          "lng": 126.9813618086199
+                        }
+                      ],
+                      "distanceMeters": 2.0,
+                      "description": null
+                    }
+                  ],
+                  "stationInteriorCoverage": "UNKNOWN"
+                },
+                "providerQueryEndpoints": {
+                  "start": {
+                    "lat": 37.476793075344084,
+                    "lng": 126.98167300000001
+                  },
+                  "end": {
+                    "lat": 37.47657507534361,
+                    "lng": 126.981359
+                  },
+                  "originalEgressEndpoint": null
+                }
+              },
+              "rideTiming": null,
+              "walkingTiming": {
+                "source": "ODSAY_FULL_PATH_SECONDS",
+                "originalDurationMinutes": 3,
+                "movementSeconds": 157,
+                "fetchedAt": "2026-12-03T13:39:55.377438Z",
+                "sameOrderedPathVerified": true,
+                "transferReference": {
+                  "stationName": "사당",
+                  "fromLine": "4호선",
+                  "toLine": "2호선",
+                  "distanceMeters": 74,
+                  "durationSeconds": 62,
+                  "datasetDate": "2025-03-31",
+                  "provider": "seoulmetro",
+                  "walkingSpeedMetersPerSecond": 1.2,
+                  "application": "REFERENCE_ONLY_DIRECTION_AND_PATH_UNVERIFIED",
+                  "sourceUrl": "https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do"
+                }
+              },
+              "transferTiming": null,
+              "busRidePrediction": null
+            },
+            {
+              "sequence": 3,
+              "kind": "SUBWAY",
+              "durationMinutes": 10,
+              "waitingMinutes": 2,
+              "lineName": "수도권 2호선",
+              "fromName": "사당",
+              "toName": "신림",
+              "directionName": null,
+              "walkingScope": null,
+              "durationSeconds": null,
+              "walkingGeometry": null,
+              "rideTiming": {
+                "timetable": {
+                  "provider": "seoul-timetable",
+                  "line": "LINE_2",
+                  "serviceDate": "2026-12-03",
+                  "trainNumber": "2420",
+                  "directionCode": "UP",
+                  "serviceClass": "LOCAL",
+                  "fromStationCode": "0226",
+                  "toStationCode": "0230",
+                  "terminalName": "성수",
+                  "boardingAt": "2026-12-03T14:55:30Z",
+                  "arrivalAt": "2026-12-03T15:03:00Z",
+                  "fetchedAt": "2026-12-03T13:39:55.949899Z",
+                  "realtimeTrainNumber": null,
+                  "boardingStationArrivalAt": "2026-12-03T14:54:30Z"
+                },
+                "predictedBoardingAt": "2026-12-03T14:55:30Z",
+                "predictedArrivalAt": "2026-12-03T15:03:00Z",
+                "basis": "TIMETABLE",
+                "observationSourceUpdatedAt": null,
+                "plannedBoardingIsStationArrival": null,
+                "boardingObservationSourceUpdatedAt": null
+              },
+              "walkingTiming": null,
+              "transferTiming": {
+                "previousArrivalAt": "2026-12-03T14:51:00Z",
+                "walkingSeconds": 157,
+                "bufferSeconds": 0,
+                "confidenceMarginSeconds": 60,
+                "boardingAt": "2026-12-03T14:55:30Z",
+                "requiredMarginSeconds": 60,
+                "confidenceReadyAt": "2026-12-03T14:54:37Z",
+                "physicalReadyAt": "2026-12-03T14:53:37Z",
+                "remainingSlackSeconds": 53
+              },
+              "busRidePrediction": null,
+              "orderedStopNames": [
+                "사당",
+                "낙성대",
+                "서울대입구",
+                "봉천",
+                "신림"
+              ]
+            },
+            {
+              "sequence": 4,
+              "kind": "WALK",
+              "durationMinutes": 2,
+              "waitingMinutes": null,
+              "lineName": null,
+              "fromName": null,
+              "toName": null,
+              "directionName": null,
+              "walkingScope": "EGRESS",
+              "durationSeconds": 73,
+              "walkingGeometry": {
+                "from": {
+                  "lat": 37.4839123631212,
+                  "lng": 126.92990999996168
+                },
+                "to": {
+                  "lat": 37.48429580055334,
+                  "lng": 126.92977191554935
+                },
+                "distanceMeters": 78,
+                "endpointBasis": "PROVIDER_PATH_ENDPOINTS",
+                "pathEvidence": null,
+                "providerQueryEndpoints": {
+                  "start": {
+                    "lat": 37.48392182495826,
+                    "lng": 126.92989416822
+                  },
+                  "end": {
+                    "lat": 37.48426844,
+                    "lng": 126.92977778
+                  },
+                  "originalEgressEndpoint": {
+                    "lat": 37.48429580055334,
+                    "lng": 126.92977191554935
+                  }
+                }
+              },
+              "rideTiming": null,
+              "walkingTiming": {
+                "source": "ODSAY_EXIT_WALK_SECONDS",
+                "originalDurationMinutes": 1,
+                "movementSeconds": 73,
+                "fetchedAt": "2026-12-03T13:39:55.377339Z",
+                "sameOrderedPathVerified": false,
+                "transferReference": null
+              },
+              "transferTiming": null,
+              "busRidePrediction": null
+            }
+          ]
+        },
+        "plannedJourneyArrivalPrediction": null,
+        "plannedJourneyTimingFailureReason": null,
+        "originReplanDiagnostic": null,
+        "savedRouteEstimatedDepartureAt": "2026-12-03T14:07:43Z",
+        "futureTimetableRouteProvenance": "SELECTED_ROUTE_PRESERVED"
+      },
+      "renders": {
+        "before": {
+          "compact": {
+            "screenshot": "horizon-before-compact.png",
+            "captured": "2026-12-03T13:47:00.924555+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:46:49.233164Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 6분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 22:58 출발 예정"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "출발 시각 안전 유지 · 실시간 조회 범위 밖 · 저장 경로 기준"
+              }
+            ]
+          },
+          "expanded": {
+            "screenshot": "horizon-before-expanded.png",
+            "captured": "2026-12-03T13:47:19.737690+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:47:05.040844Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 6분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 22:58 출발 예정"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "출발 시각 안전 유지 · 실시간 조회 범위 밖 · 저장 경로 기준"
+              },
+              {
+                "id": "route-step-row-origin",
+                "label": "출발, 노원역, 23:07"
+              },
+              {
+                "id": "route-step-row-leg-0",
+                "label": "도보 148m · 3분, 10번 출구로 진입"
+              },
+              {
+                "id": "route-step-row-leg-1",
+                "label": "4호선 노원 승차 23:11 23:59 예상 하차"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-1",
+                "label": "시간표 하차 23:59"
+              },
+              {
+                "id": "route-step-row-leg-2",
+                "label": "환승 도보 170m · 3분, 2호선 타는 곳까지"
+              },
+              {
+                "id": "route-step-row-leg-3",
+                "label": "2호선 사당 승차 00:04 00:12 예상 하차"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-3",
+                "label": "시간표 하차 00:12"
+              },
+              {
+                "id": "route-step-row-leg-4",
+                "label": "도보 78m · 2분"
+              },
+              {
+                "id": "route-step-row-destination",
+                "label": "도착, 신림역, 00:13"
+              }
+            ]
+          }
+        },
+        "after": {
+          "compact": {
+            "screenshot": "horizon-after-compact.png",
+            "captured": "2026-12-03T13:50:19.174504+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:50:16.260855Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 22:58 출발 예정"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "00:04 도착 예상 · 시간표 기준"
+              }
+            ]
+          },
+          "expanded": {
+            "screenshot": "horizon-after-expanded.png",
+            "captured": "2026-12-03T13:50:22.023955+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:50:16.260855Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 22:58 출발 예정"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "00:04 도착 예상 · 시간표 기준"
+              },
+              {
+                "id": "route-step-row-origin",
+                "label": "출발, 노원역"
+              },
+              {
+                "id": "route-step-row-leg-0",
+                "label": "도보 148m · 2분 17초, 10번 출구로 진입"
+              },
+              {
+                "id": "route-step-row-leg-1",
+                "label": "4호선 노원 23:03 승차 계획 23:51 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-1",
+                "label": "시간표 하차 23:51"
+              },
+              {
+                "id": "route-step-row-leg-2",
+                "label": "환승 도보 170m · 2분 37초, 2호선 타는 곳까지"
+              },
+              {
+                "id": "route-step-row-leg-3",
+                "label": "2호선 사당 23:55 승차 계획 00:03 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-3",
+                "label": "시간표 하차 00:03"
+              },
+              {
+                "id": "route-step-row-leg-4",
+                "label": "도보 78m · 1분 13초"
+              },
+              {
+                "id": "route-step-row-destination",
+                "label": "도착, 신림역, 00:04"
+              }
+            ]
+          }
+        }
+      },
+      "replayDifference": "provider timestamps and payload identical across the two app versions"
+    },
+    "plan": {
+      "statusSHA256": "3740dc87b92c440eb288afbc85a760e4e23e8b10167a09c6dafb6295d13015fe",
+      "status": {
+        "scheduleId": 563,
+        "travelMinutes": null,
+        "recommendedDepartureAt": "2026-12-03T13:58:00Z",
+        "evaluatedAt": "2026-12-03T13:44:18.391037Z",
+        "liveFetchedAt": null,
+        "source": null,
+        "stale": true,
+        "confidence": "LOW",
+        "failureReason": null,
+        "lastTrafficChangeMinutes": null,
+        "lastChangedAt": null,
+        "nextCheckAt": null,
+        "preparationMinutes": null,
+        "preparationStartAt": null,
+        "safetyBufferMinutes": null,
+        "timeZone": "Asia/Seoul",
+        "predictedArrivalAt": null,
+        "onTimeArrivalPossible": null,
+        "transitRouteProvenance": null,
+        "transitTimingBasis": null,
+        "firstBoardingWaitMinutes": null,
+        "routeChanged": false,
+        "effectiveTransitRoute": null,
+        "etaRefreshDueAt": null,
+        "firstBoardingObservation": null,
+        "futureTimetablePrediction": null,
+        "plannedJourneyArrivalPrediction": {
+          "predictedArrivalAt": "2026-12-03T15:04:13Z",
+          "presentedAt": "2026-12-03T13:58:25.959789Z",
+          "routeIdentity": "5efbee2d61165d6d5f6aaa7832284ed140d5a45d0e09db9da0602666f45f127b",
+          "basis": "LAST_ACCEPTED_PLAN",
+          "effectiveTransitRoute": {
+            "provider": "odsay",
+            "identity": "5efbee2d61165d6d5f6aaa7832284ed140d5a45d0e09db9da0602666f45f127b",
+            "departureAt": "2026-12-03T13:58:00Z",
+            "arrivalAt": "2026-12-03T15:04:13Z",
+            "totalMinutes": 67,
+            "segments": [
+              {
+                "sequence": 0,
+                "kind": "WALK",
+                "durationMinutes": 3,
+                "waitingMinutes": null,
+                "lineName": null,
+                "fromName": null,
+                "toName": null,
+                "directionName": null,
+                "walkingScope": "ACCESS",
+                "durationSeconds": 137,
+                "walkingGeometry": {
+                  "from": {
+                    "lat": 37.65636121651711,
+                    "lng": 127.06342767617363
+                  },
+                  "to": {
+                    "lat": 37.65660244931353,
+                    "lng": 127.06400986889055
+                  },
+                  "distanceMeters": 148,
+                  "endpointBasis": "PROVIDER_PATH_ENDPOINTS",
+                  "pathEvidence": null,
+                  "providerQueryEndpoints": {
+                    "start": {
+                      "lat": 37.65636195,
+                      "lng": 127.06342739
+                    },
+                    "end": {
+                      "lat": 37.656590053614906,
+                      "lng": 127.06400007271506
+                    },
+                    "originalEgressEndpoint": null
+                  }
+                },
+                "rideTiming": null,
+                "walkingTiming": {
+                  "source": "ODSAY_ENTRANCE_WALK_SECONDS",
+                  "originalDurationMinutes": 1,
+                  "movementSeconds": 137,
+                  "fetchedAt": "2026-12-03T13:39:55.377298Z",
+                  "sameOrderedPathVerified": false,
+                  "transferReference": null
+                },
+                "transferTiming": null,
+                "busRidePrediction": null
+              },
+              {
+                "sequence": 1,
+                "kind": "SUBWAY",
+                "durationMinutes": 51,
+                "waitingMinutes": 3,
+                "lineName": "수도권 4호선",
+                "fromName": "노원",
+                "toName": "사당",
+                "directionName": null,
+                "walkingScope": null,
+                "durationSeconds": null,
+                "walkingGeometry": null,
+                "rideTiming": {
+                  "timetable": {
+                    "provider": "seoul-timetable",
+                    "line": "LINE_4",
+                    "serviceDate": "2026-12-03",
+                    "trainNumber": "4683",
+                    "directionCode": "DOWN",
+                    "serviceClass": "LOCAL",
+                    "fromStationCode": "0411",
+                    "toStationCode": "0433",
+                    "terminalName": "오이도",
+                    "boardingAt": "2026-12-03T14:03:00Z",
+                    "arrivalAt": "2026-12-03T14:51:00Z",
+                    "fetchedAt": "2026-12-03T13:39:58.043584Z",
+                    "realtimeTrainNumber": null,
+                    "boardingStationArrivalAt": "2026-12-03T14:02:30Z"
+                  },
+                  "predictedBoardingAt": "2026-12-03T14:03:00Z",
+                  "predictedArrivalAt": "2026-12-03T14:51:00Z",
+                  "basis": "TIMETABLE",
+                  "observationSourceUpdatedAt": null,
+                  "plannedBoardingIsStationArrival": null,
+                  "boardingObservationSourceUpdatedAt": null
+                },
+                "walkingTiming": null,
+                "transferTiming": null,
+                "busRidePrediction": null,
+                "orderedStopNames": [
+                  "노원",
+                  "창동",
+                  "쌍문",
+                  "수유(강북구청)",
+                  "미아",
+                  "미아사거리",
+                  "길음",
+                  "성신여대입구",
+                  "한성대입구",
+                  "혜화",
+                  "동대문",
+                  "동대문역사문화공원",
+                  "충무로",
+                  "명동",
+                  "회현",
+                  "서울역",
+                  "숙대입구",
+                  "삼각지",
+                  "신용산",
+                  "이촌",
+                  "동작",
+                  "총신대입구(이수)",
+                  "사당"
+                ]
+              },
+              {
+                "sequence": 2,
+                "kind": "WALK",
+                "durationMinutes": 3,
+                "waitingMinutes": 0,
+                "lineName": null,
+                "fromName": null,
+                "toName": null,
+                "directionName": null,
+                "walkingScope": "TRANSFER",
+                "durationSeconds": 157,
+                "walkingGeometry": {
+                  "from": null,
+                  "to": null,
+                  "distanceMeters": 170,
+                  "endpointBasis": "UNKNOWN",
+                  "pathEvidence": {
+                    "provider": "odsay",
+                    "status": "PROVIDED",
+                    "steps": [
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47679013032343,
+                            "lng": 126.98167283045825
+                          },
+                          {
+                            "lat": 37.47679030082541,
+                            "lng": 126.98166816752526
+                          },
+                          {
+                            "lat": 37.476790777126816,
+                            "lng": 126.98165346140914
+                          },
+                          {
+                            "lat": 37.47679834053122,
+                            "lng": 126.98144621239518
+                          }
+                        ],
+                        "distanceMeters": 20.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47679834053122,
+                            "lng": 126.98144621239518
+                          },
+                          {
+                            "lat": 37.47696413646154,
+                            "lng": 126.98122848234775
+                          }
+                        ],
+                        "distanceMeters": 26.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47696413646154,
+                            "lng": 126.98122848234775
+                          },
+                          {
+                            "lat": 37.47705003375247,
+                            "lng": 126.9811253077268
+                          }
+                        ],
+                        "distanceMeters": 13.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47705003375247,
+                            "lng": 126.9811253077268
+                          },
+                          {
+                            "lat": 37.47718564112053,
+                            "lng": 126.981319805645
+                          }
+                        ],
+                        "distanceMeters": 22.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47718564112053,
+                            "lng": 126.981319805645
+                          },
+                          {
+                            "lat": 37.4771776339575,
+                            "lng": 126.98126161487467
+                          },
+                          {
+                            "lat": 37.47708185925482,
+                            "lng": 126.9811270103682
+                          }
+                        ],
+                        "distanceMeters": 21.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47708185925482,
+                            "lng": 126.9811270103682
+                          },
+                          {
+                            "lat": 37.47701710373018,
+                            "lng": 126.98103630029293
+                          }
+                        ],
+                        "distanceMeters": 10.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47701710373018,
+                            "lng": 126.98103630029293
+                          },
+                          {
+                            "lat": 37.47701101142366,
+                            "lng": 126.98104471174815
+                          },
+                          {
+                            "lat": 37.47700267869859,
+                            "lng": 126.98105607926804
+                          },
+                          {
+                            "lat": 37.47683414407021,
+                            "lng": 126.98128638269647
+                          },
+                          {
+                            "lat": 37.476777038003036,
+                            "lng": 126.98131606995292
+                          },
+                          {
+                            "lat": 37.47659639019979,
+                            "lng": 126.98133315225579
+                          }
+                        ],
+                        "distanceMeters": 56.0,
+                        "description": null
+                      },
+                      {
+                        "coordinates": [
+                          {
+                            "lat": 37.47659639019979,
+                            "lng": 126.98133315225579
+                          },
+                          {
+                            "lat": 37.476593635930946,
+                            "lng": 126.9813618086199
+                          }
+                        ],
+                        "distanceMeters": 2.0,
+                        "description": null
+                      }
+                    ],
+                    "stationInteriorCoverage": "UNKNOWN"
+                  },
+                  "providerQueryEndpoints": {
+                    "start": {
+                      "lat": 37.476793075344084,
+                      "lng": 126.98167300000001
+                    },
+                    "end": {
+                      "lat": 37.47657507534361,
+                      "lng": 126.981359
+                    },
+                    "originalEgressEndpoint": null
+                  }
+                },
+                "rideTiming": null,
+                "walkingTiming": {
+                  "source": "ODSAY_FULL_PATH_SECONDS",
+                  "originalDurationMinutes": 3,
+                  "movementSeconds": 157,
+                  "fetchedAt": "2026-12-03T13:39:55.377438Z",
+                  "sameOrderedPathVerified": true,
+                  "transferReference": {
+                    "stationName": "사당",
+                    "fromLine": "4호선",
+                    "toLine": "2호선",
+                    "distanceMeters": 74,
+                    "durationSeconds": 62,
+                    "datasetDate": "2025-03-31",
+                    "provider": "seoulmetro",
+                    "walkingSpeedMetersPerSecond": 1.2,
+                    "application": "REFERENCE_ONLY_DIRECTION_AND_PATH_UNVERIFIED",
+                    "sourceUrl": "https://data.seoul.go.kr/dataList/OA-13290/F/1/datasetView.do"
+                  }
+                },
+                "transferTiming": null,
+                "busRidePrediction": null
+              },
+              {
+                "sequence": 3,
+                "kind": "SUBWAY",
+                "durationMinutes": 10,
+                "waitingMinutes": 2,
+                "lineName": "수도권 2호선",
+                "fromName": "사당",
+                "toName": "신림",
+                "directionName": null,
+                "walkingScope": null,
+                "durationSeconds": null,
+                "walkingGeometry": null,
+                "rideTiming": {
+                  "timetable": {
+                    "provider": "seoul-timetable",
+                    "line": "LINE_2",
+                    "serviceDate": "2026-12-03",
+                    "trainNumber": "2420",
+                    "directionCode": "UP",
+                    "serviceClass": "LOCAL",
+                    "fromStationCode": "0226",
+                    "toStationCode": "0230",
+                    "terminalName": "성수",
+                    "boardingAt": "2026-12-03T14:55:30Z",
+                    "arrivalAt": "2026-12-03T15:03:00Z",
+                    "fetchedAt": "2026-12-03T13:39:55.949899Z",
+                    "realtimeTrainNumber": null,
+                    "boardingStationArrivalAt": "2026-12-03T14:54:30Z"
+                  },
+                  "predictedBoardingAt": "2026-12-03T14:55:30Z",
+                  "predictedArrivalAt": "2026-12-03T15:03:00Z",
+                  "basis": "TIMETABLE",
+                  "observationSourceUpdatedAt": null,
+                  "plannedBoardingIsStationArrival": null,
+                  "boardingObservationSourceUpdatedAt": null
+                },
+                "walkingTiming": null,
+                "transferTiming": {
+                  "previousArrivalAt": "2026-12-03T14:51:00Z",
+                  "walkingSeconds": 157,
+                  "bufferSeconds": 0,
+                  "confidenceMarginSeconds": 60,
+                  "boardingAt": "2026-12-03T14:55:30Z",
+                  "requiredMarginSeconds": 60,
+                  "confidenceReadyAt": "2026-12-03T14:54:37Z",
+                  "physicalReadyAt": "2026-12-03T14:53:37Z",
+                  "remainingSlackSeconds": 53
+                },
+                "busRidePrediction": null,
+                "orderedStopNames": [
+                  "사당",
+                  "낙성대",
+                  "서울대입구",
+                  "봉천",
+                  "신림"
+                ]
+              },
+              {
+                "sequence": 4,
+                "kind": "WALK",
+                "durationMinutes": 2,
+                "waitingMinutes": null,
+                "lineName": null,
+                "fromName": null,
+                "toName": null,
+                "directionName": null,
+                "walkingScope": "EGRESS",
+                "durationSeconds": 73,
+                "walkingGeometry": {
+                  "from": {
+                    "lat": 37.4839123631212,
+                    "lng": 126.92990999996168
+                  },
+                  "to": {
+                    "lat": 37.48429580055334,
+                    "lng": 126.92977191554935
+                  },
+                  "distanceMeters": 78,
+                  "endpointBasis": "PROVIDER_PATH_ENDPOINTS",
+                  "pathEvidence": null,
+                  "providerQueryEndpoints": {
+                    "start": {
+                      "lat": 37.48392182495826,
+                      "lng": 126.92989416822
+                    },
+                    "end": {
+                      "lat": 37.48426844,
+                      "lng": 126.92977778
+                    },
+                    "originalEgressEndpoint": {
+                      "lat": 37.48429580055334,
+                      "lng": 126.92977191554935
+                    }
+                  }
+                },
+                "rideTiming": null,
+                "walkingTiming": {
+                  "source": "ODSAY_EXIT_WALK_SECONDS",
+                  "originalDurationMinutes": 1,
+                  "movementSeconds": 73,
+                  "fetchedAt": "2026-12-03T13:39:55.377339Z",
+                  "sameOrderedPathVerified": false,
+                  "transferReference": null
+                },
+                "transferTiming": null,
+                "busRidePrediction": null
+              }
+            ]
+          },
+          "sourceUpdatedAt": null
+        },
+        "plannedJourneyTimingFailureReason": null,
+        "originReplanDiagnostic": null,
+        "savedRouteEstimatedDepartureAt": "2026-12-03T14:07:43Z",
+        "futureTimetableRouteProvenance": null
+      },
+      "renders": {
+        "before": {
+          "compact": {
+            "screenshot": "plan-before-compact.png",
+            "captured": "2026-12-03T13:58:45.301904+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:58:30.675776Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 실제 22:52 출발"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "계획 경로의 잠정 도착 · 실제 탑승 미확인"
+              }
+            ]
+          },
+          "expanded": {
+            "screenshot": "plan-before-expanded.png",
+            "captured": "2026-12-03T13:58:49.312331+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:58:30.675776Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 실제 22:52 출발"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "계획 경로의 잠정 도착 · 실제 탑승 미확인"
+              },
+              {
+                "id": null,
+                "label": "계획 경로 기준 · 잠정 도착, 00:04 도착 예상 · 총 67분, 접근 도보 · 약 2분 17초 · 148m  →  수도권 4호선 · 노원→사당 · 첫 승차 대기 약 2분 43초 (열차 출발 기준) · 승차역부터 하차역까지 약 48분 · 4683열차 · 시간표 · 23:03:00 승차 → 23:51:00 하차 예측  →  환승 도보 · 약 2분 37초 · 170m  →  수도권 2호선 · 사당→신림 · 환승 대기 약 1분 53초 · 승차역부터 하차역까지 약 7분 30초 · 2420열차 · 시간표 · 23:55:30 승차 → 00:03:00 하차 예측  →  도착 도보 · 약 1분 13초 · 78m, 도착시각은 이전 계획을 기준으로 해요. 실제 탑승·환승 여부는 확인하지 못했어요. 출발 알림 시각은 바뀌지 않아요, 지도에는 저장한 경로가 표시돼요"
+              },
+              {
+                "id": "",
+                "label": "접근 도보 · 약 2분 17초 · 148m  →  수도권 4호선 · 노원→사당 · 첫 승차 대기 약 2분 43초 (열차 출발 기준) · 승차역부터 하차역까지 약 48분 · 4683열차 · 시간표 · 23:03:00 승차 → 23:51:00 하차 예측  →  환승 도보 · 약 2분 37초 · 170m  →  수도권 2호선 · 사당→신림 · 환승 대기 약 1분 53초 · 승차역부터 하차역까지 약 7분 30초 · 2420열차 · 시간표 · 23:55:30 승차 → 00:03:00 하차 예측  →  도착 도보 · 약 1분 13초 · 78m"
+              },
+              {
+                "id": null,
+                "label": "접근 도보 · 약 2분 17초 · 148m  →  수도권 4호선 · 노원→사당 · 첫 승차 대기 약 2분 43초 (열차 출발 기준) · 승차역부터 하차역까지 약 48분 · 4683열차 · 시간표 · 23:03:00 승차 → 23:51:00 하차 예측  →  환승 도보 · 약 2분 37초 · 170m  →  수도권 2호선 · 사당→신림 · 환승 대기 약 1분 53초 · 승차역부터 하차역까지 약 7분 30초 · 2420열차 · 시간표 · 23:55:30 승차 → 00:03:00 하차 예측  →  도착 도보 · 약 1분 13초 · 78m"
+              },
+              {
+                "id": "route-step-row-origin",
+                "label": "출발, 노원역"
+              },
+              {
+                "id": "route-step-row-leg-0",
+                "label": "도보 148m · 2분 17초, 10번 출구로 진입"
+              },
+              {
+                "id": "route-step-row-leg-1",
+                "label": "4호선 노원 23:03 승차 계획 23:51 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-1",
+                "label": "시간표 하차 23:51"
+              },
+              {
+                "id": "route-step-row-leg-2",
+                "label": "환승 도보 170m · 2분 37초, 2호선 타는 곳까지"
+              },
+              {
+                "id": "route-step-row-leg-3",
+                "label": "2호선 사당 23:55 승차 계획 00:03 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-3",
+                "label": "시간표 하차 00:03"
+              },
+              {
+                "id": "route-step-row-leg-4",
+                "label": "도보 78m · 1분 13초"
+              },
+              {
+                "id": "route-step-row-destination",
+                "label": "도착, 신림역, 00:04"
+              }
+            ]
+          }
+        },
+        "after": {
+          "compact": {
+            "screenshot": "plan-after-compact.png",
+            "captured": "2026-12-03T13:59:32.694565+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:59:29.092047Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 실제 22:52 출발"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "계획 경로의 잠정 도착 · 실제 탑승 미확인"
+              }
+            ]
+          },
+          "expanded": {
+            "screenshot": "plan-after-expanded.png",
+            "captured": "2026-12-03T13:59:36.607368+00:00",
+            "lastStatusGetUtc": "2026-12-03T13:59:29.092047Z",
+            "labels": [
+              {
+                "id": "route-sheet-overview-duration",
+                "label": "1시간 7분"
+              },
+              {
+                "id": "route-sheet-overview-departure",
+                "label": "12월 3일 (목) · 실제 22:52 출발"
+              },
+              {
+                "id": "route-sheet-overview-status",
+                "label": "계획 경로의 잠정 도착 · 실제 탑승 미확인"
+              },
+              {
+                "id": null,
+                "label": "계획 기준 · 탑승 미확인, 22:58 경로 출발 · 00:04 도착 예상"
+              },
+              {
+                "id": "route-step-row-origin",
+                "label": "출발, 노원역"
+              },
+              {
+                "id": "route-step-row-leg-0",
+                "label": "도보 148m · 2분 17초, 10번 출구로 진입"
+              },
+              {
+                "id": "route-step-row-leg-1",
+                "label": "4호선 노원 23:03 승차 계획 23:51 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": null,
+                "label": "첫 승차 대기 약 2분 43초 (열차 출발 기준)"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-1",
+                "label": "시간표 하차 23:51"
+              },
+              {
+                "id": "route-step-row-leg-2",
+                "label": "환승 도보 170m · 2분 37초, 2호선 타는 곳까지"
+              },
+              {
+                "id": "route-step-row-leg-3",
+                "label": "2호선 사당 23:55 승차 계획 00:03 예상 하차"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": null,
+                "label": "환승 대기 예상 1분 53초"
+              },
+              {
+                "id": "route-step-alighting-clock-leg-3",
+                "label": "시간표 하차 00:03"
+              },
+              {
+                "id": "route-step-row-leg-4",
+                "label": "도보 78m · 1분 13초"
+              },
+              {
+                "id": "route-step-row-destination",
+                "label": "도착, 신림역, 00:04"
+              }
+            ]
+          }
+        }
+      },
+      "replayDifference": "provider timestamps and payload identical across the two app versions"
+    }
+  }
+}

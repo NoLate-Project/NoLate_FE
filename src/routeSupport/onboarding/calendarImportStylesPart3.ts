@@ -395,7 +395,7 @@ export function createCalendarImportStylesPart3(
       backgroundColor: colors.surface2,
     },
     importLoadingTitle: {
-      marginTop: 4,
+      marginTop: 24,
       color: colors.textPrimary,
       fontSize: 17,
       fontWeight: "700",

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  AppState,
   Easing,
   ScrollView,
   useWindowDimensions,
@@ -27,6 +26,7 @@ import {
   type QueuedDayNavigation,
   useScheduleDayNavigationActions,
 } from './useScheduleDayNavigationActions';
+import { useCalendarMinute } from './useCalendarMinute';
 
 function getCalendarErrorMessage(message?: string | null) {
   if (!message) return null;
@@ -199,7 +199,7 @@ export function useScheduleDayDisplayController({
   const [dayNavigation, setDayNavigation] = useState<DayPanelNavigation | null>(
     null,
   );
-  const [timelineNow, setTimelineNow] = useState(() => new Date());
+  const timelineNow = useCalendarMinute();
   const initialCurrentTimeY =
     (minuteOfDay(timelineNow) / 60) * DAY_TIMELINE_HOUR_HEIGHT;
   const currentTimeY = useRef(new Animated.Value(initialCurrentTimeY)).current;
@@ -227,36 +227,6 @@ export function useScheduleDayDisplayController({
       onPageNavigationActiveChange(false);
     };
   }, [dayPagerProgress, onPageNavigationActiveChange]);
-
-  useEffect(() => {
-    let minuteTimer: ReturnType<typeof setInterval> | null = null;
-    let alignmentTimer: ReturnType<typeof setTimeout> | null = null;
-    const refreshNow = () => setTimelineNow(new Date());
-    const alignToNextMinute = () => {
-      alignmentTimer = setTimeout(() => {
-        refreshNow();
-        minuteTimer = setInterval(refreshNow, 60_000);
-      }, 60_000 - (Date.now() % 60_000) + 24);
-    };
-
-    alignToNextMinute();
-    const appStateSubscription = AppState.addEventListener(
-      'change',
-      nextState => {
-        if (nextState !== 'active') return;
-        refreshNow();
-        if (minuteTimer) clearInterval(minuteTimer);
-        if (alignmentTimer) clearTimeout(alignmentTimer);
-        alignToNextMinute();
-      },
-    );
-
-    return () => {
-      if (minuteTimer) clearInterval(minuteTimer);
-      if (alignmentTimer) clearTimeout(alignmentTimer);
-      appStateSubscription.remove();
-    };
-  }, []);
 
   const weekStart = useMemo(
     () => getCalendarWeekStart(selectedDay, firstDay),

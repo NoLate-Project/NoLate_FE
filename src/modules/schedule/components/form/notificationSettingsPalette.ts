@@ -1,3 +1,4 @@
+import type { NotificationSettingsCardProps } from "./NotificationSettingsCard.types";
 import type { RouteInfo } from "../../routeInfo";
 import { reconcileScheduleRouteTiming } from "../../scheduleRouteTiming";
 
@@ -20,8 +21,16 @@ export function getNotificationSettingsPalette({ dark, surface }: NotificationSe
     };
 }
 /** ODsay 시간표와 일정 변경 시각을 저장 화면과 같은 기준으로 해석합니다. */
-export function getNotificationRouteTiming(route: RouteInfo | undefined, startAt: Date | undefined, plannedArrivalAt?: string) {
+export function getNotificationRouteTiming(route: RouteInfo | undefined, startAt: Date | undefined, plannedArrivalAt?: string,
+    savedAlarmEstimate?: NotificationSettingsCardProps["savedAlarmEstimate"]) {
     if (!startAt || !Number.isFinite(startAt.getTime())) return {};
+    if (savedAlarmEstimate) {
+        const departure = Date.parse(savedAlarmEstimate.departureAt ?? "");
+        const minutes = route?.totalDurationMinutes;
+        if (Date.parse(savedAlarmEstimate.scheduleStartAt) !== startAt.getTime() || !Number.isFinite(departure)
+            || typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0) return {};
+        return { recommendedDepartureAt: new Date(departure), arrivalAt: new Date(departure + minutes * 60_000) };
+    }
     if (route?.provider === "odsay" && route.timeBasis === "provider_schedule" && route.providerTimeBasis === "timetable") {
         const departure = Date.parse(route.departureTime);
         const arrival = Date.parse(route.arrivalTime);

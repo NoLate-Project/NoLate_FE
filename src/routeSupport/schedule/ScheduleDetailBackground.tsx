@@ -1,3 +1,8 @@
+import { formatRouteClock } from "../../modules/schedule/routeInfo";
+import { getExternalMapRoute, mapPlaceLabel } from "../../modules/schedule/externalMapRoute";
+import { getDepartureAlertLabel } from "../../modules/schedule/plainScheduleDetailPresentation";
+import { consumeDepartureGuidanceTap } from "../../modules/notification/customAlarmCapability";
+import { ExternalMapChooser } from "./ExternalMapChooser";
 import React from "react";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import {
@@ -15,8 +20,6 @@ import PlainScheduleDetailView, {
   PLAIN_SCHEDULE_DETAIL_CONTENT_GAP,
 } from "../../modules/schedule/components/detail/PlainScheduleDetailView";
 import TmapMapView, { type TmapLoadState } from "../../modules/map/TmapMapView";
-import LoadingIndicator from "../../ui/LoadingIndicator";
-import { travelPlanStatusLabel } from "../../modules/schedule/travelPlanPresentation";
 import { getUserVisibleScheduleNotes } from "../../modules/schedule/calendarImportNotes";
 import {
   APP_ACCENT_BLUE,
@@ -35,6 +38,7 @@ import type { ScheduleDetailPresentation } from "./scheduleDetailPresentationMod
 
 type ScheduleDetailBackgroundProps = {
   presentation: ScheduleDetailPresentation;
+  participantCount: number;
   renderTravelPlanRows: () => React.ReactNode;
   mapReady: boolean;
   mapRevision: number;
@@ -47,6 +51,7 @@ const overviewButtonEntrance = FadeIn.duration(120).reduceMotion(ReduceMotion.Sy
 /** 지도·일반 일정 배경과 현재 위치·메모 플로팅 동작을 표시한다. */
 export function ScheduleDetailBackground({
   presentation,
+  participantCount,
   renderTravelPlanRows,
   mapReady,
   mapRevision,
@@ -99,10 +104,30 @@ export function ScheduleDetailBackground({
     showTopRouteBar,
     toggleParticipantsExpanded,
     topCardAccentText,
-    travelPlanParticipants,
   } = presentation;
-  const travelPlanStatus = item.travelPlanStatus ?? 'NOT_CONFIGURED';
-  const needsFirstRoute = item.routeSetupRequired === true && travelPlanStatus === 'READY';
+  const externalRoute = !presentation.loadError && (presentation.authoritativeDetailLoaded || presentation.internalPreviewItem)
+    ? getExternalMapRoute(item, presentation.currentMemberId) : null;
+  const [chooser, setChooser] = React.useState<"alarm" | "manual" | null>(null);
+  const mapChooserVisibleHere = presentation.scheduleScreenVisible || Boolean(presentation.internalPreviewItem);
+  React.useEffect(() => {
+    if (!mapChooserVisibleHere) setChooser(null);
+  }, [mapChooserVisibleHere]);
+  React.useEffect(() => {
+    if (externalRoute && presentation.scheduleScreenVisible && presentation.departureAlarmTap &&
+        presentation.currentMemberId != null && consumeDepartureGuidanceTap(
+          presentation.departureAlarmTap, String(item.id), presentation.currentMemberId)) setChooser("alarm");
+  }, [externalRoute, presentation.scheduleScreenVisible, presentation.departureAlarmTap, item.id, presentation.currentMemberId]);
+  const alarmEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled;
+  const ownEstimate = !presentation.inspectedTravelPlan || presentation.inspectedTravelPlan.memberId === presentation.currentMemberId;
+  const departureTime = alarmEnabled && ownEstimate && presentation.recommendedDepartureAt
+    ? formatRouteClock(presentation.recommendedDepartureAt) : undefined;
+  const status = presentation.departureStatus;
+  const departureMs = presentation.recommendedDepartureAt?.getTime();
+  const personalPlan = item.myTravelPlan ?? item;
+  const freshStatusMatches = status && !status.stale && String(status.scheduleId) === String(item.id)
+    && Date.parse(status.recommendedDepartureAt ?? "") === departureMs;
+  const travelMinutes = freshStatusMatches ? status.travelMinutes
+    : Date.parse(personalPlan.departAt ?? "") === departureMs ? personalPlan.travelMinutes : undefined;
   const mapActionSurface = {
     backgroundColor: isDark ? '#20242C' : '#FFFFFF',
     borderColor: sheetBorder,
@@ -158,6 +183,8 @@ export function ScheduleDetailBackground({
 
   return (
     <>
+      {chooser && mapChooserVisibleHere && externalRoute && <ExternalMapChooser route={externalRoute} fromAlarm={chooser === "alarm"}
+        onClose={() => setChooser(null)} />}
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       {shouldRenderMap ? (
         <Reanimated.View style={styles.fullMap} entering={routeSaveConfirmed ? savedRouteMapEntrance : undefined}>
@@ -189,84 +216,36 @@ export function ScheduleDetailBackground({
       ) : isPlainSchedule ? (
         <PlainScheduleDetailView
           item={item}
+          onAddMemo={presentation.canEditSchedule ? () => presentation.openScheduleEditor("memo") : undefined}
           contentTopInset={
             plainHeaderHeight + PLAIN_SCHEDULE_DETAIL_CONTENT_GAP
           }
           contentBottomInset={Math.max(insets.bottom + 32, 48)}
+          participants={participantCount > 1 ? {
+            count: participantCount,
+            expanded: participantsExpanded,
+            onToggle: toggleParticipantsExpanded,
+            chevronStyle: participantDisclosureAnimatedStyle,
+            renderRows: renderTravelPlanRows,
+          } : undefined}
           travelPlan={
-            canRetryRouteSave || routeSavePending || routeSaveConfirmed || item.routeSetupRequired === true ||
-            travelPlanParticipants.length > 1
+            externalRoute || canRetryRouteSave || routeSavePending || routeSaveConfirmed || item.routeSetupRequired === true ||
+            participantCount > 1
               ? {
-                  statusLabel: routeSavePending ? '경로를 적용하고 있어요'
-                    : canRetryRouteSave ? '경로를 적용하지 못했어요'
-                    : routeSaveConfirmed ? '경로를 적용했어요'
-                    : travelPlanStatusLabel(needsFirstRoute ? 'NOT_CONFIGURED' : travelPlanStatus),
-                  actionLabel:
-                    canRetryRouteSave ? '다시 시도'
-                      : travelPlanStatus === 'READY' && !needsFirstRoute ? '수정' : '경로 설정',
+                  mapSummary: externalRoute && !routeSavePending && !routeSaveConfirmed && !canRetryRouteSave ? {
+                    mode: externalRoute.mode,
+                    origin: mapPlaceLabel(externalRoute.origin),
+                    destination: mapPlaceLabel(externalRoute.destination),
+                    notificationLabel: getDepartureAlertLabel(alarmEnabled, personalPlan.alertMode, personalPlan.notificationLeadMinutes),
+                    minutes: departureTime ? travelMinutes : undefined,
+                    departure: departureTime,
+                  } : undefined,
+                  statusLabel: routeSavePending ? '저장 중' : canRetryRouteSave ? '저장하지 못했어요'
+                    : routeSaveConfirmed ? '저장했어요' : departureTime ? `${departureTime} 출발` : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
+                  actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '지도 앱 열기' : '출발 알림 설정',
                   pending: routeSavePending,
                   confirmed: routeSaveConfirmed && !routeSavePending && !canRetryRouteSave,
-                  onPress: canRetryRouteSave ? retryRouteSave : openCurrentRoutePlanner,
-                  participantContent:
-                    travelPlanParticipants.length > 1 ? (
-                      <View
-                        style={[
-                          styles.plainTravelPlanParticipants,
-                          { borderTopColor: sheetBorder },
-                        ]}
-                      >
-                        <Pressable
-                          onPress={toggleParticipantsExpanded}
-                          accessibilityRole="button"
-                          accessibilityState={{
-                            expanded: participantsExpanded,
-                          }}
-                          accessibilityLabel={`참여자 이동 계획 ${
-                            travelPlanParticipants.length
-                          }명 ${participantsExpanded ? '접기' : '보기'}`}
-                          style={({ pressed }) => [
-                            styles.plainTravelPlanDisclosure,
-                            { opacity: pressed ? 0.58 : 1 },
-                          ]}
-                        >
-                          <View style={styles.plainTravelPlanDisclosureTitle}>
-                            <Ionicons
-                              name="people-outline"
-                              size={16}
-                              color={secondaryText}
-                            />
-                            <Text
-                              style={[
-                                styles.plainTravelPlanDisclosureText,
-                                { color: primaryText },
-                              ]}
-                            >
-                              참여자 이동 계획
-                            </Text>
-                          </View>
-                          <View style={styles.plainTravelPlanDisclosureMeta}>
-                            <Text
-                              style={[
-                                styles.plainTravelPlanCount,
-                                { color: secondaryText },
-                              ]}
-                            >
-                              {travelPlanParticipants.length}명
-                            </Text>
-                            <Animated.View
-                              style={participantDisclosureAnimatedStyle}
-                            >
-                              <Ionicons
-                                name="chevron-down"
-                                size={15}
-                                color={secondaryText}
-                              />
-                            </Animated.View>
-                          </View>
-                        </Pressable>
-                        {participantsExpanded ? renderTravelPlanRows() : null}
-                      </View>
-                    ) : undefined,
+                  onPress: canRetryRouteSave ? retryRouteSave : externalRoute ? () => setChooser("manual") : openCurrentRoutePlanner,
                 }
               : undefined
           }
@@ -376,11 +355,7 @@ export function ScheduleDetailBackground({
               { opacity: pressed || currentLocationPending ? 0.72 : 1 },
             ]}
           >
-            {currentLocationPending ? (
-              <LoadingIndicator size="inline" delayMs={150} />
-            ) : (
-              <Ionicons name="locate-outline" size={19} color={topCardAccentText} />
-            )}
+            <Ionicons name="locate-outline" size={19} color={topCardAccentText} />
             {!useMapIconButtons && <Text
               allowFontScaling={false}
               style={[styles.mapActionButtonText, mapActionText]}

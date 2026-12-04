@@ -12,10 +12,11 @@ it('only passes preflight; server/native still validate lengths, continuity, map
 it('explains a missing route', () => expect(savedJourneyEntryIssue(null)).toContain('저장된'));
 it('never treats preview route selection as an authoritative saved route update', () => {
     const source = readFileSync('src/routeSupport/schedule/useScheduleDetailController.tsx', 'utf8');
-    const effect = source.slice(source.indexOf('const item ='), source.indexOf('const canManageSchedule'));
-    expect(effect).toContain('if (!item || currentMemberId == null || internalPreviewItem) return;');
-    expect(effect).toContain('revalidateAutomaticJourneySavedRoute(String(item.id), input)');
-    expect(effect).toContain('if (fromGuidanceActivity && (!authoritativeDetailLoaded || loadError)) return;');
+    expect(source).not.toContain('revalidateAutomaticJourneySavedRoute(');
+    for (const path of ['app/schedule/journey.tsx', 'app/schedule/route-planner.tsx']) {
+        expect(readFileSync(path, 'utf8')).toContain('/schedule');
+        expect(readFileSync(path, 'utf8')).toContain('Redirect');
+    }
 });
 it.each([[], [input.legs[0]], [...input.legs, input.legs[1]], input.legs.map(leg => ({ ...leg, kind: leg.index === 1 ? 'SUBWAY' : leg.kind }))].map(legs => ({ legs })))('blocks unsupported topology', ({ legs }) => {
     expect(savedJourneyEntryIssue({ ...input, legs } as JourneyRouteInput)).toContain('지하철 탑승');

@@ -30,6 +30,7 @@ function makeItem(
         startAt,
         endAt,
         hasEndTime: true,
+        notificationEnabled: true,
         category: {
             id: "category",
             title: "약속",
@@ -40,6 +41,13 @@ function makeItem(
 }
 
 describe("day timeline layout", () => {
+    test.each([undefined, false])("알림 설정이 없는 이전 일정의 캐시된 ETA를 숨긴다 (%s)", notificationEnabled => {
+        const event = makeItem("disabled", "2026-07-10T09:00:00", "2026-07-10T10:00:00", {
+            travelMode: "CAR", travelMinutes: 25, notificationEnabled,
+        });
+        expect(getDayTimelineEventMetadata(event).departureAt).toBeUndefined();
+        expect(getDayTimelineEventMetadata(event).travelMinutes).toBeUndefined();
+    });
     test("일간 진입 시 종일 일정을 제외하고 첫 시간 일정 전 한 시간을 보여준다", () => {
         const date = "2026-07-10";
         const allDay = makeItem("all-day", `${date}T00:00:00`, "2026-07-11T00:00:00", { allDay: true });
@@ -239,12 +247,12 @@ describe("day timeline layout", () => {
         const plan = "2026-12-03T23:28:00+09:00";
         const actual = "2026-12-03T23:04:18+09:00";
         const now = Date.parse("2026-12-03T23:11:00+09:00");
-        const item = makeItem("563", start, start, { ownerMemberId: 496, departedAt: actual, departAt: plan });
+        const item = makeItem("563", start, start, { travelMode: "TRANSIT", ownerMemberId: 496, departedAt: actual, departAt: plan });
         const own = getCalendarDepartureLabel(item, plan, 496, true, now);
         expect(own.departureLabel).toBe(`실제 출발 ${formatDayTimelineDeparture(actual)}`);
         expect(own.recommendsDeparture).toBe(false);
         expect(getCalendarDepartureLabel(item, plan, 498, true, now).departureLabel)
-            .toBe(`권장 출발 ${formatDayTimelineDeparture(plan)}`);
+            .toBe(`${formatDayTimelineDeparture(plan)} 출발 권장`);
         expect(getCalendarDepartureLabel({ ...item, myDepartedAt: actual }, plan, 498, true, now)).toEqual(own);
         expect(getDayTimelineEventMetadata(item).departureAt).toBe(new Date(plan).toISOString());
     });
@@ -282,7 +290,7 @@ describe("day timeline layout", () => {
             "2026-07-10T09:00:00",
             "2026-07-10T10:00:00",
             {
-                travelMinutes: 20,
+                notificationEnabled: true, travelMode: "CAR", travelMinutes: 20,
                 route: {
                     id: "legacy-route-option",
                     mode: "CAR",
@@ -301,7 +309,7 @@ describe("day timeline layout", () => {
             "2026-07-10T09:00:00",
             "2026-07-10T10:00:00",
             {
-                travelMinutes: 20,
+                notificationEnabled: true, travelMode: "CAR", travelMinutes: 20,
                 route: {
                     routeInfo: {
                         id: "stale-nested-route-info",

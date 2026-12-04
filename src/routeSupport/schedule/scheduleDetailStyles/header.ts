@@ -52,17 +52,6 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         alignItems: "center",
         justifyContent: "center",
     },
-        topHeaderLabeledShareButton: {
-        width: 'auto',
-        minWidth: 64,
-        paddingHorizontal: 8,
-        flexDirection: 'row',
-        gap: 5,
-    },
-        topHeaderShareLabel: {
-        fontSize: 13,
-        fontWeight: '600',
-    },
         topHeaderContent: {
         flex: 1,
         minWidth: 0,

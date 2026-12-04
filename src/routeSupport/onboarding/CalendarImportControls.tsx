@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
 import {
@@ -159,11 +158,7 @@ export function DefaultOriginPicker({
             pressed && !searching && styles.pressed,
           ]}
         >
-          {searching ? (
-            <BrandedLoader size="inline" startup accessibilityLabel="장소 검색 중" />
-          ) : (
-            <Text style={styles.originSearchButtonText}>검색</Text>
-          )}
+          <Text style={styles.originSearchButtonText}>{searching ? "검색 중" : "검색"}</Text>
         </Pressable>
       </View>
 
@@ -293,7 +288,7 @@ export function PrimaryButton({
       ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: Boolean(disabled) }}
+      accessibilityState={{ busy: loading, disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -310,9 +305,7 @@ export function PrimaryButton({
       >
         {label}
       </Text>
-      {loading ? (
-        <BrandedLoader size="inline" accessibilityLabel={label} />
-      ) : !disabled ? (
+      {!disabled ? (
         <Ionicons accessible={false} importantForAccessibility="no"
           name="arrow-forward-outline"
           size={18}

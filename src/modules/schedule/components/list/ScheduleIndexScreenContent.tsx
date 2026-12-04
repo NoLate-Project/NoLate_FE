@@ -355,9 +355,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
               calendars={scheduleCalendars}
               value={activeCalendarScope}
               onChange={changeCalendarScope}
-              dark={mode === 'dark'}
-              textColor={colors.textSecondary}
-              selectedColor={mode === 'dark' ? '#A8CBFF' : '#1758C8'}
             />
           </View>
         )}

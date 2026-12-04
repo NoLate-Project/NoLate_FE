@@ -1,4 +1,4 @@
-import styles from './ScheduleAgendaCard.styles';
+import styles, { AGENDA_DEPARTURE_COLUMN_WIDTH } from './ScheduleAgendaCard.styles';
 import React, { useMemo, useRef } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -289,15 +289,26 @@ export default function ScheduleAgendaCard({
           </View>
           {useFullWidthTime ? scheduleTimes : null}
           {hasContext ? (
-            <View testID="agenda-card-context-row" style={[styles.context, inlineTravel && styles.sheetTravelContext]}>
+            <View
+              testID="agenda-card-context-row"
+              style={[styles.context, inlineTravel && styles.sheetTravelContext,
+                inlineTravel && metadata.location && styles.sheetTravelContextWithLocation]}
+            >
+              {inlineTravel && metadata.location ? (
+                <View style={styles.sheetLocationIcon}>
+                  <ScheduleIcon name="location" color={colors.textSecondary} />
+                </View>
+              ) : null}
               {metadata.location ? (
                 <View
                   testID="agenda-card-location-row"
-                  style={inlineTravel ? styles.sheetLocation : styles.metadataRow}
+                  style={[styles.metadataRow, inlineTravel && styles.sheetLocation]}
                 >
+                  {!inlineTravel && <ScheduleIcon name="location" color={colors.textSecondary} />}
                   <Text
                     maxFontSizeMultiplier={1.5}
-                    numberOfLines={inlineTravel ? 2 : 1}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                     style={[
                       styles.metadataText,
                       inlineTravel && styles.sheetMetadataText,
@@ -340,11 +351,16 @@ export default function ScheduleAgendaCard({
               ) : travelText ? (
                 <View
                   testID="agenda-card-departure-row"
-                  style={[styles.metadataRow, inlineTravel && styles.sheetTravelMetadata]}
+                  style={[
+                    styles.metadataRow,
+                    inlineTravel && styles.sheetTravelMetadata,
+                    inlineTravel && { width: AGENDA_DEPARTURE_COLUMN_WIDTH * Math.min(fontScale || 1, 1.5) },
+                  ]}
                 >
                   {!inlineTravel && <ScheduleIcon name="departure" color={departureColor} />}
                   <Text
                     maxFontSizeMultiplier={1.5}
+                    numberOfLines={inlineTravel ? 1 : undefined}
                     style={[
                       styles.metadataText,
                       inlineTravel ? styles.sheetMetadataText : styles.departureText,
@@ -353,8 +369,8 @@ export default function ScheduleAgendaCard({
                   >
                     {inlineTravel && recommendsDeparture && departureText ? (
                       <>
-                        권장 출발{' '}
-                        <Text style={[styles.departureText, { color: departureColor }]}>{departureText}</Text>
+                        <Text style={[styles.departureText, styles.departureTime, { color: departureColor }]}>{departureText}</Text>
+                        {' 출발 권장'}
                       </>
                     ) : travelCue}
                   </Text>

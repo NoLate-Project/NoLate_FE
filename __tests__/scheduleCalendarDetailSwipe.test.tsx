@@ -636,32 +636,11 @@ describe("ScheduleCalendar detail month swipe motion", () => {
             ?? "";
     }
 
-    function getDetailMonthSelectionLunarText(
+    function getDetailMonthSelectionTextStyle(
         position: DetailMonthSelectionPosition
     ) {
         const selection = renderer?.root.findByProps({
-            testID: `detail-month-selection-lunar-${position}`,
-        });
-        if (!selection) {
-            throw new Error(`${position} selection lunar text was not rendered`);
-        }
-        const animatedProps = selection.props.animatedProps as {
-            __mockFactory?: () => { text: string };
-            text?: string;
-        };
-        return animatedProps.__mockFactory?.().text
-            ?? animatedProps.text
-            ?? "";
-    }
-
-    function getDetailMonthSelectionTextStyle(
-        position: DetailMonthSelectionPosition,
-        lunar = false
-    ) {
-        const selection = renderer?.root.findByProps({
-            testID: lunar
-                ? `detail-month-selection-lunar-${position}`
-                : `detail-month-selection-day-${position}`,
+            testID: `detail-month-selection-day-${position}`,
         });
         if (!selection) throw new Error(`${position} text was not rendered`);
         const animatedStyle = selection.props.style[2] as {
@@ -1552,7 +1531,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
             && /^detail-month-selection-lunar-(previous|current|next)$/.test(
                 node.props.testID ?? ""
             )
-        ))).toHaveLength(3);
+        ))).toHaveLength(0);
         const selectedAccessibilityGlyphs = renderer?.root.findAll((node) => (
             (node.type as unknown) === "TextInput"
             && node.props.accessibilityState?.selected === true
@@ -1656,7 +1635,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         );
     });
 
-    test("detail grid는 음력·공휴일과 정렬된 일정 marker/overflow를 유지한다", async () => {
+    test("detail grid는 음력을 제외하고 공휴일과 정렬된 일정 marker/overflow를 유지한다", async () => {
         renderedCalendarDaysByDate = {
             "2026-07-20": {
                 date: "2026-07-20",
@@ -1682,8 +1661,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         const cell = getDetailMonthGrid("2026-07").findByProps({
             testID: "detail-month-cell-2026-07-2026-07-20",
         });
-        expect(cell.findByProps({ testID: "calendar-lunar-date" })
-            .props.children).toBe("음 6.7");
+        expect(cell.findAllByProps({ testID: "calendar-lunar-date" })).toHaveLength(0);
         expect(cell.findByProps({ testID: "calendar-holiday-name" })
             .props.children).toBe("테스트 공휴일");
         expect(cell.findByProps({ testID: "detail-event-labels" }))
@@ -1691,7 +1669,6 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         expect(cell.findByProps({ testID: "detail-event-overflow" })
             .props.children.join("")).toBe("+3");
         expect(getDetailMonthSelectionText("current")).toBe("20");
-        expect(getDetailMonthSelectionLunarText("current")).toBe("음 6.7");
 
         const grid = getDetailMonthGrid("2026-07");
         const currentPage = findDetailMonthPage("2026-07");
@@ -1701,9 +1678,6 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         const selectionDay = renderer?.root.findByProps({
             testID: "detail-month-selection-day-current",
         });
-        const selectionLunar = renderer?.root.findByProps({
-            testID: "detail-month-selection-lunar-current",
-        });
         const gestureLayer = renderer?.root.findByProps({
             testID: "detail-month-gesture-layer",
         });
@@ -1712,7 +1686,6 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         )).map((node) => node.props.testID) ?? [];
         const glyphStyle = getDetailMonthSelectionStyle("current");
         const dayStyle = getDetailMonthSelectionTextStyle("current");
-        const lunarStyle = getDetailMonthSelectionTextStyle("current", true);
         expect(StyleSheet.flatten(grid.props.style).backgroundColor)
             .toBeUndefined();
         expect(StyleSheet.flatten(currentPage?.props.style).zIndex).toBe(1);
@@ -1730,18 +1703,11 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         expect(StyleSheet.flatten(selectionDay?.props.style).color).toBe(
             "#ffffff"
         );
-        expect(StyleSheet.flatten(selectionLunar?.props.style).color).toBe(
-            "#ffffff"
-        );
-        expect(dayStyle.height).toBeGreaterThan(lunarStyle.height);
-        expect(dayStyle.height + lunarStyle.height).toBeLessThanOrEqual(
-            glyphStyle.height
-        );
+        expect(dayStyle.height).toBeLessThanOrEqual(glyphStyle.height);
         expect(dayStyle.width).toBe(glyphStyle.width);
-        expect(lunarStyle.width).toBeLessThanOrEqual(glyphStyle.width);
         expect(selectionDay?.props.accessible).toBe(false);
         expect(cell.props.accessibilityState.selected).toBe(true);
-        expect(cell.props.accessibilityLabel).toContain("음 6.7");
+        expect(cell.props.accessibilityLabel).not.toContain("음 6.7");
     });
 
     test("가로·세로 pager grid는 월별 고정 detail cell height를 사용한다", async () => {

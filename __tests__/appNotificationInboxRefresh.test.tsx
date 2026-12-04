@@ -157,7 +157,9 @@ it("plays the inbox return before dispatching the destination's back action", as
         items: [{ ...notification(5), read: true }], nextCursor: null, unreadCount: 0,
     });
     const animation = { start: jest.fn<void, [((result: { finished: boolean }) => void)?]>(), stop: jest.fn(), reset: jest.fn() };
-    const timing = jest.spyOn(Animated, "timing").mockReturnValue(animation);
+    const originalTiming = Animated.timing;
+    const timing = jest.spyOn(Animated, "timing").mockImplementation((value, config) =>
+        config.duration === 180 ? animation : originalTiming(value, config));
     const getDimensions = Dimensions.get.bind(Dimensions);
     const dimensions = jest.spyOn(Dimensions, "get").mockImplementation(name => ({
         ...getDimensions(name), fontScale: 1,

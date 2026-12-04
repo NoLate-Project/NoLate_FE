@@ -2,20 +2,20 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScheduleCalendar } from '../../../../api/scheduleCalendars';
 import type { CalendarScope } from '../../calendarScope';
+import { useTheme } from '../../../theme/ThemeContext';
 import { CALENDAR_SCOPE_FILTER_HEIGHT } from './viewMode';
 
 type Props = {
   calendars: ScheduleCalendar[];
   value: CalendarScope;
   onChange: (scope: CalendarScope) => void;
-  dark: boolean;
-  textColor: string;
-  selectedColor: string;
 };
 
 export default function CalendarScopeFilters({
-  calendars, value, onChange, dark, textColor, selectedColor,
+  calendars, value, onChange,
 }: Props) {
+  const { colors, mode } = useTheme();
+  const dark = mode === 'dark';
   const scroll = useRef<ScrollView>(null);
   const viewport = useRef(0);
   const offset = useRef(0);
@@ -42,6 +42,7 @@ export default function CalendarScopeFilters({
   ];
   const background = dark ? '#1C1C1E' : '#F2F4F6';
   const selectedBackground = dark ? '#182B47' : '#E8F0FE';
+  const selectedColor = dark ? '#A8CBFF' : '#1758C8';
 
   return (
     <ScrollView
@@ -78,7 +79,7 @@ export default function CalendarScopeFilters({
               <Text
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.4}
-                style={[styles.label, { color: selected ? selectedColor : textColor }]}
+                style={[styles.label, { color: selected ? selectedColor : colors.textSecondary }]}
               >
                 {title}
               </Text>

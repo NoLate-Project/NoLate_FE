@@ -90,7 +90,7 @@ export function RoutePlannerMapCanvas({ controller }: Props) {
         fallbackBackgroundColor={isDark ? '#0B1220' : '#EEF2F6'}
         fallbackTextColor={colors.textSecondary}
         loadingContent={isRouteDetailMode ? (
-          <BrandedLoader size="section" startup accessibilityLabel="지도 준비 중" />
+          <BrandedLoader size="section" variant="route" startup accessibilityLabel="지도 준비 중" />
         ) : undefined}
         renderLoadError={isRouteDetailMode ? retry => (
           <Reanimated.View entering={routeErrorEntrance} style={styles.routeMapLoadingContext}>

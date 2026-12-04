@@ -101,15 +101,14 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
             const finalTravelMinutes = reconciledRouteTiming.travelMinutes;
             const hasRoutePlan = hasPersistableScheduleRoute(reconciledRouteTiming.route, finalTravelMinutes, nextOrigin, nextDestination);
             const importedTicket = getImportedTicket(reconciledRouteTiming.route);
-            const resolvedNotificationEnabled = hasRoutePlan && notificationEnabled;
+            const resolvedNotificationEnabled = hasRoutePlan && !normalizedRange.allDay && notificationEnabled;
             const resolvedNotificationLeadMinutes = resolvedNotificationEnabled ? notificationLeadMinutes : undefined;
             const resolvedNotificationIntervalMinutes = resolvedNotificationEnabled ? notificationIntervalMinutes : undefined;
             const resolvedAlertMode = resolveScheduleAlertModePayload({
-                hasRoutePlan, notificationEnabled, selectedMode: alertMode,
+                hasRoutePlan, notificationEnabled: resolvedNotificationEnabled, selectedMode: alertMode,
             });
             const personalTravelPlanPayload = (
-                item.sharePermission != null && hasRoutePlan && typeof finalTravelMinutes === "number" &&
-                Number.isFinite(finalTravelMinutes) && finalTravelMinutes > 0 &&
+                item.sharePermission != null && hasRoutePlan &&
                 hasCompletePersonalTravelPlanCoordinates(nextOrigin) && hasCompletePersonalTravelPlanCoordinates(nextDestination)
             ) ? {
                 travelMinutes: finalTravelMinutes,

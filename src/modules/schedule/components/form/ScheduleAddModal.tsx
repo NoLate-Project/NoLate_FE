@@ -16,7 +16,6 @@ import {
 import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import styles from './ScheduleAddModal.styles';
 
-import LoadingIndicator from '../../../../ui/LoadingIndicator';
 import { startOfLocalScheduleDay } from '../../scheduleFormDate';
 import CategoryLoadErrorBanner from './CategoryLoadErrorBanner';
 import CategoryPickerRow from './CategorySelectBox';
@@ -340,7 +339,7 @@ export default function ScheduleNewModal({
       >
         {submitting ? '저장 중' : '일정 저장'}
       </Text>
-      {submitting && <LoadingIndicator tone="inverse" delayMs={150} />}
+
     </Pressable>
   );
 
@@ -697,13 +696,13 @@ export default function ScheduleNewModal({
                           routeOffsetRef.current = formOffsetRef.current;
                           openRoutePlanner(!largeText);
                         }}
-                        onClear={routeInfo ? clearRoute : undefined}
+                        onClear={routeReady || routeInfo ? clearRoute : undefined}
                         wrapTitle={largeText}
-                        footer={<ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />}
+                        footer={routeDraftChange?.kind === "removed" && <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />}
                       />
                     </View>
 
-                    {!!routeInfo && (
+                    {routeReady && (
                       <NotificationSettingsCard
                         routeReady={routeReady}
                         enabled={notificationEnabled}

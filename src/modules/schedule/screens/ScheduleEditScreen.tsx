@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Calendar } from "react-native-calendars";
 import { useReducedMotion } from "react-native-reanimated";
 import "../components/calendar/calendarKoreanLocale";
@@ -33,6 +33,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
     const categoryTriggerRef = useRef<View>(null);
     const openCategoryManagement = useCategoryManagementReturn(categoryTriggerRef, !screen.unavailable);
     const formOffsetRef = useRef(0);
+    const memoInputRef = useRef<TextInput>(null);
     const routeButtonRef = useRef<React.ComponentRef<typeof Pressable>>(null);
     const routeSectionRef = useRef<View>(null);
     const handledRouteReturn = useRef<string | undefined>(undefined);
@@ -42,6 +43,15 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
     const usesMultilineTitle = Platform.OS === "ios" && largeText;
     const [multilineTitleMounted, setMultilineTitleMounted] = useState(false);
     const titleFieldReady = !usesMultilineTitle || multilineTitleMounted;
+
+    useEffect(() => {
+        if (!props.initialFocusMemo || !routeScrollRef) return;
+        const subscription = Keyboard.addListener("keyboardDidShow", () => {
+            if (memoInputRef.current?.isFocused()) routeScrollRef.current?.scrollToEnd({ animated: false });
+            subscription.remove();
+        });
+        return () => subscription.remove();
+    }, [props.initialFocusMemo, routeScrollRef]);
 
     useEffect(() => {
         if (!usesMultilineTitle) setMultilineTitleMounted(false);
@@ -228,9 +238,13 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
             onScroll={({ nativeEvent }) => { formOffsetRef.current = nativeEvent.contentOffset.y; }}
             scrollEventThrottle={16}
             onContentSizeChange={() => {
-                if (!developmentPreview || !initialScrollToEnd || initialScrollAppliedRef.current) return;
+                if (initialScrollAppliedRef.current) return;
+                if (!props.initialFocusMemo && !(developmentPreview && initialScrollToEnd)) return;
                 initialScrollAppliedRef.current = true;
-                requestAnimationFrame(() => editScrollRef.current?.scrollToEnd({ animated: false }));
+                requestAnimationFrame(() => {
+                    editScrollRef.current?.scrollToEnd({ animated: false });
+                    if (props.initialFocusMemo) memoInputRef.current?.focus();
+                });
             }}
         >
             <View testID="schedule-edit-page" style={[styles.pageContent, styles.formPageContent]}>
@@ -599,13 +613,13 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     routeButtonRef={routeButtonRef}
                     highlightOpacity={routeHighlight}
                     variant="edit"
-                    onClear={routeInfo ? clearRoute : undefined}
+                    onClear={routeReady || routeInfo ? clearRoute : undefined}
                     wrapTitle={largeText}
                     footer={<ScheduleRouteDraftNotice change={screen.routeDraftChange} color={colors.textSecondary} />}
                 />
             </View>
 
-            {!!routeInfo && (
+            {routeReady && (
                 <NotificationSettingsCard
                     variant="flat"
                     routeReady={routeReady}
@@ -615,6 +629,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     leadMinutes={notificationLeadMinutes}
                     intervalMinutes={notificationIntervalMinutes}
                     routeInfo={routeInfo}
+                    savedAlarmEstimate={screen.savedAlarmEstimate}
                     routePlannedArrivalAt={screen.routePlannedArrivalAt}
                     startAt={allDay
                         ? startOfLocalScheduleDay(startDay)
@@ -629,6 +644,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
 
             <Text style={[styles.label, { color: colors.textSecondary }]}>메모</Text>
             <TextInput
+                ref={memoInputRef}
                 value={notes}
                 onFocus={() => setNotesFocused(true)}
                 onBlur={() => setNotesFocused(false)}
