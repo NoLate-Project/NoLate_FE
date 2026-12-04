@@ -359,7 +359,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>최근 초대</Text>
                                 {loading ? (
                                     <BrandedLoader
-                                        size="button"
+                                        size="inline"
                                         variant="share"
                                         accessibilityLabel="최근 초대를 불러오고 있어요"
                                     />
@@ -398,15 +398,11 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                             accessibilityRole="button"
                                             accessibilityLabel="공유 링크 해제"
                                             disabled={Boolean(revokingInvitationId)}
-                                            accessibilityState={{ disabled: Boolean(revokingInvitationId) }}
+                                            accessibilityState={{ busy: revokingInvitationId === latestInvitation.id, disabled: Boolean(revokingInvitationId) }}
                                             onPress={() => revokeInvitation(latestInvitation)}
                                             style={({ pressed }) => [styles.revokeButton, { opacity: pressed ? 0.6 : 1 }]}
                                         >
-                                            {revokingInvitationId === latestInvitation.id ? (
-                                                <BrandedLoader size="button" variant="share" accessibilityLabel="공유 링크를 해제하고 있어요" />
-                                            ) : (
-                                                <Text style={styles.revokeButtonText}>링크 해제</Text>
-                                            )}
+                                            <Text style={styles.revokeButtonText}>{revokingInvitationId === latestInvitation.id ? "해제 중" : "링크 해제"}</Text>
                                         </Pressable>
                                     ) : null}
                                 </View>
@@ -435,24 +431,12 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                             },
                         ]}
                     >
-                        {submitting ? (
-                            <BrandedLoader
-                                size="button"
-                                variant="share"
-                                accessibilityLabel="공유를 준비하고 있어요"
-                            />
-                        ) : (
-                            <>
-                                <Ionicons
-                                    name={shareMode === "direct" ? "paper-plane-outline" : "link-outline"}
-                                    size={20}
-                                    color={actionInk}
-                                />
-                                <Text style={[styles.primaryButtonText, { color: actionInk }]}>
-                                    {shareActionLabel}
-                                </Text>
-                            </>
-                        )}
+                        <Ionicons
+                            name={shareMode === "direct" ? "paper-plane-outline" : "link-outline"}
+                            size={20}
+                            color={actionInk}
+                        />
+                        <Text style={[styles.primaryButtonText, { color: actionInk }]}>{submitting ? "공유 준비 중" : shareActionLabel}</Text>
                     </Pressable>
                     </Reanimated.View>
                 </KeyboardAvoidingView>

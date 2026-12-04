@@ -146,7 +146,6 @@ export function useCalendarImportController() {
   const categoryLoadSequenceRef = useRef(0);
   const originSearchSequenceRef = useRef(0);
   const [travelMode, setTravelMode] = useState<TravelMode>('TRANSIT');
-  const [travelMinutes, setTravelMinutes] = useState(30);
   const [prepareDepartureAlert, setPrepareDepartureAlert] = useState(false);
   const [favoriteDeparturePlaces, setFavoriteDeparturePlaces] = useState<
     Place[]
@@ -646,7 +645,6 @@ export function useCalendarImportController() {
     setNotificationReadyCount,
     setFailedImportCount,
     travelMode,
-    travelMinutes,
     categories,
     categoryId,
     categoryIdBySource,
@@ -734,7 +732,6 @@ export function useCalendarImportController() {
     setExpandedCategorySourceKey,
     setIndividualSchedulesExpanded,
     setPrepareDepartureAlert,
-    setTravelMinutes,
     setTravelMode,
     setVisibleCandidateCount,
     step,
@@ -749,7 +746,6 @@ export function useCalendarImportController() {
     lastCandidateButtonRef,
     toggleCandidateSourceGroup,
     toggleProvider,
-    travelMinutes,
     travelMode,
     visibleCandidateCount,
   };

@@ -8,6 +8,10 @@ export type ExternalMapApp = 'naver' | 'kakao' | 'tmap' | 'google';
 
 export const mapAppNames = { naver: '네이버지도', kakao: '카카오맵', tmap: '티맵', google: '구글 지도' } as const;
 
+export function mapPlaceLabel(place: MapPoint, fallback?: string): string {
+  return place.name?.trim() || place.address?.trim() || fallback || `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}`;
+}
+
 function hasCoordinates(place?: Place | null): place is MapPoint {
   return typeof place?.lat === 'number' && typeof place.lng === 'number' && isWgs84Coordinate(place.lat, place.lng);
 }
@@ -29,8 +33,8 @@ export function mapAppsForRoute(mode: ExternalMapRoute['mode']): ExternalMapApp[
 
 export function externalMapLinks(app: ExternalMapApp, { mode, origin, destination }: ExternalMapRoute,
   platform: string, applicationId: string): string[] {
-  const start = encodeURIComponent(origin.name?.trim() || origin.address?.trim() || '출발지');
-  const end = encodeURIComponent(destination.name?.trim() || destination.address?.trim() || '도착지');
+  const start = encodeURIComponent(mapPlaceLabel(origin, '출발지'));
+  const end = encodeURIComponent(mapPlaceLabel(destination, '도착지'));
   const from = `${origin.lat},${origin.lng}`;
   const to = `${destination.lat},${destination.lng}`;
   const car = mode === 'CAR';

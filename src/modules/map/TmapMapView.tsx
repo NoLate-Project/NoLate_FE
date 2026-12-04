@@ -703,7 +703,7 @@ const TmapWebMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(
           >
             {loadingContent ?? (
               <>
-                <BrandedLoader size="inline" accessibilityLabel="지도 불러오는 중" />
+                <BrandedLoader size="inline" variant="route" accessibilityLabel="지도 불러오는 중" />
                 <Text style={[styles.loadingText, { color: fallbackTextColor }]}>
                   지도를 불러오는 중…
                 </Text>

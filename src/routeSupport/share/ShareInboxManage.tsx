@@ -258,16 +258,8 @@ export function ManageShareSheet({
                               },
                             ]}
                           >
-                            {updating ? (
-                              <BrandedLoader size="inline" accessibilityLabel="권한 변경 중" />
-                            ) : (
-                              <>
-                                <Text style={[styles.memberPermission, { color: colors.textSecondary }]}>
-                                  {permissionLabel(currentPermission)} 권한
-                                </Text>
-                                <Ionicons name="swap-vertical-outline" size={14} color={colors.textSecondary} />
-                              </>
-                            )}
+                            <Text style={[styles.memberPermission, { color: colors.textSecondary }]}>{updating ? "변경 중" : `${permissionLabel(currentPermission)} 권한`}</Text>
+                            <Ionicons name="swap-vertical-outline" size={14} color={colors.textSecondary} />
                           </Pressable>
                         </View>
                         <Pressable
@@ -284,15 +276,11 @@ export function ManageShareSheet({
                             { opacity: pressed || shareMutationPending ? 0.5 : 1 },
                           ]}
                         >
-                          {revoking ? (
-                            <BrandedLoader size="inline" accessibilityLabel="멤버 내보내는 중" />
-                          ) : (
-                            <Ionicons
+                          <Ionicons
                               name="person-remove-outline"
                               size={19}
                               color={colors.textSecondary}
                             />
-                          )}
                         </Pressable>
                       </View>
                     );
@@ -380,15 +368,11 @@ export function ManageShareSheet({
                             },
                           ]}
                         >
-                          {revoking ? (
-                            <BrandedLoader size="inline" accessibilityLabel="공유 해제 중" />
-                          ) : (
-                            <Ionicons
+                          <Ionicons
                               name="unlink-outline"
                               size={19}
                               color={colors.textSecondary}
                             />
-                          )}
                         </Pressable>
                       </View>
                     );

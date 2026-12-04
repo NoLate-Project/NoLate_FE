@@ -1,3 +1,4 @@
+import { hasAlarmPlaces, isDepartureAlarmRoute, supportsDepartureAlarm } from "../departureAlarmInputs";
 import { SCHEDULE_NOTIFICATION_POLICY } from "../scheduleNotificationPolicy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -224,7 +225,7 @@ export function useScheduleEditScreen({
             onPreviewClose();
             return;
         }
-        router.setParams({ mode: undefined });
+        router.setParams({ mode: undefined, editField: undefined });
     }, [developmentPreview, discardChanges, onPreviewClose, router]);
 
     /** 변경 내용이 있으면 확인을 요청하고 그렇지 않으면 즉시 편집 화면을 닫습니다. */
@@ -348,7 +349,7 @@ export function useScheduleEditScreen({
         travelMinutes,
         travelMode,
     ]);
-    const routeReady = !!routeInfo;
+    const routeReady = !allDay && supportsDepartureAlarm(travelMode) && (!!routeInfo || (isDepartureAlarmRoute(route) && hasAlarmPlaces({name: originText, lat: originLat, lng: originLng}, {name: destinationText, lat: destinationLat, lng: destinationLng})));
 
     const { retryCategoryLoad } = useScheduleEditRemoteData({
         developmentPreview,
@@ -680,6 +681,7 @@ export function useScheduleEditScreen({
         category,
         routeInfo,
         routeReady,
+        savedAlarmEstimate: isDepartureAlarmRoute(route) && item ? { scheduleStartAt: item.startAt, departureAt: departAt } : undefined,
         routePlannedArrivalAt: routeTimingTargetArrivalRef.current,
         retryCategoryLoad,
         handleEndTimeEnabledChange,

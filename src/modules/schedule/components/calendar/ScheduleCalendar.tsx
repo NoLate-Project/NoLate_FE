@@ -134,7 +134,6 @@ export default function ScheduleCalendar({
         selectedDay,
         focusedMonth,
         savedStackDay: savedDateTarget?.stackPending ? savedDateTarget.day : undefined,
-        calendarDaysByDate,
         onSelectDay,
         onOpenDay,
         viewMode,
@@ -152,7 +151,7 @@ export default function ScheduleCalendar({
         detailMonthPageLayouts,
     });
     const {
-        colors, mode, todayDateString, detailMonthSelectionLunarTextByDayKey,
+        colors, mode, todayDateString,
         visibleMonth,
         initialDate, initialMonthKey, detailMonthPagerAnchorDay,
         detailMonthPagerSlots, stackListRef, stackListSessionKey,
@@ -519,9 +518,6 @@ export default function ScheduleCalendar({
                                         colors.selectedDayBg
                                     }
                                     selectedDayText={colors.selectedDayText}
-                                    lunarTextByDayKey={
-                                        detailMonthSelectionLunarTextByDayKey
-                                    }
                                     initialSelectedDayKey={
                                         getCalendarDaySelectionKey(initialDate)
                                     }

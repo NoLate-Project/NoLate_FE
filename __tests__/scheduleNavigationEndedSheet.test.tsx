@@ -64,7 +64,7 @@ test.each(['TRANSIT', 'CAR'])('a real departure alarm opens the map choices for 
     act(() => view.unmount());
 });
 
-test('selecting NoLate guidance can restart a completed schedule', () => {
+test('a completed schedule offers external maps only', () => {
     const enter = jest.fn(), planner = jest.fn();
     const base = { ...presentation(), scheduleScreenVisible: true, navigationMode: false, sheetMode: 'expanded',
         hasDetailedRoute: true, departureCompleted: true, journeyGuidanceAvailable: true,
@@ -76,19 +76,8 @@ test('selecting NoLate guidance can restart a completed schedule', () => {
     const entry = view.root.findByProps({ testID: 'schedule-route-departure-action' });
     expect(entry.props.accessibilityLabel).toBe('길안내 앱 선택');
     act(() => entry.props.onPress());
-    act(() => view.root.findByType('MapChoices' as never).props.onStartNoLate());
-    expect(enter).toHaveBeenCalledTimes(1);
-    act(() => view.update(<ScheduleDetailRouteSheet presentation={{ ...base, navigationMode: true }}
-        companionCount={1} renderRouteCompanions={() => null} />));
-    expect(view.root.findByType('GuidancePreparation' as never).props.departureRequest.signal.aborted).toBe(false);
-    expect(view.root.findByType('GuidancePreparation' as never).props.onOpenSettings).toBeUndefined();
-    expect(view.root.findAllByProps({testID: 'schedule-route-guidance-entry'})).toHaveLength(0);
-    const controls = view.root.findByType('GuidancePreparation' as never);
-    const signal = controls.props.departureRequest.signal;
-    act(() => controls.props.onReplan());
-    expect(signal.aborted).toBe(true);
-    expect(planner).toHaveBeenCalledTimes(1);
-    expect(view.root.findByType('GuidancePreparation' as never).props.departureRequest).toBeUndefined();
+    expect(view.root.findByType('MapChoices' as never).props.onStartNoLate).toBeUndefined();
+    expect(enter).not.toHaveBeenCalled();
     act(() => view.unmount());
 });
 
@@ -115,14 +104,8 @@ test('transit route summary keeps its single departure action in the bottom dock
     expect(view.root.findAllByProps({testID: 'schedule-route-guidance-settings'})).toHaveLength(0);
     act(() => action.props.onPress());
     expect(enter).not.toHaveBeenCalled();
-    act(() => view.root.findByType('MapChoices' as never).props.onStartNoLate());
-    expect(enter).toHaveBeenCalledTimes(1);
-    act(() => view.update(<ScheduleDetailRouteSheet presentation={{ ...base, departureActionPending: true }}
-        companionCount={1} renderRouteCompanions={() => null} />));
-    const pendingAction = view.root.findByProps({ testID: 'schedule-route-departure-action' });
-    expect(pendingAction.props.accessibilityLabel).toBe('출발 처리 중');
-    expect(pendingAction.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
-    expect(pendingAction.findByType(require('../src/ui/LoadingIndicator').default).props.delayMs).toBe(2000);
+    expect(view.root.findByType('MapChoices' as never).props.onStartNoLate).toBeUndefined();
+    expect(enter).not.toHaveBeenCalled();
     act(() => view.unmount());
 });
 

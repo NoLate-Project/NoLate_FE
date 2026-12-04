@@ -19,7 +19,7 @@ jest.mock("../src/api/scheduleSharing", () => ({ getShareInbox: jest.fn() }));
 
 import { getShareInbox } from "../src/api/scheduleSharing";
 import PlainScheduleDetailView from "../src/modules/schedule/components/detail/PlainScheduleDetailView";
-import { buildPlainScheduleDetailPresentation } from "../src/modules/schedule/plainScheduleDetailPresentation";
+import { buildPlainScheduleDetailPresentation, getDepartureAlertLabel } from "../src/modules/schedule/plainScheduleDetailPresentation";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 import type { ScheduleItem } from "../src/modules/schedule/types";
 import { ScheduleDetailBackground } from "../src/routeSupport/schedule/ScheduleDetailBackground";
@@ -116,6 +116,13 @@ describe("plain schedule detail presentation", () => {
         }));
 
         expect(presentation.notificationLabel).toBe(expected);
+    });
+
+    test("이동 카드에 실제 알림 방식과 교통 확인 시점을 표시한다", () => {
+        expect(getDepartureAlertLabel(true, "ALARM", 30)).toBe("출발 알람 · 출발 30분 전부터 확인");
+        expect(getDepartureAlertLabel(true, "STANDARD", 60)).toBe("푸시 알림 · 출발 1시간 전부터 확인");
+        expect(getDepartureAlertLabel(true, "ALARM", null)).toBe("출발 알람");
+        expect(getDepartureAlertLabel(false, "ALARM", 30)).toBe("출발 알림 꺼짐");
     });
 
     test("꺼진 알림은 저장된 ALARM 선호가 남아 있어도 없음으로 표시한다", () => {
@@ -514,6 +521,55 @@ describe("PlainScheduleDetailView", () => {
         })).toBeTruthy();
     });
 
+    test.each(["CAR", "TRANSIT"] as const)("%s 공유 일정에서 장소 다음에 참여자를 펼치고 지도 버튼 아래에 메모를 둔다", async mode => {
+        const addMemo = jest.fn();
+        const toggle = jest.fn();
+        const render = (notes: string, editable: boolean, expanded = false) => (
+            <ThemeProvider>
+                <PlainScheduleDetailView item={makeSchedule({ notes, sharePermission: editable ? "EDITOR" : "VIEWER", notificationEnabled: true })}
+                    contentTopInset={0} contentBottomInset={0} onAddMemo={editable ? addMemo : undefined}
+                    participants={{ count: 3, expanded, onToggle: toggle, renderRows: () => <Text>민지</Text> }}
+                    travelPlan={{ mapSummary: { mode, origin: "동작역", destination: "신림역", notificationLabel: "푸시 알림" }, statusLabel: "출발 알림 켜짐", actionLabel: "지도 앱 열기",
+                        pending: false, onPress: jest.fn() }} />
+            </ThemeProvider>
+        );
+        const relevantText = () => renderer!.root.findAllByType(Text).map(node => node.props.children)
+            .filter(text => ["장소", "참여자", "민지", "알림", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "메모 추가", "2번 출구"].includes(text));
+        const disclosure = () => renderer!.root.findByProps({ accessibilityLabel: "참여자 3명" });
+        await act(async () => { renderer = TestRenderer.create(render("", true)); });
+        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "메모 추가"]);
+        expect(disclosure().props.accessibilityState.expanded).toBe(false);
+        await act(async () => disclosure().props.onPress());
+        expect(toggle).toHaveBeenCalledTimes(1);
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "메모 추가" }).props.onPress());
+        expect(addMemo).toHaveBeenCalledTimes(1);
+        await act(async () => { renderer!.update(render("2번 출구", false, true)); });
+        expect(disclosure().props.accessibilityState.expanded).toBe(true);
+        expect(relevantText()).toEqual(["장소", "참여자", "민지", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "2번 출구"]);
+        await act(async () => { renderer!.update(render("", false)); });
+        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "지도 앱 열기"]);
+    });
+
+    test.each([
+        ["신림역", false], ["동작역→신림역", false], ["신림역 3층 회의실", true],
+    ] as const)("장소 '%s'와 내 경로가 겹치면 이동 카드에 한 번만 표시한다", async (locationName, separateLocation) => {
+        const openMap = jest.fn();
+        await act(async () => {
+            renderer = TestRenderer.create(<ThemeProvider>
+                <PlainScheduleDetailView item={makeSchedule({ locationName })} contentTopInset={0} contentBottomInset={0}
+                    travelPlan={{ mapSummary: { mode: "TRANSIT", origin: "동작역", destination: "신림역", departure: "오전 9:10", notificationLabel: "출발 알람 · 출발 30분 전부터 확인" },
+                        statusLabel: "출발 알림 켜짐", actionLabel: "지도 앱 열기", pending: false, onPress: openMap }} />
+            </ThemeProvider>);
+        });
+        const labels = renderer!.root.findAllByType(Text).map(node => node.props.children);
+        expect(labels.filter(label => label === "동작역 → 신림역")).toHaveLength(1);
+        expect(labels).toContain("오전 9:10");
+        expect(labels.includes("장소")).toBe(separateLocation);
+        if (separateLocation) expect(labels).toContain(locationName);
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.onPress());
+        expect(openMap).toHaveBeenCalledTimes(1);
+    });
+
     test("공유 일정의 개인 이동 경로 상태와 설정 액션을 표시한다", async () => {
         const onPress = jest.fn();
         await act(async () => {
@@ -528,14 +584,13 @@ describe("PlainScheduleDetailView", () => {
                             actionLabel: "설정",
                             pending: false,
                             onPress,
-                            participantContent: <Text>참여자 이동 계획 3명</Text>,
                         }}
                     />
                 </ThemeProvider>
             );
         });
 
-        const button = renderer!.root.findByProps({ accessibilityLabel: "내 이동 경로 설정" });
+        const button = renderer!.root.findByProps({ accessibilityLabel: "이동 정보 설정" });
         await act(async () => button.props.onPress());
 
         const text = renderer!.root
@@ -544,11 +599,39 @@ describe("PlainScheduleDetailView", () => {
             .flat(Infinity)
             .filter((value) => typeof value === "string")
             .join(" ");
-        expect(text).toContain("내 이동 경로");
+        expect(text).toContain("이동 정보");
         expect(text).toContain("경로 미설정");
-        expect(text).toContain("참여자 이동 계획 3명");
+        expect(text).not.toContain("참여자");
         expect(onPress).toHaveBeenCalledTimes(1);
         expect(onPress).toHaveBeenCalledWith(expect.any(Function));
+    });
+
+    test.each([
+        { stale: false, modeLabel: "자동차 · 38분" },
+        { stale: true, modeLabel: "자동차" },
+    ])("지도 카드에서 출발시각과 같은 조회의 소요시간만 보여 준다 (stale=$stale)", async ({ stale, modeLabel }) => {
+        const departure = "2026-12-05T08:40:00+09:00";
+        const schedule = makeSchedule({
+            id: "2", travelMode: "CAR", notificationEnabled: true, travelMinutes: 28,
+            departAt: "2026-12-05T08:50:00+09:00",
+            origin: { name: "동작역", lat: 37.50, lng: 126.98 }, destination: { name: "신림역", lat: 37.48, lng: 126.93 },
+        });
+        await act(async () => {
+            renderer = TestRenderer.create(<ThemeProvider><ScheduleDetailBackground
+                presentation={{ item: schedule, currentMemberId: 1, authoritativeDetailLoaded: true, isPlainSchedule: true,
+                    recommendedDepartureAt: new Date(departure), departureStatus: { scheduleId: 2,
+                        recommendedDepartureAt: departure, travelMinutes: stale ? 28 : 38, stale },
+                    insets: { bottom: 0 }, plainHeaderHeight: 96, colors: { background: "#fff" },
+                } as unknown as ScheduleDetailPresentation}
+                participantCount={0} renderTravelPlanRows={() => null} mapReady={false} mapRevision={0} onMapLoadStateChange={jest.fn()}
+            /></ThemeProvider>);
+        });
+        const root = renderer!.root;
+        expect(root.findByProps({ children: "추천 출발" })).toBeTruthy();
+        expect(root.findByProps({ children: "오전 8:40" })).toBeTruthy();
+        expect(root.findByProps({ children: modeLabel })).toBeTruthy();
+        expect(root.findAllByProps({ children: "자동차 · 28분" })).toHaveLength(0);
+        expect(root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.accessibilityRole).toBe("button");
     });
 
     test("펼친 경로의 메모 버튼은 시트 움직임을 따르고 기존 메모를 연다", async () => {
@@ -561,7 +644,7 @@ describe("PlainScheduleDetailView", () => {
                 sheetMinHeight: 180, sheetMaxHeight: 470, sheetMode: "expanded",
                 sheetTranslateY, setMemoSheetVisible,
             } as unknown as ScheduleDetailPresentation}
-            renderTravelPlanRows={() => null} mapReady={false} mapRevision={0}
+            participantCount={0} renderTravelPlanRows={() => null} mapReady={false} mapRevision={0}
             onMapLoadStateChange={jest.fn()}
         />;
         await act(async () => { renderer = TestRenderer.create(render("자료를 미리 준비하기")); });
@@ -604,7 +687,7 @@ describe("PlainScheduleDetailView", () => {
                             colors: {}, insets: { top: 0, bottom: 0 }, reduceMotion,
                             sheetMinHeight: 180, travelPlanParticipants: [],
                         } as unknown as ScheduleDetailPresentation}
-                        renderTravelPlanRows={() => null}
+                        participantCount={0} renderTravelPlanRows={() => null}
                         mapReady={false}
                         mapRevision={0}
                         onMapLoadStateChange={jest.fn()}
@@ -651,7 +734,7 @@ describe("PlainScheduleDetailView", () => {
                         routeSavePending,
                         routeSaveConfirmed,
                     } as unknown as ScheduleDetailPresentation}
-                    renderTravelPlanRows={() => null}
+                    participantCount={0} renderTravelPlanRows={() => null}
                     mapReady={false}
                     mapRevision={0}
                     onMapLoadStateChange={jest.fn()}
@@ -661,10 +744,10 @@ describe("PlainScheduleDetailView", () => {
         await act(async () => { renderer = TestRenderer.create(render(true, false)); });
         const message = () => renderer!.root.findAllByType(Text).find(node => node.props.accessibilityLiveRegion === "polite");
         const confirmation = () => renderer!.root.findAllByProps({ testID: "plain-schedule-route-confirmed" });
-        expect(message()?.props.children).toBe("경로를 적용하고 있어요");
+        expect(message()?.props.children).toBe("저장 중");
         expect(confirmation()).toHaveLength(0);
         await act(async () => renderer!.update(render(false, true)));
-        expect(message()?.props.children).toBe("경로를 적용했어요");
+        expect(message()?.props.children).toBe("저장했어요");
         expect(confirmation().length).toBeGreaterThan(0);
         await act(async () => renderer!.update(render(false, false)));
         expect(message()).toBeUndefined();

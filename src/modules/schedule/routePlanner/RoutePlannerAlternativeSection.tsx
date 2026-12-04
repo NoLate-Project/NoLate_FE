@@ -131,7 +131,7 @@ export function RoutePlannerAlternativeSection({ controller, onRevealFirstStop, 
           accessibilityLiveRegion="polite"
         >
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <BrandedLoader size="button" settleMark accessibilityLabel="경로를 찾는 중" />
+            <BrandedLoader size="inline" variant="route" accessibilityLabel="경로를 찾는 중" />
           </View>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.alternativeLoadingCopy}>
             <Text style={[styles.alternativeLoadingText, { color: detailPrimaryText }]}>

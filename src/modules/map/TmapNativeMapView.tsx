@@ -482,7 +482,7 @@ const TmapNativeMapView = forwardRef<TmapMapViewHandle, TmapMapViewProps>(functi
                     accessibilityLiveRegion="polite"
                     style={[nativeStyles.loadingOverlay, { backgroundColor: fallbackBackgroundColor }]}
                 >
-                    {loadingContent ?? <BrandedLoader size="section" startup accessibilityLabel="지도 불러오는 중" />}
+                    {loadingContent ?? <BrandedLoader size="section" variant="route" startup accessibilityLabel="지도 불러오는 중" />}
                 </View>
             ) : null}
             {!onLoadStateChange && runtimeErrorMessage && renderLoadError ? (

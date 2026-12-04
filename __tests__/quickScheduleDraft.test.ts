@@ -90,6 +90,37 @@ function completeDraft(
 }
 
 describe("quick schedule draft", () => {
+    test("장소 없는 업무 일정은 제목을 보존하고 경로·출발 알림 없이 저장한다", () => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            title: "위클리 리포트 준비", date: "2026-12-09", time: "15:00",
+            startAt: "2026-12-09T06:00:00Z", needsReview: true,
+            missingFields: ["destination", "origin"], destination: undefined,
+        }), "수요일 오후 3시 위클리 리포트 준비", "2026-12-04");
+        expect(draft.title).toBe("위클리 리포트 준비");
+        expect(draft.badges.location).toBeUndefined();
+        expect(getQuickScheduleBlockingReviewField(draft)).toBeNull();
+        const payload = buildQuickSchedulePayload(draft, category);
+        expect(payload.destination).toBeUndefined();
+        expect(payload.locationName).toBeUndefined();
+        expect(payload.route).toBeUndefined();
+        expect(payload.departAt).toBeUndefined();
+        expect(payload.notificationEnabled).toBe(false);
+        expect(payload.startAt).toBe("2026-12-09T06:00:00.000Z");
+    });
+
+    test("장소가 있는 업무 일정은 장소를 유지하고 실제 장소 충돌은 확인한다", () => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            title: "위클리 리포트 준비", date: "2026-12-09", time: "15:00",
+            destination: { name: "회사" },
+        }), "수요일 오후 3시 회사에서 위클리 리포트 준비", "2026-12-04");
+        expect(getQuickScheduleBlockingReviewField(draft)).toBeNull();
+        expect(buildQuickSchedulePayload(draft, category).destination?.name).toBe("회사");
+        const ambiguous = buildQuickSchedulePreviewDraft(parseResult({
+            title: "미팅", date: "2026-12-09", time: "15:00", destination,
+            needsReview: true, warnings: ["장소 후보를 확인해 주세요."],
+        }), "수요일 미팅", "2026-12-04");
+        expect(getQuickScheduleBlockingReviewField(ambiguous)).toBe("location");
+    });
     test("공유한 오후 5시는 UTC 저장과 상세 표시를 거쳐도 오후 5시로 유지된다", () => {
         const source = "예약자: 테스트가\n날짜: 26.11.28\n시간: 오후 5시\n연락처: 010 0000 0001";
         const draft = buildQuickSchedulePreviewDraft(parseResult({
@@ -516,7 +547,7 @@ describe("quick schedule draft", () => {
         expect(next.badges.notification).toBe("경로 다시 확인");
     });
 
-    test("목적지를 비우면 장소 경고를 복원하고 기존 경로를 지운다", () => {
+    test("목적지를 비우면 기존 경로를 지우고 장소 없이 저장할 수 있다", () => {
         const next = updateQuickSchedulePreviewDraft(
             completeDraft({ alertMode: "ALARM" }),
             "location",
@@ -524,10 +555,12 @@ describe("quick schedule draft", () => {
         );
 
         expect(next.location).toBe("장소 미정");
-        expect(next.badges.location).toBe("장소 확인 필요");
+        expect(next.badges.location).toBeUndefined();
+        expect(getQuickScheduleBlockingReviewField(next)).toBeNull();
         expect(next.route).toBeUndefined();
         expect(next.departAt).toBeUndefined();
         expect(next.alertMode).toBe("ALARM");
+        expect(buildQuickSchedulePayload(next, category).notificationEnabled).toBe(false);
     });
 
     test("좌표와 양수 소요시간이 없는 이름-only 경로는 알림 경로가 아니다", () => {
@@ -649,5 +682,55 @@ describe("빠른 일정 신뢰도 피드백", () => {
 
     test("분석 ID가 없는 구버전 응답은 피드백을 만들지 않는다", () => {
         expect(buildQuickScheduleReliabilityFeedback(completeDraft(), "CANCELLED")).toBeNull();
+    });
+});
+
+describe("structured parser field evidence", () => {
+    const confirmed = { status: "CONFIRMED" as const, source: "RULE" as const, evidence: [], reasonCodes: [] };
+    const absent = { status: "ABSENT" as const, source: "NONE" as const, evidence: [], reasonCodes: ["NOT_MENTIONED"] };
+    const review = { status: "NEEDS_REVIEW" as const, source: "RULE" as const, evidence: [], reasonCodes: ["SELF_CORRECTION"] };
+    const fields = { title: confirmed, date: confirmed, time: confirmed, destination: absent };
+
+    it.each([undefined, { name: "회사" }])("saves a confirmed activity with optional place %p", (place) => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            title: "위클리 리포트 준비", date: "2026-12-09", time: "15:00", destination: place,
+            fieldEvidence: { ...fields, destination: place ? confirmed : absent },
+        }), "수요일 오후 3시 위클리 리포트 준비", "2026-12-05");
+        expect(getQuickScheduleBlockingReviewField(draft)).toBeNull();
+        const payload = buildQuickSchedulePayload(draft, category);
+        expect(payload.title).toBe("위클리 리포트 준비");
+        expect(payload.destination?.name).toBe(place?.name);
+        expect(payload.notificationEnabled).toBe(false);
+    });
+
+    it.each(["date", "time"] as const)("requires only the corrected %s despite a generic legacy warning", (field) => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            title: "보고서 작성", date: "2026-12-10", time: "20:00", needsReview: true,
+            warnings: ["정정 표현을 감지해 뒤의 날짜와 시간으로 해석했습니다. 확인이 필요합니다."],
+            fieldEvidence: { ...fields, [field]: review },
+        }), "목요일 오후 8시 보고서 작성", "2026-12-05");
+        expect(getQuickScheduleBlockingReviewField(draft)).toBe(field);
+        expect(draft.badges[field === "date" ? "time" : "date"]).toBeUndefined();
+        const verified = updateQuickSchedulePreviewDraft(draft, field, draft[field]);
+        expect(getQuickScheduleBlockingReviewField(verified)).toBeNull();
+        expect(buildQuickSchedulePayload(verified, category).destination).toBeUndefined();
+    });
+
+    it("keeps an unresolved place distinct from an unmentioned place", () => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            title: "보고서 작성", date: "2026-12-09", time: "15:00", needsReview: true,
+            fieldEvidence: { ...fields, destination: { ...review, source: "NONE", reasonCodes: ["UNRESOLVED_PLACE"] } },
+        }), "수요일 오후 3시 모노룸에서 보고서 작성", "2026-12-05");
+        expect(getQuickScheduleBlockingReviewField(draft)).toBe("location");
+        const cleared = updateQuickSchedulePreviewDraft(draft, "location", "");
+        expect(getQuickScheduleBlockingReviewField(cleared)).toBeNull();
+        expect(buildQuickSchedulePayload(cleared, category).destination).toBeUndefined();
+    });
+
+    it("never treats an absent required clock as confirmed even if a legacy startAt exists", () => {
+        const draft = buildQuickSchedulePreviewDraft(parseResult({
+            date: "2026-12-09", startAt: "2026-12-09T06:00:00Z", fieldEvidence: { ...fields, time: absent },
+        }), "수요일 보고서 작성", "2026-12-05");
+        expect(getQuickScheduleBlockingReviewField(draft)).toBe("time");
     });
 });

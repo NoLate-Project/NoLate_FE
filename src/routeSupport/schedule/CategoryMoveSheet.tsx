@@ -142,7 +142,7 @@ export default function CategoryMoveSheet({
             {loadingPreview ? (
                 <View style={[sheetStyles.stateCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <BrandedLoader
-                        size="button"
+                        size="inline"
                         variant="schedule"
                         accessibilityLabel="카테고리 이동 내용을 확인하고 있어요"
                     />
@@ -271,7 +271,7 @@ export default function CategoryMoveSheet({
                         {loadingCalendars ? (
                             <View style={[sheetStyles.stateCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                                 <BrandedLoader
-                                    size="button"
+                                    size="inline"
                                     variant="schedule"
                                     accessibilityLabel="이동할 공유 캘린더를 불러오고 있어요"
                                 />
@@ -386,20 +386,8 @@ export default function CategoryMoveSheet({
                                     },
                                 ]}
                             >
-                                {moving ? (
-                                    <BrandedLoader
-                                        size="button"
-                                        variant="schedule"
-                                        accessibilityLabel="카테고리를 이동하고 있어요"
-                                    />
-                                ) : (
-                                    <>
-                                        <Text style={[sheetStyles.confirmButtonText, { color: canConfirm ? "#FFF" : colors.textSecondary }]}>
-                                            {confirmationLabel}
-                                        </Text>
-                                        {canConfirm && <Ionicons accessible={false} name="arrow-forward-outline" size={18} color="#FFF" />}
-                                    </>
-                                )}
+                                <Text style={[sheetStyles.confirmButtonText, { color: canConfirm ? "#FFF" : colors.textSecondary }]}>{moving ? "이동 중" : confirmationLabel}</Text>
+                                {canConfirm && <Ionicons accessible={false} name="arrow-forward-outline" size={18} color="#FFF" />}
                             </Pressable>
                         </View>
                     ) : null}

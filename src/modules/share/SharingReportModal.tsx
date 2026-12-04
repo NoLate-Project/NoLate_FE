@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
@@ -148,7 +147,7 @@ export default function SharingReportModal({
               onPress={() => onSubmit(reason, details)}
               style={({ pressed }) => [styles.submit, { backgroundColor: accent, opacity: pending || pressed ? 0.65 : 1 }]}
             >
-              {pending && <BrandedLoader size="inline" accessibilityLabel="신고 접수 중" />}
+
               <Text style={styles.submitText}>{pending ? '접수 중…' : '신고 접수'}</Text>
             </Pressable>
           </ScrollView>

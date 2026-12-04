@@ -15,9 +15,10 @@ import InboxDestinationTransition from "../../src/routeSupport/share/InboxDestin
 
 export default function ScheduleRoute() {
   useScreenFirstPaintPerformance('/schedule/[id]');
-  const { id, mode, entrySource, notificationInboxKey, departureAlarmTap } = useLocalSearchParams<{
+  const { id, mode, editField, entrySource, notificationInboxKey, departureAlarmTap } = useLocalSearchParams<{
     id?: string;
     mode?: string;
+    editField?: string;
     entrySource?: string;
     notificationInboxKey?: string;
     departureAlarmTap?: string;
@@ -42,7 +43,7 @@ export default function ScheduleRoute() {
       editing={mode === 'edit'}
       editResult={editResult?.updated.id === id ? editResult : null}
       detail={<ScheduleDetail key={departureAlarmTap} />}
-      editor={<ScheduleEditScreen onSaved={(previous, updated) => setEditResult({ previous, updated })} />}
+      editor={<ScheduleEditScreen initialFocusMemo={editField === "memo"} onSaved={(previous, updated) => setEditResult({ previous, updated })} />}
     />
   );
   return fontScale <= 1.35 && (entrySource === 'share-inbox' || entrySource === 'notification-inbox') ? (

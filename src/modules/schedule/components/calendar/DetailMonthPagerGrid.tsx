@@ -3,10 +3,7 @@ import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { DateData } from "react-native-calendars";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 
-import {
-    formatLunarCalendarDay,
-    type CalendarDayMetadata,
-} from "../../calendarMetadata";
+import type { CalendarDayMetadata } from "../../calendarMetadata";
 import { getStackEventBackground } from "./stackCalendarAppearance";
 import { getCalendarTodayAccent, getCalendarTodayBadge } from "./calendarTodayAccent";
 import { useCalendarYearDateTarget } from "./CalendarYearDateHandoff";
@@ -49,7 +46,7 @@ export type DetailMonthGridCellProps = {
     onPress: (day: DateData) => void;
 };
 
-/** 상세 월의 날짜 한 칸에 오늘·공휴일·음력·일정 표식을 조합하고 접근성 설명을 제공한다. */
+/** 상세 월의 날짜 한 칸에 오늘·공휴일·일정 표식을 조합하고 접근성 설명을 제공한다. */
 export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
     model,
     date,
@@ -82,7 +79,6 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
         (holiday) => holiday.name
     );
     const hasHoliday = holidayNames.length > 0;
-    const lunarText = formatLunarCalendarDay(metadata);
     const events = marking?.events ?? [];
     const todayBadge = fontScale <= 1.35
         ? getCalendarTodayBadge(colorMode, isSelected)
@@ -111,7 +107,6 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
     const accessibilityLabel = [
         `${date.year}년 ${date.month}월 ${date.day}일`,
         isToday ? "오늘" : undefined,
-        lunarText ?? undefined,
         hasHoliday ? `공휴일 ${holidayNames.join(", ")}` : undefined,
         events.length > 0 ? `${events.length}개의 일정` : "일정 없음",
     ].filter(Boolean).join(", ");
@@ -164,27 +159,6 @@ export const DetailMonthGridCell = React.memo(function DetailMonthGridCell({
                     >
                         {date.day}
                     </Text>
-                    {lunarText ? (
-                        <Text
-                            testID="calendar-lunar-date"
-                            allowFontScaling={false}
-                            numberOfLines={1}
-                            style={[
-                                styles.detailMonthGridLunarText,
-                                {
-                                    color: selectionInk ?? (isToday
-                                        ? todayBadge.textColor
-                                        : hasHoliday || isSunday ? holidayAccent : textSecondary),
-                                    maxWidth: geometry.lunarMaxWidth,
-                                    fontSize: geometry.lunarFontSize,
-                                    lineHeight: geometry.lunarLineHeight,
-                                    opacity: isDisabled ? 0.28 : 0.88,
-                                },
-                            ]}
-                        >
-                            {lunarText}
-                        </Text>
-                    ) : null}
                 </View>
 
                 {hasHoliday ? (
@@ -346,10 +320,6 @@ export const DetailMonthPagerGrid = React.memo(
                                         style={[
                                             styles.detailMonthGridRow,
                                             { height: cellHeight },
-                                            monthAgendaExpanded && rowIndex === selectedRow && {
-                                                borderRadius: 12,
-                                                backgroundColor: colorMode === "dark" ? "#152030" : "#F1F6FF",
-                                            },
                                             outsideMonth && styles.detailMonthGridHiddenRow,
                                         ]}
                                     >

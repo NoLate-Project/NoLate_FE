@@ -89,23 +89,21 @@ function JourneyNavigationHeader({ presentation, mapState, onRetryMap }: Schedul
           style={({ pressed }) => [navigationHeaderStyles.back, surface, { opacity: pressed ? 0.58 : 1 }]}>
           <Ionicons name="chevron-back-outline" size={22} color={primaryText} />
         </Pressable>
-        {<>
-          {!ended && (active || navigationReconciling) && <View style={[navigationHeaderStyles.statePill,
-            { backgroundColor: isDark ? '#183C70' : '#E7F0FF', borderColor: sheetBorder }]}>
-            <Text testID="schedule-navigation-state" accessibilityRole="header"
-              style={[navigationHeaderStyles.state, { color: topCardAccentText }]}>
-              {navigationReconciling ? '상태 확인 중' : active ? '안내 중' : '안내 준비'}
-            </Text>
-          </View>}
-          <View testID="schedule-navigation-route-chip" accessible accessibilityLabel={summaryAccessibility}
-            style={[navigationHeaderStyles.summaryPill, surface]}>
-            <Ionicons accessible={false} name={primaryRide?.kind === 'SUBWAY' ? 'train-outline' : primaryRide ? 'bus-outline' : 'navigate-outline'}
-              size={16} color={topCardAccentText}/>
-            <Text testID="schedule-navigation-route-summary" accessible={false} numberOfLines={1}
-              style={[navigationHeaderStyles.summary, { color: primaryText }]}
-              lineBreakStrategyIOS="hangul-word">{summary}</Text>
-          </View>
-        </>}
+        {!ended && (active || navigationReconciling) && <View style={[navigationHeaderStyles.statePill,
+          { backgroundColor: isDark ? '#183C70' : '#E7F0FF', borderColor: sheetBorder }]}>
+          <Text testID="schedule-navigation-state" accessibilityRole="header"
+            style={[navigationHeaderStyles.state, { color: topCardAccentText }]}>
+            {navigationReconciling ? '상태 확인 중' : active ? '안내 중' : '안내 준비'}
+          </Text>
+        </View>}
+        <View testID="schedule-navigation-route-chip" accessible accessibilityLabel={summaryAccessibility}
+          style={[navigationHeaderStyles.summaryPill, surface]}>
+          <Ionicons accessible={false} name={primaryRide?.kind === 'SUBWAY' ? 'train-outline' : primaryRide ? 'bus-outline' : 'navigate-outline'}
+            size={16} color={topCardAccentText}/>
+          <Text testID="schedule-navigation-route-summary" accessible={false} numberOfLines={1}
+            style={[navigationHeaderStyles.summary, { color: primaryText }]}
+            lineBreakStrategyIOS="hangul-word">{summary}</Text>
+        </View>
       </View>
       {!expanded && ended && arrived && <Reanimated.View
         entering={reduceMotion ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
@@ -387,7 +385,6 @@ export function ScheduleDetailHeader({
                     accessibilityLabel="일정 공유"
                     style={({ pressed }) => [
                       styles.topHeaderIconButton,
-                      !largeRouteHeader && styles.topHeaderLabeledShareButton,
                       {
                         backgroundColor: pressed
                           ? topCardControlBg
@@ -398,13 +395,10 @@ export function ScheduleDetailHeader({
                   >
                     <Ionicons
                       name="share-social-outline"
-                      size={largeRouteHeader ? 20 : 17}
+                      size={20}
                       color={primaryText}
                       accessible={false}
                     />
-                    {!largeRouteHeader && (
-                      <Text style={[styles.topHeaderShareLabel, { color: primaryText }]}>공유</Text>
-                    )}
                   </Pressable>
                 ) : null}
                 {canEditSchedule ? (

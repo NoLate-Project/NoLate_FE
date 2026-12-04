@@ -344,14 +344,7 @@ export function RoutePlannerMapHeader({ controller }: Props) {
                 secureTextEntry={false}
                 style={[styles.searchInput, { color: colors.textPrimary }]}
               />
-              {searching ? (
-                <BrandedLoader
-                  size="button"
-                  variant="route"
-                  accessibilityLabel="장소를 검색하고 있어요"
-                  style={styles.searchIcon}
-                />
-              ) : searchQuery.length > 0 ? (
+              {searchQuery.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="장소 검색어 지우기"
@@ -445,6 +438,14 @@ export function RoutePlannerMapHeader({ controller }: Props) {
             </Pressable>
           </View>
 
+          {!isRoutePointLocked && hasActiveTarget && searching && (
+            <View style={[styles.searchResultWrap, styles.overlaySurface, { backgroundColor: overlayPanelBg, borderColor: colors.border }]}>
+              <View style={styles.searchStateRow}>
+                <BrandedLoader size="inline" variant="route" accessibilityLabel="장소 검색 중" />
+                <Text style={[styles.searchStateText, { color: colors.textSecondary }]}>장소 검색 중</Text>
+              </View>
+            </View>
+          )}
           {!isRoutePointLocked &&
             hasActiveTarget &&
             !!searchQuery.trim() &&

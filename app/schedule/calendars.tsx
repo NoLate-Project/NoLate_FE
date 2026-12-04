@@ -734,9 +734,8 @@ export default function ScheduleCalendarsScreen() {
                                     onPress={createCalendar}
                                     style={[styles.addButton, largeText ? addButtonStateStyle : styles.createTextButton]}
                                 >
-                                    {mutating ? <BrandedLoader accessibilityLabel="캘린더 생성 중" size="button" variant="share" />
-                                        : largeText ? <Ionicons name="add" size={22} color="#FFFFFF" />
-                                        : <Text style={[styles.createTextButtonLabel, { color: newTitle.trim() ? accent : colors.textSecondary }]}>만들기</Text>}
+                                    {largeText ? <Ionicons name="add" size={22} color="#FFFFFF" />
+                                        : <Text style={[styles.createTextButtonLabel, { color: newTitle.trim() ? accent : colors.textSecondary }]}>{mutating ? "만드는 중" : "만들기"}</Text>}
                                 </Pressable>
                             </View>
                             <ColorPicker value={newColor} onChange={setNewColor} />

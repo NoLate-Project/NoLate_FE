@@ -1,5 +1,45 @@
 # NoLate 디자인 원칙과 변경 기록
 
+## 12월 5일 일정 상세의 참여자와 이동 카드
+
+- 참여자는 일시와 별도 약속 장소 아래에 둔다. 명단과 이동 계획을 회원별로 합쳐 센 인원수를 표시하고, 행을 누르면 명단이 열린다. 한 명인 일정에는 참여자 행이 없다. 참여자를 기본 정보에 둔 안과 카드 안에 둔 안을 비교해 기본 정보 배치를 채택했다. [편집 가능한 Figma 비교안](https://www.figma.com/design/v7Hm2F525AzHvXcfuUhvho?node-id=61-57)
+- 내 이동 카드에 추천 출발시각, 출발지·도착지, 알림 방식과 교통 확인 시작 시점, ‘지도 앱 열기’를 모았다. 경로와 겹치는 장소는 한 번만 표시하고 별도로 입력한 장소는 기본 정보에 표시한다. 메모는 카드 바로 아래에서 읽는다. 경로 없는 일정은 켜진 알림을 기본 정보에서 확인한다.
+- iOS ‘NoLate 지도 앱 연결 검증’에서 달력 → 신림역 약속(`nolate://schedule/4`)과 출발 알림 검증 자동차(`nolate://schedule/2`) → 지도 앱 열기를 확인했다. 대중교통 선택창을 띄운 채 자차 일정으로 이동하면 이전 선택창이 닫히고, 자차 카드에서는 티맵을 포함한 네 개의 앱이 보인다. 공유 일정은 개발용 상세(`nolate://internal/schedule-ui-preview?view=route-detail&transport=car`)에서 3명의 이름과 출발 상태, 접기와 펼치기를 확인했다. [이전 상세](qa/2026-12-05-detail-participants/before-expanded.png) · [접힌 명단](qa/2026-12-05-detail-participants/collapsed.png) · [펼친 명단](qa/2026-12-05-detail-participants/expanded.png) · [대중교통](qa/2026-12-05-detail-participants/personal-transit.png) · [자차](qa/2026-12-05-detail-participants/personal-car.png)
+- Oh My Design과 DESIGN.md로 일정과 개인 이동 정보를 묶었다. Impeccable의 정보 위계를 적용해 장소와 알림 중복을 없앴다. UI UX Pro Max와 Lucian UX/UI로 참여자를 펼치는 행의 터치 영역과 접근성 상태를 검토하고 Libraries.dev로 동작 줄이기에서의 전환을 점검했다. designer-review와 final-qa에서 Ionicons 선 두께, 글자 확대와 다크 모드, 메모 위치와 읽기 순서를 확인했다. 타입 검사와 관련 테스트 80개가 통과했다. [다크 모드에서 큰 글자로 본 이동 카드](qa/2026-12-05-detail-participants/large-dark.png)
+- 이동 카드의 알림 줄은 읽기 전용이다. 자차 상세 오른쪽 위 연필 → 일정 수정 → 출발 알림에서 스위치, 푸시 알림·출발 알람 선택과 소리 및 진동을 확인했다. 값을 저장하지 않았다. 같은 검증 일정에서 상세의 추천 출발은 오전 1:12, 수정 화면의 권장 출발 시각은 오전 1:22로 표시되어 10분 차이를 기록했다. [수정 첫 화면](qa/2026-12-05-detail-participants/edit-first.png) · [출발 알림 설정](qa/2026-12-05-detail-participants/edit-alert.png)
+
+## 12월 5일 지도 버튼 아래 일정 메모
+
+- 대중교통과 자동차 일정 상세에서 ‘지도 앱 열기’ 바로 아래, 참여자 이동 계획 위에 메모를 둔다. 수정 권한이 있고 메모가 비어 있으면 같은 자리에 ‘메모 추가’가 보인다. 누르면 기존 일정 수정 화면이 메모 입력칸으로 스크롤하고 키보드가 열린다.
+- iOS 시뮬레이터 ‘NoLate 지도 앱 연결 검증’에서 달력 → 출발 알림 검증 자동차(`nolate://schedule/2`) → 메모 추가를 눌러 확인했다. 신림역 약속(`nolate://schedule/4`)에서도 버튼 순서를 확인했다. 메모가 있는 경우는 개발용 자차 상세(`nolate://internal/schedule-ui-preview?view=route-detail&transport=car`)에서 확인했다. [빈 메모](qa/2026-12-05-detail-map/memo-empty-detail.png) · [본문과 참여자 목록](qa/2026-12-05-detail-map/memo-filled-detail.png) · [입력 화면](qa/2026-12-05-detail-map/memo-focused.png)
+- Oh My Design과 DESIGN.md로 본문 순서를 정하고, Impeccable과 Lucian UX/UI로 빈 상태의 동작을 ‘메모 추가’ 하나로 줄였다. UI UX Pro Max로 48pt 터치 영역을 확인하고 Libraries.dev의 동작 줄이기 지침을 적용해 자동 스크롤에 애니메이션을 넣지 않았다. designer-review와 final-qa에서 빈 상태, 본문, 키보드가 열린 화면을 검토했다. 키보드가 입력칸 하단을 가리던 문제를 수정한 뒤 다시 캡처했다.
+- 네이티브 FE 타입 검사와 상세 레이아웃·표시·편집 관련 테스트 65개가 통과했다. Figma는 수정 요청과 후속 조회에서 내부 오류를 반환해 채택안의 반영 여부를 확인하지 못했다.
+
+## 12월 5일 일정 상세의 추천 출발과 지도 버튼
+
+- 일정 상세에서 ‘이동 정보’ 행을 추천 출발시각과 지도 버튼으로 구성했다. 시각은 크게, 이동수단은 오른쪽에 표시하고, 아래의 ‘지도 앱 열기’ 행 전체를 누를 수 있다. 새로 확인한 시각과 맞는 소요시간이 있을 때에만 이동수단 옆에 표시한다. 격리 서버의 자차 일정에서 저장 당시 28분이 재조회 후 추천 시각과 붙어 보이지 않는지 확인했다. [대중교통 상세](qa/2026-12-05-detail-map/transit.png) · [자차 상세](qa/2026-12-05-detail-map/car.png)
+- Figma에서 가로형과 세로형을 비교해 긴 글자에도 버튼의 터치 영역을 확보하는 세로형을 채택했다. 기존 일정 상세 Figma 원본과 로컬 SVG에서도 상단 ‘공유’ 글자를 Ionicons의 공유 아이콘으로 교체하고 DESIGN.md에 반영했다. [편집 가능한 비교안](https://www.figma.com/design/v7Hm2F525AzHvXcfuUhvho?node-id=56-63)
+- iOS ‘NoLate 지도 앱 연결 검증’ 설치 앱에서 달력 → 신림역 약속 또는 출발 알림 검증 자동차 → 지도 앱 열기로 진입했다. 상세 주소는 `nolate://schedule/4`와 `nolate://schedule/2`다. 상단 ‘일정 공유’ 버튼은 44pt이고 탭하면 ‘직접 공유’와 ‘링크 초대’가 열린다. 채팅에서 사용하던 지도 선택 이미지도 이번 캡처로 교체했다. 과거 알림 탭 검증 원본은 해당 날짜의 기록에서 볼 수 있다. [자차 지도 선택](qa/2026-12-05-detail-map/car-chooser.png) · [대중교통 지도 선택](qa/2026-12-05-detail-map/transit-chooser.png)
+- Oh My Design과 DESIGN.md로 색과 아이콘을 맞추고 Impeccable로 시각의 읽기 순서를 정했다. UI UX Pro Max와 Lucian UX/UI로 행 전체의 터치와 글자 확대를 검토했다. Libraries.dev의 동작 줄이기 지침에 따라 눌림 피드백은 배경색으로 표현했다. designer-review와 final-qa에서 48pt 이상 버튼, 이동수단 줄바꿈, 버튼 텍스트 대비, 상단 공유·편집 접근성 이름, 지도 선택 연결을 확인했다. [다크](qa/2026-12-05-detail-map/dark.png) · [큰 글자](qa/2026-12-05-detail-map/large-text.png)
+
+## 12월 5일 출발 알림 설정 문구
+
+- 캘린더 → ＋ → 직접 입력 → 출발지·도착지 추가에서 동작역과 신림역을 선택했다. 새 일정에서 이동 정보 반영 안내, 출발시각 저장 안내, 교통 변동 안내를 덜어냈다. 알림이 꺼져 있으면 스위치만 보인다. 켜면 확인 시작 시점과 두 가지 알림 방식이 보인다. 현재 값에 변화가 있는 경우에만 ‘추천 설정 적용’을 제공한다. [변경 전](qa/2026-12-05-route-walkthrough/07-save.png) · [꺼짐](qa/2026-12-05-departure-settings/off.png) · [켜짐](qa/2026-12-05-departure-settings/on.png)
+- 일정 편집에서 알림에 쓰는 출발시각을 다시 계산해 도착 여유 10분을 잃던 문제를 수정했다. ‘신림역 약속’ 편집 화면에서 저장된 오전 8시 40분 출발과 9시 20분 도착 예정을 확인했다. 이동 조건을 바꿔 기존 결과가 맞지 않으면 저장 전까지 이전 추천을 숨긴다. [저장된 일정 편집](qa/2026-12-05-departure-settings/edit.png)
+- 빠른 일정의 두 알림 방식에서 이름 아래 반복되던 설명과 알림을 끈 상태의 안내를 뺐다. 스크린리더에서 각 방식의 차이와 선택 상태를 확인할 수 있도록 접근성 힌트와 라디오 상태를 유지했다. 설치 앱에서 편집은 `nolate://schedule/4?mode=edit`, 빠른 일정은 개발용 `nolate://internal/schedule-ui-preview?view=quick&field=notification`으로 열었다. [빠른 일정 알림](qa/2026-12-05-departure-settings/quick.png)
+- DESIGN.md와 Oh My Design의 기존 폼 위계에 맞춰 스위치와 선택 행을 유지했다. Impeccable의 clarify·distill로 중복 문장을 제거했다. UI UX Pro Max와 Lucian UX/UI의 토글 상태를 참고해 누르기 쉬운 행 높이와 접근성 상태를 확인했다. Libraries.dev의 동작 줄이기 원칙에 따라 이 문구 변경에는 애니메이션을 추가하지 않았다. designer-review·final-qa에서 설치 앱의 꺼짐·켜짐·편집·빠른 일정을 대조하고, 권한 오류 복구와 알람 방식 전환은 기존 컴포넌트 테스트로 확인했다.
+
+## 12월 5일 출발 알림 설정과 지도 앱 선택
+
+- 일정 추가·수정의 ‘출발지·도착지 추가’에서 장소 두 곳과 ‘대중교통’ 또는 ‘자동차’를 고른다. 약속 시각과 도착 여유시간은 기존 일정 및 프로필 설정을 사용한다.
+- 일정 상세는 추천 출발시각과 ‘지도 앱 열기’를 표시한다. 이동수단에 맞춰 대중교통은 네이버지도·카카오맵·구글 지도, 자동차는 티맵까지 제공한다. 지도 앱을 기억하는 선택은 이동수단별로 저장한다.
+- Oh My Design과 DESIGN.md로 기존 캘린더·일정 폼의 위계를 유지했다. UI UX Pro Max·Lucian UX/UI로 이동수단의 선택 상태와 접근성 레이블을 점검했다. Impeccable로 장소 행의 반복 문구를 줄였고 Libraries.dev로 전환과 동작 줄이기 설정을 검토했다. Oh My Design의 designer-review·final-qa로 실제 설정·상세·선택 화면을 검토했다. [편집 가능한 Figma 비교안](https://www.figma.com/design/v7Hm2F525AzHvXcfuUhvho?node-id=52-57)
+- iOS 시뮬레이터 ‘NoLate 지도 앱 연결 검증’에서 일정 장소 편집기를 열고 검색을 닫은 뒤 이동수단을 각각 선택했다. 설정 캡처의 진입 경로는 개발용 `nolate://internal/schedule-ui-preview?view=route`이다. [대중교통](qa/2026-12-04-departure-alert-only/transit.png) · [자동차](qa/2026-12-04-departure-alert-only/car.png)
+- 격리 BE에 저장한 두 일정은 달력에서 일정 상세(`nolate://schedule/1`, `nolate://schedule/2`)를 열어 확인했다. [대중교통 상세](qa/2026-12-04-departure-alert-only/detail-1.png) · [자동차 상세](qa/2026-12-04-departure-alert-only/detail-2.png) · [지도 앱 선택 화면](qa/2026-12-04-departure-alert-only/map-chooser.png)
+- 일정 상세 상단의 ‘공유’ 글자를 없애고 공유 아이콘을 편집 아이콘과 같은 크기의 버튼에 배치했다. 위 디자인 검토에서 버튼의 터치 영역과 접근성 이름을 함께 확인했다. 설치 앱에서 자동차 일정 상세(`nolate://schedule/2`)를 열어 ‘일정 공유’ 버튼의 44×44pt 영역을 확인했고, 탭하면 ‘직접 공유’와 ‘링크 초대’가 열렸다. [수정한 상단 버튼](qa/2026-12-04-departure-alert-only/detail-2.png)
+- 대중교통 일정 편집(`nolate://schedule/1?mode=edit`)에서 저장한 출발지·도착지와 출발 알림 스위치를 확인했다. [등록한 일정 편집](qa/2026-12-04-departure-alert-only/registered-alarm-edit.png)
+- 시뮬레이터 알림 센터에서 각 일정의 출발 알림을 눌러 지도 목록으로 이동했다. 자동차 알림에서는 네이버지도를 기억한 뒤 다음 알림으로 선택 화면을 건너뛰고 검증용 수신 앱에 같은 장소가 전달되는 것도 확인했다. 다음은 알림을 누른 당시에 찍은 원본이다. [대중교통 알림 탭](qa/2026-12-04-departure-alert-only/notification-1-at-test.png) · [자동차 알림 탭](qa/2026-12-04-departure-alert-only/notification-2-at-test.png) · [상태·기기 예약·지도 링크 기록](qa/2026-12-04-departure-alert-only/verification.json)
+
 ## 12월 4일 프로필의 앱 설정 목록
 
 프로필을 열면 사용자 이름 아래에서 도착 여유시간, 내 장소, 화면 테마를 바로 찾을 수 있다. 도착 여유시간과 화면 테마는 각 행 오른쪽에 현재 값을 표시한다. 행을 누르면 그 자리에서 선택지가 펼쳐지고, 값을 고르면 저장 후 다시 접힌다. 세 가지 선택지를 살펴보면서도 프로필의 맥락을 유지할 수 있어 이 배치를 앱에 적용했다. 개인정보처리방침·이용약관·철도 선로 데이터 출처는 ‘이용 안내’로 모았다. Figma에는 실제 변경 전 캡처, 접힌 목록, 펼친 목록, 하단 시트 대안을 함께 두었다. 설정 행·문구·선택 표시를 편집할 수 있다. Figma 편집 레이어는 커넥터에서 사용 가능한 Noto Sans KR로 제작했고 설치 앱은 iOS 시스템 글꼴을 사용한다. [Figma 비교 시안](https://www.figma.com/design/v7Hm2F525AzHvXcfuUhvho?node-id=47-2)
@@ -638,3 +678,99 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - Oh My Design과 DESIGN.md로 요일 아래 한 주 배치를 확인했다. UI/UX Pro Max와 Impeccable에 따라 드래그 진행률로 시트와 달력을 함께 움직이고, 동작 줄이기에서는 애니메이션 없이 같은 최종 상태를 표시한다. Lucian UX/UI #466의 주변 요소가 흐려지며 물러나는 방식을 참고했다. Libraries.dev의 효과 배치 기준으로 기존 iOS 블러를 주변 주 영역에만 적용했다.
 - omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 → 상세형 → 날짜 선택 → 일정 시트 손잡이 드래그를 검토했다. 첫 주와 마지막 주에서 펼친 뒤 날짜 7칸이 유지되고, 시트를 내리면 다른 주 날짜를 다시 누를 수 있는 것을 확인했다. 일정이 있는 날과 다크 테마도 확인했다. [접힘·전환·펼침](../../output/agenda-week-visibility-20261204/week-states.png) · [전환 영상](../../output/agenda-week-visibility-20261204/week-transition.mp4) · [다크 테마](../../output/agenda-week-visibility-20261204/after-dark-expanded.png)
 - TypeScript 검사, 관련 Jest 4개 스위트 211개 테스트, `git diff --check`를 통과했다.
+
+### 12월 4일 공통 로딩 카드
+
+- 앱 시작, 일정 불러오기·분석, 지도 및 경로 조회, 공유·캘린더 가져오기에 기존 파란 NoLate 출발 카드를 사용한다. 카드가 가볍게 좌우로 기울며 밝은 띠가 한 번 지나간다. 다음 반복 전에는 정면에서 잠시 쉰다. 시스템 동작 줄이기에서는 같은 카드를 정지 상태로 보여 준다.
+- 로그인, 일정 저장, 경로 열기, 링크 해제 등 버튼 안의 로고를 걷어냈다. 처리 중에는 제목을 짧은 상태 문구로 바꾸고, 아이콘만 있는 조작은 기존 아이콘과 비활성 상태를 유지한다. 목록이나 결과를 기다리는 로딩은 결과가 들어갈 영역에서 표시한다.
+- Oh My Design과 DESIGN.md로 기존 로고와 상태 위치를 맞췄다. UI/UX Pro Max, Impeccable, UI Craft로 고정된 영역 안의 전환과 동작 줄이기를 점검했다. Lucian UX/UI의 로딩 카드 상태와 Libraries.dev의 빛이 지나가는 동작을 참고해 React Native 애니메이션으로 구현했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 로그인 처리 중 버튼, 빠른 일정 → 일정 미리보기 로딩의 재현 경로, 공통 로딩의 라이트·다크 테마를 확인했다. [로그인 버튼 전후](../../output/loading-card-20261204/button-compare.png) · [빠른 일정 로딩 영상](../../output/loading-card-20261204/loading-motion.mp4) · [라이트](../../output/loading-card-20261204/loading-card-light.png) · [다크](../../output/loading-card-20261204/loading-card-dark.png)
+- TypeScript 검사, 관련 Jest 17개 스위트 271개 테스트와 `git diff --check`를 통과했다. 시뮬레이터에는 확인용 화면의 제한을 되돌린 일반 실행용 번들을 다시 설치했다.
+
+### 12월 5일 로딩 카드 모션 강화
+
+- 공통 NoLate 로고가 작게 눌렸다가 위로 튀어 오르며 입체적으로 회전한다. 대각선으로 빛이 지나가고 큰 로고에서는 파란 조각 세 개가 짧게 퍼진다. 모션은 1.56초 주기로 반복하며, 정면에 잠시 머무는 구간이 있다. 로고 주변 레이아웃은 고정하고 시스템 동작 줄이기에서는 기존 파란 로고를 정지 상태로 표시한다.
+- Oh My Design과 DESIGN.md로 파란 출발 마크를 유지했다. UI/UX Pro Max와 Impeccable로 움직임의 가시성, 정지 구간과 동작 줄이기를 확인했다. Lucian UX/UI #384의 탄력을 참고하고 Libraries.dev의 빛 효과를 기존 로딩 컴포넌트에 적용했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 → 빠른 일정 → 일정 미리보기 로딩 재현 화면을 밝은 테마와 어두운 테마에서 검토했다. 이전 영상의 로고 세로 이동은 0.2pt였고, 변경 영상은 밝은 테마 23.1pt, 어두운 테마 22.6pt였다. [라이트 영상](../../output/loading-card-motion-20261205/motion-light.mp4) · [다크 영상](../../output/loading-card-motion-20261205/motion-dark.mp4)
+- TypeScript 검사, 관련 Jest 4개 스위트 104개 테스트와 `git diff --check`를 통과했다. 촬영 후 시뮬레이터에 일반 실행용 번들을 다시 설치했다.
+
+### 12월 5일 로딩 여백과 작업별 모션
+
+- 빠른 일정 미리보기와 저장의 로고·문구 간격을 10pt에서 24pt로 넓혔다. 공통 로딩과 캘린더 가져오기의 큰 로고에도 24pt, 중간 로고에는 12pt를 적용했다. 문구는 카드가 움직이는 동안 같은 위치에 둔다.
+- 앱 시작은 카드가 솟아오르며 파란 빛이 퍼지고, 일정 분석은 카드가 깊게 회전하며 밝은 빛이 지나간다. 경로 조회는 카드가 옆으로 나아가고, 캘린더 가져오기는 부드럽게 빛이 퍼진다. 일정 저장은 카드가 아래로 내려앉으면서 빛이 지나간다. 공유와 일반 새로고침에는 캘린더와 같은 느린 모션을 적용했다. 동작 줄이기는 정적인 파란 로고를 표시한다.
+- Oh My Design과 DESIGN.md로 같은 로고와 간격 기준을 적용했다. UI/UX Pro Max와 Impeccable로 상태별 움직임, 문구의 고정 위치, 동작 줄이기를 검토했다. Lucian UX/UI #079의 빛이 지나가는 방식, #080의 빛이 퍼지는 방식과 Libraries.dev Border Beam의 빛 표현을 참고했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 빠른 일정 → 일정 미리보기 로딩 재현 화면과 보호된 iOS 모션 비교 화면을 검토했다. 비교 화면에서 앱 시작·일정 분석·저장·경로 조회·캘린더 가져오기를 밝은 테마와 어두운 테마로 촬영했다. [로고와 문구 전후](../../output/loading-variants-20261205/spacing-compare.png) · [라이트 영상](../../output/loading-variants-20261205/variants-light.mp4) · [다크 영상](../../output/loading-variants-20261205/variants-dark.mp4)
+- TypeScript 검사, 관련 Jest 15개 스위트 152개 테스트와 `git diff --check`를 통과했다. 촬영 후 일반 실행용 번들을 다시 설치했다.
+
+### 12월 5일 일정 미리보기 로딩 크기와 작업별 움직임
+
+- 일정 미리보기 로고를 82pt에서 120pt로 키웠다. 가로 약 206pt의 스캔 영역 안에서 로고는 중앙에 고정하고 파란 스캔선이 위에서 아래로 움직인다. 모션 영역과 문구 사이에 24pt를 두고 작은 화면 높이와 큰 글자에서는 96pt 로고를 사용한다.
+- 앱 시작은 카드가 옆에서 펼쳐지고, 경로를 조회할 때는 경로선 위로 점이 이동한다. 캘린더 가져오기는 원형 파동 두 개가 순서대로 퍼지고, 일정 저장은 카드가 포개진다. iOS 동작 줄이기는 정지 로고만 표시한다.
+- Oh My Design과 DESIGN.md의 색·간격을 적용했다. UI/UX Pro Max와 Impeccable로 각 화면의 중심 모션과 축소 상태를 확인했다. Lucian UX/UI #186의 스캔, #080의 파동과 Libraries.dev의 상태별 모션 기준을 참고했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 빠른 일정 → 일정 미리보기 재현 화면과 작업별 모션 비교 화면을 검토했다. [미리보기 전후](../../output/loading-stage-20261205/preview-compare.png) · [미리보기 영상](../../output/loading-stage-20261205/quick-light.mp4) · [라이트 모션 비교](../../output/loading-stage-20261205/variants-light.mp4) · [다크 모션 비교](../../output/loading-stage-20261205/variants-dark.mp4)
+
+### 12월 5일 월간 상세형 달력과 시간 일정 표시
+
+- 첨부된 NoLate 화면에서 펼친 주 전체에 파란 면이 칠해졌고, 음력 글자가 선택 원과 일정 제목 사이를 채웠다. 주 전체 배경과 음력 표시를 제거하고 선택 날짜의 원, 일정 제목, 공휴일 이름을 표시한다. 시트를 펼칠 때 선택 주가 남는 동작은 유지한다.
+- 월간 상세형 시트의 일정은 `location-outline` 아이콘과 도착지를 보여 준다. `출발지 → 도착지` 형태로 저장한 기존 위치 문자열도 목록에서는 도착지만 읽고, 권장 출발 시각은 도착지 옆 또는 다음 줄에 표시한다. 현재 시각은 오늘의 펼친 시트에서 시간 일정 순서에 맞춰 붉은 점과 선으로 표시한다. 분 경계와 앱 복귀 시각에 갱신한다.
+- Oh My Design과 DESIGN.md로 날짜와 장소의 위계를 조정하고, UI/UX Pro Max와 Impeccable로 여러 줄 위치·시각 배치와 VoiceOver 그룹을 확인했다. Lucian UX/UI의 일정 행 정렬과 Libraries.dev의 상태 피드백 기준을 참고했다. 제공된 LiveNote 캡처에서 현재 시각 선과 위치 아이콘을 참고했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 상세형 → 오늘 → 시트 펼치기를 밝은 테마와 어두운 테마에서 확인했다. 다른 날짜와 접힌 월간도 확인했다. 비교 이미지의 왼쪽은 사용자 첨부 화면이며 오른쪽은 앱에 입력한 별도 검증 일정이다. [첨부 화면과 변경 화면 비교](../../output/calendar-now-line-20261205/agenda-compare.png) · [라이트](../../output/calendar-now-line-20261205/after-light.png) · [접힌 월간](../../output/calendar-now-line-20261205/month-light.png) · [다른 날짜](../../output/calendar-now-line-20261205/other-day-light.png)
+- 로딩과 캘린더 변경의 TypeScript 검사, 관련 Jest 18개 스위트 275개 테스트와 `git diff --check`를 통과했다.
+
+### 12월 5일 월간 캡처의 상단 조작과 캘린더 필터 일치
+
+- 직전 검증 캡처에서 검색 왼쪽에 보이던 보기 방식 버튼은 검증 화면이 네이티브 도구막대의 기존 기본값을 사용하면서 나타났다. 월간 검증 화면에도 보기 버튼을 끄도록 명시했다. 실제 앱과 같은 필터 줄을 재사용하고, 하단 캘린더의 보기 설정에서 상세형·목록형을 선택하게 했다.
+- Oh My Design과 DESIGN.md로 검색·추가, 필터 줄, 보기 설정의 위치를 맞췄다. UI/UX Pro Max와 Impeccable로 44pt 터치 영역과 선택 상태를 확인했다. Lucian UX/UI #039의 선택 표시와 Libraries.dev의 상태 피드백 기준을 검토한 뒤 기존 필터 어포던스와 네이티브 전환을 적용했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 실제 앱 → 월간 → 개인 필터 → 하단 캘린더 → 보기 설정을 확인했다. 같은 시뮬레이터의 검증 일정에서 전체·개인·팀 일정 필터를 눌러 월간과 일정 시트의 내용이 함께 바뀌는 것을 확인했다. [이전 검증 화면과 수정 후](../../output/calendar-toolbar-parity-20261205/toolbar-compare.png) · [공유 캘린더 필터](../../output/calendar-toolbar-parity-20261205/fixed-shared-dark.png) · [실제 앱 보기 설정](../../output/calendar-toolbar-parity-20261205/app-view-settings.png)
+- TypeScript 검사, 관련 Jest 8개 스위트 75개 테스트와 `git diff --check`를 통과했다.
+
+### 12월 5일 일정 도착지와 권장 출발 정렬
+
+- 도착지와 권장 출발의 첫 줄을 같은 높이에 맞췄다. 위치 핀은 왼쪽에 고정하고, 한 줄에 들어가지 않는 권장 출발은 도착지 글자가 시작되는 위치에서 다음 줄로 이어진다.
+- Oh My Design과 DESIGN.md의 여백과 시각 위계를 적용했다. UI/UX Pro Max와 Impeccable로 긴 도착지의 줄바꿈을 확인했다. Lucian UX/UI #059의 일정 메타데이터 배치와 Libraries.dev의 효과 배치 기준을 검토하고 기존 정적 텍스트 표시를 사용했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 상세형 → 오늘 → 일정 시트 펼치기에서 밝은 테마와 어두운 테마를 확인했다. 한 줄의 두 문구는 세로 좌표가 같았고, 줄바꿈 시 두 문구의 시작 가로 좌표가 같았다. [정렬 전후](../../output/calendar-departure-alignment-20261205/row-compare.png) · [긴 도착지와 짧은 도착지](../../output/calendar-departure-alignment-20261205/after-dark.png)
+- TypeScript 검사, 관련 Jest 5개 스위트 68개 테스트와 `git diff --check`를 통과했다.
+
+### 12월 5일 캘린더 출발 권장 문구
+
+- 권장 시각을 ‘오후 4:02 출발 권장’처럼 시각부터 읽도록 바꿨다. 월간 일정 시트의 파란색은 시각에만 적용하고 ‘출발 권장’은 회색으로 표시한다. VoiceOver도 같은 순서로 읽는다.
+- Oh My Design과 DESIGN.md로 글자 위계를 적용했다. UI/UX Pro Max와 Impeccable로 짧은 문구와 여러 줄 표시를 검토했다. Lucian UX/UI #059의 일정 메타데이터와 Libraries.dev의 시각 피드백 기준을 확인하고 정적 텍스트 강조를 사용했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 상세형 → 오늘 → 일정 시트 펼치기에서 밝은 테마와 어두운 테마를 확인했다. 짧은 도착지에서는 한 줄에 표시되고 긴 도착지에서는 다음 줄이 도착지 글자와 정렬됐다. [일정 행 캡처](../../output/calendar-departure-copy-20261205/departure-copy.png) · [라이트 화면](../../output/calendar-departure-copy-20261205/after-light.png)
+- TypeScript 검사, 관련 Jest 2개 스위트 54개 테스트와 `git diff --check`를 통과했다.
+
+### 12월 5일 월간 일정 도착지 한 줄 표시
+
+- 도착지와 출발 권장 시각을 같은 줄에 표시한다. 공간이 부족하면 길이가 가변적인 도착지에 말줄임표를 적용한다. 일정 상세와 VoiceOver에서 도착지 전체를 확인할 수 있다.
+- Oh My Design과 DESIGN.md로 시각의 우선순위를 반영했다. UI/UX Pro Max와 Impeccable로 긴 이름의 축약과 전체 이름의 접근성을 점검했다. Lucian UX/UI #059의 일정 메타데이터와 Libraries.dev의 상태 표시 기준을 검토했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 상세형 → 오늘 → 일정 시트 펼치기에서 짧은 도착지와 긴 도착지를 밝은 테마와 어두운 테마로 확인했다. 두 경우 모두 출발 권장 시각이 도착지와 같은 줄에 표시됐다. [일정 행 캡처](../../output/calendar-departure-single-line-20261205/single-line.png) · [라이트 화면](../../output/calendar-departure-single-line-20261205/after-light.png)
+- TypeScript 검사, 관련 Jest 2개 스위트 54개 테스트와 `git diff --check`를 통과했다.
+
+### 12월 5일 월간 일정 출발 시각 열 정렬
+
+- 출발 권장 문구를 오른쪽 112pt 열에 두고, 글자 크기 설정에 맞춰 폭을 조정한다. 도착지 길이와 관계없이 같은 위치에서 시각이 시작된다. 공간이 부족하면 도착지 끝을 줄인다.
+- Oh My Design과 DESIGN.md로 시간 정보의 위계를 확인했다. UI/UX Pro Max와 Impeccable로 열 정렬과 가변 너비를 검토했다. Lucian UX/UI #059의 일정 메타데이터 배치와 Libraries.dev의 상태 표시 기준을 확인했다.
+- omd:designer-review와 omd:final-qa로 iPhone 17 Pro 시뮬레이터의 캘린더 상세형 → 오늘 → 일정 시트 펼치기에서 밝은 테마와 어두운 테마를 검토했다. 짧은 도착지와 긴 도착지, 한 자리와 두 자리 시각을 함께 표시했을 때 두 시각의 시작 위치가 같았다. [출발 시각 열 캡처](../../output/calendar-departure-column-20261205/departure-column.png) · [라이트 화면](../../output/calendar-departure-column-20261205/after-light.png)
+- TypeScript 검사, 관련 Jest 2개 스위트 54개 테스트와 `git diff --check`를 통과했다.
+
+
+### 12월 5일 빠른 일정의 장소 분류와 장소 없는 저장
+
+- “수요일 위클리 리포트 준비”의 활동 문장을 제목으로 보존하고, 장소가 없으면 “장소 (선택) · 미정”으로 표시한다. 장소 부재만으로 저장을 막거나 경로 설정 경고를 붙이지 않는다. 실제로 언급됐지만 불확실한 장소와 빠진 날짜·시각의 확인은 유지한다. 경로 없는 일정에는 출발 알림을 켜지 않는다.
+- 기존 DESIGN.md와 omd:apply로 미리보기 구조, 파란 저장 버튼, outline 아이콘을 유지했다. UI UX Pro Max와 Impeccable의 명시적 선택 항목·상태 안내 기준을 적용했다. Lucian UX/UI #434의 빈 입력은 오류가 아닌 idle 상태인 동작을 검토했으며 코드는 가져오지 않았다. Libraries.dev의 짧은 즉시 동작에 효과를 추가하지 않는 원칙과 기존 NoLate 피드백을 유지했다. 장소 라벨은 기존 테마 보조 글자색을 사용한다. 관련 omd:designer-review / omd:final-qa 보고서는 [검토 기록](qa/2026-12-05-location-classification/.reviews/final-qa-round-1.md)에 있다. 기존 다른 라벨 대비와 실제 VoiceOver 검증은 남아 있어 전체 화면 접근성 통과로 기록하지 않았다.
+- 사용자 경로: 캘린더 → ＋ → 빠른 일정 → 음성 또는 텍스트 분석 → 일정 미리보기. 독립 iPhone 17 Pro 시뮬레이터(iOS 27)의 DEV 진입은 `nolate:///internal/input-design-preview?panel=quick&step=preview&locationPreview=absent` 및 `locationPreview=present`다. 현재 JS와 기존 Debug native shell에서 로컬 fixture를 렌더했다. [장소 없음·라이트](qa/2026-12-05-location-classification/absent-light.png) · [회사·라이트](qa/2026-12-05-location-classification/present-light.png) · [장소 없음·다크](qa/2026-12-05-location-classification/absent-dark.png) · [회사·다크](qa/2026-12-05-location-classification/present-dark.png). Figma 파일은 변경하지 않았다.
+- 프런트엔드 관련 3개 스위트 96개 테스트 및 TypeScript 검사를 통과했다. 백엔드 변경 파일을 기준 HEAD의 격리 worktree에 복사해 분류·기존 파서·AI 병합·Groq 어댑터·reliability 103개 테스트를 통과했다. 원래 작업 폴더의 전체 백엔드 테스트는 다른 변경의 `ScheduleDepartureEtaControllerTest` 컴파일 오류로 실행하지 못했다. 시뮬레이터 캡처는 로컬 fixture이며 실제 음성 인식, 운영 AI 호출, 운영 서버 저장 검증은 아니다. XCTest deep-link 실행은 접근성 로딩에서 멈춰 통과로 세지 않았다.
+
+
+### 12월 5일 파싱 항목별 근거와 확인 범위
+
+- 서버의 제목·날짜·시간·장소에 확정/언급 없음/확인 필요 상태와 원문 근거를 추가했다. 앱은 상태가 있는 응답에서 해당 항목만 기존 확인 버튼과 편집기로 연결하고, 이전 서버 응답에는 기존 문구 판별을 사용한다. 날짜만 정정하면 시간까지 다시 확인시키지 않는다. 장소가 없으면 그대로 저장하고, 언급됐지만 불분명한 장소는 확인하거나 명시적으로 비울 수 있다.
+- omd:apply와 현재 DESIGN.md에 따라 기존 미리보기 구조·색·아이콘·버튼·편집 전환을 유지했다. UI UX Pro Max와 Impeccable의 필드 단위 오류 회복 기준을 적용했다. Lucian UX/UI #434의 빈 값은 idle인 상태 구분을 참고했고 코드를 포팅하지 않았다. Libraries.dev의 짧은 즉시 동작에는 효과를 추가하지 않는 기준을 유지했다. 새 시각 요소·패키지·Figma 변경은 없다.
+- 진입 경로는 캘린더 → ＋ → 빠른 일정 → 분석 → 미리보기 → 날짜/시간 확인 → 일정 저장이다. 이 변경은 Jest로 실제 QuickScheduleModal의 렌더와 편집·저장 payload를 확인했다. 새로운 시뮬레이터 캡처나 실기기 검증은 실행하지 않았다. omd:designer-review와 omd:final-qa의 [검토 기록](qa/2026-12-05-parser-field-evidence/.reviews/final-qa-round-1.md)에 기존 화면 대비/VoiceOver의 미검증 범위를 구분했다.
+- 백엔드 격리 검증 144개, 앱 관련 테스트 104개와 최종 전체 TypeScript 검사를 통과했다. 고정 평가 66문장에서 근거 없는 장소·시각 추가가 각각 0건이었다. 테스트 대역/로컬 HTTP를 사용했으며 운영 AI·마이크 인식률을 측정한 수치가 아니다. [검증 범위와 재현 명령](qa/2026-12-05-parser-field-evidence/validation.md).
+
+
+### 12월 5일 규칙 우선 파싱과 AI 호출 범위
+
+- 서버에서 음성 후보 선택을 포함한 모든 AI 호출 전에 원문을 규칙으로 분석한다. 날짜·시간이 없거나 규칙으로 정정한 항목은 기존 입력/확인 흐름으로 보내고, 해석하지 못한 원문 항목만 AI 보완 대상으로 삼는다. AI 응답도 해당 항목에 한해 반영한다.
+- 이 변경은 백엔드 호출 정책이며 앱 화면·문구·스타일·상호작용 코드는 바꾸지 않았다. 기존 DESIGN.md의 빠른 일정 미리보기와 확인·저장 구조를 유지한다. 캘린더 → ＋ → 빠른 일정 → 분석 → 미리보기 경로의 기존 필드별 확인 동작을 사용하며, 새 디자인 제안·Figma 변경·시뮬레이터 캡처는 없다.
+- 백엔드 격리 테스트 161개와 기존 66문장 reliability gate를 통과했다. 새 테스트는 규칙으로 처리 가능한 문장 13개의 AI 호출이 0회임을 확인하며, 필요한 보완·음성 후보 선택·AI 호출 전 입력 검증도 확인한다. 실제 마이크·운영 AI 호출을 검증한 결과는 아니다.

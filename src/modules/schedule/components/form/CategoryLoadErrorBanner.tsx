@@ -1,4 +1,3 @@
-import BrandedLoader from "../../../../ui/BrandedLoader";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -45,11 +44,7 @@ export default function CategoryLoadErrorBanner({
                     { opacity: pressed || retrying ? 0.55 : 1 },
                 ]}
             >
-                {retrying ? (
-                    <BrandedLoader size="inline" accessibilityLabel="카테고리 다시 불러오는 중" />
-                ) : (
-                    <Text style={[styles.retryText, { color: errorColor }]}>다시 시도</Text>
-                )}
+                <Text style={[styles.retryText, { color: errorColor }]}>{retrying ? "다시 불러오는 중" : "다시 시도"}</Text>
             </Pressable>
         </View>
     );

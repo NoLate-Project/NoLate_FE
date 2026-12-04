@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import { Ionicons } from "@expo/vector-icons";
 import { useRef, useState } from "react";
 import {
@@ -224,11 +223,7 @@ export default function CalendarImportCategoryCreator({
                         pressed && canCreate && styles.pressed,
                     ]}
                 >
-                    {saving ? (
-                        <BrandedLoader size="inline" accessibilityLabel="카테고리 추가 중" />
-                    ) : (
-                        <Ionicons accessible={false} name="checkmark" size={17} color="#FFFFFF" />
-                    )}
+                    <Ionicons accessible={false} name="checkmark" size={17} color="#FFFFFF" />
                     <Text style={styles.createButtonText}>{saving ? "추가 중" : "추가"}</Text>
                 </Pressable>
             </View>

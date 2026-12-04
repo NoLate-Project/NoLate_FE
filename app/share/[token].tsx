@@ -409,15 +409,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
 
             <View style={styles.footer}>
                 {isLoading ? (
-                    <View
-                        style={[styles.primaryButton, styles.loadingPrimaryButton, { backgroundColor: actionColor }]}
-                    >
-                        <BrandedLoader
-                            size="button"
-                            variant="auth"
-                            accessibilityLabel="로그인 상태를 확인하고 있어요"
-                        />
-                    </View>
+                    <BrandedLoader size="section" accessibilityLabel="로그인 상태를 확인하고 있어요" />
                 ) : unavailable ? (
                     <Pressable
                         accessibilityRole="button"
@@ -499,18 +491,8 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                             },
                         ]}
                     >
-                        {accepting ? (
-                            <BrandedLoader
-                                size="button"
-                                variant="share"
-                                accessibilityLabel="초대를 수락하고 있어요"
-                            />
-                        ) : (
-                            <>
-                                <Ionicons accessible={false} name={error ? "refresh-outline" : "checkmark-circle-outline"} size={20} color={actionInk} />
-                                <Text style={[styles.primaryButtonText, { color: actionInk }]}>{error ? "다시 시도" : "초대 수락"}</Text>
-                            </>
-                        )}
+                        {!accepting && <Ionicons accessible={false} name={error ? "refresh-outline" : "checkmark-circle-outline"} size={20} color={actionInk} />}
+                        <Text style={[styles.primaryButtonText, { color: actionInk }]}>{accepting ? "수락 중" : error ? "다시 시도" : "초대 수락"}</Text>
                     </Pressable>
                 )}
             </View>
@@ -653,8 +635,5 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: "600",
         textAlign: "center",
-    },
-    loadingPrimaryButton: {
-        opacity: 0.7,
     },
 });

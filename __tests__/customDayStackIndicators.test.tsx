@@ -369,19 +369,18 @@ describe("CustomDay stack indicators", () => {
         expect(pressableStyle.paddingTop).toBe(0);
     });
 
-    test("음력과 공휴일 및 접근성 일정 개수를 유지한다", async () => {
+    test("음력을 제외하고 공휴일 및 접근성 일정 개수를 유지한다", async () => {
         const root = await renderDay({
             viewMode: "detail",
             eventCount: 1,
             holiday: true,
         });
-        const [lunarText] = findTextsByTestId(root, "calendar-lunar-date");
+        expect(findTextsByTestId(root, "calendar-lunar-date")).toHaveLength(0);
         const [holidayText] = findTextsByTestId(root, "calendar-holiday-name");
 
-        expect(lunarText.props.children).toBe("음 6.1");
         expect(holidayText.props.children).toBe("제헌절");
         expect(root.findByProps({ accessibilityRole: "button" }).props.accessibilityLabel)
-            .toContain("음 6.1, 공휴일 제헌절, 1개의 일정");
+            .toContain("공휴일 제헌절, 1개의 일정");
     });
 
     test("전달·다음달 날짜는 흐린 표현을 유지하면서 클릭할 수 있다", async () => {

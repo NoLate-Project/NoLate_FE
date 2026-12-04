@@ -83,11 +83,6 @@ export function createScheduleCalendarStyles({
         letterSpacing: 0,
         textAlign: "center",
     },
-    detailMonthGridLunarText: {
-        fontWeight: "700",
-        letterSpacing: -0.35,
-        textAlign: "center",
-    },
     detailMonthGridHolidayText: {
         position: "absolute",
         left: 2,
@@ -148,15 +143,6 @@ export function createScheduleCalendarStyles({
         borderWidth: 0,
         textAlign: "center",
         fontWeight: "700",
-        backgroundColor: "transparent",
-    },
-    detailMonthSelectionLunarText: {
-        padding: 0,
-        margin: 0,
-        borderWidth: 0,
-        textAlign: "center",
-        fontWeight: "700",
-        letterSpacing: -0.35,
         backgroundColor: "transparent",
     },
     detailMonthPagerViewport: {

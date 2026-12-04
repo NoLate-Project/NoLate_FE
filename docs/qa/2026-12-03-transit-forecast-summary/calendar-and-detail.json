@@ -1,0 +1,157 @@
+{
+  "scope": "Same authenticated isolated schedule and confirmed departure. Original calendar and detail retrieved through regular APIs. A re-login to inspect the API occurred between calendar captures. App theme switched through Profile and restored to System.",
+  "api": {
+    "calendar": {
+      "id": 563,
+      "startAt": "2026-12-03T15:45:00Z",
+      "departAt": "2026-12-03T14:37:43Z",
+      "departedAt": "2026-12-03T14:04:19.103986Z",
+      "myDepartedAt": null,
+      "travelMode": "TRANSIT"
+    },
+    "detail": {
+      "id": 563,
+      "startAt": "2026-12-03T15:45:00Z",
+      "departAt": "2026-12-03T14:37:43Z",
+      "departedAt": "2026-12-03T14:04:19.103986Z",
+      "myDepartedAt": "2026-12-03T14:04:18.788213Z",
+      "travelMode": "TRANSIT"
+    },
+    "summaries": [
+      {
+        "scheduleId": 563,
+        "targetArrivalAt": "2026-12-03T15:45:00Z",
+        "recommendedDepartureAt": "2026-12-03T14:28:00Z",
+        "travelMinutes": null
+      }
+    ],
+    "statusRecommended": "2026-12-03T14:28:00Z"
+  },
+  "screens": {
+    "calendar-old": {
+      "expected": "권장 출발 오후 11:37",
+      "matchingLabels": [
+        {
+          "id": "day-timeline-event-card",
+          "text": "격리 실제 ODsay 지하철 경로, 12월 4일 오전 12:45, 대중교통 이동, 신림역, 권장 출발 오후 11:37 · 66분"
+        },
+        {
+          "id": null,
+          "text": "권장 출발 오후 11:37"
+        },
+        {
+          "id": null,
+          "text": "권장 출발 오후 11:37"
+        }
+      ]
+    },
+    "calendar-after-dark": {
+      "expected": "실제 출발 오후 11:04",
+      "matchingLabels": [
+        {
+          "id": "selected-day-agenda-card",
+          "text": "격리 실제 ODsay 지하철 경로, 12월 4일 오전 12:45, 대중교통 이동, 신림역, 실제 출발 오후 11:04 · 66분"
+        },
+        {
+          "id": null,
+          "text": "실제 출발 오후 11:04"
+        },
+        {
+          "id": null,
+          "text": "실제 출발 오후 11:04"
+        }
+      ]
+    },
+    "calendar-after-light": {
+      "expected": "실제 출발 오후 11:04",
+      "matchingLabels": [
+        {
+          "id": "day-timeline-event-card",
+          "text": "격리 실제 ODsay 지하철 경로, 12월 4일 오전 12:45, 대중교통 이동, 신림역, 실제 출발 오후 11:04 · 66분"
+        },
+        {
+          "id": null,
+          "text": "실제 출발 오후 11:04"
+        },
+        {
+          "id": null,
+          "text": "실제 출발 오후 11:04"
+        }
+      ]
+    },
+    "final-light-expanded": {
+      "expected": "23:28 경로 출발",
+      "matchingLabels": [
+        {
+          "id": "schedule-route-forecast-summary",
+          "text": "계획 기준 · 탑승 미확인, 23:28 경로 출발 · 00:34 도착 예상"
+        },
+        {
+          "id": "",
+          "text": "23:28 경로 출발 · 00:34 도착 예상"
+        },
+        {
+          "id": null,
+          "text": "23:28 경로 출발 · 00:34 도착 예상"
+        }
+      ]
+    },
+    "final-dark-expanded": {
+      "expected": "23:28 경로 출발",
+      "matchingLabels": [
+        {
+          "id": "schedule-route-forecast-summary",
+          "text": "계획 기준 · 탑승 미확인, 23:28 경로 출발 · 00:34 도착 예상"
+        }
+      ]
+    },
+    "final-light-compact": {
+      "expected": "00:34 도착 예상",
+      "matchingLabels": [
+        {
+          "id": "route-sheet-overview-status",
+          "text": "00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "계획 경로 기준 · 잠정 도착 · 00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "계획 경로 기준 · 잠정 도착 · 00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        }
+      ]
+    },
+    "final-dark-compact": {
+      "expected": "00:34 도착 예상",
+      "matchingLabels": [
+        {
+          "id": "route-sheet-overview-status",
+          "text": "00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "계획 경로 기준 · 잠정 도착 · 00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        },
+        {
+          "id": null,
+          "text": "계획 경로 기준 · 잠정 도착 · 00:34 도착 예상 · 계획 기준 · 탑승 미확인"
+        }
+      ]
+    }
+  },
+  "latestChecks": {
+    "xcuitestPassed": true,
+    "jestSuites": 10,
+    "jestTests": 220,
+    "tscExit": 0
+  }
+}

@@ -1,3 +1,4 @@
+import { consumeDepartureGuidanceTap } from "../src/modules/notification/customAlarmCapability";
 import { getAuthMember } from "../src/modules/auth/authStorage";
 import {
     getPendingNativeAlarmNavigationEvents,
@@ -64,6 +65,20 @@ describe("native alarm navigation journal", () => {
 
         expect(navigate).toHaveBeenCalledWith("41");
         expect(removePendingNativeAlarmNavigationEvent).toHaveBeenCalledWith("navigation-1");
+    });
+
+    it("opens maps once for a fresh native alarm tap on the authenticated account", async () => {
+        const fresh = { ...event, eventId: "fresh-for-maps", occurredAt: new Date().toISOString() };
+        jest.mocked(getPendingNativeAlarmNavigationEvents).mockResolvedValue([fresh]);
+        const navigate = jest.fn();
+        configureNativeAlarmNavigation(navigate);
+        await drainNativeAlarmNavigationJournal();
+        expect(navigate).toHaveBeenCalledWith("41", expect.any(String));
+        const token = navigate.mock.calls[0][1];
+        expect(consumeDepartureGuidanceTap(token, "41", 8)).toBe(false);
+        expect(consumeDepartureGuidanceTap(token, "41", 7)).toBe(true);
+        await drainNativeAlarmNavigationJournal();
+        expect(navigate).toHaveBeenCalledTimes(1);
     });
 
     it("does not deliver or delete a retained event for another account", async () => {

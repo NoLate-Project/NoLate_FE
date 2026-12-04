@@ -340,6 +340,31 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(mockRequestPushNotificationPermission).not.toHaveBeenCalled();
     });
 
+    test("경로 저장 전에는 중복 설명 없이 알림 방식을 선택한다", async () => {
+        await renderCard("STANDARD", "card", { routeInfo: undefined });
+        const root = renderer!.root;
+        expect(root.findByProps({ accessibilityLabel: "출발 알림 방식" })).toBeTruthy();
+        for (const copy of ["교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.", "일정을 저장하면 출발시각을 확인할 수 있어요.", "알림 배너로 알려드려요."]) {
+            expect(root.findAllByProps({ children: copy })).toHaveLength(0);
+        }
+        expect(root.findAllByProps({ accessibilityLabel: "추천 알림 설정 적용" })).toHaveLength(0);
+    });
+
+    test.each([["09:30", true], ["10:00", false]] as const)("편집 시각 %s에는 같은 약속의 저장된 알림만 표시한다", async (time, sameAppointment) => {
+        const scheduleStartAt = "2026-12-05T09:30:00+09:00";
+        await renderCard("STANDARD", "flat", {
+            startAt: new Date(`2026-12-05T${time}:00+09:00`),
+            savedAlarmEstimate: { scheduleStartAt, departureAt: "2026-12-05T08:40:00+09:00" },
+        });
+        const root = renderer!.root;
+        if (sameAppointment) {
+            expect(root.findByProps({ children: "오전 8:40" })).toBeTruthy();
+            expect(root.findByProps({ children: "오전 9:16 도착 예정" })).toBeTruthy();
+        } else {
+            expect(root.findAllByProps({ testID: "notification-flat-summary-main" })).toHaveLength(0);
+        }
+    });
+
     test("flat UI는 추천 출발 요약과 알림 방식을 한 카드에 모으고 내부 권한 표는 숨긴다", async () => {
         await renderCard("ALARM", "flat");
 

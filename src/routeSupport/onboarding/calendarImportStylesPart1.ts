@@ -165,6 +165,7 @@ export function createCalendarImportStylesPart1(
       fontWeight: '700',
     },
     centeredStatusHeader: { alignItems: 'center', gap: 8 },
+    scanLoadingTitle: { textAlign: 'center', marginTop: 16 },
     importResultHeading: { gap: 5 },
     importResultTitle: {
       fontSize: 25,

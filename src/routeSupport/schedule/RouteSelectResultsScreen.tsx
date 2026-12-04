@@ -940,17 +940,7 @@ export function RouteSelectResultsScreen({
                                                     },
                                                 ]}
                                             >
-                                                {routeSubmitPending || waitingForPreview ? (
-                                                    <BrandedLoader
-                                                        size="button"
-                                                        variant="route"
-                                                        accessibilityLabel={waitingForPreview ? "선택한 경로의 시간표를 확인하고 있어요" : "선택한 경로를 저장하고 있어요"}
-                                                    />
-                                                ) : (
-                                                    <Text lineBreakStrategyIOS="hangul-word" style={[styles.routeCardPrimaryButtonText, largeRouteText && styles.routeCardActionTextExpanded]}>
-                                                        {appliesToSchedule ? "일정에 적용" : "이 경로로 저장"}
-                                                    </Text>
-                                                )}
+                                                <Text lineBreakStrategyIOS="hangul-word" style={[styles.routeCardPrimaryButtonText, largeRouteText && styles.routeCardActionTextExpanded]}>{routeSubmitPending || waitingForPreview ? waitingForPreview ? "시간표 확인 중" : "저장 중" : appliesToSchedule ? "일정에 적용" : "이 경로로 저장"}</Text>
                                             </Pressable>
                                         </View>
                                     )}

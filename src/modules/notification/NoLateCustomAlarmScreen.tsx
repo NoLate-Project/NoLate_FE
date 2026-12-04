@@ -1,4 +1,3 @@
-import BrandedLoader from "../../ui/BrandedLoader";
 import styles, {
     BACKGROUND,
     PRIMARY_BUTTON_FOREGROUND,
@@ -331,7 +330,7 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                         accessibilityValue={stopped
                             ? { text: "꺼짐" }
                             : { text: muted ? "진동만" : "벨소리와 진동" }}
-                        accessibilityState={{ disabled: stopped || pendingAction !== null }}
+                        accessibilityState={{ busy: audioLoading && !stopped, disabled: stopped || pendingAction !== null }}
                         disabled={stopped || pendingAction !== null}
                         onPress={() => {
                             toggleMute().catch(() => undefined);
@@ -342,16 +341,12 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                             pressed && styles.pressed,
                         ]}
                     >
-                        {audioLoading && !stopped ? (
-                            <BrandedLoader size="inline" accessibilityLabel="알람 소리 준비 중" />
-                        ) : (
-                            <Ionicons
+                        <Ionicons
                                 accessible={false}
                                 name={stopped || muted ? "volume-mute-outline" : "volume-high-outline"}
                                 size={22}
                                 color={TEXT_PRIMARY}
                             />
-                        )}
                     </Pressable>}
                 </View>
 
@@ -413,23 +408,21 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                     {unavailable || completed ? (
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={completed && showRouteAction ? "경로 보기" : "알람 화면 닫기"}
+                            accessibilityLabel={completed && showRouteAction ? "지도 앱 열기" : "알람 화면 닫기"}
                             accessibilityState={{ busy: pendingAction === "route", disabled: pendingAction !== null }}
                             disabled={pendingAction !== null}
                             onPress={() => void (completed && showRouteAction ? openRoute() : close())}
                             style={({ pressed }) => [styles.departButton, pressed && styles.pressed]}
                         >
-                            {completed && showRouteAction && (pendingAction === "route"
-                                ? <BrandedLoader startup size="inline" accessibilityLabel="경로 여는 중" />
-                                : <Ionicons accessible={false} name="map-outline" size={21} color={PRIMARY_BUTTON_FOREGROUND} />)}
-                            <Text style={styles.primaryButtonText}>{completed && showRouteAction ? "경로 보기" : "닫기"}</Text>
+                            {completed && showRouteAction && (<Ionicons accessible={false} name="map-outline" size={21} color={PRIMARY_BUTTON_FOREGROUND} />)}
+                            <Text style={styles.primaryButtonText}>{pendingAction === "route" ? "지도 앱 여는 중" : completed && showRouteAction ? "지도 앱 열기" : "닫기"}</Text>
                         </Pressable>
                     ) : showDepartureAction ? (
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={departureFailed ? "출발 기록 다시 시도" : "지금 출발 완료"}
                             accessibilityHint="현재 일정에 출발 완료를 기록합니다"
-                            accessibilityState={{ disabled: departDisabled }}
+                            accessibilityState={{ busy: pendingAction === "depart", disabled: departDisabled }}
                             disabled={departDisabled}
                             onPress={() => {
                                 completeDeparture().catch(() => undefined);
@@ -443,18 +436,14 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                                 pressed && styles.pressed,
                             ]}
                         >
-                            {pendingAction === "depart" ? (
-                                <BrandedLoader size="inline" accessibilityLabel="출발 기록 중" />
-                            ) : (
-                                <Ionicons
+                            <Ionicons
                                     accessible={false}
                                     name={departureFailed ? "refresh-outline" : "walk-outline"}
                                     size={22}
                                     color={PRIMARY_BUTTON_FOREGROUND}
                                 />
-                            )}
                             <Text style={styles.primaryButtonText}>
-                                {departureFailed ? "다시 시도" : "출발했어요"}
+                                {pendingAction === "depart" ? "출발 기록 중" : departureFailed ? "다시 시도" : "출발했어요"}
                             </Text>
                         </Pressable>
                     ) : (
@@ -484,10 +473,10 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                             {showRouteAction ? (
                                 <Pressable
                                     accessibilityRole="button"
-                                    accessibilityLabel="경로 보기"
+                                    accessibilityLabel="지도 앱 열기"
                                     accessibilityHint={
                                         presentation.canOpenRoute
-                                            ? "일정의 경로 상세 화면을 엽니다"
+                                            ? "이 일정의 출발지와 도착지로 지도 앱을 엽니다"
                                             : "연결된 경로 정보가 없습니다"
                                     }
                                     accessibilityState={{ busy: pendingAction === "route", disabled: routeDisabled }}
@@ -505,12 +494,8 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                                         pressed && styles.pressed,
                                     ]}
                                 >
-                                    {pendingAction === "route" ? (
-                                        <BrandedLoader startup size="inline" accessibilityLabel="경로 여는 중" />
-                                    ) : (
-                                        <Ionicons accessible={false} name="map-outline" size={21} color={TEXT_PRIMARY} />
-                                    )}
-                                    <Text style={styles.secondaryButtonText}>경로 보기</Text>
+                                    <Ionicons accessible={false} name="map-outline" size={21} color={TEXT_PRIMARY} />
+                                    <Text style={styles.secondaryButtonText}>지도 앱 열기</Text>
                                 </Pressable>
                             ) : null}
 

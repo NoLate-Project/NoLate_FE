@@ -70,10 +70,8 @@ export const TRAVEL_MODES: Array<{
 }> = [
   { value: 'TRANSIT', label: '대중교통', icon: SCHEDULE_ICONS.transit },
   { value: 'CAR', label: '자동차', icon: SCHEDULE_ICONS.car },
-  { value: 'WALK', label: '도보', icon: SCHEDULE_ICONS.walk },
 ];
 
-export const TRAVEL_MINUTES = [15, 30, 45, 60];
 
 export const SCAN_MESSAGES = [
   '캘린더 연결 확인',

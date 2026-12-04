@@ -63,6 +63,8 @@ describe('plain schedule detail route layout', () => {
     expect(detailModuleSource).toContain('left: 88');
     expect(detailModuleSource).toContain('right: 88');
     expect(detailSource).toContain('name="pencil-outline"');
+    expect(detailSource).toContain('accessibilityLabel="일정 공유"');
+    expect(detailSource).not.toContain('>공유</Text>');
     expect(detailSource).not.toContain('name="create-outline"');
     expect(compactSyntax(detailModuleSource)).toContain(
       'color={isPlainSchedule?topCardAccentText:primaryText}',

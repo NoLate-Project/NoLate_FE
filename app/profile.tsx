@@ -7,7 +7,6 @@ import Animated, { FadeIn, FadeInDown, ReduceMotion } from "react-native-reanima
 
 import CalendarGlassSurface from "../src/modules/schedule/components/calendar/CalendarGlassSurface";
 import ProfileRouteAccessibilityRoot from "../src/modules/profile/ProfileRouteAccessibilityRoot";
-import BrandedLoader from "../src/ui/BrandedLoader";
 import { AccountInfoRow, CalendarConnectionStat, ProfileLoadingView } from "../src/routeSupport/ProfileComponents";
 import ProfileAccountSheet from "../src/routeSupport/ProfileAccountSheet";
 import styles from "../src/routeSupport/profile.styles";
@@ -363,11 +362,7 @@ export function ProfileScreen() {
                                     { opacity: !disabledNameButton && (savingProfile || !canSaveName || pressed) ? 0.65 : 1 },
                                 ]}
                             >
-                                {savingProfile ? (
-                                    <BrandedLoader size="inline" accessibilityLabel="표시 이름 저장 중" />
-                                ) : (
-                                    <Text style={[styles.saveButtonText, disabledNameButton && { color: mode === "dark" ? "#B9C8E5" : "#526582" }]}>저장</Text>
-                                )}
+                                <Text style={[styles.saveButtonText, disabledNameButton && { color: mode === "dark" ? "#B9C8E5" : "#526582" }]}>{savingProfile ? "저장 중" : "저장"}</Text>
                             </Pressable>
                         </Animated.ScrollView>
                     </KeyboardAvoidingView>
@@ -733,13 +728,7 @@ export function ProfileScreen() {
                             },
                         ]}
                     >
-                        {signingOut ? (
-                            <BrandedLoader
-                                size="button"
-                                variant="auth"
-                                accessibilityLabel="로그아웃하고 있어요"
-                            />
-                        ) : !compactProfile && (
+                        {!compactProfile && (
                             <Ionicons name="log-out-outline" size={19} color="#ef4444" />
                         )}
                         <Text style={[styles.signOutText, compactProfile && styles.compactSignOutText, compactProfile && { color: mode === "dark" ? "#FF6961" : "#D92D20" }]}>
@@ -757,7 +746,7 @@ export function ProfileScreen() {
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={withdrawing ? "회원탈퇴를 처리하고 있어요" : "회원탈퇴"}
-                        accessibilityState={{ disabled: withdrawing || signingOut || !account?.loginType }}
+                        accessibilityState={{ busy: withdrawing, disabled: withdrawing || signingOut || !account?.loginType }}
                         disabled={withdrawing || signingOut || !account?.loginType}
                         ref={withdrawalButton}
                         onPress={() => {
@@ -770,9 +759,7 @@ export function ProfileScreen() {
                             { opacity: pressed || withdrawing || signingOut || !account?.loginType ? 0.58 : 1 },
                         ]}
                     >
-                        {withdrawing ? (
-                            <BrandedLoader size="button" variant="auth" accessibilityLabel="회원탈퇴를 처리하고 있어요" />
-                        ) : !compactProfile && (
+                        {!compactProfile && (
                             <Ionicons name="person-remove-outline" size={19} color={colors.textSecondary} />
                         )}
                         <Text style={[styles.withdrawText, compactProfile && styles.compactWithdrawText, { color: colors.textSecondary }]}>

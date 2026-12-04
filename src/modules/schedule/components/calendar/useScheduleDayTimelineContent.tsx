@@ -221,32 +221,27 @@ export function useScheduleDayTimelineContent(
         showsVerticalScrollIndicator={false}
         contentOffset={{ x: 0, y: singleDayEntryOffset }}
       >
-        {loading || inlineError ? (
+        {loading ? (
+          <View style={styles.timelineInlineState}>
+            <BrandedLoader size="inline" accessibilityLabel="일정을 불러오는 중이에요" />
+            <Text style={[styles.timelineInlineStateText, { color: colors.textSecondary }]}>
+              일정을 불러오는 중이에요
+            </Text>
+          </View>
+        ) : inlineError ? (
           <Pressable
-            accessible={Boolean(inlineError)}
-            accessibilityRole={inlineError ? 'button' : undefined}
-            accessibilityLabel={
-              inlineError ? `${inlineError}. 일정 다시 조회` : undefined
-            }
-            accessibilityState={{ disabled: !inlineError, busy: loading }}
-            disabled={!inlineError}
-            onPress={inlineError ? onPressRetry : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`${inlineError}. 일정 다시 조회`}
+            onPress={onPressRetry}
             style={styles.timelineInlineState}
           >
-            {loading ? (
-              <BrandedLoader
-                size="button"
-                variant="schedule"
-                accessibilityLabel="일정을 불러오는 중이에요"
-              />
-            ) : null}
             <Text
               style={[
                 styles.timelineInlineStateText,
                 { color: colors.textSecondary },
               ]}
             >
-              {loading ? '일정을 불러오는 중이에요' : inlineError}
+              {inlineError}
             </Text>
           </Pressable>
         ) : null}
@@ -391,32 +386,27 @@ export function useScheduleDayTimelineContent(
           });
         }}
       >
-        {loading || inlineError ? (
+        {loading ? (
+          <View style={styles.timelineInlineState}>
+            <BrandedLoader size="inline" accessibilityLabel="일정을 불러오는 중이에요" />
+            <Text style={[styles.timelineInlineStateText, { color: colors.textSecondary }]}>
+              일정을 불러오는 중이에요
+            </Text>
+          </View>
+        ) : inlineError ? (
           <Pressable
-            accessible={Boolean(inlineError)}
-            accessibilityRole={inlineError ? 'button' : undefined}
-            accessibilityLabel={
-              inlineError ? `${inlineError}. 일정 다시 조회` : undefined
-            }
-            accessibilityState={{ disabled: !inlineError, busy: loading }}
-            disabled={!inlineError}
-            onPress={inlineError ? onPressRetry : undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`${inlineError}. 일정 다시 조회`}
+            onPress={onPressRetry}
             style={styles.timelineInlineState}
           >
-            {loading ? (
-              <BrandedLoader
-                size="button"
-                variant="schedule"
-                accessibilityLabel="일정을 불러오는 중이에요"
-              />
-            ) : null}
             <Text
               style={[
                 styles.timelineInlineStateText,
                 { color: colors.textSecondary },
               ]}
             >
-              {loading ? '일정을 불러오는 중이에요' : inlineError}
+              {inlineError}
             </Text>
           </Pressable>
         ) : null}

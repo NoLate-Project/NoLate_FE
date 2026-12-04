@@ -268,7 +268,7 @@ describe("/alarm route", () => {
         screen.props.onOpenRoute("42");
         expect(mockReplace).toHaveBeenCalledWith({
             pathname: "/schedule/[id]",
-            params: { id: "42", openRouteDetail: "1" },
+            params: { id: "42", openRouteDetail: "1", departureAlarmTap: expect.any(String) },
         });
 
         screen.props.onClose();

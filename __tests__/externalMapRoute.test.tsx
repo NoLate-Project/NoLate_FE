@@ -67,18 +67,16 @@ test('failed launch keeps the chooser open and allows a second choice with a web
   }
 });
 
-test('names the saved trip and keeps NoLate guidance reachable alongside all four driving apps', () => {
-  const start = jest.fn();
+test('names the saved trip and offers only the four external driving apps', () => {
   const car = { ...route, mode: 'CAR' as const, destination: { ...destination, name: '', address: '신림역 1번 출구' } };
   let view!: ReactTestRenderer;
-  act(() => { view = TestRenderer.create(<ExternalMapChooser route={car} onClose={jest.fn()} onStartNoLate={start} />); });
+  act(() => { view = TestRenderer.create(<ExternalMapChooser route={car} onClose={jest.fn()} />); });
   try {
     expect(view.root.findByProps({ accessibilityLabel: '자동차, 동작 & 1번에서 신림역 1번 출구까지' })).toBeTruthy();
     for (const label of ['네이버지도', '카카오맵', '티맵', '구글 지도']) {
       expect(view.root.findByProps({ accessibilityLabel: label }).props.accessibilityRole).toBe('button');
     }
-    act(() => view.root.findByProps({ accessibilityLabel: 'NoLate 길안내' }).props.onPress());
-    expect(start).toHaveBeenCalledTimes(1);
+    expect(view.root.findAllByProps({ accessibilityLabel: 'NoLate 길안내' })).toHaveLength(0);
   } finally {
     act(() => view.unmount());
   }

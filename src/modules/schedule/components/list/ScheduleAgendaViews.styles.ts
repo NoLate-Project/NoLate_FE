@@ -1,4 +1,5 @@
 import { StyleSheet } from "react-native";
+import { AGENDA_TIMELINE } from "./ScheduleAgendaCard.styles";
 
 /** ScheduleAgendaViews 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
 const styles = StyleSheet.create({
@@ -29,6 +30,12 @@ const styles = StyleSheet.create({
     sheetScheduleContent: {
         paddingTop: 4,
     },
+    nowRow: { flexDirection: "row", alignItems: "center", gap: AGENDA_TIMELINE.gap, minHeight: 28 },
+    nowTime: { width: AGENDA_TIMELINE.timeWidth, fontVariant: ["tabular-nums"], fontSize: 12, lineHeight: 18, fontWeight: "700" },
+    nowRail: { width: AGENDA_TIMELINE.dotSize, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+    nowConnector: { position: "absolute", width: 1 },
+    nowDot: { width: 8, height: 8, borderRadius: 4 },
+    nowLine: { flex: 1, height: 1, opacity: 0.64 },
     sheetWeekday: {
         fontSize: 13,
         lineHeight: 18,

@@ -398,7 +398,7 @@ export function QuickScheduleInputStep({
               ]}>
                 {isPhotoRecognizing && !photoRecognitionError && (
                   <View style={styles.photoTranscriptHeader} accessibilityLiveRegion="polite">
-                    <BrandedLoader size="inline" accessibilityLabel="사진 읽는 중" />
+                    <BrandedLoader size="inline" variant="analysis" accessibilityLabel="사진 읽는 중" />
                     <Text style={[styles.photoTranscriptLabel, { color: colors.textPrimary }]}>사진을 읽고 있어요</Text>
                   </View>
                 )}
@@ -417,8 +417,7 @@ export function QuickScheduleInputStep({
                           disabled={isPhotoRecognizing || submitting}
                           onPress={onPhotoRecognitionRetry}
                           style={({ pressed }) => [isPhotoRecognizing ? styles.photoTranscriptHeader : styles.photoRecognitionRetry, { opacity: pressed ? 0.72 : 1 }]}>
-                          {isPhotoRecognizing ? <BrandedLoader size="inline" accessibilityLabel="사진 다시 읽는 중" /> :
-                            <Ionicons accessible={false} name="refresh-outline" size={15} color={BLUE} />}
+                          <Ionicons accessible={false} name="refresh-outline" size={15} color={BLUE} />
                           <Text style={isPhotoRecognizing ? [styles.photoTranscriptLabel, { color: colors.textPrimary }] : styles.photoRecognitionRetryText}>
                             {isPhotoRecognizing ? "사진을 다시 읽고 있어요" : "다시 읽기"}
                           </Text>
@@ -495,7 +494,7 @@ export function QuickScheduleInputStep({
                       theme={mode === "dark" ? "dark" : "light"}
                     />
                     {!isVoiceRecording && (isVoiceFinalizing
-                      ? <BrandedLoader size="inline" accessibilityLabel="음성 내용을 확인하고 있어요" />
+                      ? <BrandedLoader size="inline" variant="analysis" accessibilityLabel="음성 내용을 확인하고 있어요" />
                       : <View accessible={false} style={[styles.voiceIdleRing, { borderColor: mode === "dark" ? "#365681" : "#CBDBF9" }]} />)}
                   </View>
                 </View>
@@ -574,14 +573,8 @@ export function QuickScheduleInputStep({
           showInactiveSubmit && { backgroundColor: mediaPanelBackground, shadowOpacity: 0 },
         ]}
       >
-        {submitting && showSubmitProgress ? (
-          <BrandedLoader size="button" variant="schedule" accessibilityLabel="일정을 만들고 있어요" />
-        ) : (
-          <>
-            {largeText && <Ionicons accessible={false} name="calendar-outline" size={17} color={showInactiveSubmit ? colors.textSecondary : "#fff"} />}
-            <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: secondaryInk }]}>일정 미리보기</Text>
-          </>
-        )}
+        {largeText && <Ionicons accessible={false} name="calendar-outline" size={17} color={showInactiveSubmit ? colors.textSecondary : "#fff"} />}
+        <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: secondaryInk }]}>{submitting && showSubmitProgress ? "일정 확인 중" : "일정 미리보기"}</Text>
       </Pressable>}
     </View>
   );

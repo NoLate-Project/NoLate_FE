@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   StyleSheet,
@@ -10,12 +10,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 
 import CalendarWrapper from '../../modules/schedule/components/calendar/CalendarWrapper';
+import CalendarScopeFilters from '../../modules/schedule/components/calendar/CalendarScopeFilters';
+import CalendarScopeSheet from '../../modules/schedule/components/calendar/CalendarScopeSheet';
 import LiquidCalendarMenuPrototype from '../../modules/schedule/components/calendar/LiquidCalendarMenuPrototype';
 import LiquidGlassIconButton from '../../modules/schedule/components/calendar/LiquidGlassIconButton';
 import { type DetailMonthPageLayouts } from '../../modules/schedule/components/calendar/ScheduleCalendar';
-import { CALENDAR_CONTENT_BOTTOM_PADDING, CALENDAR_HEADER_SPACING, DETAIL_MONTH_GRID_HORIZONTAL_PADDING } from '../../modules/schedule/components/calendar/scheduleCalendarModel';
+import { CALENDAR_CONTENT_BOTTOM_PADDING, CALENDAR_HEADER_SPACING, DETAIL_MONTH_GRID_HORIZONTAL_PADDING, getTodayDateString } from '../../modules/schedule/components/calendar/scheduleCalendarModel';
 import {
   CALENDAR_DAY_HEIGHTS,
+  CALENDAR_SCOPE_FILTER_HEIGHT,
   MONTH_AGENDA_GRID_GAP,
   getPrimaryPillWeekdayGap,
   supportsMonthAgendaSheet,
@@ -37,10 +40,19 @@ import {
 } from '../../modules/schedule/calendarMotion';
 import { useTheme } from '../../modules/theme/ThemeContext';
 import CalendarSearchResults from '../../modules/schedule/components/list/CalendarSearchResults';
+import { isScheduleInCalendarScope, type CalendarScope } from '../../modules/schedule/calendarScope';
+import type { ScheduleCalendar } from '../../api/scheduleCalendars';
 import type { ScheduleItem } from '../../modules/schedule/types';
 
 const DAY = '2026-10-12';
 const work = { id: 'main-preview-work', title: '업무', color: '#4C88FF' };
+const teamCalendar: ScheduleCalendar = {
+  id: 1158, title: '팀 일정', color: work.color, status: 'ACTIVE', defaultContentMode: 'SCHEDULE_ONLY',
+  ownerMemberId: 1, myRole: 'OWNER', memberCount: 2, routeReminderEnabled: false,
+};
+const fixtureCalendars = [teamCalendar];
+const calendarToolbarHeight = 56;
+const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 const personal = {
   id: 'main-preview-personal',
   title: '개인',
@@ -59,6 +71,7 @@ const items: ScheduleItem[] = [
     endAt: `${DAY}T10:30:00+09:00`,
     category: work,
     locationName: '회의실 A',
+    calendarId: teamCalendar.id,
   },
   {
     id: 'main-preview-dentist',
@@ -145,7 +158,7 @@ export default function CalendarMainPreview({
   searchPreview = false,
 }: {
   initialMode?: Exclude<CalendarViewMode, 'week'>;
-  scenario?: 'normal' | 'stress' | 'empty' | 'error' | 'dense';
+  scenario?: 'normal' | 'stress' | 'empty' | 'error' | 'dense' | 'agenda';
   searchPreview?: boolean;
 }) {
   const { colors, mode } = useTheme();
@@ -155,14 +168,30 @@ export default function CalendarMainPreview({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState(initialMode);
+  const [calendarScope, setCalendarScope] = useState<CalendarScope>('all');
+  const [calendarSheetOpen, setCalendarSheetOpen] = useState(false);
+  const [firstDay, setFirstDay] = useState<0 | 1>(0);
   const [agendaExpanded, setAgendaExpanded] = useState(false);
   const agendaFocus = useDerivedValue<number>(() => agendaExpanded ? 1 : 0);
-  const [selectedDay, setSelectedDay] = useState(DAY);
-  const [visibleMonth, setVisibleMonth] = useState(DAY);
+  const fixtureDay = scenario === 'agenda' ? getTodayDateString() : DAY;
+  const [selectedDay, setSelectedDay] = useState(fixtureDay);
+  const [visibleMonth, setVisibleMonth] = useState(fixtureDay);
+  const dayMetadata = scenario === 'dense' ? denseCalendarDays : undefined;
   const fixtureItems = useMemo(
     () =>
       scenario === 'empty'
         ? []
+        : scenario === 'agenda'
+        ? items.slice(0, 2).map((item, index) => ({
+            ...item,
+            startAt: `${fixtureDay}T${index === 0 ? '09' : '16'}:30:00`,
+            endAt: `${fixtureDay}T${index === 0 ? '10' : '17'}:30:00`,
+            ...(index === 1 ? {
+              locationName: '회의실 A → 연세미소치과',
+              departAt: `${fixtureDay}T16:02:00`,
+              notificationEnabled: true,
+            } : {}),
+          }))
         : scenario === 'dense'
         ? denseItems
         : scenario === 'stress'
@@ -184,10 +213,13 @@ export default function CalendarMainPreview({
               : item,
           )
         : items,
-    [scenario],
+    [fixtureDay, scenario],
   );
-  const headerOffset =
-    insets.top + 56 + 24 + 18 + getPrimaryPillWeekdayGap('detail');
+  const scopeTop = insets.top + calendarToolbarHeight;
+  const scopeBottom = scopeTop + CALENDAR_SCOPE_FILTER_HEIGHT;
+  const headerOffset = scopeBottom + 18 + getPrimaryPillWeekdayGap('detail');
+  const scopedItems = useMemo(() => fixtureItems.filter(item => isScheduleInCalendarScope(item, calendarScope)), [calendarScope, fixtureItems]);
+  const displayedWeekdays = firstDay ? [...weekdays.slice(1), weekdays[0]] : weekdays;
   const usesAgendaSheet = supportsMonthAgendaSheet(fontScale, height);
   const agendaBottom = getFloatingActionBarClearance(insets.bottom);
   const resolvePreviewGrid = React.useCallback((weekCount: number) => {
@@ -201,9 +233,13 @@ export default function CalendarMainPreview({
       ? resolveMonthGridAboveAgenda(metrics, agendaBottom)
       : resolveDetailMonthPanelLayout(metrics);
   }, [agendaBottom, headerOffset, height, usesAgendaSheet]);
-  const layout = useMemo(() => resolvePreviewGrid(getCalendarMonthWeekCount(selectedDay, 0)), [resolvePreviewGrid, selectedDay]);
+  const layout = useMemo(() => resolvePreviewGrid(getCalendarMonthWeekCount(selectedDay, firstDay)), [firstDay, resolvePreviewGrid, selectedDay]);
   const calendarHeight = useSharedValue(layout.calendarHeight);
   const dayHeight = useSharedValue(layout.dayHeight);
+  useEffect(() => {
+    calendarHeight.value = layout.calendarHeight;
+    dayHeight.value = layout.dayHeight;
+  }, [calendarHeight, dayHeight, layout]);
   const detailMonthPageLayouts = useMemo<DetailMonthPageLayouts>(() => {
     const byWeekCount = Object.fromEntries(
       [4, 5, 6].map(weekCount => [
@@ -221,7 +257,7 @@ export default function CalendarMainPreview({
   const showPreviewMessage = (message: string) => () =>
     Alert.alert(message, '검토용 일정이며 저장되지 않습니다.');
   const agendaProps = {
-    items: fixtureItems,
+    items: scopedItems,
     loading: false,
     error:
       scenario === 'error'
@@ -238,9 +274,11 @@ export default function CalendarMainPreview({
     onRequestViewMode: setViewMode,
     onOpenRouteSetup: showPreviewMessage('경로 설정'),
   };
-  const primaryPillLabel = usesMonthInPrimaryPill(viewMode, fontScale) ? '2026년 10월' : '2026년';
+  const yearLabel = `${fixtureDay.slice(0, 4)}년`;
+  const primaryPillLabel = usesMonthInPrimaryPill(viewMode, fontScale)
+    ? `${yearLabel} ${Number(fixtureDay.slice(5, 7))}월` : yearLabel;
   const primaryPillWidth = resolveCalendarPrimaryPillLayout('month', primaryPillLabel, width).width;
-  const menuWidth = menuOpen ? width - 32 : 150;
+  const menuWidth = menuOpen ? width - 32 : 100;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.calendarBackground }]}>
@@ -249,17 +287,15 @@ export default function CalendarMainPreview({
           <CalendarWrapper
             selectedDay={selectedDay}
             focusedMonth={selectedDay}
-            items={fixtureItems}
-            calendarDaysByDate={
-              scenario === 'dense' ? denseCalendarDays : undefined
-            }
+            items={scopedItems}
+            calendarDaysByDate={dayMetadata}
             viewMode="stack"
-            firstDay={0}
+            firstDay={firstDay}
             scrollRequest={0}
             onSelectDay={setSelectedDay}
             onOpenDay={setSelectedDay}
             onVisibleMonthChange={setVisibleMonth}
-            headerOffset={insets.top + 56 + 24 + 68}
+            headerOffset={scopeBottom + 68}
             bottomContentInset={insets.bottom + 70}
           />
           <View
@@ -267,7 +303,7 @@ export default function CalendarMainPreview({
             style={[
               styles.stackHeader,
               {
-                top: insets.top + 56 + 24,
+                top: scopeBottom,
                 backgroundColor: colors.calendarBackground,
               },
             ]}
@@ -280,7 +316,7 @@ export default function CalendarMainPreview({
             <View
               style={[styles.stackWeekdays, { borderColor: colors.border }]}
             >
-              {['일', '월', '화', '수', '목', '금', '토'].map(day => (
+              {displayedWeekdays.map(day => (
                 <Text
                   key={day}
                   style={[styles.weekday, { color: colors.textPrimary }]}
@@ -297,12 +333,10 @@ export default function CalendarMainPreview({
             <CalendarWrapper
               selectedDay={selectedDay}
               focusedMonth={selectedDay}
-              items={fixtureItems}
-              calendarDaysByDate={
-                scenario === 'dense' ? denseCalendarDays : undefined
-              }
+              items={scopedItems}
+              calendarDaysByDate={dayMetadata}
               viewMode="detail"
-              firstDay={0}
+              firstDay={firstDay}
               scrollRequest={0}
               onSelectDay={setSelectedDay}
               onOpenDay={setSelectedDay}
@@ -328,7 +362,7 @@ export default function CalendarMainPreview({
             pointerEvents="none"
             style={[styles.weekdays, { top: headerOffset - 18 }]}
           >
-            {['일', '월', '화', '수', '목', '금', '토'].map(day => (
+            {displayedWeekdays.map(day => (
               <Text
                 key={day}
                 style={[styles.weekday, { color: colors.textSecondary }]}
@@ -339,7 +373,7 @@ export default function CalendarMainPreview({
           </View>
         </>
       ) : (
-        <View style={[styles.list, { paddingTop: insets.top + 56 + 16 }]}>
+        <View style={[styles.list, { paddingTop: scopeBottom + 16 }]}>
           <MonthAgendaList {...agendaProps} visibleMonth={selectedDay} />
         </View>
       )}
@@ -361,6 +395,7 @@ export default function CalendarMainPreview({
       </View>
       <LiquidCalendarMenuPrototype
         selectedMode={viewMode}
+        showsViewModeButton={false}
         colorScheme={mode}
         searchExpandedWidth={width - 32}
         searchQuery={searchQuery}
@@ -368,16 +403,17 @@ export default function CalendarMainPreview({
         onSearchTextChange={setSearchQuery}
         onSearchClose={() => setSearchOpen(false)}
         onOpenChange={setMenuOpen}
-        onSelect={next => {
-          if (next === 'stack' || next === 'detail' || next === 'list')
-            setViewMode(next);
-        }}
         style={[styles.menu, { top: insets.top + 4, width: menuWidth }]}
       />
+      {!menuOpen && !searchOpen && (
+        <View pointerEvents="box-none" style={[styles.scopeFilters, { top: scopeTop }]}>
+          <CalendarScopeFilters calendars={fixtureCalendars} value={calendarScope} onChange={setCalendarScope} />
+        </View>
+      )}
       {searchPreview && searchOpen && searchQuery.trim().length > 0 && (
         <View style={[styles.searchResults, { top: insets.top + 74 }]}>
           <CalendarSearchResults
-            searchResults={fixtureItems.filter(item =>
+            searchResults={scopedItems.filter(item =>
               [item.title, item.category.title, item.locationName]
                 .join(' ')
                 .toLocaleLowerCase()
@@ -406,7 +442,7 @@ export default function CalendarMainPreview({
             key: 'calendar',
             icon: SCHEDULE_ICONS.calendar,
             accessibilityLabel: '캘린더 선택',
-            onPress: showPreviewMessage('캘린더 선택'),
+            onPress: () => setCalendarSheetOpen(true),
           },
           {
             key: 'notification',
@@ -430,6 +466,11 @@ export default function CalendarMainPreview({
           },
         ]}
       />
+      {calendarSheetOpen && (
+        <CalendarScopeSheet visible calendars={fixtureCalendars} value={calendarScope} onChange={setCalendarScope}
+          onShareCalendar={showPreviewMessage('캘린더 공유')} onClose={() => setCalendarSheetOpen(false)}
+          firstDay={firstDay} onChangeFirstDay={setFirstDay} calendarLayout={{ value: viewMode, onChange: setViewMode }} />
+      )}
     </View>
   );
 }
@@ -461,6 +502,7 @@ const styles = StyleSheet.create({
     zIndex: 70,
   },
   menu: { position: 'absolute', right: 16, height: 400, zIndex: 71 },
+  scopeFilters: { position: 'absolute', left: 0, right: 0, zIndex: 69 },
   weekdays: {
     position: 'absolute',
     left: DETAIL_MONTH_GRID_HORIZONTAL_PADDING,

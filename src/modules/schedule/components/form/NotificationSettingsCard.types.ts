@@ -13,6 +13,7 @@ export type NotificationSettingsCardProps = {
     routeInfo?: RouteInfo;
     startAt?: Date;
     routePlannedArrivalAt?: string;
+    savedAlarmEstimate?: { scheduleStartAt: string; departureAt?: string };
     /** @deprecated Ignored. Schedule settings are independent of subscriptions. */
     policy?: unknown;
     onEnabledChange: (enabled: boolean) => void;

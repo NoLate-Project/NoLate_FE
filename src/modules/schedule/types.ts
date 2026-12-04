@@ -27,6 +27,13 @@ export type Place = {
     providerPlaceId?: string;
 };
 
+export type ScheduleFieldEvidence = {
+    status: "CONFIRMED" | "ABSENT" | "NEEDS_REVIEW";
+    source: "RULE" | "AI" | "DERIVED" | "NONE";
+    evidence: string[];
+    reasonCodes: string[];
+};
+
 export type ScheduleParseResult = {
     /** 원문을 포함하지 않는 품질 피드백 연결용 임의 ID다. */
     analysisId?: string;
@@ -53,6 +60,8 @@ export type ScheduleParseResult = {
     needsReview: boolean;
     warnings: string[];
     missingFields: string[];
+    /** Optional for older API versions; field states take precedence over warning text. */
+    fieldEvidence?: Partial<Record<"title" | "date" | "time" | "destination", ScheduleFieldEvidence>>;
     confidence?: {
         overall: number;
         level: "HIGH" | "MEDIUM" | "REVIEW";

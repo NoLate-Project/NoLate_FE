@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import config from '../../../app.json';
-import { externalMapLinks, mapAppNames, mapAppsForRoute, type ExternalMapApp, type ExternalMapRoute } from '../../modules/schedule/externalMapRoute';
+import { externalMapLinks, mapAppNames, mapAppsForRoute, mapPlaceLabel, type ExternalMapApp, type ExternalMapRoute } from '../../modules/schedule/externalMapRoute';
 import { useTheme } from '../../modules/theme/ThemeContext';
 import { useSystemReduceMotion } from '../../modules/performance/useSystemReduceMotion';
 
@@ -15,19 +15,17 @@ const appIcons = {
   google: require('../../../assets/map-apps/google.png'),
 } satisfies Record<ExternalMapApp, number>;
 
-type Props = { fromAlarm?: boolean; route: ExternalMapRoute; onClose: () => void; onStartNoLate?: () => void };
+type Props = { fromAlarm?: boolean; route: ExternalMapRoute; onClose: () => void };
 
-export function ExternalMapChooser({ route, fromAlarm = false, onClose, onStartNoLate }: Props) {
+export function ExternalMapChooser({ route, fromAlarm = false, onClose }: Props) {
   const { colors, mode } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const reduceMotion = useSystemReduceMotion();
   const apps = mapAppsForRoute(route.mode);
   const useRows = fontScale >= 1.35 || (Math.min(width, 520) - 32) / apps.length < 74;
-  const placeLabel = (point: ExternalMapRoute['origin']) =>
-    point.name?.trim() || point.address?.trim() || `${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}`;
-  const from = placeLabel(route.origin);
-  const to = placeLabel(route.destination);
+  const from = mapPlaceLabel(route.origin);
+  const to = mapPlaceLabel(route.destination);
   const opening = useRef(false);
   const mounted = useRef(false);
   useEffect(() => {
@@ -130,13 +128,6 @@ export function ExternalMapChooser({ route, fromAlarm = false, onClose, onStartN
             <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
             <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, { color: colors.textPrimary }]}>{error}</Text>
           </View> : null}
-          {onStartNoLate && <Pressable accessibilityRole="button" accessibilityLabel="NoLate 길안내" disabled={busy}
-            accessibilityState={{ disabled: busy }} onPress={onStartNoLate}
-            style={({ pressed }) => [styles.nativeRow, { borderTopColor: colors.border, opacity: pressed ? 0.6 : 1 }]}>
-            <Image accessible={false} source={require('../../../assets/nolate-loading-mark.png')} resizeMode="contain" style={styles.nativeMark} />
-            <Text style={[styles.nativeLabel, { color: colors.textPrimary }]}>NoLate 길안내</Text>
-            <Ionicons name="chevron-forward-outline" size={16} color={colors.textSecondary} />
-          </Pressable>}
         </ScrollView>
       </View>
     </View>

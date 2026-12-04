@@ -2,7 +2,6 @@ import React from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import { Ionicons as ExpoIonicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import BrandedLoader from '../../../ui/BrandedLoader';
 import styles, { ORIGIN_COLOR } from './styles';
 import type { RoutePlannerController } from './useRoutePlannerController';
 
@@ -230,17 +229,7 @@ export function RoutePlannerModals({ controller }: Props) {
                     },
                   ]}
                 >
-                  {locationPromptLoading ? (
-                    <BrandedLoader
-                      size="button"
-                      variant="route"
-                      accessibilityLabel="위치 권한을 확인하고 있어요"
-                    />
-                  ) : (
-                    <Text style={[styles.permissionPrimaryText, { color: isDark ? '#7DE2A6' : '#176534' }]}>
-                      계속
-                    </Text>
-                  )}
+                  <Text style={[styles.permissionPrimaryText, { color: isDark ? '#7DE2A6' : '#176534' }]}>{locationPromptLoading ? "권한 확인 중" : "계속"}</Text>
                 </Pressable>
               </View>
             </View>

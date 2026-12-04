@@ -281,7 +281,10 @@ describe("schedule agenda presentation", () => {
         expect(onOpenSchedule).toHaveBeenCalledWith("meeting", expect.any(Function));
     });
 
-    test("월간 시트는 목적지와 권장 출발을 한 줄에 놓고 좁으면 다음 줄로 보낸다", async () => {
+    test("월간 시트는 긴 도착지를 줄이고 권장 출발을 같은 열에 놓는다", async () => {
+        const destination = "서울 성동구 성수동 서울숲 커뮤니티센터 별관";
+        const getDimensions = Dimensions.get.bind(Dimensions);
+        jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
         jest.spyOn(Date, "now").mockReturnValue(new Date(2026, 6, 14, 8).getTime());
         await act(async () => {
             renderer = TestRenderer.create(
@@ -289,8 +292,8 @@ describe("schedule agenda presentation", () => {
                     <ScheduleAgendaCard
                         item={{
                             ...schedule("meeting", 14, 10, "고객 미팅"),
-                            locationName: "낙성대역",
-                            travelMode: "TRANSIT",
+                            locationName: destination,
+                            notificationEnabled: true, travelMode: "TRANSIT",
                             travelMinutes: 20,
                             departAt: new Date(2026, 6, 14, 9, 40).toISOString(),
                         }}
@@ -306,15 +309,23 @@ describe("schedule agenda presentation", () => {
         const context = renderer!.root.findByProps({ testID: "agenda-card-context-row" });
         expect(StyleSheet.flatten(context.props.style)).toMatchObject({
             flexDirection: "row",
-            flexWrap: "wrap",
+            flexWrap: "nowrap",
+            alignItems: "flex-start",
+            paddingStart: 20,
         });
-        expect(renderedNodeText(context.findByProps({ testID: "agenda-card-location-row" })))
-            .toBe("낙성대역");
+        expect(context.findByProps({ name: "location-outline" })).toBeDefined();
+        const location = context.findByProps({ testID: "agenda-card-location-row" });
+        expect(StyleSheet.flatten(location.props.style).flexShrink).toBe(1);
+        expect(location.findByType(Text).props).toMatchObject({ children: destination, numberOfLines: 1, ellipsizeMode: "tail" });
         const departure = context.findByProps({ testID: "agenda-card-departure-row" });
-        expect(renderedNodeText(departure)).toContain("오전 9:40");
+        expect(StyleSheet.flatten(departure.props.style)).toMatchObject({ flexShrink: 0, marginStart: "auto", width: 112 });
+        expect(departure.findAllByType(Text)[0].props.numberOfLines).toBe(1);
+        const [time, recommendation] = departure.findAllByType(Text)[0].props.children.props.children;
+        expect(time.props.children).toBe("오전 9:40");
+        expect(recommendation).toBe(" 출발 권장");
         expect(departure.findAllByProps({ name: "navigate-outline" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ testID: "selected-day-agenda-card" })[0]
-            .props.accessibilityLabel).toContain("낙성대역, 권장 출발 오전 9:40");
+            .props.accessibilityLabel).toContain(`${destination}, 오전 9:40 출발 권장`);
     });
 
     test("월간 시트 연결선은 시간 일정의 첫 점과 마지막 점 사이에만 나타난다", async () => {
@@ -577,6 +588,42 @@ describe("schedule agenda presentation", () => {
         expect(onChange).toHaveBeenCalledWith(true);
     });
 
+    test("오늘 펼친 일정에만 현재 시각을 시간순으로 놓고 이동 일정은 도착지만 읽는다", async () => {
+        const getDimensions = Dimensions.get.bind(Dimensions);
+        jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(2026, 6, 14, 12, 18));
+        const items = [
+            schedule("earlier", 14, 8, "오전 일정"),
+            { ...schedule("later", 14, 15, "오후 일정"), locationName: "출발 장소 → 도착 장소" },
+            schedule("other", 15, 9, "다음 날 일정"),
+        ];
+        const panel = (selectedDay: string, expanded: boolean) => (
+            <ThemeProvider>
+                <SelectedDayAgendaPanel selectedDay={selectedDay} items={items} loading={false} error={null}
+                    bottomInset={0} onPressRetry={jest.fn()} onOpenSchedule={jest.fn()} onRequestViewMode={jest.fn()}
+                    sheetDisclosure={{ expanded, onChange: jest.fn() }} />
+            </ThemeProvider>
+        );
+
+        try {
+            await act(async () => { renderer = TestRenderer.create(panel("2026-07-14", true)); });
+            const text = renderedText(renderer!);
+            expect(text.indexOf("오전 일정")).toBeLessThan(text.indexOf("오후 12:18"));
+            expect(text.indexOf("오후 12:18")).toBeLessThan(text.indexOf("오후 일정"));
+            const locationRow = renderer!.root.findByProps({ testID: "agenda-card-location-row" });
+            expect(renderedNodeText(locationRow)).toBe("도착 장소");
+            expect(locationRow.findByProps({ name: "location-outline" })).toBeDefined();
+
+            await act(async () => { renderer!.update(panel("2026-07-14", false)); });
+            expect(renderer!.root.findAllByProps({ testID: "agenda-now-line" })).toHaveLength(0);
+            await act(async () => { renderer!.update(panel("2026-07-15", true)); });
+            expect(renderer!.root.findAllByProps({ testID: "agenda-now-line" })).toHaveLength(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     test("상세형은 선택한 날짜의 일정만 시간순으로 표시한다", async () => {
         const onOpenSchedule = jest.fn();
         const onRequestViewMode = jest.fn();
@@ -674,7 +721,7 @@ describe("schedule agenda presentation", () => {
             ...schedule("multi-day", 14, 9, "인천여행"),
             startAt: new Date(2026, 6, 14, 9).toISOString(),
             endAt: new Date(2026, 6, 16, 11).toISOString(),
-            travelMode: "TRANSIT" as const,
+            notificationEnabled: true, travelMode: "TRANSIT" as const,
             travelMinutes: 43,
             departAt: new Date(2026, 6, 14, 8, 17).toISOString(),
             locationName: "인천역",

@@ -23,7 +23,7 @@ export type LiquidCalendarMenuVariant = "calendar" | "timeline";
 export type LiquidCalendarMenuPrototypeProps = ViewProps & {
     selectedMode?: LiquidCalendarMenuSelectionMode;
     viewModeVariant?: LiquidCalendarMenuVariant;
-    showsViewModeButton?: boolean;
+    showsViewModeButton: boolean;
     showsViewModeIcon?: boolean;
     disabled?: boolean;
     colorScheme?: ViewModeGlassControlColorScheme;
@@ -117,7 +117,7 @@ function isKnownSelectionMode(mode: string): mode is LiquidCalendarMenuSelection
 export default function LiquidCalendarMenuPrototype({
     selectedMode,
     viewModeVariant = "calendar",
-    showsViewModeButton = true,
+    showsViewModeButton,
     showsViewModeIcon = false,
     disabled = false,
     colorScheme = "dark",

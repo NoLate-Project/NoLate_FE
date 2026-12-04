@@ -92,7 +92,7 @@ export function QuickScheduleEditStep({
   const isTextEdit = editingField === "title" || editingField === "memo";
   const isLocationEdit = editingField === "location";
   const clearsRoute = isLocationEdit && notificationRouteReady && hasQuickScheduleLocationChanged(previewDraft.location, editingValue);
-  const locationRouteAction = notificationRouteReady && !clearsRoute ? "경로 변경" : "경로 찾기";
+  const locationRouteAction = notificationRouteReady && !clearsRoute ? "장소 수정" : "장소 설정";
   const isNotificationEdit = editingField === "notification";
   const notificationNeedsRoute = isNotificationEdit && !notificationRouteReady;
   const notificationEnabled = isNotificationEdit && editingValue !== "none";
@@ -161,7 +161,7 @@ export function QuickScheduleEditStep({
               <Ionicons accessible={false} name="information-circle-outline" size={16} color={warningTextColor} />
               <Text lineBreakStrategyIOS="hangul-word" style={[styles.locationEditHintText, { color: warningTextColor }]}>
                 {previewDraft.notificationLeadMinutes === undefined
-                  ? "기존 경로가 해제돼요."
+                  ? "이동 정보를 다시 설정해 주세요."
                   : "기존 경로와 출발 알림이 해제돼요."}
               </Text>
             </View>
@@ -213,7 +213,7 @@ export function QuickScheduleEditStep({
             <Ionicons accessible={false} name="navigate-outline" size={23} color={BLUE} />
           </View>
           <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={[styles.notificationRouteTitle, { color: colors.textPrimary }]}>
-            출발 알림을 받으려면 경로가 필요해요
+            출발지와 도착지를 입력하면 알림을 켤 수 있어요
           </Text>
           <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationRouteBody, { color: colors.textSecondary }]}>
             경로 없이도 일정을 저장할 수 있어요.
@@ -224,7 +224,7 @@ export function QuickScheduleEditStep({
         <ScrollView testID="quick-notification-scroll" style={styles.notificationEditor} contentContainerStyle={styles.notificationEditorContent} showsVerticalScrollIndicator={false}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="빠른 일정 경로 변경"
+            accessibilityLabel="빠른 일정 이동 정보 수정"
             onPress={onOpenRoutePlanner}
             style={({ pressed }) => [styles.routeEditNotice, {
               backgroundColor: inputBackground,
@@ -234,10 +234,11 @@ export function QuickScheduleEditStep({
             }]}
           >
             <Ionicons accessible={false} name="pencil-outline" size={17} color={BLUE} />
-            <Text style={[styles.routeEditNoticeText, { color: colors.textPrimary }]}>이동 경로 변경</Text>
+            <Text style={[styles.routeEditNoticeText, { color: colors.textPrimary }]}>이동 정보 수정</Text>
             <Ionicons accessible={false} name="chevron-forward-outline" size={14} color={previewChevronColor} />
           </Pressable>
           <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />
+          {notificationRouteInfo && (
           <View testID="quick-notification-time-summary" style={[styles.notificationHero, { backgroundColor: selectedModeBackground, borderColor: previewDividerColor }]}>
             <Text style={[styles.notificationRouteMetricLabel, { color: colors.textSecondary }]}>권장 출발</Text>
             <Text
@@ -258,7 +259,7 @@ export function QuickScheduleEditStep({
               ))}
             </View>
           </View>
-
+          )}
           <View style={[styles.notificationControlCard, { backgroundColor: inputBackground, borderColor: previewDividerColor }]}>
             <View style={styles.notificationToggleRow}>
               <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationToggleTitle, { color: colors.textPrimary }]}>출발 알림</Text>
@@ -266,11 +267,8 @@ export function QuickScheduleEditStep({
             </View>
             {notificationEnabled ? (
               <Animated.View entering={notificationOptionsEntry}>
-                <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationToggleBody, { color: colors.textSecondary }]}>
-                  교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.
-                </Text>
                 <View style={[styles.notificationLeadSection, { borderTopColor: previewDividerColor }]}>
-                  <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>출발 몇 분 전에 교통 상황을 확인할까요?</Text>
+                  <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>출발 전 확인 시점</Text>
                   <View accessibilityRole="radiogroup" accessibilityLabel="교통 확인 시작 시점" style={[styles.notificationOptions, largeText && styles.notificationOptionsLarge]}>
                     {NOTIFICATION_OPTIONS.map(option => {
                       const selected = editingValue === option.value;
@@ -291,7 +289,7 @@ export function QuickScheduleEditStep({
                         return (
                           <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={presentation.accessibilityLabel} accessibilityHint={presentation.description} accessibilityState={{ checked }} onPress={() => setEditingAlertMode(option.value)} style={({ pressed }) => [styles.notificationModeButton, { backgroundColor: checked ? selectedModeBackground : "transparent", borderColor: checked ? BLUE : previewDividerColor, opacity: pressed ? 0.72 : 1 }]}>
                             <View style={[styles.notificationModeIcon, { backgroundColor: checked ? BLUE : previewDividerColor }]}><Ionicons accessible={false} name={option.icon} size={17} color={checked ? "#FFFFFF" : colors.textSecondary} /></View>
-                            <View style={styles.notificationModeCopy}><Text style={[styles.notificationModeText, { color: checked ? BLUE : colors.textPrimary }]}>{presentation.label}</Text><Text style={[styles.notificationModeDescription, { color: colors.textSecondary }]}>{presentation.description}</Text></View>
+                            <View style={styles.notificationModeCopy}><Text style={[styles.notificationModeText, { color: checked ? BLUE : colors.textPrimary }]}>{presentation.label}</Text></View>
                             <Ionicons accessible={false} name={checked ? "checkmark-circle-outline" : "ellipse-outline"} size={20} color={checked ? BLUE : previewChevronColor} />
                           </Pressable>
                         );
@@ -306,9 +304,7 @@ export function QuickScheduleEditStep({
                   </View>
                 </View>
               </Animated.View>
-            ) : (
-              <View style={[styles.notificationOffState, { borderTopColor: previewDividerColor }]}><Ionicons accessible={false} name="notifications-off-outline" size={17} color={colors.textSecondary} /><Text style={[styles.notificationOffText, { color: colors.textSecondary }]}>일정은 저장하고 출발 알림만 사용하지 않아요.</Text></View>
-            )}
+            ) : null}
           </View>
         </ScrollView>
       )}
@@ -323,10 +319,10 @@ export function QuickScheduleEditStep({
         <Pressable
           onPress={notificationNeedsRoute ? onOpenRoutePlanner : onConfirm}
           accessibilityRole="button"
-          accessibilityLabel={notificationNeedsRoute ? "빠른 일정 경로 설정" : clearsRoute ? "장소만 적용" : "수정 확인"}
+          accessibilityLabel={notificationNeedsRoute ? "빠른 일정 출발지와 도착지 설정" : clearsRoute ? "장소만 적용" : "수정 확인"}
           style={({ pressed }) => [styles.primaryButton, styles.editPrimaryButton, isNotificationEdit && largeText && styles.previewButtonLarge, { opacity: pressed ? 0.78 : 1 }]}
         >
-          <Text style={styles.primaryButtonText}>{notificationNeedsRoute ? "경로 설정" : clearsRoute ? "장소만 적용" : "적용"}</Text>
+          <Text style={styles.primaryButtonText}>{notificationNeedsRoute ? "출발지와 도착지 설정" : clearsRoute ? "장소만 적용" : "적용"}</Text>
         </Pressable>
       </View>
     </View>

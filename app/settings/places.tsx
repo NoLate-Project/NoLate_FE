@@ -200,14 +200,12 @@ export default function PlacesSettingsScreen() {
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="내 장소 새로고침"
-                        accessibilityState={{ disabled: loading || refreshing }}
+                        accessibilityState={{ busy: refreshing, disabled: loading || refreshing }}
                         disabled={loading || refreshing}
                         onPress={() => refresh("toolbar")}
                         style={({ pressed }) => [styles.headerButton, { opacity: pressed || loading || refreshing ? 0.5 : 1 }]}
                     >
-                        {refreshing
-                            ? <BrandedLoader size="inline" accessibilityLabel="내 장소 새로고침 중" />
-                            : <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />}
+                        <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />
                     </Pressable>
                 </CalendarGlassSurface>
             </View>
@@ -501,7 +499,7 @@ export default function PlacesSettingsScreen() {
                                                 showDefaultSetup ? styles.cardCaption : styles.emptyDefaultCaption,
                                                 { color: colors.textSecondary },
                                             ]}>
-                                                저장하면 일정과 길찾기에 출발지가 자동으로 입력돼요.
+                                                저장하면 일정에 출발지가 자동으로 입력돼요.
                                             </Text>}
                                         </View>
                                     </View>

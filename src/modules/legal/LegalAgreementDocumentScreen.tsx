@@ -295,7 +295,7 @@ export default function LegalAgreementDocumentScreen({
                             importantForAccessibility="no-hide-descendants"
                             style={styles.loadingContent}
                         >
-                            <BrandedLoader size="button" variant="auth" accessibilityLabel="최신 문서 확인 중" />
+                            <BrandedLoader size="inline" variant="auth" accessibilityLabel="최신 문서 확인 중" />
                             <Text style={[styles.loadingText, { color: colors.textSecondary }]}>최신 문서 확인 중</Text>
                         </View>
                     </View>

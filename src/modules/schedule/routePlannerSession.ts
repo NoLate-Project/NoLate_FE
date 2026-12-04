@@ -1,3 +1,4 @@
+import { isDepartureAlarmRoute } from "./departureAlarmInputs";
 import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
 import type { Place, ScheduleItem, TravelMode } from "./types";
 import type { RouteAlternativeOption } from "../map/routingService";
@@ -137,7 +138,7 @@ export function buildScheduleRouteUpdatePayload(
         allDay: item.allDay,
         category: item.category,
         notes: item.notes,
-        notificationEnabled: item.notificationEnabled,
+        notificationEnabled: isDepartureAlarmRoute(result.route) ? !item.allDay : item.notificationEnabled,
         notificationLeadMinutes: item.notificationLeadMinutes,
         notificationIntervalMinutes: item.notificationIntervalMinutes,
         alertMode: item.alertMode,

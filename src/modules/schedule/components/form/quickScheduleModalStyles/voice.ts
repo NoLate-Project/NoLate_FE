@@ -153,17 +153,17 @@ export function createVoiceStyles(options: QuickScheduleModalStylesOptions) {
     },
         voiceTranscriptInputLarge: { minHeight: 84, maxHeight: 160, lineHeight: undefined },
         centerFlow: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 8,
-        gap: 10,
-    },
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: 8,
+            gap: 24,
+        },
         flowHeadline: {
-        fontSize: 17,
-        lineHeight: 23,
-        fontWeight: "900",
-        textAlign: "center",
-    },
+            fontSize: 17,
+            lineHeight: 23,
+            fontWeight: "900",
+            textAlign: "center",
+        },
     });
 }

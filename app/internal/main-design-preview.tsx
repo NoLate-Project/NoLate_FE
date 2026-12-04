@@ -4,7 +4,7 @@ import CalendarMainPreview from '../../src/routeSupport/internal/CalendarMainPre
 export default function MainDesignPreviewScreen() {
   const params = useLocalSearchParams<{
     mode?: 'stack' | 'detail' | 'list';
-    scenario?: 'normal' | 'stress' | 'empty' | 'error' | 'dense';
+    scenario?: 'normal' | 'stress' | 'empty' | 'error' | 'dense' | 'agenda';
   }>();
   if (!__DEV__) return null;
   return (

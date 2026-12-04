@@ -1,3 +1,4 @@
+import { nativeDepartureMapTap, releaseUndeliveredNativeMapTap } from "./customAlarmCapability";
 import { getAuthMember } from "../auth/authStorage";
 import {
     getPendingNativeAlarmNavigationEvents,
@@ -14,7 +15,7 @@ export type NativeAlarmNavigationDrainResult = {
     blocked: boolean;
 };
 
-export type NativeAlarmNavigationHandler = (scheduleId: string) => void | Promise<void>;
+export type NativeAlarmNavigationHandler = (scheduleId: string, departureAlarmTap?: string) => void | Promise<void>;
 
 let handler: NativeAlarmNavigationHandler | undefined;
 let lifecycleEpoch = 0;
@@ -89,9 +90,12 @@ async function drainEpoch(epoch: number): Promise<NativeAlarmNavigationDrainResu
             break;
         }
         await acknowledgeNotificationInteractionBestEffort(event);
+        const tap = nativeDepartureMapTap(event);
         try {
-            await navigationHandler(event.scheduleId);
+            if (!tap) await navigationHandler(event.scheduleId);
+            else if ("id" in tap) await navigationHandler(event.scheduleId, tap.id);
         } catch {
+            if (tap && "id" in tap && tap.id) releaseUndeliveredNativeMapTap(tap.id);
             result.unresolved += 1;
             continue;
         }

@@ -55,7 +55,7 @@ export type ScheduleDetailPreviewProps = {
   initialParticipantsExpanded?: boolean;
   previewNowMs?: number;
   previewCurrentMemberId?: number;
-  onPreviewOpenEditor?: () => void;
+  onPreviewOpenEditor?: (field?: "memo") => void;
 };
 
 export type DepartureDisplayState =

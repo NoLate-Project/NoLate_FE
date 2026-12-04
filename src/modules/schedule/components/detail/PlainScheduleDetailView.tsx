@@ -1,9 +1,9 @@
+import DepartureMapCard, { type DepartureMapSummary } from "./DepartureMapCard";
 import { ImportedTicketDisclosure } from './ImportedTicketSummary';
 import ScheduleSharingInformation, { ScheduleDetailReadingRow } from './ScheduleSharingInformation';
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
-import LoadingIndicator from "../../../../ui/LoadingIndicator";
 import { Ionicons as ExpoIonicons } from "@expo/vector-icons";
 
 import { useTheme } from "../../../theme/ThemeContext";
@@ -32,18 +32,27 @@ type Props = {
     item: ScheduleItem;
     contentTopInset: number;
     contentBottomInset: number;
+    onAddMemo?: () => void;
+    participants?: {
+        count: number;
+        expanded: boolean;
+        onToggle: () => void;
+        chevronStyle?: React.ComponentProps<typeof Animated.View>["style"];
+        renderRows: () => React.ReactNode;
+    };
     travelPlan?: {
+        mapSummary?: DepartureMapSummary;
         statusLabel: string;
         actionLabel: string;
         pending: boolean;
         confirmed?: boolean;
         onPress: (restoreFocus?: () => void) => void;
-        participantContent?: React.ReactNode;
     };
 };
 
 type DetailInfoRowProps = {
     testID: string;
+    accessible?: boolean;
     icon: React.ComponentProps<typeof ExpoIonicons>["name"];
     label: string;
     value: string;
@@ -71,6 +80,7 @@ function changedSections(previous: ScheduleItem, updated: ScheduleItem): DetailS
 
 function DetailInfoRow({
     testID,
+    accessible = true,
     icon,
     label,
     value,
@@ -89,8 +99,8 @@ function DetailInfoRow({
     return (
         <View
             testID={testID}
-            accessible
-            accessibilityLabel={[label, value, secondaryValue, badge].filter(Boolean).join(" ")}
+            accessible={accessible}
+            accessibilityLabel={accessible ? [label, value, secondaryValue, badge].filter(Boolean).join(" ") : undefined}
             style={[styles.infoRow, featured && styles.featuredInfoRow]}
         >
             <View
@@ -190,6 +200,8 @@ export default function PlainScheduleDetailView({
     item,
     contentTopInset,
     contentBottomInset,
+    onAddMemo,
+    participants,
     travelPlan,
 }: Props) {
     const largeTravelPlanText = useWindowDimensions().fontScale > 1.35;
@@ -200,6 +212,11 @@ export default function PlainScheduleDetailView({
     );
     const accent = mode === "dark" ? "#4B9DFF" : "#2979FF";
     const hasNotification = item.notificationEnabled === true;
+    const mapSummary = travelPlan?.mapSummary;
+    const separateNotification = hasNotification && !mapSummary;
+    const locationInMapCard = Boolean(mapSummary && (presentation.location === mapSummary.destination
+        || presentation.location?.replace(/\s*→\s*/g, " → ") === `${mapSummary.origin} → ${mapSummary.destination}`));
+    const separateLocation = locationInMapCard ? undefined : presentation.location;
     const receivedReading = !largeTravelPlanText && Boolean(item.sharePermission && item.sharePermission !== "OWNER");
     const editing = useContext(ScheduleDetailEditingContext);
     const editResult = useContext(ScheduleDetailEditResultContext);
@@ -283,7 +300,25 @@ export default function PlainScheduleDetailView({
             <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>메모</Text>
             <Text style={[styles.notesText, { color: colors.textPrimary }]}>{presentation.notes}</Text>
         </View>
+    )) : onAddMemo ? section("memo", (
+        <Pressable accessibilityRole="button" accessibilityLabel="메모 추가" onPress={onAddMemo}
+            style={({ pressed }) => [styles.addMemoRow, { backgroundColor: pressed ? colors.surface2 : "transparent" }]}>
+            <Ionicons name="pencil-outline" size={17} color={colors.textSecondary} />
+            <Text style={[styles.addMemoLabel, { color: colors.textSecondary }]}>메모 추가</Text>
+        </Pressable>
     )) : null;
+
+    const mapCard = mapSummary && travelPlan ? (
+        <DepartureMapCard summary={mapSummary} onOpen={() => travelPlan.onPress()}>
+            {section("notification", <View testID="plain-schedule-detail-notification" accessible
+                accessibilityLabel={mapSummary.notificationLabel} style={styles.mapNotification}>
+                <Ionicons name="notifications-outline" size={15} color={colors.textSecondary} />
+                <Text lineBreakStrategyIOS="hangul-word" style={[styles.mapNotificationText, { color: colors.textSecondary }]}>
+                    {mapSummary.notificationLabel}
+                </Text>
+            </View>)}
+        </DepartureMapCard>
+    ) : null;
 
     return (
         <ScrollView
@@ -333,20 +368,45 @@ export default function PlainScheduleDetailView({
                         last
                     />
                 </View>)}
-                {(presentation.location || hasNotification) ? (
+                {(separateLocation || participants || separateNotification) ? (
                     <View style={!receivedReading && styles.additionalInfo}>
-                        {presentation.location ? (
+                        {separateLocation ? (
                             section("location", receivedReading ? (
-                                <ScheduleDetailReadingRow testID="plain-schedule-detail-location" label="장소" value={presentation.location} />
+                                <ScheduleDetailReadingRow testID="plain-schedule-detail-location" label="장소" value={separateLocation} />
                             ) : <DetailInfoRow
                                 testID="plain-schedule-detail-location"
                                 icon="location-outline"
                                 label="장소"
-                                value={presentation.location}
-                                last={!hasNotification}
+                                value={separateLocation}
+                                last={!participants && !separateNotification}
                             />)
                         ) : null}
-                        {hasNotification ? (
+                        {participants && (
+                            <View>
+                                <Pressable
+                                    testID="plain-schedule-detail-participants"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`참여자 ${participants.count}명`}
+                                    accessibilityState={{ expanded: participants.expanded }}
+                                    onPress={participants.onToggle}
+                                    style={({ pressed }) => [styles.participantButton, pressed && { backgroundColor: colors.surface2 }]}
+                                >
+                                    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                                        {receivedReading ? (
+                                            <ScheduleDetailReadingRow accessible={false} label="참여자" value={`${participants.count}명`} />
+                                        ) : (
+                                            <DetailInfoRow accessible={false} testID="plain-schedule-detail-participant-count" icon="people-outline"
+                                                label="참여자" value={`${participants.count}명`} last={!separateNotification || participants.expanded} />
+                                        )}
+                                    </View>
+                                    <Animated.View pointerEvents="none" style={[styles.participantChevron, participants.chevronStyle]}>
+                                        <Ionicons name="chevron-down-outline" size={16} color={colors.textSecondary} />
+                                    </Animated.View>
+                                </Pressable>
+                                {participants.expanded && participants.renderRows()}
+                            </View>
+                        )}
+                        {separateNotification ? (
                             section("notification", receivedReading ? (
                                 <ScheduleDetailReadingRow testID="plain-schedule-detail-notification" label="알림" value={presentation.notificationLabel} />
                             ) : <DetailInfoRow
@@ -360,74 +420,74 @@ export default function PlainScheduleDetailView({
                     </View>
                 ) : null}
 
-                {receivedReading ? memo : null}
+                {receivedReading && !travelPlan ? memo : null}
                 <ImportedTicketDisclosure key={item.id} route={item.route} showBooking />
 
                 {travelPlan ? (
                     <View style={styles.travelPlanSection}>
-                        <View
-                            style={[
-                                styles.travelPlanRow,
-                                largeTravelPlanText && styles.travelPlanRowLarge,
-                                {
-                                    borderColor: colors.border,
-                                    backgroundColor: colors.surface2,
-                                },
-                            ]}
-                        >
-                            <View style={[styles.travelPlanIcon, { backgroundColor: `${accent}1F` }]}>
-                                {travelPlan.confirmed && !largeTravelPlanText ? (
-                                    <Reanimated.View entering={routeConfirmationEntrance} testID="plain-schedule-route-confirmed">
-                                        <Ionicons name="checkmark-circle-outline" size={18} color={accent} />
-                                    </Reanimated.View>
-                                ) : (
-                                    <Ionicons name="navigate-outline" size={18} color={accent} />
-                                )}
-                            </View>
-                            <View style={[styles.travelPlanCopy, largeTravelPlanText && styles.travelPlanCopyLarge]}>
-                                <Text style={[styles.travelPlanTitle, { color: colors.textPrimary }]}>내 이동 경로</Text>
-                                <Text
-                                    accessibilityLiveRegion="polite"
-                                    lineBreakStrategyIOS="hangul-word"
-                                    style={[styles.travelPlanStatus, { color: colors.textSecondary }]}
-                                >
-                                    {travelPlan.statusLabel}
-                                </Text>
-                            </View>
-                            <Pressable
-                                ref={routeButton}
-                                onPress={() => travelPlan.onPress(() => {
-                                    if (routeButton.current) AccessibilityInfo.sendAccessibilityEvent?.(routeButton.current, "focus");
-                                })}
-                                disabled={travelPlan.pending}
-                                accessibilityRole="button"
-                                accessibilityLabel={travelPlan.actionLabel === "경로 설정" ? travelPlan.actionLabel : `내 이동 경로 ${travelPlan.actionLabel}`}
-                                accessibilityState={{ busy: travelPlan.pending, disabled: travelPlan.pending }}
-                                style={({ pressed }) => [
-                                    styles.travelPlanButton,
-                                    largeTravelPlanText && styles.travelPlanButtonLarge,
+                        {mapCard ? (
+                            locationInMapCard ? section("location", mapCard) : mapCard
+                        ) : (
+                            <View
+                                style={[
+                                    styles.travelPlanRow,
+                                    largeTravelPlanText && styles.travelPlanRowLarge,
                                     {
-                                        backgroundColor: "#246BFE",
-                                        opacity: pressed || travelPlan.pending ? 0.62 : 1,
+                                        borderColor: colors.border,
+                                        backgroundColor: colors.surface2,
                                     },
                                 ]}
                             >
-                                <View style={styles.travelPlanActionIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                                    {travelPlan.pending ? (
-                                        <LoadingIndicator size="inline" tone="inverse" delayMs={150} />
+                                <View style={[styles.travelPlanIcon, { backgroundColor: `${accent}1F` }]}>
+                                    {travelPlan.confirmed && !largeTravelPlanText ? (
+                                        <Reanimated.View entering={routeConfirmationEntrance} testID="plain-schedule-route-confirmed">
+                                            <Ionicons name="checkmark-circle-outline" size={18} color={accent} />
+                                        </Reanimated.View>
                                     ) : (
-                                        <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+                                        <Ionicons name="navigate-outline" size={18} color={accent} />
                                     )}
                                 </View>
-                                <Text style={styles.travelPlanButtonText}>{travelPlan.actionLabel}</Text>
-                            </Pressable>
-                        </View>
-                        {travelPlan.participantContent}
+                                <View style={[styles.travelPlanCopy, largeTravelPlanText && styles.travelPlanCopyLarge]}>
+                                    <Text style={[styles.travelPlanTitle, { color: colors.textPrimary }]}>이동 정보</Text>
+                                    <Text
+                                        accessibilityLiveRegion="polite"
+                                        lineBreakStrategyIOS="hangul-word"
+                                        style={[styles.travelPlanStatus, { color: colors.textSecondary }]}
+                                    >
+                                        {travelPlan.statusLabel}
+                                    </Text>
+                                </View>
+                                <Pressable
+                                    ref={routeButton}
+                                    onPress={() => travelPlan.onPress(() => {
+                                        if (routeButton.current) AccessibilityInfo.sendAccessibilityEvent?.(routeButton.current, "focus");
+                                    })}
+                                    disabled={travelPlan.pending}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={travelPlan.actionLabel === "경로 설정" ? travelPlan.actionLabel : `이동 정보 ${travelPlan.actionLabel}`}
+                                    accessibilityState={{ busy: travelPlan.pending, disabled: travelPlan.pending }}
+                                    style={({ pressed }) => [
+                                        styles.travelPlanButton,
+                                        largeTravelPlanText && styles.travelPlanButtonLarge,
+                                        {
+                                            backgroundColor: "#246BFE",
+                                            opacity: pressed || travelPlan.pending ? 0.62 : 1,
+                                        },
+                                    ]}
+                                >
+                                    <View style={styles.travelPlanActionIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                                        <Ionicons name="map-outline" size={16} color="#FFFFFF" />
+                                    </View>
+                                    <Text style={styles.travelPlanButtonText}>{travelPlan.pending ? "경로 여는 중" : travelPlan.actionLabel}</Text>
+                                </Pressable>
+                            </View>
+                        )}
+                        {memo && <View style={styles.travelMemo}>{memo}</View>}
                     </View>
                 ) : null}
 
 
-                {!receivedReading ? memo : null}
+                {!receivedReading && !travelPlan ? memo : null}
                 <ScheduleSharingInformation item={item} inline />
             </View>
         </ScrollView>
@@ -495,6 +555,17 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         marginBottom: 14,
         overflow: "hidden",
+    },
+    participantButton: {
+        minHeight: 48,
+        justifyContent: "center",
+    },
+    mapNotification: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 },
+    mapNotificationText: { flexShrink: 1, fontSize: 13, lineHeight: 19, fontWeight: "500" },
+    participantChevron: {
+        position: "absolute",
+        right: 4,
+        alignSelf: "flex-end",
     },
     additionalInfo: {
         marginBottom: 14,
@@ -651,6 +722,23 @@ const styles = StyleSheet.create({
     },
     memoSection: {
         paddingBottom: 12,
+    },
+    travelMemo: {
+        marginTop: 12,
+    },
+    addMemoRow: {
+        minHeight: 48,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 4,
+        paddingVertical: 10,
+        borderRadius: 8,
+    },
+    addMemoLabel: {
+        flexShrink: 1,
+        fontSize: 15,
+        fontWeight: "500",
     },
     memoDivider: {
         height: StyleSheet.hairlineWidth,

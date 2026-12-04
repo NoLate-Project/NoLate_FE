@@ -11,7 +11,7 @@ import {
 } from "../src/modules/notification/customAlarmPresentation";
 import { completeDepartureFromNotificationAction } from "../src/modules/notification/foregroundPush";
 import {
-    claimNoLateCustomAlarmCapability,
+    claimNoLateCustomAlarmCapability, mapRouteFromAlarmScreen,
     consumeNoLateCustomAlarmCapability,
     releaseNoLateCustomAlarmCapability,
 } from "../src/modules/notification/customAlarmCapability";
@@ -74,8 +74,9 @@ export default function NoLateCustomAlarmRoute() {
     }, [router]);
 
     const openRoute = useCallback((scheduleId: string) => {
-        router.replace(createScheduleDetailRoute(scheduleId));
-    }, [router]);
+        const mapRoute = presentation.alarmId && mapRouteFromAlarmScreen({ ...presentation, alarmId: presentation.alarmId });
+        router.replace(mapRoute || createScheduleDetailRoute(scheduleId));
+    }, [presentation, router]);
 
     const completeDeparture = useCallback(async (
         scheduleId: string,

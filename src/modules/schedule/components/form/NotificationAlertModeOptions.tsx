@@ -64,7 +64,7 @@ type AlarmModeOptionProps = CommonOptionProps & {
 };
 
 /**
- * 전체 알림 설정 화면에서 아이콘과 설명을 함께 보여 주는 알림 방식 선택 행입니다.
+ * 전체 알림 설정 화면에서 아이콘과 이름을 보여 주는 알림 방식 선택 행입니다.
  * radio 접근성 상태를 실제 선택 값과 연결하며 플랫폼별 색상은 부모 화면에서 주입받습니다.
  */
 export function AlarmModeOption({
@@ -105,12 +105,7 @@ export function AlarmModeOption({
                     color={selected ? "#FFFFFF" : accentBlue}
                 />
             </View>
-            <View style={styles.modeCopy}>
-                <View style={styles.modeTitleRow}>
-                    <Text style={[styles.modeTitle, { color: textPrimary }]}>{presentation.label}</Text>
-                </View>
-                <Text style={[styles.modeDescription, { color: textSecondary }]}>{presentation.description}</Text>
-            </View>
+            <Text style={[styles.modeCopy, styles.modeTitle, { color: textPrimary }]}>{presentation.label}</Text>
             <Ionicons
                 accessible={false}
                 name={selected ? "checkmark-circle" : "ellipse-outline"}

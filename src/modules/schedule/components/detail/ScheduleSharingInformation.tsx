@@ -6,14 +6,15 @@ import { getCategorySharePermissionLabel } from "../../../share/sharePermissionP
 import { useTheme } from "../../../theme/ThemeContext";
 import type { ScheduleItem } from "../../types";
 
-export function ScheduleDetailReadingRow({ label, value, testID }: {
+export function ScheduleDetailReadingRow({ label, value, testID, accessible = true }: {
     label: string;
     value: string;
     testID?: string;
+    accessible?: boolean;
 }) {
     const { colors } = useTheme();
     return (
-        <View testID={testID} accessible accessibilityLabel={`${label}, ${value}`}
+        <View testID={testID} accessible={accessible} accessibilityLabel={accessible ? `${label}, ${value}` : undefined}
             style={[styles.inlineField, { borderTopColor: colors.border }]}>
             <Text style={[styles.label, styles.inlineLabel, { color: colors.textSecondary }]}>{label}</Text>
             <Text style={[styles.value, styles.inlineValue, { color: colors.textPrimary }]}>{value}</Text>

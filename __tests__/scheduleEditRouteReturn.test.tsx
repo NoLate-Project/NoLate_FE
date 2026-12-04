@@ -762,7 +762,7 @@ describe("ScheduleEditScreen route return", () => {
         mockPathname = "/schedule/1";
         await act(async () => renderer!.update(tree()));
 
-        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 경로가 반영돼요." })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." })).toHaveLength(0);
     });
 
     test("느린 상세 재조회와 무관하게 경로 변경 직후 저장할 수 있다", async () => {
@@ -830,7 +830,7 @@ describe("ScheduleEditScreen route return", () => {
         });
 
         const saveButton = renderer!.root.findByProps({ accessibilityLabel: "일정 수정 저장" });
-        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 경로가 반영돼요." }).length)
+        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." }).length)
             .toBeGreaterThan(0);
         expect(saveButton.props.disabled).toBe(false);
         expect(mockGetSchedule).toHaveBeenCalledTimes(1);

@@ -11,7 +11,6 @@ import { formatRouteDuration } from "../../routeInfo";
 import { resolveTrainTimetableStations, type TrainTimetableQuery } from '../../trainTimetableStations';
 import type { TransitLegDetail } from '../../../map/tmapApiCore';
 import BrandedLoader from '../../../../ui/BrandedLoader';
-import LoadingIndicator from '../../../../ui/LoadingIndicator';
 import { useTimetablePanelMotion } from './useTimetablePanelMotion';
 import { OfficialBookingAction, TRAIN_BOOKING_APP_URL, TRAIN_BOOKING_URL } from './TrainBookingAction';
 
@@ -219,7 +218,7 @@ export default function IntercityTimetableSheet(props: Props) {
             style={({ pressed }) => [s.button, isKind && s.kindButton, active && !isKind && s.primaryButton,
                 emphasizedLookup && s.bookingPrimaryButton, { backgroundColor, opacity: pressed && !unavailable ? 0.65 : opacity }]}>
             <Text style={[s.buttonText, isKind && s.kindButtonText, emphasizedLookup && s.bookingPrimaryText, { color }]}>{pendingLabel ?? label}</Text>
-            {busy && <LoadingIndicator tone="inverse" delayMs={150} />}
+
         </Pressable>
         );
     };
@@ -866,7 +865,7 @@ export default function IntercityTimetableSheet(props: Props) {
                     {stops?.hasMore && button("다음 역 터미널 보기", () => findStops(stops.page + 1))}
                 </>}
                 </Animated.View>
-                {loading && target && <BrandedLoader size="button" accessibilityLabel="역·터미널 조회 중" />}
+                {loading && target && <BrandedLoader size="inline" variant="route" accessibilityLabel="역·터미널 조회 중" />}
                 {!target && !!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                     style={[s.note, { color: palette.error }]}>{error}</Text>}
             </ScrollView>

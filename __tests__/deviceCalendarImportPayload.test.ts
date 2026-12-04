@@ -22,7 +22,6 @@ const CANDIDATE: DeviceCalendarCandidate = {
 const SETTINGS = {
     category: { id: "1", title: "개인", color: "#2196f3" },
     travelMode: "TRANSIT" as const,
-    travelMinutes: 30,
     prepareDepartureAlert: true,
 };
 
@@ -73,14 +72,15 @@ describe("calendar import schedule payload", () => {
         expect(payload.notes).toBe("준비물 확인");
     });
 
-    test("경로가 없는 외부 일정은 예상 출발값만 저장하고 실시간 알림은 끈다", () => {
+    test("좌표가 없는 외부 일정은 이동시간과 추천 출발시각을 만들지 않는다", () => {
         const payload = buildSchedulePayloadFromCandidate(CANDIDATE, SETTINGS);
 
+        expect(payload.travelMinutes).toBeUndefined();
+        expect(payload.departAt).toBeUndefined();
+        expect(payload.travelMode).toBeUndefined();
         expect(payload).toMatchObject({
             title: "미래 일정",
-            travelMinutes: 30,
-            departAt: "2099-01-02T11:30:00.000Z",
-            travelMode: "TRANSIT",
+
             locationName: "서울역",
             destination: {
                 name: "서울역",

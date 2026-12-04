@@ -5,7 +5,6 @@ import { getHighSpeedRailCorridor } from '../../map/highSpeedRailCorridor';
 import { hasRailLineGeometry } from '../../map/transitRouteGeometry';
 import styles from './styles';
 import TransitRouteProgressBar from '../components/route/TransitRouteProgressBar';
-import BrandedLoader from '../../../ui/BrandedLoader';
 import RouteWalkGlyph from '../../../ui/RouteWalkGlyph';
 import type { RoutePlannerController } from './useRoutePlannerController';
 import { RoutePlannerAlternativeSection } from './RoutePlannerAlternativeSection';
@@ -619,13 +618,11 @@ export function RoutePlannerBottomSheet({ controller, onOpenTrainBooking }: Prop
               >
                 <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                   style={styles.transitDetailActionIcon}>
-                  {routeActionStatus ? (
-                    <BrandedLoader size="button" tone="inverse" accessibilityLabel={routeActionStatus} />
-                  ) : <Ionicons
+                  <Ionicons
                     name="checkmark-outline"
                     size={18}
                     color={transitDetailPrimaryActionText}
-                  />}
+                  />
                 </View>
                 <Text
                   numberOfLines={largeRouteText ? undefined : 1}

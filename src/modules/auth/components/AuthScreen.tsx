@@ -17,7 +17,6 @@ import {
     View,
     ViewStyle,
 } from "react-native";
-import NoLateLoadingMark from "../../../ui/NoLateLoadingMark";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -356,9 +355,7 @@ export function AuthPrimaryButton({
                 {label}
             </Text>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.primaryAccessory}>
-                {loading
-                    ? <NoLateLoadingMark size={20} delayMs={0} />
-                    : <Ionicons name="arrow-forward-outline" size={18} color={colors.selectedDayText} />}
+                <Ionicons name="arrow-forward-outline" size={18} color={colors.selectedDayText} />
             </View>
         </Pressable>
     );

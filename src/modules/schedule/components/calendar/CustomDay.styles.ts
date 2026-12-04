@@ -36,14 +36,6 @@ const styles = StyleSheet.create({
         fontSize: 17,
         lineHeight: 20,
     },
-    lunarText: {
-        maxWidth: 38,
-        fontSize: 8,
-        lineHeight: 9,
-        fontWeight: "700",
-        letterSpacing: -0.35,
-        textAlign: "center",
-    },
     holidayText: {
         position: "absolute",
         top: 49,

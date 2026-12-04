@@ -175,7 +175,7 @@ export default function CalendarImportEarlySteps({
               accessibilityValue={{ min: 1, now: scanStage + 1, max: SCAN_MESSAGES.length, text: SCAN_MESSAGES[scanStage] }}>
               <NoLateLoadingMark size={82} delayMs={0} />
             </View>
-            <Text accessibilityRole="header" style={[styles.title, { textAlign: 'center' }]}>가져올 일정을{'\n'}찾고 있어요</Text>
+            <Text accessibilityRole="header" style={[styles.title, styles.scanLoadingTitle]}>가져올 일정을{'\n'}찾고 있어요</Text>
             <Text style={[styles.subtitle, { textAlign: 'center' }]}>
               {scanStatusMessage}
             </Text>

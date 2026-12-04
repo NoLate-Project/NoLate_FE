@@ -106,7 +106,7 @@ const FUTURE_ETA_EVENT_EXPIRY = "2099-08-04T01:05:00.000Z";
 describe("foreground departure alarm sync routing", () => {
     it.each([
         ["M0", true, "expo.modules.notifications.actions.DEFAULT", true],
-        ["M5", true, "expo.modules.notifications.actions.DEFAULT", false],
+        ["M5", true, "expo.modules.notifications.actions.DEFAULT", true],
         ["M0", false, "expo.modules.notifications.actions.DEFAULT", false],
         ["M0", true, "nolate_custom_alarm_confirm_departure_action", false],
     ] as const)("routes a %s tap only with native evidence (%s) and the body action %s", async (occurrence, verified, action, starts) => {
@@ -183,8 +183,13 @@ describe("foreground departure alarm sync routing", () => {
         mockNotificationOpenedHandler?.({ data, messageId: "os-replay" });
         expect(open).toHaveBeenCalledTimes(1);
         expect(consumeDepartureGuidanceTap(id, "510", 7)).toBe(false);
+        mockNotificationOpenedHandler?.({ data: { ...data, logicalEventKey: "key:" + "d".repeat(64),
+            departureReminderDecision: "ADVANCE_NOTICE", departNow: "false",
+            recommendedDepartureAt: new Date(now + 300_000).toISOString() }, messageId: "advance" });
+        expect(open).toHaveBeenLastCalledWith("510", undefined, expect.any(String));
+        expect(consumeDepartureGuidanceTap(open.mock.calls.at(-1)![2], "510", 7)).toBe(true);
         for (const replacement of [
-            { departureReminderDecision: "AFTER_DEPARTURE_3" }, { etaEventExpiresAt: new Date(now - 1).toISOString() },
+            { departureReminderDecision: "NONE" }, { etaEventExpiresAt: new Date(now - 1).toISOString() },
             { logicalEventKey: "" }, { recommendedDepartureAt: new Date(now + 60_000).toISOString() },
         ]) {
             mockNotificationOpenedHandler?.({ data: { ...data, ...replacement }, messageId: JSON.stringify(replacement) });

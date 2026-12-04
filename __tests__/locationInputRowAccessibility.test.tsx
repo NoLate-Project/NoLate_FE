@@ -87,7 +87,7 @@ describe("LocationInputRow accessibility", () => {
         const addRoute = renderer!.root.findByProps({ accessibilityLabel: "출발지와 도착지 추가" });
         expect(addRoute.findByProps({ name: "navigate-outline" }).props.accessible).toBe(false);
         expect(renderer!.root.findByProps({ children: "출발지·도착지 추가" })).toBeTruthy();
-        expect(renderer!.root.findByProps({ children: "경로와 출발 알림 설정" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ children: "이동수단 선택" })).toBeTruthy();
     });
 
     test("공유 폼에서도 60pt 터치 영역과 가벼운 그룹 표면을 사용한다", async () => {
@@ -110,7 +110,7 @@ describe("LocationInputRow accessibility", () => {
         const pressableStyle = StyleSheet.flatten(routePressable.props.style({ pressed: false }));
         const pressedStyle = StyleSheet.flatten(routePressable.props.style({ pressed: true }));
         const labelStyle = StyleSheet.flatten(
-            renderer!.root.findByProps({ children: "이동 경로" }).props.style,
+            renderer!.root.findByProps({ children: "이동 정보" }).props.style,
         );
 
         expect(cardStyle).toMatchObject({

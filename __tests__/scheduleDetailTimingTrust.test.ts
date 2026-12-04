@@ -40,7 +40,7 @@ function detail(overrides: Partial<ScheduleDetailController> = {}) {
   return buildScheduleDetailPresentation(controller)!;
 }
 
-it('shows matching saved endpoints once in the standard route header', () => {
+it('shows the plain detail for a schedule with saved route endpoints', () => {
   const endpoints = {
     displayOrigin: { name: '서울역[KTX정차역]' },
     displayDestination: { name: '강남역[수도권2호선]' },
@@ -50,7 +50,7 @@ it('shows matching saved endpoints once in the standard route header', () => {
   expect(detail({ ...endpoints, item })).toMatchObject({
     routeTitle: '서울역 → 강남역',
     routeIdentityTitle: '서울역[KTX정차역] → 강남역[수도권2호선]',
-    showRouteIdentityInSheet: false,
+    isPlainSchedule: true, shouldRenderMap: false,
   });
   expect(detail({ ...endpoints, item, largeRouteHeader: true })).toMatchObject({
     routeTitle: '강남역',

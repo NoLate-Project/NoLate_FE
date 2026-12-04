@@ -1,4 +1,3 @@
-import BrandedLoader from "../../../../ui/BrandedLoader";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -254,9 +253,7 @@ export default function AlarmSoundPickerSheet({
                         onPress={onApply}
                         style={({ pressed }) => [styles.applyButton, { backgroundColor: applying ? selectionBackground : applyBackground }, pressed && styles.pressed]}
                     >
-                        {applying ? <BrandedLoader startup size="inline" accessibilityLabel="알람 소리 적용 중" /> : (
-                            <Text style={[styles.applyLabel, { color: applyInk }]}>적용</Text>
-                        )}
+                        <Text style={[styles.applyLabel, { color: applyInk }]}>{applying ? "적용 중" : "적용"}</Text>
                     </Pressable>
                 </Animated.View>
             </View>

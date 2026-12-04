@@ -162,7 +162,7 @@ describe("ScheduleAddModal close flow", () => {
             .toBe("일정 제목");
         expect(renderer!.root.findByProps({ children: "일시" })).toBeTruthy();
         expect(renderer!.root.findByProps({ children: "출발지·도착지 추가" })).toBeTruthy();
-        expect(renderer!.root.findByProps({ children: "경로와 출발 알림 설정" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ children: "이동수단 선택" })).toBeTruthy();
         expect(renderer!.root.findByProps({ children: "일정 저장" })).toBeTruthy();
         expect(renderer!.root.findAllByProps({ children: "제목을 입력하면 저장할 수 있어요." }))
             .toHaveLength(0);
@@ -529,7 +529,8 @@ describe("ScheduleAddModal close flow", () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    test("경로 화면을 실제로 다녀온 뒤 새 경로와 출발 시각을 저장 payload에 반영한다", async () => {
+    test.each([true, false])("장소 설정에서 돌아온 뒤 알림을 켜고 저장한다 (알림 전용 입력 %s)", async alarmOnly => {
+        const alarm = { departureAlarmOnly: true, departureCheckMode: "once", arrivalLeadMinutes: 10 };
         const onClose = jest.fn();
         const onSubmit = jest.fn().mockResolvedValue(undefined);
         const tree = () => (
@@ -571,9 +572,9 @@ describe("ScheduleAddModal close flow", () => {
             origin: { name: "집", lat: 37.5, lng: 126.9 },
             destination: { name: "회사", lat: 37.49, lng: 127.02 },
             travelMode: "TRANSIT",
-            travelMinutes: 35,
-            departureAt: "2026-07-17T00:25:00.000Z",
-            route: {
+            travelMinutes: alarmOnly ? undefined : 35,
+            departureAt: alarmOnly ? undefined : "2026-07-17T00:25:00.000Z",
+            route: alarmOnly ? alarm : {
                 id: "updated-route",
                 mode: "TRANSIT",
                 source: "api",
@@ -591,8 +592,7 @@ describe("ScheduleAddModal close flow", () => {
         });
         expect(renderer!.root.findByProps({ accessibilityLabel: "시작 날짜 2026. 7. 17." })
             .props.accessibilityState.expanded).toBe(true);
-        const notice = renderer!.root.findAllByProps({ children: "일정을 저장하면 새 경로가 반영돼요." })[0];
-        expect(notice).toBeDefined();
+        expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." })).toHaveLength(0);
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "출발 알림" }).props.onValueChange(true);
         });
@@ -609,11 +609,11 @@ describe("ScheduleAddModal close flow", () => {
                 origin: { name: "집", lat: 37.5, lng: 126.9 },
                 destination: { name: "회사", lat: 37.49, lng: 127.02 },
                 travelMode: "TRANSIT",
-                travelMinutes: 35,
-                departAt: "2026-07-17T00:25:00.000Z",
+                travelMinutes: alarmOnly ? undefined : 35,
+                departAt: alarmOnly ? undefined : "2026-07-17T00:25:00.000Z",
                 notificationEnabled: true,
                 alertMode: "ALARM",
-                route: expect.objectContaining({
+                route: alarmOnly ? alarm : expect.objectContaining({
                     id: "updated-route",
                     mode: "TRANSIT",
                     source: "api",

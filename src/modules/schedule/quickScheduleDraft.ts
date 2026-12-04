@@ -1,3 +1,4 @@
+import { isDepartureAlarmRoute, hasAlarmPlaces, supportsDepartureAlarm } from "./departureAlarmInputs";
 import { isRouteInfo, type RouteInfo } from "./routeInfo";
 import type { RoutePlannerPayload } from "./routePlannerSession";
 import {
@@ -204,6 +205,7 @@ export function isQuickScheduleRouteReady(
     if (!draft || !draft.travelMode) return false;
 
     const destination = draft.destination ?? quickSchedulePlaceFromLocation(draft.location);
+    if (isDepartureAlarmRoute(draft.route)) return supportsDepartureAlarm(draft.travelMode) && hasAlarmPlaces(draft.origin, destination);
     const routeInfo = getQuickSchedulePreviewRouteInfo(draft);
     return hasValidCoordinates(draft.origin)
         && hasValidCoordinates(destination)
@@ -249,9 +251,16 @@ export function buildQuickSchedulePreviewDraft(
     const confidence = getUsableQuickScheduleConfidence(parsed.confidence);
     // 수치 점수는 참고 정보다. 실제 missing/warning이 있을 때만 해당 필드 확인을 요구한다.
     const reviewSignals = [...missingFields, ...warnings];
-    const dateMentioned = includesAny(reviewSignals, ["date", "day", "날짜", "요일"]);
-    const timeMentioned = includesAny(reviewSignals, ["time", "hour", "시간", "시각", "오전", "오후", "am", "pm"]);
-    const locationMentioned = includesAny(reviewSignals, [
+    const fields = parsed.fieldEvidence;
+    const dateMentioned = fields?.date
+        ? fields.date.status === "NEEDS_REVIEW"
+        : includesAny(reviewSignals, ["date", "day", "날짜", "요일"]);
+    const timeMentioned = fields?.time
+        ? fields.time.status === "NEEDS_REVIEW"
+        : includesAny(reviewSignals, ["time", "hour", "시간", "시각", "오전", "오후", "am", "pm"]);
+    const locationMentioned = fields?.destination
+        ? fields.destination.status === "NEEDS_REVIEW"
+        : includesAny(reviewSignals, [
         "place",
         "location",
         "destination",
@@ -276,17 +285,17 @@ export function buildQuickSchedulePreviewDraft(
     const badges: QuickSchedulePreviewDraft["badges"] = {};
     if (dateMentioned) {
         badges.date = "날짜 확인 필요";
-    } else if (!parsedStartAt && !validParsedDate) {
+    } else if (fields?.date?.status === "ABSENT" || (!parsedStartAt && !validParsedDate)) {
         badges.date = "날짜 미확정";
     }
 
     if (timeMentioned) {
         badges.time = "시간 확인 필요";
-    } else if (!parsedStartAt && !validParsedTime) {
+    } else if (fields?.time?.status === "ABSENT" || (!parsedStartAt && !validParsedTime)) {
         badges.time = "시간 미확정";
     }
 
-    if (!destinationText || locationMentioned) {
+    if (locationMentioned && (destinationText || fields?.destination?.status === "NEEDS_REVIEW")) {
         badges.location = "장소 확인 필요";
     }
 
@@ -362,7 +371,7 @@ export function getQuickScheduleBlockingReviewField(
     if (!draft) return null;
     if (draft.badges.date || !isValidQuickScheduleDate(draft.date)) return "date";
     if (draft.badges.time || !isValidQuickScheduleTime(draft.time)) return "time";
-    if (draft.badges.location || !displayQuickSchedulePlaceName(draft.destination)) return "location";
+    if (draft.badges.location) return "location";
     if (!draft.parsed?.confidence && !draft.verification) return "review";
     if (
         draft.verification?.globalRequired
@@ -501,9 +510,6 @@ export function updateQuickSchedulePreviewDraft(
         const normalizedLocation = value.trim() || "장소 미정";
         const locationChanged = hasQuickScheduleLocationChanged(draft.location, normalizedLocation);
         const verificationStatus = locationChanged ? "USER_CORRECTED" : "USER_CONFIRMED";
-        if (normalizedLocation === "장소 미정") {
-            nextBadges.location = "장소 확인 필요";
-        }
         if (!locationChanged) {
             return {
                 ...draft,

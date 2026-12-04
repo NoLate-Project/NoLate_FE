@@ -7,6 +7,7 @@ export const CATEGORY_PICKER_MARGIN = 12;
 export const SCHEDULE_EDIT_DARK_PAGE_BACKGROUND = "#101217";
 export type PickerType = "startDate" | "endDate" | "startTime" | "endTime";
 export type ScheduleEditScreenProps = {
+    initialFocusMemo?: boolean;
     initialScrollToEnd?: boolean;
     initialCategoryPickerOpen?: boolean;
     onPreviewClose?: () => void;

@@ -1,5 +1,8 @@
 # NoLate 실제 대중교통 길안내 — 실행 로드맵
 
+현재 제품은 대중교통·자차 일정의 출발 알림과 외부 지도 앱 연결을 제공한다. 아래의 내장 길안내 계획 및 현장 관측은 이전 버전의 기록이다. [현재 제품 목표](../../NoLate_BE/docs/schedule/departure-eta-goal.md)
+
+
 기준: 2026-11-20. [현재 상태·증거](journey-navigation-status-20261012.md)가 단일 완료 판정표다.
 이 문서는 앞으로 할 일만 관리한다. 과거의 상태·설계는
 [이전 로드맵](journey-guidance-roadmap-history-through-20261013.md)에 보존한다.

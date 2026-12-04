@@ -1,12 +1,12 @@
 import React, { useCallback, useRef } from "react";
-import { AccessibilityInfo, Platform, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { RouteSelectFavoriteSaveSheet } from "./RouteSelectFavoriteSaveSheet";
 import { RouteSelectMapPickerSheet } from "./RouteSelectMapPickerSheet";
-import { RouteSelectResultsScreen } from "./RouteSelectResultsScreen";
+
 import { RouteSelectSearchScreen } from "./RouteSelectSearchScreen";
-import type { RoutePointTarget } from "../../modules/schedule/routePointSelection";
+
 import type { RouteSelectController } from "./useRouteSelectController";
 import { Ionicons } from "./RouteSelectAnimatedControls";
 import styles from "./route-select.styles";
@@ -19,26 +19,13 @@ type RouteSelectScreenContentProps = {
 };
 
 /**
- * 검색 화면과 경로 결과 화면을 전환하고 두 화면에서 공유하는 즐겨찾기·지도 모달을 한 번만 마운트한다.
+ * 일정의 장소와 이동수단을 선택한다.
  */
 export function RouteSelectScreenContent({
     controller,
 }: RouteSelectScreenContentProps) {
     const { favoriteSaveNotice, insets, routeUi } = controller;
     const mapButton = useRef<View>(null);
-    const pointEdit = useRef<{
-        origin: RouteSelectController["origin"];
-        destination: RouteSelectController["destination"];
-        target: RoutePointTarget;
-        scrollY: number;
-    } | undefined>(undefined);
-    const openPointEditor = (target: RoutePointTarget, scrollY: number) => {
-        pointEdit.current = { origin: controller.origin, destination: controller.destination, target, scrollY };
-        controller.openRoutePointEditor(target);
-    };
-    const snapshot = pointEdit.current;
-    const pointEditReturn = snapshot && snapshot.origin === controller.origin && snapshot.destination === controller.destination
-        ? snapshot : undefined;
     const restoreMapButtonFocus = useCallback(() => {
         if (mapButton.current) AccessibilityInfo.sendAccessibilityEvent?.(mapButton.current, "focus");
     }, []);
@@ -47,11 +34,34 @@ export function RouteSelectScreenContent({
             {controller.isEditingRoutePoint ? (
                 <RouteSelectSearchScreen controller={controller} mapButton={mapButton} />
             ) : (
-                <RouteSelectResultsScreen
-                    controller={controller}
-                    onEditPoint={openPointEditor}
-                    pointEditReturn={pointEditReturn}
-                />
+                <ScrollView style={{ backgroundColor: controller.colors.background }} contentContainerStyle={[
+                    setup.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 },
+                ]}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={controller.close} style={setup.close}>
+                        <Ionicons name="close-outline" size={26} color={routeUi.textPrimary} />
+                    </Pressable>
+                    <Text accessibilityRole="header" style={[setup.title, { color: routeUi.textPrimary }]}>출발 알림 설정</Text>
+                    {(["origin", "destination"] as const).map(target => (
+                        <Pressable key={target} accessibilityLabel={target === "origin" ? `출발지, ${controller.originText}` : `도착지, ${controller.destinationText}`} accessibilityRole="button" onPress={() => controller.openRoutePointEditor(target)}
+                            style={[setup.row, { borderBottomColor: controller.colors.border }]}>
+                            <Text style={{ color: controller.colors.textSecondary }}>{target === "origin" ? "출발지" : "도착지"}</Text>
+                            <Text style={[setup.place, { color: routeUi.textPrimary }]}>{target === "origin" ? controller.originText : controller.destinationText}</Text>
+                            <Ionicons name="chevron-forward-outline" size={18} color={controller.colors.textSecondary} />
+                        </Pressable>
+                    ))}
+                    <Text style={[setup.label, { color: routeUi.textPrimary }]}>이동수단</Text>
+                    <View style={setup.modes}>{(["TRANSIT", "CAR"] as const).map(mode => (
+                        <Pressable key={mode} accessibilityLabel={mode === "TRANSIT" ? "대중교통" : "자동차"} accessibilityRole="radio" accessibilityState={{ checked: controller.travelMode === mode }}
+                            onPress={() => controller.selectTravelMode(mode)} style={[setup.mode, { borderColor: controller.travelMode === mode
+                                ? routeUi.accentBlue : controller.colors.border }]}>
+                            <Ionicons name={mode === "TRANSIT" ? "bus-outline" : "car-outline"} size={20} color={routeUi.textPrimary} />
+                            <Text style={{ color: routeUi.textPrimary }}>{mode === "TRANSIT" ? "대중교통" : "자동차"}</Text>
+                        </Pressable>))}</View>
+                    <Pressable accessibilityRole="button" onPress={controller.saveAlarmInputs}
+                        style={({pressed}) => [setup.confirm, { opacity: pressed ? 0.75 : 1 }]}>
+                        <Text style={setup.confirmLabel}>확인</Text>
+                    </Pressable>
+                </ScrollView>
             )}
             {favoriteSaveNotice && (
                 <Animated.View
@@ -76,3 +86,16 @@ export function RouteSelectScreenContent({
         </>
     );
 }
+
+const setup = StyleSheet.create({
+    content: { paddingHorizontal: 20, flexGrow: 1 },
+    close: { minWidth: 44, minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
+    title: { fontSize: 26, fontWeight: "700", marginVertical: 20 },
+    row: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+    place: { flex: 1, fontSize: 17, fontWeight: "500" },
+    label: { marginTop: 28, marginBottom: 12, fontSize: 17, fontWeight: "600" },
+    modes: { flexDirection: "row", gap: 8, marginBottom: 32 },
+    mode: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+    confirm: { marginTop: "auto", minHeight: 52, backgroundColor: "#2463DB", borderRadius: 14, alignItems: "center", justifyContent: "center" },
+    confirmLabel: { color: "#fff", fontWeight: "600", fontSize: 17 },
+});

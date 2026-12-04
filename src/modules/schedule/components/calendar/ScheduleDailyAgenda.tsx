@@ -72,7 +72,7 @@ export default function ScheduleDailyAgenda({
     >
       {loading && !hasItems ? (
         <View style={styles.state} accessibilityLiveRegion="polite">
-          <BrandedLoader size="button" variant="schedule" accessibilityLabel="일정을 불러오는 중이에요" />
+          <BrandedLoader size="inline" variant="schedule" accessibilityLabel="일정을 불러오는 중이에요" />
         </View>
       ) : error ? (
         <Pressable

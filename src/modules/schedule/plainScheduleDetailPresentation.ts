@@ -58,6 +58,13 @@ function getNotificationLabel(item: ScheduleItem): string {
         : modeLabel;
 }
 
+export function getDepartureAlertLabel(enabled: boolean | undefined, mode: ScheduleItem["alertMode"], lead?: number | null): string {
+    if (!enabled) return "출발 알림 꺼짐";
+    const label = getScheduleAlertModeLabel(normalizeScheduleAlertMode(mode));
+    return typeof lead === "number" && Number.isFinite(lead) && lead > 0
+        ? `${label} · 출발 ${formatRouteDuration(lead)} 전부터 확인` : label;
+}
+
 function getPlainScheduleLocation(item: ScheduleItem): string | undefined {
     return [
         item.locationName,

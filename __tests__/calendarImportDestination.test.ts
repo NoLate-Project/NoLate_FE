@@ -25,7 +25,6 @@ describe("calendar import destination", () => {
                 sharePermission: "EDITOR",
             },
             travelMode: "TRANSIT",
-            travelMinutes: 30,
             prepareDepartureAlert: false,
         });
 
@@ -36,7 +35,6 @@ describe("calendar import destination", () => {
         const payload = buildSchedulePayloadFromCandidate(candidate, {
             category: { id: "personal", title: "개인", color: "#2196f3" },
             travelMode: "TRANSIT",
-            travelMinutes: 30,
             prepareDepartureAlert: false,
         });
 

@@ -59,8 +59,7 @@ import {
     type NoLateCustomAlarmNavigationTarget,
 } from "../src/modules/notification/customAlarmNavigation";
 import { departureGuidanceRoute } from "../src/modules/notification/customAlarmCapability";
-import { getAutomaticJourneySyncState, reconcileAutomaticJourneyCheckpoint, retryAutomaticJourneyStops } from '../src/modules/journey/automaticJourneyTrial';
-import { clearAutomaticJourneyArrivalHandoff, isAutomaticJourneyDevelopment } from '../src/modules/journey/automaticJourney';
+import { clearAutomaticJourneyArrivalHandoff } from '../src/modules/journey/automaticJourney';
 import { subscribeAuthInvalidation } from '../src/modules/auth/authStorage';
 import {internalPreviewRoutes, isPublicInternalPreviewRoute} from '../src/modules/navigation/internalPreviewRoutes';
 
@@ -97,30 +96,6 @@ export default function RootLayout() {
     useEffect(() => subscribeAuthInvalidation(async () => {
         await clearAutomaticJourneyArrivalHandoff();
     }), []);
-    useEffect(() => {
-        if (!isAutomaticJourneyDevelopment() || isLoading || !isAuthenticated) return;
-        let active = true;
-        let checking = false;
-        let pendingRetryTicks = 0;
-        const check = async () => {
-            if (checking) return;
-            checking = true;
-            try {
-                await retryAutomaticJourneyStops();
-                if (active) await reconcileAutomaticJourneyCheckpoint();
-            } catch { /* Preserve pending records; never assume a failed server read means ended. */ }
-            finally { checking = false; }
-        };
-        check();
-        const foreground = AppState.addEventListener('change', state => { if (state === 'active') check(); });
-        const retry = setInterval(() => {
-            if (AppState.currentState !== 'active') return;
-            const sync = getAutomaticJourneySyncState();
-            if (sync.checkpointState === 'WAITING' ||
-                ((sync.pendingStopCount ?? 0) > 0 && ++pendingRetryTicks % 3 === 0)) check();
-        }, 5000);
-        return () => { active = false; foreground.remove(); clearInterval(retry); };
-    }, [isAuthenticated, isLoading]);
     const pendingPushNavigation = useRef(createPendingPushNavigationQueue()).current;
     const pushNavigationReadyRef = useRef(isPushNavigationReady({
         isAuthenticated,
@@ -215,8 +190,8 @@ export default function RootLayout() {
                 );
             });
         });
-        const removeAlarmNavigation = configureNativeAlarmNavigation((scheduleId) => {
-            openOrDeferPushTarget({ kind: "scheduleDetail", scheduleId });
+        const removeAlarmNavigation = configureNativeAlarmNavigation((scheduleId, departureAlarmTap) => {
+            openOrDeferPushTarget({ kind: "scheduleDetail", scheduleId, departureAlarmTap });
         });
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") {
