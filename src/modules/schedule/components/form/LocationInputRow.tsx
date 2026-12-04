@@ -11,7 +11,7 @@ type Props = {
     originValue: string;
     destinationValue: string;
     travelMode?: TravelMode;
-    travelMinutes?: number;
+    travelMinutes?: number | null;
     routeInfo?: RouteInfo;
     onPress: () => void;
     onClear?: () => void;
@@ -52,7 +52,8 @@ export default function LocationInputRow({
                 ? originValue || destinationValue
                 : "출발지·도착지 추가";
     const modeText = travelMode ? getTravelModeLabel(travelMode) : "이동수단 미지정";
-    const expectedMinutes = routeInfo?.totalDurationMinutes ?? travelMinutes;
+    const expectedMinutes = variant === "edit" && travelMinutes !== undefined
+        ? travelMinutes : routeInfo?.totalDurationMinutes ?? travelMinutes;
     const routeMeta = typeof expectedMinutes === "number"
         ? `${modeText} · 약 ${formatRouteDuration(expectedMinutes)}`
         : modeText;

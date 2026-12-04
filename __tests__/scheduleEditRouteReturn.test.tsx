@@ -1,3 +1,5 @@
+import type { ScheduleDepartureStatus } from "../src/api/schedule";
+import NotificationSettingsCard from "../src/modules/schedule/components/form/NotificationSettingsCard";
 import React from "react";
 import { getScheduleRouteCardScrollOffset } from "../src/modules/schedule/components/form/scheduleRouteCardPosition";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
@@ -685,6 +687,25 @@ describe("ScheduleEditScreen route return", () => {
         });
         expect(remove).toHaveBeenCalledTimes(1);
         expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    });
+
+    test("수정 화면은 재조회한 자차 출발시각을 표시하고 저장 경로는 편집 초안에 보존한다", async () => {
+        const item: ScheduleItem = { ...mockItem, travelMode: "CAR", travelMinutes: 28, notificationEnabled: true,
+            startAt: "2026-12-04T17:00:00Z", endAt: "2026-12-04T17:00:00Z", departAt: "2026-12-04T16:22:00Z",
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 10 } };
+        const status = { scheduleId: 1, recommendedDepartureAt: "2026-12-04T16:12:00Z", stale: true,
+            failureReason: "ETA_SNAPSHOT_EXPIRED", savedRouteEstimatedDepartureAt: item.departAt,
+            travelMinutes: 28 } as ScheduleDepartureStatus;
+        mockState.itemsById["1"] = item;
+        mockGetSchedule.mockResolvedValue(item);
+        await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen departureStatus={status} />); });
+        const card = renderer!.root.findByType(NotificationSettingsCard);
+        expect(card.props.savedAlarmEstimate.departureAt).toBe("2026-12-04T16:12:00.000Z");
+        expect(card.props.savedAlarmEstimate.travelMinutes).toBeUndefined();
+        await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "이동 경로 수정" }).props.onPress(); });
+        const { sessionId } = mockRouterPush.mock.calls[0][0].params;
+        expect(getRoutePlannerInitial(sessionId)?.departureAt).toBe(item.departAt);
+        expect(mockUpdateSchedule).not.toHaveBeenCalled();
     });
 
     test("경로 선택을 취소해도 기존 경로와 출발 알림 초안을 그대로 저장한다", async () => {

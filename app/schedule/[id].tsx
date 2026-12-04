@@ -6,7 +6,7 @@ import ScheduleEditScreen from "../../src/modules/schedule/screens/ScheduleEditS
 import { ScheduleDetailEditorTransition, type ScheduleDetailEditResult } from "../../src/routeSupport/schedule/ScheduleDetailEditorTransition";
 import { ScheduleDetailScreenContent } from "../../src/routeSupport/schedule/ScheduleDetailScreenContent";
 import type { ScheduleDetailPreviewProps } from "../../src/routeSupport/schedule/scheduleDetailModel";
-import { useScheduleDetailController } from "../../src/routeSupport/schedule/useScheduleDetailController";
+import { useScheduleDetailController, useScheduleRouteDeparture } from "../../src/routeSupport/schedule/useScheduleDetailController";
 import { useScreenFirstPaintPerformance } from "../../src/modules/performance/useScreenFirstPaintPerformance";
 import ScreenFirstPaintShell from "../../src/modules/performance/ScreenFirstPaintShell";
 import { useDeferredScreenContent } from "../../src/modules/performance/useDeferredScreenContent";
@@ -26,7 +26,6 @@ export default function ScheduleRoute() {
   const contentReady = useDeferredScreenContent();
   const { fontScale } = useWindowDimensions();
   const { state } = useScheduleStore();
-  const [editResult, setEditResult] = useState<ScheduleDetailEditResult | null>(null);
   // Show real content on the first frame when the selected item is already loaded.
   const hasListDetail = (entrySource === 'calendar-search' || entrySource === 'share-inbox' || entrySource === 'notification-inbox')
     && mode !== 'edit' && id != null && state.itemsById[id] != null;
@@ -38,13 +37,7 @@ export default function ScheduleRoute() {
       testID="schedule-detail-first-paint-shell"
     />
   ) : (
-    <ScheduleDetailEditorTransition
-      key={id}
-      editing={mode === 'edit'}
-      editResult={editResult?.updated.id === id ? editResult : null}
-      detail={<ScheduleDetail key={departureAlarmTap} />}
-      editor={<ScheduleEditScreen initialFocusMemo={editField === "memo"} onSaved={(previous, updated) => setEditResult({ previous, updated })} />}
-    />
+    <ScheduleScenes key={id} editing={mode === 'edit'} editMemo={editField === 'memo'} departureAlarmTap={departureAlarmTap} />
   );
   return fontScale <= 1.35 && (entrySource === 'share-inbox' || entrySource === 'notification-inbox') ? (
     <InboxDestinationTransition source={entrySource === 'share-inbox' ? 'share' : 'notification'}
@@ -54,7 +47,28 @@ export default function ScheduleRoute() {
   ) : content;
 }
 
-export function ScheduleDetail(props: ScheduleDetailPreviewProps = {}) {
-  const controller = useScheduleDetailController(props);
+function ScheduleScenes({ editing, editMemo, departureAlarmTap }: {
+  editing: boolean; editMemo: boolean; departureAlarmTap?: string;
+}) {
+  const departure = useScheduleRouteDeparture();
+  const [editResult, setEditResult] = useState<ScheduleDetailEditResult | null>(null);
+  return (
+    <ScheduleDetailEditorTransition editing={editing} editResult={editResult}
+      detail={<DetailContent key={departureAlarmTap} departure={departure} />}
+      editor={<ScheduleEditScreen initialFocusMemo={editMemo} departureStatus={departure.departureStatus}
+        onSaved={(previous, updated) => setEditResult({ previous, updated })} />}
+    />
+  );
+}
+
+function DetailContent({ departure, options = {} }: {
+  departure: ReturnType<typeof useScheduleRouteDeparture>; options?: ScheduleDetailPreviewProps;
+}) {
+  const controller = useScheduleDetailController(options, departure);
   return <ScheduleDetailScreenContent controller={controller} />;
+}
+
+export function ScheduleDetail(props: ScheduleDetailPreviewProps = {}) {
+  const departure = useScheduleRouteDeparture(props);
+  return <DetailContent departure={departure} options={props} />;
 }

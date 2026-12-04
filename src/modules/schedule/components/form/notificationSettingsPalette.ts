@@ -1,3 +1,4 @@
+import { matchesAlarmAppointment } from "../../scheduleAlarmEstimate";
 import type { NotificationSettingsCardProps } from "./NotificationSettingsCard.types";
 import type { RouteInfo } from "../../routeInfo";
 import { reconcileScheduleRouteTiming } from "../../scheduleRouteTiming";
@@ -26,10 +27,11 @@ export function getNotificationRouteTiming(route: RouteInfo | undefined, startAt
     if (!startAt || !Number.isFinite(startAt.getTime())) return {};
     if (savedAlarmEstimate) {
         const departure = Date.parse(savedAlarmEstimate.departureAt ?? "");
-        const minutes = route?.totalDurationMinutes;
-        if (Date.parse(savedAlarmEstimate.scheduleStartAt) !== startAt.getTime() || !Number.isFinite(departure)
-            || typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0) return {};
-        return { recommendedDepartureAt: new Date(departure), arrivalAt: new Date(departure + minutes * 60_000) };
+        const minutes = savedAlarmEstimate.travelMinutes;
+        if (!matchesAlarmAppointment(savedAlarmEstimate.scheduleStartAt, startAt) || !Number.isFinite(departure)) return {};
+        return { recommendedDepartureAt: new Date(departure),
+            arrivalAt: typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0
+                ? new Date(departure + minutes * 60_000) : undefined };
     }
     if (route?.provider === "odsay" && route.timeBasis === "provider_schedule" && route.providerTimeBasis === "timetable") {
         const departure = Date.parse(route.departureTime);
