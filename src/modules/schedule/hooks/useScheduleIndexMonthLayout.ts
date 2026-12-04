@@ -98,7 +98,6 @@ type UseScheduleIndexMonthLayoutParams = {
 export function useScheduleIndexMonthLayout({
   calendarViewMode,
   detailMonthHeightMotionDuration,
-  detailMonthMotionActive,
   detailMonthMotionActiveRef,
   firstDay,
   insetsTop,

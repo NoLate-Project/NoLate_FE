@@ -637,11 +637,8 @@ export function useScheduleDayTimelineContent(
 
   const currentModeTimeline = dayViewMode === 'singleDay' ? dailyContent : multiDayTimeline;
 
-  const previousModeTimeline = useMemo(() => {
-    if (!modeTransitionFrom) return null;
-    if (modeTransitionFrom === 'singleDay') return dailyContent;
-    return multiDayTimeline;
-  }, [modeTransitionFrom, dailyContent, multiDayTimeline]);
+  const previousModeTimeline = !modeTransitionFrom ? null
+    : modeTransitionFrom === 'singleDay' ? dailyContent : multiDayTimeline;
 
   const singleDayAllDaySection = useMemo(
     () => (

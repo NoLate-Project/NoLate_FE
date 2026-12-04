@@ -56,7 +56,9 @@ describe("iOS TMAP marker reconciliation", () => {
         expect(dotArtwork).toContain("width: size.width / 2, height: size.height / 2");
         expect(stationArtwork).toContain("width: size.width / 2, height: size.height / 2");
         expect(badgeArtwork).toContain("offset: CGSize(width: anchor.x, height: anchor.y)");
-        expect(routeLabelArtwork).toContain("offset: CGSize(width: anchorX, height: size.height / 2)");
+        expect(routeLabelArtwork).toContain("let centerY = size.height / 2");
+        expect(routeLabelArtwork).toContain("CGPoint(x: anchorX, y: centerY)");
+        expect(routeLabelArtwork).toContain("offset: CGSize(width: anchorX, height: centerY)");
         expect(rendererSource).not.toContain("size.width / 2 - anchor.x");
         expect(rendererSource).not.toContain("size.width / 2 - anchorX");
     });

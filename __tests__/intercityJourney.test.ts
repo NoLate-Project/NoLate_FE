@@ -1,6 +1,6 @@
 jest.mock('../src/routeSupport/schedule/RouteSelectAnimatedControls', () => ({ ROUTE_SEGMENT_FALLBACK_COLORS: { walk: '#aaa', etc: '#bbb' } }));
 jest.mock('../src/api/env', () => ({ getEnv: jest.fn(() => undefined) }));
-import { buildRouteDropdownSummaryItems, buildRouteProgressSegments } from '../src/routeSupport/schedule/routeSelectRouteModel';
+import { buildRouteDropdownSummaryItems } from '../src/routeSupport/schedule/routeSelectRouteModel';
 import { buildIntercityJourney } from '../src/modules/schedule/intercityJourney';
 import { buildRouteInfoFromAlternative, getRouteInfoFromRoute } from '../src/modules/schedule/routeInfo';
 import { reconcileScheduleRouteTiming, resolveSelectedRouteTiming } from '../src/modules/schedule/scheduleRouteTiming';

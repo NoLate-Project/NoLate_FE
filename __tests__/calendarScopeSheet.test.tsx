@@ -139,7 +139,7 @@ describe("CalendarScopeSheet", () => {
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "캘린더 선택 닫기" }).length).toBeGreaterThan(0);
     });
 
-    test("보기 설정에서 월간 보기 방식을 선택할 수 있다", async () => {
+    test("보기 설정에서 상세형과 목록형을 선택할 수 있다", async () => {
         const onChangeLayout = jest.fn();
         const props = await renderSheet({ calendarLayout: { value: "detail", onChange: onChangeLayout } });
 
@@ -147,12 +147,12 @@ describe("CalendarScopeSheet", () => {
             renderer!.root.findByProps({ accessibilityLabel: "캘린더 보기 설정" }).props.onPress();
         });
 
-        expect(renderer!.root.findByProps({ accessibilityLabel: "월간" }).props.accessibilityState)
+        expect(renderer!.root.findByProps({ accessibilityLabel: "상세형" }).props.accessibilityState)
             .toEqual({ selected: true });
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "스택형" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "목록형" }).props.onPress();
         });
-        expect(onChangeLayout).toHaveBeenCalledWith("stack");
+        expect(onChangeLayout).toHaveBeenCalledWith("list");
         expect(props.onChange).not.toHaveBeenCalled();
     });
 

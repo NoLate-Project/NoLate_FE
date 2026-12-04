@@ -152,7 +152,7 @@ export default function IntercityTimetableSheet(props: Props) {
             }
         }
         void prefillStations();
-        return () => { if (epoch.current === request) epoch.current++; };
+        return () => { if (epoch.current === request) epoch.current = request + 1; };
     }, [hasInitialStations, quickTrainRoute, visible]);
     const palette = props.dark ? { bg: "#15181D", card: "#252A32", text: "#F6F7FA", sub: "#B1B8C4", error: "#FF9D9B" } : { bg: "#FFFFFF", card: "#F1F4F8", text: "#172033", sub: "#536176", error: "#AE3036" };
     const bookingColors = props.dark ? {

@@ -94,7 +94,6 @@ export function useScheduleDetailMapController({
   liveActivityEntry,
   reduceMotion,
   navigationMode,
-  screenVisible = true,
   navigationEnd,
   snapSheet,
 }: ScheduleDetailMapControllerOptions) {

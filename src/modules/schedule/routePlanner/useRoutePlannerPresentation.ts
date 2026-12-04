@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { matchesTransitRouteFilter } from '../routeAlternativeRanking';
 import { Ionicons as ExpoIonicons } from '@expo/vector-icons';
 import { applyOdsayBusPreview, applyOdsayEntranceEstimate, buildOdsayBusPreviewInput, buildOdsayTimetablePreviewInput } from '../../../api/transitTimetablePreview';
