@@ -118,7 +118,7 @@ assert.equal(app.orientation, "portrait", "The phone UI is designed and verified
 assert.equal(pkg.version, app.version);
 assert.equal(packageLock.version, app.version);
 assert.equal(packageLock.packages?.[""]?.version, app.version);
-assert.equal(app.ios.buildNumber, "65");
+assert.equal(app.ios.buildNumber, "66");
 assert.ok(
   !Object.hasOwn(process.env, "EXPO_PUBLIC_NAVER_CONSUMER_SECRET") &&
     !Object.hasOwn(process.env, "EXPO_PUBLIC_NAVER_LOGIN_CLIENT_SECRET") &&
@@ -368,9 +368,9 @@ assert.ok(androidManifest.includes(adsPlugin[1].androidAppId));
 assert.match(androidManifest, /com\.google\.android\.gms\.ads\.DELAY_APP_MEASUREMENT_INIT[\s\S]*?android:value="true"/);
 
 assert.equal(
-  (iosProject.match(/CURRENT_PROJECT_VERSION = 65;/g) ?? []).length,
+  (iosProject.match(/CURRENT_PROJECT_VERSION = 66;/g) ?? []).length,
   10,
-  "The app, test target, and all three embedded extensions must use iOS build 65 in Debug and Release",
+  "The app, test target, and all three embedded extensions must use iOS build 66 in Debug and Release",
 );
 // Xcode 27 builds without scene adoption compile, but UIKit terminates at launch.
 assert.match(iosInfo, /<key>UIApplicationSceneManifest<\/key>/);

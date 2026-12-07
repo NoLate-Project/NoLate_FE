@@ -8,7 +8,7 @@ import type { SharedValue } from "react-native-reanimated";
 
 import ScheduleCalendar from "../src/modules/schedule/components/calendar/ScheduleCalendar";
 import { DetailMonthPagerGrid } from "../src/modules/schedule/components/calendar/DetailMonthPagerGrid";
-import { getDetailMonthGlideColumns } from "../src/modules/schedule/components/calendar/DetailMonthPagerSelection";
+import { getDetailMonthGlideCells } from "../src/modules/schedule/components/calendar/DetailMonthPagerSelection";
 import type {
     DetailMonthPageLayouts,
     TodayFocusTarget,
@@ -23,7 +23,7 @@ import { shiftCalendarMonth } from "../src/modules/schedule/calendarNavigation";
 import { getCalendarMonthOrdinal } from "../src/modules/schedule/components/calendar/scheduleCalendarModel";
 
 jest.mock("../src/modules/schedule/components/calendar/CalendarWeekBlur", () => ({
-    CalendarWeekBlur: () => null,
+    CalendarWeekBlur: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 type MockDateData = {
@@ -1529,13 +1529,46 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         }).props.style).display).toBe("none");
     });
 
-    test("선택 원은 같은 주에서 앞뒤로 이동하고 주나 월이 넘어가면 바로 자리를 잡는다", () => {
+    test("같은 달의 선택 원은 가로, 세로, 대각선의 시작과 도착 셀을 찾는다", () => {
         const december = getCalendarMonthOrdinal("2026-12-01");
-        expect(getDetailMonthGlideColumns(20261207, 20261208, december, 0)).toEqual({ from: 1, to: 2 });
-        expect(getDetailMonthGlideColumns(20261208, 20261207, december, 0)).toEqual({ from: 2, to: 1 });
-        expect(getDetailMonthGlideColumns(20261205, 20261206, december, 0)).toBeNull();
-        expect(getDetailMonthGlideColumns(20261206, 20261207, december, 1)).toBeNull();
-        expect(getDetailMonthGlideColumns(20261130, 20261201, december, 0)).toBeNull();
+        expect(getDetailMonthGlideCells(20261207, 20261208, december, 0)).toEqual({ from: { row: 1, column: 1 }, to: { row: 1, column: 2 } });
+        expect(getDetailMonthGlideCells(20261208, 20261215, december, 0)).toEqual({ from: { row: 1, column: 2 }, to: { row: 2, column: 2 } });
+        expect(getDetailMonthGlideCells(20261215, 20261208, december, 0)).toEqual({ from: { row: 2, column: 2 }, to: { row: 1, column: 2 } });
+        expect(getDetailMonthGlideCells(20261208, 20261214, december, 0)).toEqual({ from: { row: 1, column: 2 }, to: { row: 2, column: 1 } });
+        expect(getDetailMonthGlideCells(20261206, 20261207, december, 1)).toEqual({ from: { row: 0, column: 6 }, to: { row: 1, column: 0 } });
+        expect(getDetailMonthGlideCells(20261130, 20261201, december, 0)).toBeNull();
+    });
+
+    test("다른 주를 누르면 선택 원의 Y 좌표도 보간되고 시트를 펼치면 정착한다", async () => {
+        await renderCalendar("2026-12-08");
+        type SelectionFrame = { key: number; month: number; axis: number; weekFocused: boolean };
+        const reanimated = jest.requireMock("react-native-reanimated") as {
+            useAnimatedReaction: jest.Mock<void, [() => unknown, (next: SelectionFrame, previous: SelectionFrame) => void]>;
+            withTiming: jest.Mock;
+            cancelAnimation: jest.Mock;
+        };
+        const match = [...reanimated.useAnimatedReaction.mock.calls].reverse().find(([read]) => {
+            const frame = read();
+            return typeof frame === "object" && frame !== null && "weekFocused" in frame;
+        });
+        if (!match) throw new Error("Selection reaction was not registered");
+        const [, react] = match;
+        const before = { key: 20261208, month: getCalendarMonthOrdinal("2026-12-01"), axis: 0, weekFocused: false };
+        const after = { ...before, key: 20261215 };
+        const origin = getDetailMonthSelectionStyle("current");
+        const row = getDetailMonthGrid("2026-12").findByProps({ testID: "detail-month-grid-row-2026-12-1" });
+        const dayHeight = StyleSheet.flatten(row.props.style).height as number;
+
+        reanimated.withTiming.mockReturnValueOnce({ row: 1.5, column: 2 });
+        act(() => react(after, before));
+        const midway = getDetailMonthSelectionStyle("current");
+        expect(reanimated.withTiming).toHaveBeenLastCalledWith({ row: 2, column: 2 }, expect.any(Object), expect.any(Function));
+        expect(midway.transform[0].translateX).toBeCloseTo(origin.transform[0].translateX);
+        expect(midway.transform[1].translateY).toBeCloseTo(origin.transform[1].translateY + dayHeight / 2);
+
+        act(() => react({ ...after, weekFocused: true }, after));
+        expect(reanimated.cancelAnimation).toHaveBeenCalled();
+        expect(getDetailMonthSelectionStyle("current").transform).toEqual(origin.transform);
     });
 
     test("전역 3-glyph selection은 31일을 순차 월말 보정하고 현재 날짜 접근성을 즉시 갱신한다", async () => {

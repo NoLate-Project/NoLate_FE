@@ -20,6 +20,7 @@ import {
     View,
     useWindowDimensions,
 } from "react-native";
+import { GestureDetector, type PanGesture } from "react-native-gesture-handler";
 import Reanimated, { Easing as ReanimatedEasing, LinearTransition, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useCalendarYearDateTarget } from "../calendar/CalendarYearDateHandoff";
 
@@ -107,7 +108,8 @@ export type AgendaFocusTarget = { id: string; run: string };
 export type AgendaSheetDisclosure = {
     expanded: boolean;
     onChange: (expanded: boolean) => void;
-    onDrag?: (distance: number) => void;
+    onToggle?: () => void;
+    pan?: PanGesture;
 };
 
 type SelectedDayAgendaPanelProps = AgendaStateProps & {
@@ -328,7 +330,10 @@ function MonthAgendaPanelGestureHandle({
     const { mode } = useTheme();
     const handleDragY = useRef(new Animated.Value(0)).current;
     const gestureInvalidatedByMultitouchRef = useRef(false);
+    const nativePan = sheetDisclosure?.pan;
+    const fallbackDisclosure = nativePan ? undefined : sheetDisclosure;
     const handlePanResponder = useMemo(() => {
+        if (nativePan) return undefined;
         const hasMultipleTouches = (
             event: GestureResponderEvent,
             gestureState?: PanResponderGestureState
@@ -340,10 +345,6 @@ function MonthAgendaPanelGestureHandle({
             return activeTouchCount > 1;
         };
         const settleHandle = () => {
-            if (sheetDisclosure?.onDrag) {
-                sheetDisclosure.onDrag(0);
-                return;
-            }
             Animated.spring(handleDragY, {
                 toValue: 0,
                 damping: 18,
@@ -404,10 +405,6 @@ function MonthAgendaPanelGestureHandle({
                     return;
                 }
                 if (gestureInvalidatedByMultitouchRef.current) return;
-                if (sheetDisclosure?.onDrag) {
-                    sheetDisclosure.onDrag(gestureState.dy);
-                    return;
-                }
                 const translatedY = Math.max(
                     -MONTH_AGENDA_GESTURE.handleTravel,
                     Math.min(
@@ -426,10 +423,10 @@ function MonthAgendaPanelGestureHandle({
                     settleHandle();
                     return;
                 }
-                if (sheetDisclosure) {
+                if (fallbackDisclosure) {
                     const gesture = getMonthAgendaGestureTarget(gestureState.dy, gestureState.vy);
-                    if (gesture && sheetDisclosure.expanded !== (gesture === "expand")) {
-                        sheetDisclosure.onChange(gesture === "expand");
+                    if (gesture && fallbackDisclosure.expanded !== (gesture === "expand")) {
+                        fallbackDisclosure.onChange(gesture === "expand");
                     } else {
                         settleHandle();
                     }
@@ -442,7 +439,7 @@ function MonthAgendaPanelGestureHandle({
             onPanResponderTerminate: cancelGesture,
             onPanResponderTerminationRequest: () => false,
         });
-    }, [handleDragY, onRequestViewMode, panelKind, sheetDisclosure]);
+    }, [fallbackDisclosure, handleDragY, nativePan, onRequestViewMode, panelKind]);
 
     const isDetail = panelKind === "detail";
     const accessibilityActions = isDetail
@@ -466,10 +463,10 @@ function MonthAgendaPanelGestureHandle({
         }
     };
 
-    return (
+    const handle = (
         <View
             testID={`month-agenda-${panelKind}-gesture-handle`}
-            {...handlePanResponder.panHandlers}
+            {...handlePanResponder?.panHandlers}
             style={styles.panelGestureHandle}
         >
             {sheetDisclosure ? (
@@ -483,7 +480,7 @@ function MonthAgendaPanelGestureHandle({
                         styles.sheetHeader,
                         { height: MONTH_AGENDA_SHEET_HEADER_HEIGHT, opacity: pressed ? 0.72 : 1 },
                     ]}
-                    onPress={() => sheetDisclosure.onChange(!sheetDisclosure.expanded)}
+                    onPress={sheetDisclosure.onToggle ?? (() => sheetDisclosure.onChange(!sheetDisclosure.expanded))}
                 >
                     <Animated.View style={[styles.panelHandle, mode === "dark" ? styles.panelHandleDark : styles.panelHandleLight,
                         { transform: [{ translateY: handleDragY }] }]} />
@@ -519,6 +516,9 @@ function MonthAgendaPanelGestureHandle({
             </Animated.View>}
         </View>
     );
+    return nativePan ? (
+        <GestureDetector gesture={nativePan}>{handle}</GestureDetector>
+    ) : handle;
 }
 
 /** 월간 상세형 하단에 표시되는 선택일 일정 패널. */

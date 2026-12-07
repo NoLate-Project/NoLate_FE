@@ -90,7 +90,10 @@ RCT_EXPORT_VIEW_PROPERTY(onManageCalendars, RCTBubblingEventBlock)
 RCT_EXPORT_MODULE(NoLateCalendarWeekBlur)
 
 RCT_EXPORT_VIEW_PROPERTY(strength, NSNumber)
-RCT_EXPORT_VIEW_PROPERTY(dark, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(selectedTop, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(weekHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(calendarColor, UIColor)
+RCT_EXPORT_VIEW_PROPERTY(contentKey, NSString)
 
 + (BOOL)requiresMainQueueSetup
 {
@@ -99,7 +102,7 @@ RCT_EXPORT_VIEW_PROPERTY(dark, BOOL)
 
 - (UIView *)view
 {
-  return [[NoLateCalendarWeekBlurView alloc] initWithEffect:nil];
+  return [[NoLateCalendarWeekBlurView alloc] initWithFrame:CGRectZero];
 }
 
 @end

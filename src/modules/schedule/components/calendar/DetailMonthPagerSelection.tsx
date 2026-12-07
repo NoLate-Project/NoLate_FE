@@ -60,7 +60,7 @@ export type DetailMonthPagerGridProps = {
     textPrimary: string;
     textSecondary: string;
     colorMode: "dark" | "light";
-    calendarBackground?: string;
+    calendarBackground: string;
     monthAgendaFocus?: SharedValue<number>;
     monthAgendaExpanded?: boolean;
     onPress: (day: DateData) => void;
@@ -240,9 +240,11 @@ export type DetailMonthPagerSelectionGlyphOptions = Pick<
 };
 
 type DetailMonthSelectionGlide = {
-    column: SharedValue<number>;
+    cell: SharedValue<DetailMonthSelectionCell>;
     active: SharedValue<boolean>;
 };
+
+type DetailMonthSelectionCell = { row: number; column: number };
 
 export const DETAIL_MONTH_GREGORIAN_OFFSETS = [
     0,
@@ -286,7 +288,7 @@ export function getAgendaWeekFocusOffset(row: number, cellHeight: number): numbe
     return Math.max(0, row) * cellHeight;
 }
 
-export function getDetailMonthGlideColumns(
+export function getDetailMonthGlideCells(
     previousKey: number,
     nextKey: number,
     monthOrdinal: number,
@@ -305,8 +307,10 @@ export function getDetailMonthGlideColumns(
     const leading = getDetailMonthLeadingDayCountOnUI(monthOrdinal, firstDay);
     const from = leading + previousDate - 1;
     const to = leading + nextDate - 1;
-    if (Math.floor(from / DETAIL_MONTH_GRID_COLUMN_COUNT) !== Math.floor(to / DETAIL_MONTH_GRID_COLUMN_COUNT)) return null;
-    return { from: from % DETAIL_MONTH_GRID_COLUMN_COUNT, to: to % DETAIL_MONTH_GRID_COLUMN_COUNT };
+    return {
+        from: { row: Math.floor(from / DETAIL_MONTH_GRID_COLUMN_COUNT), column: from % DETAIL_MONTH_GRID_COLUMN_COUNT },
+        to: { row: Math.floor(to / DETAIL_MONTH_GRID_COLUMN_COUNT), column: to % DETAIL_MONTH_GRID_COLUMN_COUNT },
+    };
 }
 
 function getDetailMonthSelectionCellWidth(pageWidth: number): number {
@@ -360,7 +364,7 @@ export function useDetailMonthPagerSelectionGlyph({
         const geometry = getDetailMonthCellGeometry(cellHeight);
         const cellWidth = getDetailMonthSelectionCellWidth(pageWidth);
         const isGliding = glide?.active.value === true;
-        const visibleColumn = isGliding && glide ? glide.column.value : column;
+        const displayedCell = isGliding && glide ? glide.cell.value : { column, row };
         const isVertical = axis.value === 2;
         const pageTranslateX = isVertical ? 0 : position * pageWidth;
         const pageTranslateY = isVertical
@@ -388,13 +392,13 @@ export function useDetailMonthPagerSelectionGlyph({
                     translateX:
                         pageTranslateX
                         + DETAIL_MONTH_GRID_HORIZONTAL_PADDING
-                        + visibleColumn * cellWidth
+                        + displayedCell.column * cellWidth
                         + (cellWidth - geometry.circleSize) / 2,
                 },
                 {
                     translateY:
                         pageTranslateY
-                        + row * cellHeight
+                        + displayedCell.row * cellHeight
                         + geometry.circleTop
                         - focusOffset,
                 },
@@ -420,16 +424,21 @@ export function useDetailMonthPagerSelectionGlyph({
             lineHeight: geometry.dayLineHeight,
         };
     }, [position]);
-    const glidingWeekStyle = useAnimatedStyle(() => {
+    const glidingInkStyle = useAnimatedStyle(() => {
         if (!glide?.active.value) return { opacity: 0 };
         const slotId = visualMonthOrdinal.value - windowStartOrdinal.value;
-        const geometry = getDetailMonthCellGeometry(slotDayHeights.value[slotId] ?? CALENDAR_DAY_HEIGHTS.detail);
+        const cellHeight = Math.max(32, slotDayHeights.value[slotId] ?? CALENDAR_DAY_HEIGHTS.detail);
+        const geometry = getDetailMonthCellGeometry(cellHeight);
         const cellWidth = getDetailMonthSelectionCellWidth(pageWidth);
+        const { column, row } = glide.cell.value;
         return {
             opacity: 1,
             width: cellWidth * DETAIL_MONTH_GRID_COLUMN_COUNT,
-            height: geometry.circleSize,
-            transform: [{ translateX: -glide.column.value * cellWidth - (cellWidth - geometry.circleSize) / 2 }],
+            height: cellHeight * DETAIL_MONTH_GRID_ROW_COUNT,
+            transform: [
+                { translateX: -column * cellWidth - (cellWidth - geometry.circleSize) / 2 },
+                { translateY: -row * cellHeight - (cellHeight - geometry.circleSize) / 2 },
+            ],
         };
     }, [pageWidth]);
     const animatedDayProps = useAnimatedProps(() => {
@@ -455,7 +464,7 @@ export function useDetailMonthPagerSelectionGlyph({
         animatedContainerStyle,
         animatedDayStyle,
         animatedDayProps,
-        glidingWeekStyle,
+        glidingInkStyle,
     };
 }
 
@@ -479,29 +488,45 @@ export function DetailMonthPagerSelectionLayer({
     initialSelectedDayKey,
     initialVisualMonthOrdinal,
 }: DetailMonthPagerSelectionLayerProps) {
-    const glideColumn = useSharedValue(0);
+    const glideCell = useSharedValue<DetailMonthSelectionCell>({ row: 0, column: 0 });
     const glideActive = useSharedValue(false);
     useAnimatedReaction(
-        () => ({ key: animatedSelectedDayKey.value, month: visualMonthOrdinal.value, axis: axis.value }),
+        () => ({
+            key: animatedSelectedDayKey.value,
+            month: visualMonthOrdinal.value,
+            axis: axis.value,
+            weekFocused: (monthAgendaFocus?.value ?? 0) > 0,
+        }),
         (selection, previousSelection) => {
             if (!previousSelection) return;
             if (reduceMotionEnabled || selection.axis !== 0 || selection.month !== previousSelection.month) {
                 if (glideActive.value) {
-                    cancelAnimation(glideColumn);
+                    cancelAnimation(glideCell);
                     glideActive.value = false;
                 }
                 return;
             }
-            if (selection.key === previousSelection.key) return;
-            const columns = getDetailMonthGlideColumns(previousSelection.key, selection.key, selection.month, firstDay);
-            if (!columns) {
-                cancelAnimation(glideColumn);
+            const cells = getDetailMonthGlideCells(previousSelection.key, selection.key, selection.month, firstDay);
+            // The sheet lifts a single week. Stop crossing rows when it takes focus.
+            const leading = getDetailMonthLeadingDayCountOnUI(selection.month, firstDay);
+            const targetRow = Math.floor((leading + selection.key % 100 - 1) / DETAIL_MONTH_GRID_COLUMN_COUNT);
+            const changesRow = cells && cells.from.row !== cells.to.row;
+            const glidingAcrossRows = glideActive.value && glideCell.value.row !== targetRow;
+            if (selection.weekFocused && (changesRow || glidingAcrossRows)) {
+                cancelAnimation(glideCell);
                 glideActive.value = false;
                 return;
             }
-            if (!glideActive.value) glideColumn.value = columns.from;
+            if (selection.key === previousSelection.key) return;
+            if (!cells) {
+                cancelAnimation(glideCell);
+                glideActive.value = false;
+                return;
+            }
+            if (!glideActive.value) glideCell.value = cells.from;
             glideActive.value = true;
-            glideColumn.value = withTiming(columns.to, {
+            // Timing reads the current point on consecutive taps, including interrupted diagonals.
+            glideCell.value = withTiming(cells.to, {
                 duration: CALENDAR_TRANSITION_DURATION_MS,
                 easing: Easing.out(Easing.cubic),
                 reduceMotion: ReduceMotion.System,
@@ -512,11 +537,8 @@ export function DetailMonthPagerSelectionLayer({
         [firstDay, reduceMotionEnabled]
     );
     const settledDayStyle = useAnimatedStyle(() => ({ opacity: glideActive.value ? 0 : 1 }));
-    const monthOrdinal = Math.floor(selectedDayKey / 10_000) * 12 + Math.floor(selectedDayKey / 100) % 100 - 1;
-    const selectedDate = selectedDayKey % 100;
-    const selectedColumn = (getDetailMonthLeadingDayCountOnUI(monthOrdinal, firstDay) + selectedDate - 1)
-        % DETAIL_MONTH_GRID_COLUMN_COUNT;
-    const weekStartDate = selectedDate - selectedColumn;
+    const inkMonthKey = Math.floor(selectedDayKey / 100);
+    const inkMonth = getDetailMonthPageModel(toDateString(Math.floor(inkMonthKey / 100), inkMonthKey % 100, 1), firstDay);
     const sharedGlyphOptions = {
         pageWidth,
         firstDay,
@@ -536,7 +558,7 @@ export function DetailMonthPagerSelectionLayer({
     const current = useDetailMonthPagerSelectionGlyph({
         ...sharedGlyphOptions,
         position: 0,
-        glide: { column: glideColumn, active: glideActive },
+        glide: { cell: glideCell, active: glideActive },
     });
     const next = useDetailMonthPagerSelectionGlyph({
         ...sharedGlyphOptions,
@@ -589,21 +611,8 @@ export function DetailMonthPagerSelectionLayer({
                         />
                         {glyph.position === 0 ? (
                             // The circular mask reveals alternate ink without moving the grid's numerals.
-                            <Reanimated.View style={[styles.glidingMonthSelectionWeek, glyph.glidingWeekStyle]}>
-                                {Array.from({ length: DETAIL_MONTH_GRID_COLUMN_COUNT }, (_, column) => (
-                                    <View key={column} style={styles.glidingMonthSelectionCell}>
-                                        <Reanimated.Text
-                                            allowFontScaling={false}
-                                            style={[
-                                                styles.detailMonthSelectionDayText,
-                                                { color: selectedDayText },
-                                                glyph.animatedDayStyle,
-                                            ]}
-                                        >
-                                            {weekStartDate + column}
-                                        </Reanimated.Text>
-                                    </View>
-                                ))}
+                            <Reanimated.View style={[styles.glidingMonthSelectionInk, glyph.glidingInkStyle]}>
+                                <DetailMonthGlidingInk month={inkMonth} color={selectedDayText} dayStyle={glyph.animatedDayStyle} />
                             </Reanimated.View>
                         ) : null}
                     </Reanimated.View>
@@ -613,6 +622,26 @@ export function DetailMonthPagerSelectionLayer({
     );
 }
 
+const DetailMonthGlidingInk = React.memo(function DetailMonthGlidingInk({ month, color, dayStyle }: {
+    month: DetailMonthPageModel;
+    color: string;
+    dayStyle: ReturnType<typeof useDetailMonthPagerSelectionGlyph>["animatedDayStyle"];
+}) {
+    return Array.from({ length: DETAIL_MONTH_GRID_ROW_COUNT }, (_, row) => (
+        <View key={row} style={styles.glidingMonthSelectionRow}>
+            {month.dates.slice(row * DETAIL_MONTH_GRID_COLUMN_COUNT, (row + 1) * DETAIL_MONTH_GRID_COLUMN_COUNT).map(date => (
+                <View key={date.dateString} style={styles.glidingMonthSelectionCell}>
+                    <Reanimated.Text allowFontScaling={false} style={[
+                        styles.detailMonthSelectionDayText, { color }, dayStyle,
+                        !date.dateString.startsWith(month.monthKey) && { opacity: 0.28 },
+                    ]}>
+                        {date.day}
+                    </Reanimated.Text>
+                </View>
+            ))}
+        </View>
+    ));
+});
 
 const styles = createScheduleCalendarStyles({
     CALENDAR_CONTENT_BOTTOM_PADDING,

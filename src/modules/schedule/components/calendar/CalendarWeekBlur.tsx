@@ -1,46 +1,63 @@
 import React from "react";
-import { Platform, requireNativeComponent, StyleSheet, type ViewProps, UIManager } from "react-native";
-import Reanimated, { type SharedValue, useAnimatedProps, useAnimatedStyle, useDerivedValue } from "react-native-reanimated";
+import { Platform, requireNativeComponent, UIManager, View, type ViewProps } from "react-native";
+import Reanimated, { type SharedValue, useAnimatedProps, useAnimatedStyle } from "react-native-reanimated";
 
-type BlurViewProps = ViewProps & { strength?: number; dark: boolean };
+type NativeBlurProps = ViewProps & {
+    strength?: number;
+    selectedTop: number;
+    weekHeight: number;
+    calendarColor: string;
+    contentKey: string;
+};
 
 const nativeViewName = "NoLateCalendarWeekBlur";
 const NativeWeekBlur = Platform.OS === "ios" && UIManager.getViewManagerConfig(nativeViewName)
-    ? Reanimated.createAnimatedComponent(requireNativeComponent<BlurViewProps>(nativeViewName))
+    ? Reanimated.createAnimatedComponent(requireNativeComponent<NativeBlurProps>(nativeViewName))
     : null;
 
 type Props = {
-    top: number;
-    height: number;
-    dark: boolean;
-    focus: SharedValue<number>;
-    backgroundColor?: string;
+    children: React.ReactNode;
+    selectedTop: number;
+    weekHeight: number;
+    monthHeight: number;
+    focus?: SharedValue<number>;
+    backgroundColor: string;
+    contentKey: string;
 };
 
-export function CalendarWeekBlur({ top, height, dark, focus, backgroundColor }: Props) {
-    const obscuredState = {
-        pointerEvents: "none" as const,
-        accessibilityElementsHidden: true,
-        importantForAccessibility: "no-hide-descendants" as const,
-    };
-    const bounds = { position: "absolute" as const, top, height, left: 0, right: 0, zIndex: 2 };
-    const blurProgress = useDerivedValue(() => Math.min(focus.value, (1 - focus.value) * 4));
-    const animatedProps = useAnimatedProps(() => ({ strength: blurProgress.value * 0.36 }));
-    const hasNativeBlur = NativeWeekBlur !== null;
+export function CalendarWeekBlur({
+    children, selectedTop, weekHeight, monthHeight, focus, backgroundColor, contentKey,
+}: Props) {
+    const activeFocus = selectedTop >= 0 ? focus : undefined;
+    const animatedProps = useAnimatedProps(() => ({ strength: activeFocus?.value ?? 0 }));
     const fade = useAnimatedStyle(() => {
-        const progress = focus.value;
-        const opacity = hasNativeBlur
-            ? Math.max(0, (progress - 0.2) / 0.8)
-            : progress;
-        return { opacity };
+        const t = Math.max(0, Math.min(1, ((activeFocus?.value ?? 0) - 0.16) / 0.8));
+        return { opacity: t * t * (3 - 2 * t) };
     });
 
+    if (NativeWeekBlur && focus) {
+        return (
+            <NativeWeekBlur style={{ height: monthHeight }} selectedTop={selectedTop}
+                weekHeight={weekHeight} calendarColor={backgroundColor}
+                contentKey={contentKey} animatedProps={animatedProps}>
+                {children}
+            </NativeWeekBlur>
+        );
+    }
+
+    const selectedBottom = selectedTop + weekHeight;
     return (
-        <Reanimated.View {...obscuredState} style={bounds}>
-            {NativeWeekBlur ? (
-                <NativeWeekBlur style={StyleSheet.absoluteFill} dark={dark} animatedProps={animatedProps} />
-            ) : null}
-            <Reanimated.View style={[StyleSheet.absoluteFill, { backgroundColor }, fade]} />
-        </Reanimated.View>
+        <View>
+            {children}
+            {activeFocus && [
+                { top: 0, height: selectedTop },
+                { top: selectedBottom, height: monthHeight - selectedBottom },
+            ].filter(band => band.height > 0).map(band => (
+                <Reanimated.View key={band.top} pointerEvents="none" accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants" style={[
+                        { position: "absolute", left: 0, right: 0, top: band.top, height: band.height, backgroundColor }, fade,
+                    ]} />
+            ))}
+        </View>
     );
 }

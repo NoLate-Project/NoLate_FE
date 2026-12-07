@@ -145,10 +145,13 @@ export function createScheduleCalendarStyles({
         fontWeight: "700",
         backgroundColor: "transparent",
     },
-    glidingMonthSelectionWeek: {
+    glidingMonthSelectionInk: {
         position: "absolute",
         top: 0,
         left: 0,
+    },
+    glidingMonthSelectionRow: {
+        flex: 1,
         flexDirection: "row",
     },
     glidingMonthSelectionCell: {

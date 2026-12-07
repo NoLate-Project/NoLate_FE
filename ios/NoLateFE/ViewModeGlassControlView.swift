@@ -1,3 +1,4 @@
+import CoreImage
 import SwiftUI
 import UIKit
 
@@ -2348,77 +2349,168 @@ private struct ViewModeGlassOption: Identifiable {
 }
 
 @objc(NoLateCalendarWeekBlurView)
-final class NoLateCalendarWeekBlurView: UIVisualEffectView {
-  private var blurAnimator: UIViewPropertyAnimator?
-  private let fadeView = UIView(frame: .zero)
-  private let fadeLayer = CAGradientLayer()
+final class NoLateCalendarWeekBlurView: UIView {
+  private static let rasterQueue = DispatchQueue(label: "nolate.calendar.week-blur", qos: .userInitiated)
+  private static let imageContext = CIContext(options: [.cacheIntermediates: false])
+  private var layers: [(blur: CALayer, cover: CALayer)] = []
+  private var rasterRevision = 0
+  private var refreshScheduled = false
+  private var rasterSize = CGSize.zero
+  private var needsCapture = true
+  private var pendingBlur: [CGImage?]?
 
   @objc var strength: NSNumber = 0 {
-    didSet { updateBlur() }
+    didSet { updateVisibility() }
   }
-
-  @objc var dark = false {
-    didSet {
-      guard dark != oldValue else { return }
-      resetBlur()
-      updateBlur()
-    }
+  @objc var selectedTop: CGFloat = -1 {
+    didSet { if selectedTop != oldValue { invalidateBlur() } }
   }
-
-  override init(effect: UIVisualEffect?) {
-    super.init(effect: effect)
-    isUserInteractionEnabled = false
-    accessibilityElementsHidden = true
-    isHidden = true
-    fadeLayer.colors = [UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
-    fadeView.layer.addSublayer(fadeLayer)
-    mask = fadeView
+  @objc var weekHeight: CGFloat = 0 {
+    didSet { if weekHeight != oldValue { invalidateBlur() } }
   }
-
-  required init?(coder: NSCoder) {
-    nil
+  @objc var calendarColor: UIColor = .clear {
+    didSet { if calendarColor != oldValue { invalidateBlur() } }
   }
-
-  deinit {
-    blurAnimator?.stopAnimation(true)
+  @objc var contentKey: String = "" {
+    didSet { if contentKey != oldValue { invalidateBlur(clearRaster: false) } }
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
-    if window == nil { resetBlur() } else { updateBlur() }
+    scheduleBlurIfIdle()
+  }
+
+  override func didAddSubview(_ subview: UIView) {
+    super.didAddSubview(subview)
+    scheduleBlurIfIdle()
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    let fade = min(14 / max(bounds.height, 1), 0.5)
+    guard rasterSize != bounds.size else { return }
+    rasterSize = bounds.size
+    invalidateBlur()
+  }
+
+  private var bands: [CGRect] {
+    guard selectedTop >= 0, weekHeight > 0, selectedTop + weekHeight <= bounds.height else {
+      return [.zero, .zero]
+    }
+    let selectedEnd = selectedTop + weekHeight
+    return [
+      CGRect(x: 0, y: 0, width: bounds.width, height: selectedTop),
+      CGRect(x: 0, y: selectedEnd, width: bounds.width, height: bounds.height - selectedEnd),
+    ]
+  }
+
+  private var isAtDetent: Bool {
+    strength.doubleValue <= 0.03 || strength.doubleValue >= 0.98
+  }
+
+  private func invalidateBlur(clearRaster: Bool = true) {
+    rasterRevision += 1
+    pendingBlur = nil
+    let currentBands = bands
+    let hasActiveBands = currentBands.contains { !$0.isEmpty }
+    needsCapture = hasActiveBands
+    if layers.isEmpty {
+      guard hasActiveBands else { return }
+      layers = currentBands.map { _ in
+        let blur = CALayer()
+        let cover = CALayer()
+        blur.opacity = 0
+        blur.zPosition = 2
+        cover.opacity = 0
+        cover.zPosition = 3
+        layer.addSublayer(blur)
+        layer.addSublayer(cover)
+        return (blur, cover)
+      }
+    }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    fadeView.frame = bounds
-    fadeLayer.frame = fadeView.bounds
-    fadeLayer.locations = [0, NSNumber(value: fade), NSNumber(value: 1 - fade), 1]
-    CATransaction.commit()
-  }
-
-  private func resetBlur() {
-    blurAnimator?.stopAnimation(true)
-    blurAnimator = nil
-    effect = nil
-    isHidden = true
-  }
-
-  private func updateBlur() {
-    guard window != nil else { return }
-    let progress = CGFloat(max(0, min(1, strength.doubleValue)))
-    isHidden = progress == 0
-    if blurAnimator == nil && progress > 0 {
-      let blur = UIBlurEffect(style: dark ? .systemUltraThinMaterialDark : .systemUltraThinMaterialLight)
-      let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak self] in
-        self?.effect = blur
-      }
-      animator.startAnimation()
-      animator.pauseAnimation()
-      blurAnimator = animator
+    for ((blur, cover), band) in zip(layers, currentBands) {
+      blur.frame = band
+      if clearRaster { blur.contents = nil }
+      cover.frame = band
+      cover.backgroundColor = calendarColor.cgColor
     }
-    blurAnimator?.fractionComplete = progress
+    CATransaction.commit()
+    updateVisibility()
+  }
+
+  private func scheduleBlurIfIdle() {
+    // Fabric can reattach row subviews during a drag. Reuse the current image
+    // until the content or geometry changes and the sheet reaches a detent.
+    guard needsCapture, !refreshScheduled, window != nil, isAtDetent, !subviews.isEmpty else { return }
+    refreshScheduled = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.refreshScheduled = false
+      guard self.needsCapture, self.isAtDetent else { return }
+      self.prepareBlur()
+    }
+  }
+
+  private func prepareBlur() {
+    guard window != nil, !bounds.isEmpty, !subviews.isEmpty, bands.contains(where: { !$0.isEmpty }) else { return }
+    // The date rows share a flat theme background. Capture just these rows, then
+    // render their blur off the main thread before changing any on-screen opacity.
+    let format = UIGraphicsImageRendererFormat()
+    format.opaque = true
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(size: bounds.size, format: format).image { context in
+      calendarColor.setFill()
+      context.fill(bounds)
+      for view in subviews where !view.isHidden && view.alpha > 0 {
+        let canvas = context.cgContext
+        canvas.saveGState()
+        canvas.translateBy(x: view.frame.minX - view.bounds.minX, y: view.frame.minY - view.bounds.minY)
+        view.layer.render(in: canvas)
+        canvas.restoreGState()
+      }
+    }
+    guard let source = image.cgImage else { return }
+    needsCapture = false
+    let captureBands = bands
+    let revision = rasterRevision
+    Self.rasterQueue.async { [weak self] in
+      let blurred = captureBands.map { band -> CGImage? in
+        guard !band.isEmpty, let crop = source.cropping(to: band.integral) else { return nil }
+        let input = CIImage(cgImage: crop)
+        let output = input.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 4.5])
+        return Self.imageContext.createCGImage(output, from: input.extent, format: .RGBA8, colorSpace: source.colorSpace)
+      }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.rasterRevision == revision else { return }
+        self.pendingBlur = blurred
+        self.updateVisibility()
+      }
+    }
+  }
+
+  private func updateVisibility() {
+    guard !layers.isEmpty else { return }
+    let amount = CGFloat(strength.doubleValue)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    // Late image preparation joins the next stroke at rest instead of flashing mid-drag.
+    if isAtDetent, let pendingBlur {
+      for (band, image) in zip(layers, pendingBlur) { band.blur.contents = image }
+      self.pendingBlur = nil
+    }
+    let blurAmount = ramp(amount, from: 0.03, to: 0.53)
+    let coverAmount = ramp(amount, from: 0.32, to: 0.97)
+    for (blur, cover) in layers {
+      blur.opacity = blurAmount
+      cover.opacity = coverAmount
+    }
+    CATransaction.commit()
+    scheduleBlurIfIdle()
+  }
+
+  private func ramp(_ value: CGFloat, from start: CGFloat, to end: CGFloat) -> Float {
+    let t = max(0, min(1, (value - start) / (end - start)))
+    return Float(t * t * (3 - 2 * t))
   }
 }

@@ -2,7 +2,7 @@ import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSave
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
 import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
-import Reanimated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
 import CalendarWrapper from '../calendar/CalendarWrapper';
 import CalendarYearOverviewModal from '../calendar/CalendarYearOverviewModal';
 import { CalendarYearDateHandoff, CalendarYearDateTargets, type CalendarDatePoint } from '../calendar/CalendarYearDateHandoff';
@@ -27,6 +27,7 @@ import { ADD_MENU_SOURCE } from '../../addHandoffMotion';
 import { CALENDAR_PRIMARY_PILL_LAYOUT } from '../../calendarMotion';
 import { DayDisplay } from '../calendar/ScheduleDayDisplay';
 import { StartupCalendarReadyContext } from '../../../performance/StartupCalendarReadyContext';
+import { useAgendaSheetMotion } from './useAgendaSheetMotion';
 
 function getCalendarErrorMessage(message?: string | null) {
   if (!message) return null;
@@ -243,17 +244,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     agendaSheetRevealKey,
   } = controller;
   const { fontScale, height: windowHeight } = useWindowDimensions();
-  const [agendaExpanded, setAgendaExpanded] = React.useState(false);
-  const agendaExpansion = useSharedValue(0);
-  const agendaDrag = useSharedValue(0);
   const monthHeight = monthDisplayHeight || windowHeight;
   const usesAgendaSheet = retainedMonthAgendaPanelKind === 'detail'
     && supportsMonthAgendaSheet(fontScale, monthHeight);
-  const showCalendarBanner = calendarDepth === 'month'
-    && (calendarViewMode === 'list' || (calendarViewMode === 'detail' && usesAgendaSheet && agendaExpanded))
-    && isFocused && !yearOverviewVisible && !isAnyDepthTransitionActive && !isMonthViewTransitionActive
-    && !modalVisible && !quickModalVisible && !calendarOverlayOwnsAccessibility
-    && !calendarScopeSelectorVisible && !calendarShareTarget && !bottomBarHidden;
   const minimumAgendaHeight = MONTH_AGENDA_SHEET_HEADER_HEIGHT
     + MONTH_AGENDA_FIRST_ROW_HEIGHT + getFloatingActionBarClearance(insets.bottom);
   const expandedAgendaTop = useDerivedValue(() => (
@@ -271,24 +264,27 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
       monthCalendarAnimatedHeight.value + MONTH_AGENDA_GRID_GAP,
     ))
   ));
-  const monthAgendaTop = useDerivedValue(() => {
-    if (!usesAgendaSheet) return monthCalendarAnimatedHeight.value;
-
-    const restingTop = restingAgendaTop.value;
-    const expandedTop = expandedAgendaTop.value;
-    const movingTop = restingTop + (expandedTop - restingTop) * agendaExpansion.value + agendaDrag.value;
-    return Math.max(expandedTop, Math.min(restingTop, movingTop));
-  });
-  const monthAgendaFocus = useDerivedValue(() => {
-    const availableTravel = restingAgendaTop.value - expandedAgendaTop.value;
-    if (!usesAgendaSheet) return 0;
-    if (availableTravel <= 0) return agendaExpansion.value;
-    return (restingAgendaTop.value - monthAgendaTop.value) / availableTravel;
+  const { expanded: agendaExpanded, pan: agendaPan, progress: monthAgendaFocus,
+    request: requestAgenda, toggle: toggleAgenda, viewportExpanded } = useAgendaSheetMotion({
+    restingTop: restingAgendaTop, expandedTop: expandedAgendaTop, reduceMotion: reduceMotionEnabled,
   });
   const monthAgendaSlotAnimatedStyle = useAnimatedStyle(() => {
-    const top = monthAgendaTop.value;
-    return { top: Math.max(0, top), opacity: top > 0 ? 1 : 0 };
+    if (!usesAgendaSheet) {
+      const top = monthCalendarAnimatedHeight.value;
+      return { top: Math.max(0, top), opacity: top > 0 ? 1 : 0, transform: [{ translateY: 0 }] };
+    }
+    const expandedTop = expandedAgendaTop.value;
+    const restingTop = restingAgendaTop.value;
+    const top = viewportExpanded.value ? expandedTop : restingTop;
+    // Resize the scroll viewport at the detents. A drag just translates the full sheet.
+    const translateY = viewportExpanded.value ? (restingTop - expandedTop) * (1 - monthAgendaFocus.value) : 0;
+    return { top: Math.max(0, top), opacity: top > 0 ? 1 : 0, transform: [{ translateY }] };
   });
+  const showCalendarBanner = calendarDepth === 'month'
+    && (calendarViewMode === 'list' || (calendarViewMode === 'detail' && usesAgendaSheet && agendaExpanded))
+    && isFocused && !yearOverviewVisible && !isAnyDepthTransitionActive && !isMonthViewTransitionActive
+    && !modalVisible && !quickModalVisible && !calendarOverlayOwnsAccessibility
+    && !calendarScopeSelectorVisible && !calendarShareTarget && !bottomBarHidden;
   const monthCalendarTargetLayerStyle = useAnimatedStyle(() => {
     const height = detailMonthMotionActive.value
       ? monthCalendarAnimatedHeight.value : monthCalendarTargetHeight.value;
@@ -296,20 +292,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
   });
 
   React.useEffect(() => {
-    if (calendarViewMode !== 'detail' || calendarDepth !== 'month') setAgendaExpanded(false);
-    else if (agendaSheetRevealKey) setAgendaExpanded(true);
-  }, [agendaSheetRevealKey, calendarViewMode, calendarDepth]);
-  React.useEffect(() => {
-    const target = agendaExpanded ? 1 : 0;
-    const timing = { duration: 200, easing: Easing.out(Easing.cubic) };
-    agendaExpansion.value = reduceMotionEnabled ? target : withTiming(target, timing);
-    agendaDrag.value = reduceMotionEnabled ? 0 : withTiming(0, timing);
-  }, [agendaExpanded, agendaDrag, agendaExpansion, reduceMotionEnabled]);
-  const dragAgenda = React.useCallback((distance: number) => {
-    agendaDrag.value = distance === 0 && !reduceMotionEnabled
-      ? withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) })
-      : distance;
-  }, [agendaDrag, reduceMotionEnabled]);
+    if (calendarViewMode !== 'detail' || calendarDepth !== 'month') requestAgenda(false, false);
+    else if (agendaSheetRevealKey) requestAgenda(true);
+  }, [agendaSheetRevealKey, calendarViewMode, calendarDepth, requestAgenda]);
   const yearDateTargets = React.useRef(new Map<string, View | Text>()).current;
   const yearHandoffMonthLayer = React.useRef<View>(null);
   const [yearHandoff, setYearHandoff] = React.useState<{ day: string; from: CalendarDatePoint } | null>(null);
@@ -535,8 +520,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
                     {renderMonthAgendaPanelContent(retainedMonthAgendaPanelKind, {
                       sheetDisclosure: usesAgendaSheet ? {
                         expanded: agendaExpanded,
-                        onChange: setAgendaExpanded,
-                        onDrag: dragAgenda,
+                        onChange: requestAgenda,
+                        onToggle: toggleAgenda,
+                        pan: agendaPan,
                       } : undefined,
                       showCalendarBanner,
                     })}

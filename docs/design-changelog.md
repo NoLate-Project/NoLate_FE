@@ -1152,3 +1152,23 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - `/schedule/calendars` → [새 캘린더 만들기](qa/2026-12-07-share-and-create/calendar.png) → 표시 색상 → 공유 범위, `/schedule/categories` → [새 카테고리 만들기](qa/2026-12-07-share-and-create/category.png) → 표시 색상 → 만들기를 확인했다. 공유 캘린더의 카테고리도 같은 입력을 사용한다. 색상표와 선택지는 한 번에 하나만 펼친다.
 - Oh My Design의 omd:apply와 DESIGN.md, Impeccable로 중복된 범위 선택과 빈 초대 패널을 정리했다. UI UX Pro Max로 터치 높이와 대비를 확인했다. Lucian UX/UI의 선택·접힘·처리 중 상태와 Libraries.dev의 피드백 원칙을 적용해 기존의 짧은 전환과 모션 감소를 유지했다. [다크 모드](qa/2026-12-07-share-and-create/dark.png), [omd:designer-review](qa/2026-12-07-share-and-create/.reviews/designer-review-round-1.md), [omd:final-qa](qa/2026-12-07-share-and-create/.reviews/final-qa-round-1.md)를 기록했다.
 - iPhone 시뮬레이터와 로컬 테스트 API로 검증했다. 실제 초대 전송과 운영 데이터 변경은 없었다. 네이티브 앱과 문서를 수정했으며 Figma 파일은 변경하지 않았다. 관련 테스트 202개와 TypeScript가 통과했다.
+
+## 2026-12-07 · 캘린더 일정 시트 드래그와 블러
+
+- 사용자 녹화 두 건에서 주변 주의 블러가 시트 이동보다 앞서 한 프레임 만에 켜졌다. 시트 위치와 블러에 같은 제스처 진행값을 적용했다. 올리면 주변 주가 서서히 흐려지며 물러나고, 내리면 반대 순서로 드러난다. 선택한 주는 이동 중에도 선명하다.
+- 시트의 드래그를 UI 스레드에서 처리하고, 스크롤 영역의 높이는 펼침과 접힘 높이에서만 갱신한다. 상세형 배너는 펼침이 끝난 뒤 불러온다. 탭, 취소, 연속 탭, 동작 줄이기에서 시트가 해당 위치에 정착하도록 확인했다.
+- Oh My Design과 DESIGN.md로 선택 주와 일정 시트의 위계를 확인했다. UI UX Pro Max와 Impeccable의 모션·성능 기준을 적용했다. [Lucian UX/UI #336](https://lucianlabs.dev/uxui-prompt/#336)의 손가락 추적과 놓은 뒤 정착하는 방식을 참고하고, Libraries.dev의 모션 감소 기준을 네이티브 전환에 적용했다.
+- iPhone 17e 시뮬레이터의 메인 캘린더(`/schedule`) → 월간 상세형 → 12월 7일 → 손잡이를 위로 드래그 → 아래로 드래그 순서로 확인했다. 로컬 테스트 일정을 사용했다. [펼침·접힘 녹화](../../output/calendar-sheet-motion-20261207/drag-expand-collapse.mp4) · [디자인 검수](../../output/calendar-sheet-motion-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-sheet-motion-20261207/.reviews/final-qa-round-1.md). 관련 테스트 220개와 TypeScript 검사를 통과했다.
+- [천천히 조작한 녹화](../../output/calendar-sheet-motion-20261207/slow-drag-expand-collapse.mp4)에서도 양방향 블러를 확인했다. 배너의 표시 조건은 회귀 테스트로 확인했다. 시뮬레이터의 개발 빌드에서는 테스트 광고가 채워지지 않아 펼친 시트의 광고 실물은 확인하지 못했다.
+
+## 2026-12-07 · 캘린더 블러의 배경색 유지
+
+- 시트가 움직일 때 주변 주의 날짜와 일정만 흐리게 했다. 달력 바탕은 같은 테마 색으로 합성하고, 선택한 주의 날짜는 선명하게 표시한다. 블러 이미지는 접힘이나 펼침 위치에서 준비하며 드래그 내내 같은 이미지를 사용한다. 처음에는 글자의 흐림이 생기고, 이어서 흐려진 글자가 천천히 사라진다.
+- Oh My Design과 DESIGN.md로 선택 주의 위계를 검수했다. UI UX Pro Max와 Impeccable의 모션 연속성 기준, Lucian UX/UI #336의 제스처 진행량, Libraries.dev의 절제된 모션 및 동작 줄이기 기준을 적용했다. [디자인 검수](../../output/calendar-neutral-blur-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-neutral-blur-20261207/.reviews/final-qa-round-1.md).
+- iPhone 17e의 `/schedule` → 월간 상세형 → 12월 7일 → 손잡이 올리기·내리기에서 [다크](../../output/calendar-neutral-blur-20261207/dark-drag.mp4)와 [라이트](../../output/calendar-neutral-blur-20261207/light-drag.mp4)를 확인했다. 같은 위치의 빈 영역을 비교했을 때 다크 모드의 드래그 중 중앙 밝기값은 5–6에서 0으로 돌아왔다. 라이트 모드는 250–251에서 253에 가까워졌다. 수정본의 양방향 전환과 선택 주 하나만 남는 상태를 확인했다. 네이티브 빌드, 관련 테스트 220개, TypeScript 검사를 통과했다.
+
+## 2026-12-07 · 캘린더 날짜 선택 원의 세로 이동
+
+- 같은 달에서 다른 주의 날짜를 누르면 선택 원이 행과 열을 함께 이동한다. 날짜 숫자는 제자리에 표시한다. 시트를 펼쳐 한 주에 초점이 맞으면 원은 해당 주 안에서 이동한다.
+- Oh My Design과 DESIGN.md 44행에 세로·대각선 동작을 추가했다. UI UX Pro Max와 Impeccable의 공간 연속성, [Lucian UX/UI #431](https://lucianlabs.dev/uxui-prompt/#431)의 두 축 선택 표시, Libraries.dev의 동작 줄이기 기준을 적용했다. [디자인 검수](../../output/calendar-vertical-selection-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-vertical-selection-20261207/.reviews/final-qa-round-1.md).
+- iPhone 17e 시뮬레이터의 `/schedule` → 월간 상세형에서 [접힌 화면](../../output/calendar-vertical-selection-20261207/collapsed-selection.mp4)의 12월 7일 → 8일 → 15일 → 8일 → 14일을 눌러 양방향 세로 이동과 대각선 이동을 확인했다. [펼친 화면](../../output/calendar-vertical-selection-20261207/expanded-selected-week.mp4)에서는 7일과 8일을 오가며 선택 주 한 줄을 확인했다. 관련 테스트 221개와 TypeScript 검사를 통과했다.

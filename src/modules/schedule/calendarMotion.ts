@@ -445,6 +445,7 @@ export function getMonthAgendaGestureTarget(
     dy: number,
     vy: number
 ): MonthAgendaGestureTarget | null {
+    "worklet";
     if (![dy, vy].every(Number.isFinite)) return null;
 
     if (Math.abs(dy) >= MONTH_AGENDA_GESTURE.distanceThreshold) {
