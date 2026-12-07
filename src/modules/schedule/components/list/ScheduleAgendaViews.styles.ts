@@ -32,6 +32,8 @@ const styles = StyleSheet.create({
     sheetScheduleContent: {
         paddingTop: AGENDA_SHEET_CONTENT_TOP,
     },
+    expandedAgendaContent: { flexGrow: 1 },
+    expandedAgendaFooter: { marginTop: "auto" },
     nowRow: { flexDirection: "row", alignItems: "center", gap: AGENDA_TIMELINE.gap, minHeight: 28 },
     nowPinned: { marginHorizontal: 16, marginTop: AGENDA_SHEET_CONTENT_TOP },
     sheetScheduleAfterClock: { paddingTop: 0 },

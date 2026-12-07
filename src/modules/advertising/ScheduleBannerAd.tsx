@@ -1,16 +1,14 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Keyboard, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
-import { getFloatingActionBarClearance } from '../schedule/components/shared/floatingActionBarLayout';
 import { canRequestAdvertising, loadBannerAdvertisingModule, primeRouteDetailAdvertising, productionBannerAdUnitId, subscribeAdvertising } from './routeDetailInterstitial';
 
 type AdsModule = typeof import('react-native-google-mobile-ads');
 
 /** Inline footer; never covers calendar controls, departure actions or the map. */
-export function ScheduleBannerAd({ enabled, placement = 'detail', bottomInset = 0 }: {
+export function ScheduleBannerAd({ enabled, placement = 'detail' }: {
     enabled: boolean;
     placement?: 'detail' | 'calendar' | 'search' | 'notifications' | 'share' | 'profile';
-    bottomInset?: number;
 }) {
     const { colors } = useTheme();
     const { width: screenWidth } = useWindowDimensions();
@@ -20,6 +18,7 @@ export function ScheduleBannerAd({ enabled, placement = 'detail', bottomInset = 
     const [ads, setAds] = useState<AdsModule>();
     const [failed, setFailed] = useState(false);
     const [width, setWidth] = useState(0);
+    const [loaded, setLoaded] = useState(false);
     const unitId = __DEV__ ? ads?.TestIds.BANNER : productionBannerAdUnitId();
     const configured = __DEV__ || Boolean(productionBannerAdUnitId());
 
@@ -48,26 +47,37 @@ export function ScheduleBannerAd({ enabled, placement = 'detail', bottomInset = 
         return () => { current = false; };
     }, [enabled, active, allowed, configured]);
 
-    if (screenWidth < 360 || keyboardVisible || !enabled || !active || !allowed || !configured || failed || !ads || !unitId || Platform.OS === 'web') return null;
+    const canMount = screenWidth >= 360 && !keyboardVisible && enabled && active && allowed && configured
+        && !failed && Boolean(ads && unitId) && Platform.OS !== 'web';
+    const calendar = placement === 'calendar';
+    const hasInventory = canMount && width >= 320;
+    const pendingCalendarBanner = calendar && (!hasInventory || !loaded);
+    useEffect(() => {
+        if (!hasInventory) setLoaded(false);
+    }, [hasInventory]);
+
+    if (!canMount || !ads || !unitId) return null;
     const Banner = ads.BannerAd;
     return (
         <View testID={`schedule-${placement}-banner`} onLayout={event => setWidth(event.nativeEvent.layout.width)}
-            style={[styles.container, { borderTopColor: colors.border }, placement === 'calendar' && {
-                marginTop: 0,
-                paddingHorizontal: 16,
-                paddingBottom: getFloatingActionBarClearance(bottomInset) + 16,
-                backgroundColor: colors.calendarBackground,
-            }]}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>광고</Text>
+            pointerEvents={pendingCalendarBanner ? 'none' : 'auto'}
+            accessibilityElementsHidden={pendingCalendarBanner}
+            importantForAccessibility={pendingCalendarBanner ? 'no-hide-descendants' : 'auto'}
+            style={[styles.container, { borderTopColor: colors.border }, calendar && styles.calendar,
+                pendingCalendarBanner && styles.unfilledCalendar]}>
+            {!pendingCalendarBanner && <Text style={[styles.label, { color: colors.textSecondary }]}>광고</Text>}
             {/* Standard SDK banner stays within the measured content width, including small phones. */}
-            {width >= 320 && <View style={styles.inventory}>
-                <Banner unitId={unitId} size={ads.BannerAdSize.BANNER} onAdFailedToLoad={() => setFailed(true)} />
+            {hasInventory && <View style={styles.inventory}>
+                <Banner unitId={unitId} size={ads.BannerAdSize.BANNER}
+                    onAdLoaded={calendar ? () => setLoaded(true) : undefined} onAdFailedToLoad={() => setFailed(true)} />
             </View>}
         </View>
     );
 }
 const styles = StyleSheet.create({
     container: { marginTop: 32, paddingTop: 16, paddingBottom: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+    calendar: { marginTop: 16, paddingTop: 8, paddingBottom: 0, gap: 4 },
+    unfilledCalendar: { height: 0, marginTop: 0, paddingTop: 0, borderTopWidth: 0, overflow: 'hidden' },
     label: { fontSize: 14, lineHeight: 20 },
     inventory: { alignItems: 'center', minHeight: 50 },
 });

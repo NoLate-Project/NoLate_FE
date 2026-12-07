@@ -1,5 +1,4 @@
 import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSaveAdvertising";
-import { ScheduleBannerAd } from '../../../advertising/ScheduleBannerAd';
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
 import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
@@ -250,6 +249,11 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
   const monthHeight = monthDisplayHeight || windowHeight;
   const usesAgendaSheet = retainedMonthAgendaPanelKind === 'detail'
     && supportsMonthAgendaSheet(fontScale, monthHeight);
+  const showCalendarBanner = calendarDepth === 'month'
+    && (calendarViewMode === 'list' || (calendarViewMode === 'detail' && usesAgendaSheet && agendaExpanded))
+    && isFocused && !yearOverviewVisible && !isAnyDepthTransitionActive && !isMonthViewTransitionActive
+    && !modalVisible && !quickModalVisible && !calendarOverlayOwnsAccessibility
+    && !calendarScopeSelectorVisible && !calendarShareTarget && !bottomBarHidden;
   const minimumAgendaHeight = MONTH_AGENDA_SHEET_HEADER_HEIGHT
     + MONTH_AGENDA_FIRST_ROW_HEIGHT + getFloatingActionBarClearance(insets.bottom);
   const expandedAgendaTop = useDerivedValue(() => (
@@ -528,11 +532,14 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
                         : null,
                     ]}
                   >
-                    {renderMonthAgendaPanelContent(retainedMonthAgendaPanelKind, usesAgendaSheet ? {
-                      expanded: agendaExpanded,
-                      onChange: setAgendaExpanded,
-                      onDrag: dragAgenda,
-                    } : undefined)}
+                    {renderMonthAgendaPanelContent(retainedMonthAgendaPanelKind, {
+                      sheetDisclosure: usesAgendaSheet ? {
+                        expanded: agendaExpanded,
+                        onChange: setAgendaExpanded,
+                        onDrag: dragAgenda,
+                      } : undefined,
+                      showCalendarBanner,
+                    })}
                   </Animated.View>
                 </Animated.View>
               </Reanimated.View>
@@ -595,13 +602,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             </Animated.View>
           )}
         </View>
-        <ScheduleBannerAd
-          placement="calendar"
-          bottomInset={insets.bottom}
-          enabled={isFocused && !yearOverviewVisible && !modalVisible && !quickModalVisible
-            && !calendarOverlayOwnsAccessibility && !calendarScopeSelectorVisible
-            && !calendarShareTarget && !bottomBarHidden}
-        />
       </Animated.View>
 
       <Animated.View

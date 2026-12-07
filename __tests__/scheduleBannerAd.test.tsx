@@ -1,12 +1,11 @@
 import React from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
-import { getFloatingActionBarClearance } from '../src/modules/schedule/components/shared/floatingActionBarLayout';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScheduleBannerAd } from '../src/modules/advertising/ScheduleBannerAd';
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
 let mockAllowed = true;
 let mockListener = () => {};
-let mockBannerProps: { onAdFailedToLoad: () => void; unitId: string };
+let mockBannerProps: { onAdFailedToLoad: () => void; onAdLoaded?: () => void; unitId: string };
 jest.mock('../src/modules/theme/ThemeContext', () => ({ useTheme: () => ({ colors: { border: '#e6e6ea', textSecondary: '#6e6e73' } }) }));
 jest.mock('../src/modules/advertising/routeDetailInterstitial', () => ({
     canRequestAdvertising: () => mockAllowed,
@@ -57,15 +56,24 @@ describe('schedule detail banner', () => {
         act(() => mockBannerProps.onAdFailedToLoad());
         expect(tree.toJSON()).toBeNull();
     });
-    test('calendar reserves navigation clearance and removes inventory when an editor opens', async () => {
-        await act(async () => { tree = TestRenderer.create(<ScheduleBannerAd enabled placement="calendar" bottomInset={34} />); });
-        const slot = tree.root.findAllByType(View).find(node => node.props.testID === 'schedule-calendar-banner')!;
-        const style = StyleSheet.flatten(slot.props.style);
-        expect(style.position).toBeUndefined();
-        expect(style.paddingBottom).toBe(getFloatingActionBarClearance(34) + 16);
-        act(() => slot.props.onLayout({ nativeEvent: { layout: { width: 390 } } }));
+    test('in-flow calendar banner takes space only once it fills', async () => {
+        const banner = (enabled: boolean) => <ScheduleBannerAd enabled={enabled} placement="calendar" />;
+        await act(async () => { tree = TestRenderer.create(banner(true)); });
+        const slot = () => tree.root.findAllByType(View).find(node => node.props.testID === 'schedule-calendar-banner')!;
+        expect(StyleSheet.flatten(slot().props.style)).toMatchObject({ height: 0, marginTop: 0 });
+        expect(slot().props.pointerEvents).toBe('none');
+        expect(slot().findAllByType(Text)).toHaveLength(0);
+        act(() => slot().props.onLayout({ nativeEvent: { layout: { width: 328 } } }));
         expect(mockBannerProps.unitId).toBe('test-banner');
-        act(() => tree.update(<ScheduleBannerAd enabled={false} placement="calendar" bottomInset={34} />));
+        act(() => mockBannerProps.onAdLoaded?.());
+        expect(StyleSheet.flatten(slot().props.style)).toMatchObject({ marginTop: 16, paddingBottom: 0 });
+        expect(StyleSheet.flatten(slot().props.style).height).toBeUndefined();
+        expect(slot().findByType(Text).props.children).toBe('광고');
+        act(() => tree.update(banner(false)));
+        expect(tree.toJSON()).toBeNull();
+        act(() => tree.update(banner(true)));
+        expect(StyleSheet.flatten(slot().props.style).height).toBe(0);
+        act(() => mockBannerProps.onAdFailedToLoad());
         expect(tree.toJSON()).toBeNull();
     });
 });

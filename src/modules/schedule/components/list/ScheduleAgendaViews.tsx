@@ -39,6 +39,7 @@ import {
     type MonthAgendaSteppedTarget,
 } from "../../calendarMotion";
 import { getAgendaTimeMs } from "../../scheduleTravelClock";
+import { ScheduleBannerAd } from "../../../advertising/ScheduleBannerAd";
 import type { ScheduleItem } from "../../types";
 import { getFloatingActionBarClearance } from "../shared/floatingActionBarLayout";
 import { MONTH_AGENDA_SHEET_HEADER_HEIGHT } from "../calendar/viewMode";
@@ -111,6 +112,7 @@ export type AgendaSheetDisclosure = {
 
 type SelectedDayAgendaPanelProps = AgendaStateProps & {
     sheetDisclosure?: AgendaSheetDisclosure;
+    showCalendarBanner?: boolean;
     selectedDay: string;
     onRequestViewMode: (mode: MonthAgendaSteppedTarget) => void;
     savedItemId?: string;
@@ -139,6 +141,7 @@ type AgendaDayTransition = AgendaDayEntry & { outgoing?: AgendaDayContent };
 type MonthAgendaListProps = AgendaStateProps & {
     visibleMonth: string;
     calendarScope?: CalendarScope;
+    showCalendarBanner?: boolean;
     onRequestViewMode: (mode: MonthAgendaSteppedTarget) => void;
     categoryFilter?: {
         id: string | null;
@@ -689,6 +692,7 @@ function SelectedDayAgendaBody({
     savedReflow = false,
     outgoing = false,
     sheetDisclosure,
+    showCalendarBanner = false,
     bottomInset,
     onPressRetry,
     onOpenSchedule,
@@ -710,6 +714,8 @@ function SelectedDayAgendaBody({
 }) {
     const { colors } = useTheme();
     const { date: selectedDay, items: selectedItems, allDayCount, loading, error } = day;
+    const showFooterBanner = showCalendarBanner && sheetDisclosure?.expanded && !outgoing
+        && !loading && !error && selectedItems.length > 0;
     const clockEnabled = Boolean(sheetDisclosure && useDailyCards && !loading && !error);
     const now = useCalendarMinute(clockEnabled && !outgoing);
     const showsNow = clockEnabled && selectedDay === getTodayDateString(now);
@@ -796,6 +802,7 @@ function SelectedDayAgendaBody({
                     sheetDisclosure && styles.sheetScheduleContent,
                     pinnedNow && styles.sheetScheduleAfterClock,
                     styles.floatingBarContentEnd,
+                    showFooterBanner && styles.expandedAgendaContent,
                 ]}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={!outgoing}
@@ -864,6 +871,11 @@ function SelectedDayAgendaBody({
                         ]}
                     </Animated.View>
                 )}
+                {showFooterBanner && (
+                    <View pointerEvents="box-none" style={styles.expandedAgendaFooter}>
+                        <ScheduleBannerAd placement="calendar" enabled />
+                    </View>
+                )}
             </ScrollView>
         </Animated.View>
     );
@@ -873,6 +885,7 @@ function SelectedDayAgendaBody({
 export function MonthAgendaList({
     visibleMonth,
     calendarScope = 'all',
+    showCalendarBanner = false,
     items,
     loading,
     error,
@@ -1136,6 +1149,9 @@ export function MonthAgendaList({
     const stickyHeaderIndices = stickyDates && !loading && !error
         ? sections.map((_, index) => 2 * index)
         : undefined;
+    const showFooterBanner = showCalendarBanner && !positioningEntry && !loading && !error
+        && sections.some(section => section.itemCount > 0);
+    const footerMinHeight = positioningDate ? entryEndSpace : 0;
 
     useEffect(() => {
         if (
@@ -1412,8 +1428,10 @@ export function MonthAgendaList({
                         ];
                     })
                 )}
-                {positioningDate && entryEndSpace > 0 ? (
-                    <View pointerEvents="none" style={{ height: entryEndSpace }} />
+                {showFooterBanner || footerMinHeight > 0 ? (
+                    <View pointerEvents="box-none" style={{ minHeight: footerMinHeight }}>
+                        {showFooterBanner && <ScheduleBannerAd placement="calendar" enabled />}
+                    </View>
                 ) : null}
             </Animated.ScrollView>
         </View>

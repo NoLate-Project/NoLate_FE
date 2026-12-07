@@ -202,10 +202,14 @@ export function useScheduleIndexBottomBar({
    * 두 패널에 동일한 오류 정제·재시도·경로 설정 동작을 전달해 표시 방식만 달라진다.
    */
   const renderMonthAgendaPanelContent = useCallback(
-    (panelKind: MonthAgendaPanelKind, sheetDisclosure?: AgendaSheetDisclosure) =>
+    (panelKind: MonthAgendaPanelKind, presentation: {
+      sheetDisclosure?: AgendaSheetDisclosure;
+      showCalendarBanner?: boolean;
+    } = {}) =>
       panelKind === 'detail' ? (
         <MemoizedSelectedDayAgendaPanel
-          sheetDisclosure={sheetDisclosure}
+          sheetDisclosure={presentation.sheetDisclosure}
+          showCalendarBanner={presentation.showCalendarBanner}
           selectedDay={monthDisplaySelectedDay}
           savedItemId={savedEntry?.itemId}
           focusTarget={guidanceEntry}
@@ -226,6 +230,7 @@ export function useScheduleIndexBottomBar({
       ) : (
         <MemoizedMonthAgendaList
           visibleMonth={monthDisplayFocusedMonth}
+          showCalendarBanner={presentation.showCalendarBanner}
           calendarScope={activeCalendarScope}
           categoryFilter={agendaCategoryFilter}
           entryDate={agendaEntryDate}

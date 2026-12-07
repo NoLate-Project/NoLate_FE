@@ -30,6 +30,12 @@ import type { ScheduleItem } from "../src/modules/schedule/types";
 jest.mock("@expo/vector-icons", () => ({
     Ionicons: "Ionicons",
 }));
+jest.mock("../src/modules/advertising/ScheduleBannerAd", () => ({
+    ScheduleBannerAd: ({ placement }: { placement: string }) => {
+        const { View } = require("react-native");
+        return <View testID={`schedule-${placement}-banner`} />;
+    },
+}));
 
 const category: ScheduleItem["category"] = {
     id: "work",
@@ -1296,7 +1302,7 @@ describe("schedule agenda presentation", () => {
                 jest.advanceTimersByTime(50);
             });
             expect(renderer!.root.findAllByType(View).some(view =>
-                view.props.pointerEvents === "none" && view.props.style?.height === 8)).toBe(true);
+                view.props.pointerEvents === "box-none" && view.props.style?.minHeight === 8)).toBe(true);
             await act(async () => {
                 list.props.onContentSizeChange(320, 420);
                 jest.advanceTimersByTime(50);
@@ -1544,6 +1550,68 @@ describe("schedule agenda presentation", () => {
             scrollTo.mockRestore();
             timing.mockRestore();
             jest.useRealTimers();
+        }
+    });
+
+    test("상세형 배너는 펼친 시트의 마지막 일정과 현재 시각선 뒤에만 나타난다", async () => {
+        const getDimensions = Dimensions.get.bind(Dimensions);
+        jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(2026, 6, 14, 18, 30));
+        const items = [schedule("earlier", 14, 8), schedule("last", 14, 15)];
+        const panel = (expanded: boolean, day = "2026-07-14") => (
+            <ThemeProvider>
+                <SelectedDayAgendaPanel selectedDay={day} items={items} loading={false} error={null}
+                    bottomInset={0} onPressRetry={jest.fn()} onOpenSchedule={jest.fn()} onRequestViewMode={jest.fn()}
+                    showCalendarBanner sheetDisclosure={{ expanded, onChange: jest.fn() }} />
+            </ThemeProvider>
+        );
+        const banners = () => renderer!.root.findAllByType(View)
+            .filter(node => node.props.testID === "schedule-calendar-banner");
+
+        try {
+            await act(async () => { renderer = TestRenderer.create(panel(false)); });
+            expect(banners()).toHaveLength(0);
+            const getScroll = () => renderer!.root.findByType(ScrollView);
+            expect(StyleSheet.flatten(getScroll().props.contentContainerStyle).flexGrow).toBeUndefined();
+            await act(async () => { renderer!.update(panel(true)); });
+            expect(banners()).toHaveLength(1);
+            const scroll = getScroll();
+            expect(StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ flexGrow: 1, paddingBottom: 24 });
+            const last = scroll.findAll(node => node.props.testID === "selected-day-agenda-card"
+                && node.props.accessibilityLabel?.startsWith("last,"))[0];
+            const timeLine = scroll.findByProps({ testID: "agenda-now-line" });
+            const [banner] = banners();
+            const order = scroll.findAll(node => node === last || node === timeLine || node === banner);
+            expect(order).toEqual([last, timeLine, banner]);
+            const footer = scroll.findAllByType(View).find(node => StyleSheet.flatten(node.props.style)?.marginTop === "auto");
+            expect(footer?.findAllByType(View)).toContain(banner);
+            await act(async () => { renderer!.update(panel(true, "2026-07-15")); });
+            expect(banners()).toHaveLength(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test("목록형 배너는 마지막 일정 뒤 스크롤 안에서 한 번만 표시한다", async () => {
+        const items = [schedule("last", 28, 16), schedule("first", 2, 9)];
+        const renderList = (overrides: Partial<React.ComponentProps<typeof MonthAgendaList>> = {}) => (
+            <ThemeProvider>
+                <MonthAgendaList visibleMonth="2026-07-01" items={items} showCalendarBanner
+                    loading={false} error={null} bottomInset={0} onPressRetry={jest.fn()}
+                    onOpenSchedule={jest.fn()} onRequestViewMode={jest.fn()} {...overrides} />
+            </ThemeProvider>
+        );
+        await act(async () => { renderer = TestRenderer.create(renderList()); });
+        const scroll = renderer!.root.findByType(ScrollView);
+        const content = scroll.findAllByType(View).map(node => node.props.testID).filter(id =>
+            id === "month-agenda-group" || id === "schedule-calendar-banner"
+        );
+        expect(content).toEqual(["month-agenda-group", "month-agenda-group", "schedule-calendar-banner"]);
+
+        for (const state of [{ items: [] }, { loading: true }, { error: "오류" }, { showCalendarBanner: false }]) {
+            await act(async () => { renderer!.update(renderList(state)); });
+            expect(renderer!.root.findAllByProps({ testID: "schedule-calendar-banner" })).toHaveLength(0);
         }
     });
 

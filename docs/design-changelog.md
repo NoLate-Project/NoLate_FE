@@ -1045,6 +1045,69 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - 테스트 9개 및 TypeScript 통과. 진입: 로그인 → 달력(/schedule) → 월간/일간, 작성·공유·범위 선택 열고 닫기, 일정 상세 진입/복귀. 개발은 Google 테스트 광고, 운영은 기존 iOS 배너 단위를 공유한다.
 - E76214D8-2CDA-4477-82B9-A2EACC3F64FE의 기존 달력 화면을 /tmp/nolate-calendar-before.png로 관찰했다. localhost:5522 미응답으로 인증된 변경 화면의 광고·라이트/다크·VoiceOver는 미검증. 기존 다른 작업의 시뮬레이터와 서버는 변경하지 않았다. native QA 통과나 TestFlight 반영을 의미하지 않는다.
 
+### 12월 7일 캘린더 배너 아래 여백 중복 정리
+
+- 하단 버튼 위에 배너를 고정하고, 측정한 광고 높이와 버튼 여백을 합쳐 일정 스크롤 하단에 한 번 적용했다. 광고가 로드되기 전과 로드 실패 시에는 버튼 여백만 사용한다. 월간 상세형 시트의 사용 조건은 캘린더 전체 높이를 따른다.
+- Oh My Design과 DESIGN.md로 광고 위치와 캘린더 조작부를 유지했다. UI UX Pro Max와 Impeccable을 적용해 버튼과 광고 사이 16pt, 스크롤 하단, 로드 전후를 점검했다. Lucian UX/UI의 고정 하단 패턴과 Libraries.dev의 피드백 지침을 검토했고 광고는 기존 SDK를 사용한다.
+- 시뮬레이터 진입 경로는 테스트 계정으로 로그인 → 메인 캘린더 → 월간 상세형, 하단 달력 → 보기 설정 → 목록형이다. Google 공식 테스트 배너와 로컬 테스트 일정을 사용했다. [상세형](../../output/calendar-ad-layout-20261207/detail-dark.png) · [펼친 상세형](../../output/calendar-ad-layout-20261207/detail-expanded-dark.png) · [목록형](../../output/calendar-ad-layout-20261207/list-dark.png) · [마지막 일정](../../output/calendar-ad-layout-20261207/list-last-row-dark.png)
+- TypeScript와 배너·일정 표시·하단 버튼 관련 테스트 161개를 통과했다. [디자인 검수](../../output/calendar-ad-layout-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-ad-layout-20261207/.reviews/final-qa-round-1.md)
+
+### 12월 7일 광고와 월간 상세형의 선택 주
+
+- 이전 배너를 본문에 넣은 빌드는 390 × 844pt 화면에서 약 204pt를 차지했다. 일정 시트가 보던 높이가 640pt로 줄어 660pt 기준을 밑돌았다. 배너의 공간은 일정 스크롤에서만 차감하고 시트 사용 조건은 전체 높이로 확인한다.
+- 펼친 동안 광고 높이가 바뀌면 일정 스크롤의 하단 공간만 갱신한다. 선택한 주의 위치와 시트 상단은 접힌 상태에서 정한 달력 배치를 기준으로 유지한다. 날짜 셀과 선택 원, 터치 좌표, 시트 상단은 같은 최소 날짜 행 높이 32pt를 사용한다.
+- Oh My Design과 DESIGN.md로 선택 주와 흐려지는 주변 주를 검토했다. UI UX Pro Max와 Impeccable을 적용해 터치와 동작 줄이기 흐름을 확인했다. Lucian UX/UI #336의 두 높이 사이 드래그와 Libraries.dev의 짧은 피드백 기준을 대조해 앱의 시트 전환을 사용했다. TypeScript 검사와 상세형 제스처·배너·달력 레이아웃 테스트 217개를 통과했다.
+- iPhone 17e 시뮬레이터(390 × 844pt)에서 테스트 계정 로그인 → 메인 캘린더(`/schedule`) → 월간 상세형 → 12월 8일 → 일정 시트 펼치기 → 테스트 배너 로드 순으로 검증했다. [이전 빌드](../../output/calendar-week-banner-20261207/compact-before-ad-loaded.png)는 광고 로드 후 5주가 다시 표시됐다. 수정본은 [로드 전](../../output/calendar-week-banner-20261207/compact-after-ad-pending.png)과 [로드 후](../../output/calendar-week-banner-20261207/compact-after-ad-loaded.png)에 모두 12월 6~12일의 행 높이 68pt와 화면 위치를 유지했다. 배너가 뜬 상태에서 시트를 [드래그해 다시 펼치고](../../output/calendar-week-banner-20261207/compact-after-drag.png) 9일과 8일을 눌러 확인했다. [디자인 검수](../../output/calendar-week-banner-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-week-banner-20261207/.reviews/final-qa-round-1.md)
+
+### 12월 7일 접힌 월간 캘린더의 일정 제목
+
+- 접힌 상세형은 배너가 뜨면 날짜 행이 68pt에서 약 61.7pt로 줄어든다. 이 높이에는 13pt 제목 두 줄과 줄 사이 1pt 간격이 들어가지만, 이전 계산은 두 번째 줄 뒤에도 여백을 한 번 더 요구했다. 실제 높이와 줄 사이 간격으로 계산해 들어가는 제목을 표시한다. 공휴일 이름이 표시되거나 행이 낮으면 가용 높이에 따라 제목과 점을 쓴다.
+- Oh My Design의 적용·디자인 검수·최종 검수와 DESIGN.md의 월간 정보 순서를 따랐다. UI UX Pro Max와 Impeccable로 작은 화면의 글자, 겹침, 광고가 로드되는 순간을 점검했다. Lucian UX/UI의 고정 시트 패턴과 Libraries.dev의 모션 기준으로 기존 드래그와 화면 전환을 검토했다.
+- iPhone 17e의 다크 모드에서 메인 캘린더(`/schedule`) → 상세형 → 12월 8일 → 접힌 시트와 펼친 시트를 차례로 확인했다. Google 테스트 배너가 표시된 [접힌 상태 전후](../../output/calendar-week-banner-20261207/compact-detail-collapsed-fix-comparison.png)에서 제목 두 줄과 `+1`이 돌아왔고, [펼친 상태](../../output/calendar-week-banner-20261207/compact-detail-expanded-ad-fixed.png)에는 12월 6~12일만 남았다. [디자인 검수](../../output/calendar-week-banner-20261207/.reviews/designer-review-round-2.md) · [최종 검수](../../output/calendar-week-banner-20261207/.reviews/final-qa-round-2.md)
+- 같은 날짜에서 [광고가 꺼진 접힌 상태](../../output/calendar-week-banner-20261207/compact-detail-collapsed-no-ad-fixed.png)의 68pt 행과 제목 두 줄을 확인했다. TypeScript 검사, 관련 테스트 220개와 `git diff --check`를 통과했다.
+
+### 12월 7일 캘린더 목록 끝에 광고 배치
+
+- 캘린더 메인의 고정 배너를 월간 목록형의 마지막 일정 아래로 옮겼다. 광고는 목록을 따라 스크롤되고 빈 일정, 로딩, 오류에서는 영역을 만들지 않는다. 광고가 채워질 때만 ‘광고’ 표기와 배너를 함께 표시한다. 상세형과 일간은 하단 조작 버튼 여백만 사용한다.
+- Oh My Design과 DESIGN.md로 일정·광고의 읽는 순서를 정했다. UI UX Pro Max와 Impeccable로 좁은 화면의 목록 너비, 하단 버튼과의 분리, 로드 전후를 점검했다. Lucian UX/UI의 스크롤 끝 배치 패턴과 Libraries.dev의 모션 지침을 참고해 배너가 기본 목록 스크롤을 따르게 했다.
+- iPhone 17e 시뮬레이터에서 `/schedule` → 월간 상세형의 [접힌 시트](../../output/calendar-ad-list-footer-20261207/detail-collapsed.png) → [펼친 시트](../../output/calendar-ad-list-footer-20261207/detail-expanded.png) → 하단 캘린더 → 보기 설정 → 목록형 순으로 열었다. Google 테스트 배너가 들어간 [목록의 처음과 끝](../../output/calendar-ad-list-footer-20261207/list-top-and-footer.png)을 비교하고, 연간에서 11월을 눌러 [빈 목록](../../output/calendar-ad-list-footer-20261207/list-empty.png)도 확인했다. TypeScript 검사와 관련 테스트 237개를 통과했다. [디자인 검수](../../output/calendar-ad-list-footer-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-ad-list-footer-20261207/.reviews/final-qa-round-1.md)
+
+### 12월 7일 큰 글자에서 선택 주와 현재 시각 선 복구
+
+- 기존 상세형의 시트는 글자 배율 1.35 초과 또는 화면 높이 660pt 미만에서 빠졌다. 이때 손잡이를 위로 밀면 목록형으로 바뀌고 오늘의 현재 시각 선도 숨었다. 상세형 시트를 같은 동작으로 사용하고, 날짜 행의 높이는 화면에 맞춰 계산한다. 오늘의 선은 종일 일정과 시간 일정의 순서에 맞춰 표시한다.
+- iPhone 17e 시뮬레이터에서 메인 캘린더(`/schedule`) → 상세형 → ‘오늘’(12월 7일) → 손잡이 위로 밀기 순서로 확인했다. iOS 손쉬운 사용의 큰 글자에서 [변경 전 목록형으로 전환](../../output/calendar-nowline-sheet-20261207/today-large-text-after-drag-list.png)을 재현했다. [수정 후 접힘과 펼침](../../output/calendar-nowline-sheet-20261207/today-large-text-detail-comparison.png)에서 시간 선이 보이고, 펼치면 12월 6~12일만 남았다. 손잡이를 내려 월 전체를 보고, 다시 펼쳐 [12월 8일을 선택](../../output/calendar-nowline-sheet-20261207/tomorrow-large-text-fixed-expanded.png)해 시간 선이 사라지는 흐름도 확인했다.
+- Oh My Design과 DESIGN.md로 상세형과 목록형의 전환 및 오늘의 선 기준을 확인했다. UI UX Pro Max와 Impeccable로 작은 화면과 큰 글자를 검토했다. Lucian UX/UI의 시트 높이 전환과 Libraries.dev의 모션 감소 기준에 맞춰 기존 드래그 및 시각 애니메이션을 사용했다. [디자인 검수](../../output/calendar-nowline-sheet-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-nowline-sheet-20261207/.reviews/final-qa-round-1.md)
+- 관련 테스트 229개와 TypeScript를 통과했다. 640pt 화면에서는 5주와 6주 달의 날짜 행 배치를 테스트로 확인했다.
+
+### 12월 7일 펼친 상세형의 배너와 큰 글자
+
+- 펼친 월간 상세형에서 일정과 현재 시각 선 뒤에 배너를 배치했다. 일정과 함께 스크롤된다. 빈 날, 로딩, 오류, 접힌 시트와 날짜 전환 중 나가는 화면은 배너 영역을 만들지 않는다.
+- 첨부 화면은 iOS 손쉬운 사용의 큰 글자 설정이었다. 상세형 날짜와 일정 제목의 최대 확대 배율을 조정하고, 큰 글자에서는 일반 일정의 시간 열을 넓혀 시작·종료 시각을 읽을 수 있게 했다. 빨간 현재 시각 점을 같은 열에 맞췄다. 기본 글자 크기의 날짜와 일정 서체는 기존 값을 사용한다.
+- Oh My Design과 DESIGN.md로 일정, 시간 선, 배너의 읽는 순서를 정했다. UI UX Pro Max와 Impeccable의 글자 크기 및 잘림 기준으로 확대한 시간 열을 점검했다. Lucian UX/UI의 시트 스크롤과 Libraries.dev의 모션 지침을 참고해 배너를 일정과 함께 움직이게 했다.
+
+### 12월 7일 캘린더 메인을 배너 이전 소스로 복원
+
+- 캘린더 메인 배너를 처음 추가한 `0950315`의 직전 커밋 `b05e6e9`로 메인 캘린더 화면과 관련 테스트 18개 파일을 복원했다. Git diff로 경로별 일치를 확인했다. 이전에 반영한 큰 글자용 시간 열과 상세형 펼침 교정도 그 기준 소스로 돌아갔다.
+- Oh My Design과 DESIGN.md를 기준으로 원래의 화면을 확인했다. UI UX Pro Max와 Impeccable로 목록 밀도와 텍스트 위계를, Lucian UX/UI와 Libraries.dev로 시트와 시간 선의 기존 동작을 검토했다. 캘린더 검색, 일반 일정 상세, 알림함, 공유함과 프로필은 현재 공용 배너 구현을 사용한다.
+- iPhone 17e 기본 글자에서 `/schedule` → 오늘 → [접힌 상세형](../../output/calendar-pre-banner-rollback-20261207/restored-detail-collapsed.png) → 손잡이 올리기 → [펼친 상세형](../../output/calendar-pre-banner-rollback-20261207/restored-detail-expanded.png)을 확인했다. 하단 캘린더 → 보기 설정 → 목록형의 [첫 일정](../../output/calendar-pre-banner-rollback-20261207/restored-list-top.png)과 [마지막 일정](../../output/calendar-pre-banner-rollback-20261207/restored-list-bottom.png)까지 스크롤했다. 광고 사용을 허용한 테스트 계정에서 캘린더 메인 배너가 없는 상태를 확인했다. TypeScript와 테스트 229개가 통과했다. [디자인 검수](../../output/calendar-pre-banner-rollback-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-pre-banner-rollback-20261207/.reviews/final-qa-round-1.md)
+- iOS 손쉬운 사용의 큰 글자로 다시 열었을 때 현재 시각 선이 숨고 손잡이를 위로 밀면 목록형으로 넘어가는 이전 동작도 확인했다. 검증 뒤 시뮬레이터를 기본 글자로 복원했다.
+
+### 12월 7일 펼친 상세형과 목록형에만 배너 배치
+
+- 복원한 `b05e6e9`의 달력 레이아웃을 기준으로 펼친 상세형과 월간 목록형의 스크롤 끝에 배너 한 건을 표시한다. 상세형에서는 마지막 일정과 현재 시각 선 뒤에 붙인다. 접힌 시트, 빈 목록, 불러오는 중, 오류, 광고 미수신 상태에는 배너 공간을 잡지 않는다.
+- Oh My Design과 DESIGN.md로 캘린더의 읽는 순서를 적용했다. UI UX Pro Max와 Impeccable로 마지막 일정, 배너, 하단 조작 버튼의 간격을 검토했다. Lucian UX/UI의 시트 스크롤과 Libraries.dev의 모션 지침을 참고해 일반 콘텐츠처럼 스크롤되도록 했다. 날짜 행, 글자, 현재 시각 자동 스크롤 소스를 배너 이전 커밋과 대조했다.
+- iPhone 17e 기본 글자에서 `/schedule` → 오늘 → 상세형 손잡이를 위로 밀기 → 배너 확인 → 다시 접기 순으로 검증했다. 하단 캘린더 → 보기 설정 → 목록형에서 [처음](../../output/calendar-banner-scoped-20261207/list-top.png)과 [끝](../../output/calendar-banner-scoped-20261207/list-footer.png)을 확인했다. 연간에서 11월을 눌러 [빈 목록](../../output/calendar-banner-scoped-20261207/list-empty.png)도 확인했다. [배너 두 위치](../../output/calendar-banner-scoped-20261207/detail-and-list-banners.png) · [접힌 화면](../../output/calendar-banner-scoped-20261207/detail-collapsed.png) · [디자인 검수](../../output/calendar-banner-scoped-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-banner-scoped-20261207/.reviews/final-qa-round-1.md)
+- TypeScript 검사와 관련 테스트 231개를 통과했다.
+
+### 12월 7일 펼친 상세형 배너의 하단 위치
+
+- 펼친 상세형에서 하루 일정이 화면에 다 들어오면, 스크롤 안의 남는 세로 공간을 사용해 배너를 하단 버튼 위로 내린다. 일정이 화면을 넘으면 목록 끝에서 함께 스크롤된다. 시트의 날짜·일정·현재 시각 선 배치와 월간 목록형의 스크롤 끝 노출은 기존 기준을 따른다.
+- 이전 복원 범위와 실제 원격 `main`을 비교했다. 프런트엔드 `022af60`과 백엔드 `1047258`은 원격과 일치한다. 캘린더 밖 화면 소스에서 이전 버전으로 돌아간 변경을 찾지 않았다. 공용 배너의 위치별 변경은 캘린더에만 적용한다.
+- Oh My Design과 DESIGN.md로 일정과 광고의 순서를 유지하고, UI UX Pro Max와 Impeccable로 하단 조작 버튼과의 여백을 맞췄다. Lucian UX/UI의 스크롤 시트와 Libraries.dev의 모션 지침을 참고해 스크롤 콘텐츠 안의 여백으로 이동시킨다.
+- iPhone 17e에서 `/schedule` → 월간 상세형 → 오늘 → 시트 펼치기로 [이전과 수정 후](../../output/calendar-banner-position-20261207/detail-banner-before-after.png)를 비교했다. 테스트 배너 아래와 하단 버튼 위 사이가 82.3pt에서 32pt로 줄었다. 시트 상단과 현재 시각 선의 좌표는 같았다. 이후 [시트 접기](../../output/calendar-banner-position-20261207/detail-collapsed.png)를 확인했다. TypeScript 검사와 관련 테스트 151개가 통과했다. [디자인 검수](../../output/calendar-banner-position-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-banner-position-20261207/.reviews/final-qa-round-1.md)
+- 하단 캘린더 → 보기 설정 → 목록형을 열어 [목록 상단](../../output/calendar-banner-position-20261207/list-top.png), [목록 끝 배너](../../output/calendar-banner-position-20261207/list-footer.png), [일정 없는 달](../../output/calendar-banner-position-20261207/list-empty.png)을 확인했다.
+- 12월 15일에 테스트 일정 여덟 개를 두고 상세형의 [스크롤 처음](../../output/calendar-banner-position-20261207/detail-long-top.png)과 [마지막 일정 아래 배너](../../output/calendar-banner-position-20261207/detail-long-footer.png)를 확인했다.
+
 ## 2026-12-07 · 카테고리별 도착 여유시간과 일정 목록·상세
 
 - 같은 캘린더 안의 카테고리마다 내 기본값을 따로 저장한다. 위의 캘린더별 기본값 기록은 이 변경으로 대체한다. 새 일정은 직접 지정한 값, 카테고리, 앱 기본값 순으로 정한다. 0분도 직접 지정한 값이다. 계정과 카테고리 ID를 사용해 기기에 저장하므로 이름을 바꾸거나 다른 캘린더로 옮겨도 유지된다. 이전 캘린더 키는 읽거나 일괄 복사하지 않는다.
