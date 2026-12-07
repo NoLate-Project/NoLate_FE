@@ -1030,3 +1030,9 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - 시뮬레이터: 9EFFB87E-1E6D-4C2B-A81C-2D38CCF6EC69 상태를 읽었으나 기존 알람 화면이었다. localhost:5522 미응답으로 인증된 실제 광고 화면/라이트·다크/VoiceOver 검증은 미완료. 기존 테스트 환경을 종료·초기화하지 않았다. 렌더 통과 또는 출시 준비 완료로 간주하지 않는다.
 - 리뷰: `docs/qa/2026-12-07-advertising/.reviews/`.
 - AdMob ID 만들기: https://support.google.com/admob/answer/7311346?hl=ko-KR . iOS/Android 각각 배너 단위 생성 후 EXPO_PUBLIC_ADMOB_IOS_SCHEDULE_BANNER_ID / EXPO_PUBLIC_ADMOB_ANDROID_SCHEDULE_BANNER_ID 설정. 앱 ID(~) 또는 전면 광고 단위를 재사용하지 않는다.
+
+### 12월 7일 관리자 웹 아이디 로그인
+
+- 로컬 관리자 웹 `/admin/` → 아이디 또는 이메일 → 비밀번호 → 로그인 → 대시보드 → 회원 문의 → 로그아웃을 검증했다. 관리자용 별칭을 입력할 수 있게 이메일 전용 입력을 바꾸고, 모바일에서 대문자 자동 변환과 맞춤법 검사를 껐다. 비밀번호 자동 완성은 유지했다.
+- Oh My Design(omd:apply)과 DESIGN.md로 기존 시스템 글꼴과 NoLate 마크, 파란 기본 동작을 유지했다. UI UX Pro Max와 Impeccable로 입력 라벨과 오류 안내를 검토했다. Lucian UX/UI #062와 Libraries.dev에서 로그인 피드백을 확인하고, 처리 중 중복 제출을 막는 기존 방식과 텍스트 오류 안내를 사용했다. 추가 애니메이션은 없다.
+- Playwright에서 [기존 로그인](qa/2026-12-07-admin/alias-before.png), [아이디 입력](qa/2026-12-07-admin/alias-login.png), [잘못된 비밀번호](qa/2026-12-07-admin/alias-retry.png)를 확인했다. [omd:designer-review와 omd:final-qa](qa/2026-12-07-admin/review.md)에 결과를 남겼다. 웹과 서버만 변경해 네이티브 시뮬레이터 진입 경로는 없다.
