@@ -234,7 +234,6 @@ export function useRouteSelectController({
         routeLoading,
         routeScheduleBased,
         routeSubmitPending,
-        waitingForPreview,
         routeTargetArrivalAt,
         saveRouteOption,
         applyIntercityService,
@@ -750,9 +749,10 @@ export function useRouteSelectController({
         async saveAlarmInputs() {
             if (!sessionId || !hasRouteCoords || !origin || !destination || confirmedAlarm.current) return;
             confirmedAlarm.current = true;
-            const lead = initial?.arrivalLeadMinutes ?? await newRouteArrivalLead(initial?.route);
+            const lead = initial?.arrivalLeadMinutes ?? await newRouteArrivalLead(initial?.route, initial?.calendarId);
             setRoutePlannerResult(sessionId, { origin, destination, travelMode, locationName: destination.name,
                 targetArrivalAt: initial?.targetArrivalAt, appointmentAt: initial?.appointmentAt,
+                inheritArrivalLead: initial?.inheritArrivalLead,
                 arrivalLeadMinutes: lead, route: alarmRoute(lead, importedTicket) });
             close();
         },
@@ -787,7 +787,6 @@ export function useRouteSelectController({
         routeErrorCode,
         showTransitRecovery,
         routeSubmitPending,
-        waitingForPreview,
         routePointUiRevisionRef,
         routeDepartureAt,
         hasExplicitDeparture,

@@ -69,7 +69,7 @@ export default function ScheduleAgendaCard({
   const timeColumn = useMemo(() => formatAgendaDetailTimeColumn(item), [item]);
   const dateRange = useMemo(() => getAgendaMultiDaySummary(item), [item]);
   const multiDaySummary = showMultiDaySummary ? dateRange : null;
-  const { departureText, departurePassed, recommendsDeparture, departureLabel } = getCalendarDepartureLabel(
+  const { departureText, departurePassed, recommendsDeparture, departureLabel, departureSuffix } = getCalendarDepartureLabel(
     item, metadata.departureAt, getActiveCalendarScheduleCacheMemberId(), daily,
   );
   const travelText = item.routeSetupRequired
@@ -370,7 +370,7 @@ export default function ScheduleAgendaCard({
                     {inlineTravel && recommendsDeparture && departureText ? (
                       <>
                         <Text style={[styles.departureText, styles.departureTime, { color: departureColor }]}>{departureText}</Text>
-                        {' 출발 권장'}
+                        {` ${departureSuffix}`}
                       </>
                     ) : travelCue}
                   </Text>

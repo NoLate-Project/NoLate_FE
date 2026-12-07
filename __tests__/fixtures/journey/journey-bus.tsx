@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { JourneyAutomaticTrialPanel } from "./JourneySelectedRouteTrial";
 import { journeyBusFixtures } from "../../../src/modules/journey/journeyBusFixtures";
-import { syntheticBusMappingRoute } from "../../../src/modules/journey/journeyBusMappingFixture";
+import { syntheticBusMappingRoute } from "../../../test-support/journeyBusMappingFixture";
 import { resolveJourneyBusRouteMapping } from "../../../src/modules/journey/journeyBusRouteBinding";
 
 export default function JourneyBusRoute() {

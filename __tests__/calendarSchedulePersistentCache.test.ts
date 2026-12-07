@@ -11,6 +11,8 @@ import {
   refreshCalendarScheduleCache,
   setCalendarScheduleCacheServerRevision,
 } from '../src/modules/schedule/calendarScheduleCache';
+import { getDayTimelineEventMetadata } from '../src/modules/schedule/dayTimelineLayout';
+import { getScheduleAlarmEstimate } from '../src/modules/schedule/scheduleAlarmEstimate';
 import { getMonthRange } from '../src/modules/schedule/calendarRange';
 import type { ScheduleItem } from '../src/modules/schedule/types';
 
@@ -67,6 +69,48 @@ describe('account-scoped persistent calendar schedule cache', () => {
     expect(readCalendarScheduleCache(august.startAt, august.endAt).items).toEqual([
       expect.objectContaining({ id: '101', title: '복원할 일정' }),
     ]);
+  });
+
+  it('restores the TMAP departure clock and lead without storing route details or a live summary', async () => {
+    const august = getMonthRange('2026-08-01');
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    const item = { ...persistedSchedule(), travelMinutes: 40, departAt: '2026-08-17T02:10:17Z',
+      route: { departureAlarmOnly: true, departureProvider: 'TMAP', providerCheckedAt: '2026-08-10T22:00:00Z',
+        arrivalLeadMinutes: 10, path: [1] },
+      departureSummary: { scheduleId: 101, targetArrivalAt: persistedSchedule().startAt,
+        recommendedDepartureAt: '2026-08-17T02:01:00Z', travelMinutes: 49 } };
+    await refreshCalendarScheduleCache(august.startAt, august.endAt, jest.fn().mockResolvedValue([item]));
+    await constants.flushPersistence();
+    const raw = (await AsyncStorage.getItem(constants.persistedCacheKey(7)))!;
+    expect(raw).not.toContain('providerCheckedAt');
+    expect(raw).not.toContain('departureSummary');
+    expect(raw).not.toContain('"path"');
+    await constants.resetMemory();
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    expect(readCalendarScheduleCache(august.startAt, august.endAt).items[0]).toMatchObject({
+      departAt: item.departAt, travelMinutes: 40,
+      route: { departureProvider: 'TMAP', arrivalLeadMinutes: 10 },
+    });
+  });
+
+  it('shows the member’s own departure for a shared appointment before and after restoring the calendar', async () => {
+    const august = getMonthRange('2026-08-01');
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    const item: ScheduleItem = { ...persistedSchedule(), notificationEnabled: false,
+      myTravelPlan: { scheduleId: 101, memberId: 7, status: 'READY', travelMode: 'CAR', notificationEnabled: true,
+        departAt: '2026-08-17T02:10:17.000Z', travelMinutes: 40,
+        route: { departureAlarmOnly: true, departureProvider: 'TMAP', arrivalLeadMinutes: 10 } } };
+    const timing = { departureAt: item.myTravelPlan!.departAt, travelMinutes: 40 };
+    expect(getDayTimelineEventMetadata(item)).toMatchObject({ ...timing, travelMode: 'CAR' });
+    expect(getScheduleAlarmEstimate(item)).toMatchObject(timing);
+    await refreshCalendarScheduleCache(august.startAt, august.endAt, jest.fn().mockResolvedValue([item]));
+    await constants.flushPersistence();
+    await constants.resetMemory();
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    const restored = readCalendarScheduleCache(august.startAt, august.endAt).items[0];
+    expect(restored.myTravelPlan).toBeUndefined();
+    expect(getScheduleAlarmEstimate(restored)).toMatchObject(timing);
+    expect(getDayTimelineEventMetadata(restored)).toMatchObject({ ...timing, travelMode: 'CAR' });
   });
 
   it('never hydrates another account cache and removes the current account cache on cleanup', async () => {

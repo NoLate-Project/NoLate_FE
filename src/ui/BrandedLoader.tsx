@@ -19,6 +19,7 @@ type BrandedLoaderProps = {
     style?: StyleProp<ViewStyle>;
     tone?: "accent" | "inverse";
     startup?: boolean;
+    animateMark?: boolean;
 };
 
 type BrandedLoadingStateProps = BrandedLoaderProps & {
@@ -34,6 +35,7 @@ export default function BrandedLoader({
     variant,
     style,
     startup = false,
+    animateMark,
 }: BrandedLoaderProps) {
     const motion = variant ? variants[variant] : startup ? "launch" : "sync";
     return (
@@ -45,7 +47,7 @@ export default function BrandedLoader({
             testID={`branded-loader-${size}`}
             style={[styles.frame, style]}
         >
-            <NoLateLoadingMark size={markSizes[size]} startup={startup} motion={motion} />
+            <NoLateLoadingMark size={markSizes[size]} startup={startup} motion={motion} animate={animateMark} />
         </View>
     );
 }
@@ -61,6 +63,7 @@ export function BrandedLoadingState({
     style,
     tone,
     startup,
+    animateMark,
 }: BrandedLoadingStateProps) {
     const { colors } = useTheme();
     const centerStartupLogo = startup && Platform.OS === "ios" && fill && size === "full";
@@ -80,7 +83,7 @@ export function BrandedLoadingState({
                 testID="branded-loading-state-content"
                 style={[styles.stateContent, { gap: textGaps[size] }, centerStartupLogo && styles.startupContent]}
             >
-                <BrandedLoader accessibilityLabel={accessibilityLabel} size={size} tone={tone} startup={startup} variant={variant} />
+                <BrandedLoader accessibilityLabel={accessibilityLabel} size={size} tone={tone} startup={startup} variant={variant} animateMark={animateMark} />
                 {title || caption ? (
                     <View style={[styles.stateCopy, centerStartupLogo && styles.startupCopy]}>
                         {title ? <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text> : null}

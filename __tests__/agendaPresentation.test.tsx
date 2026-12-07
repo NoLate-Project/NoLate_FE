@@ -1,5 +1,6 @@
 import React from "react";
 import {
+    AccessibilityInfo,
     ActionSheetIOS,
     Animated,
     Dimensions,
@@ -18,6 +19,7 @@ import TestRenderer, {
 } from "react-test-renderer";
 
 import {
+    getAgendaDateTransitionDuration,
     MonthAgendaList,
     SelectedDayAgendaPanel,
 } from "../src/modules/schedule/components/list/ScheduleAgendaViews";
@@ -322,10 +324,10 @@ describe("schedule agenda presentation", () => {
         expect(departure.findAllByType(Text)[0].props.numberOfLines).toBe(1);
         const [time, recommendation] = departure.findAllByType(Text)[0].props.children.props.children;
         expect(time.props.children).toBe("오전 9:40");
-        expect(recommendation).toBe(" 출발 권장");
+        expect(recommendation).toBe(" 예상 출발");
         expect(departure.findAllByProps({ name: "navigate-outline" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ testID: "selected-day-agenda-card" })[0]
-            .props.accessibilityLabel).toContain(`${destination}, 오전 9:40 출발 권장`);
+            .props.accessibilityLabel).toContain(`${destination}, 오전 9:40 예상 출발`);
     });
 
     test("월간 시트 연결선은 시간 일정의 첫 점과 마지막 점 사이에만 나타난다", async () => {
@@ -588,7 +590,7 @@ describe("schedule agenda presentation", () => {
         expect(onChange).toHaveBeenCalledWith(true);
     });
 
-    test("오늘 펼친 일정에만 현재 시각을 시간순으로 놓고 이동 일정은 도착지만 읽는다", async () => {
+    test("오늘의 현재 시각은 접힌 시트와 펼친 시트에서 같은 시간순에 표시된다", async () => {
         const getDimensions = Dimensions.get.bind(Dimensions);
         jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
         jest.useFakeTimers();
@@ -616,9 +618,176 @@ describe("schedule agenda presentation", () => {
             expect(locationRow.findByProps({ name: "location-outline" })).toBeDefined();
 
             await act(async () => { renderer!.update(panel("2026-07-14", false)); });
-            expect(renderer!.root.findAllByProps({ testID: "agenda-now-line" })).toHaveLength(0);
+            expect(renderer!.root.findByProps({ testID: "agenda-now-line" }).props.accessibilityLabel).toBe("현재 시각 오후 12:18");
+            expect(renderer!.root.findByType(ScrollView).findByProps({ testID: "agenda-now-line" })).toBeDefined();
+            const clockMotion = jest.spyOn(Animated, "timing");
+            await act(async () => { jest.advanceTimersByTime(60_024); });
+            expect(renderer!.root.findByProps({ testID: "agenda-now-line" }).props.accessibilityLabel).toBe("현재 시각 오후 12:19");
+            expect(StyleSheet.flatten(renderer!.root.findByProps({ testID: "agenda-now-rule" }).props.style).opacity).toBe(0.64);
+            expect(clockMotion).toHaveBeenCalledWith(expect.any(Animated.Value), expect.objectContaining({ duration: 240, useNativeDriver: true }));
             await act(async () => { renderer!.update(panel("2026-07-15", true)); });
             expect(renderer!.root.findAllByProps({ testID: "agenda-now-line" })).toHaveLength(0);
+
+            jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+            await act(async () => { renderer!.update(panel("2026-07-14", false)); });
+            clockMotion.mockClear();
+            await act(async () => { jest.advanceTimersByTime(60_000); });
+            expect(renderer!.root.findByProps({ testID: "agenda-now-line" }).props.accessibilityLabel).toBe("현재 시각 오후 12:20");
+            expect(clockMotion).not.toHaveBeenCalledWith(expect.any(Animated.Value), expect.objectContaining({ duration: 240 }));
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test.each([false, true])("일정 시작을 지나면 같은 현재 시각 선이 일정 아래로 이동한다 (펼침 %s)", async expanded => {
+        jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+        const getDimensions = Dimensions.get.bind(Dimensions);
+        jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date(2026, 6, 14, 12, 18, 58));
+        const startingItem = {
+            ...schedule("starting", 14, 12, "곧 시작하는 일정"),
+            startAt: new Date(2026, 6, 14, 12, 19).toISOString(),
+        };
+        const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+
+        try {
+            await act(async () => {
+                renderer = TestRenderer.create(
+                    <ThemeProvider>
+                        <SelectedDayAgendaPanel selectedDay="2026-07-14" items={[startingItem]}
+                            loading={false} error={null} bottomInset={0} onPressRetry={jest.fn()}
+                            onOpenSchedule={jest.fn()} onRequestViewMode={jest.fn()}
+                            sheetDisclosure={{ expanded, onChange: jest.fn() }} />
+                    </ThemeProvider>,
+                );
+            });
+            const marker = () => renderer!.root.findByProps({ testID: "agenda-now-line" });
+            const rowOrder = () => renderer!.root.findAll(node =>
+                node.props.testID === "agenda-now-line" || node.props.testID === "selected-day-agenda-card",
+            ).map(node => node.props.testID);
+            const originalMarker = marker();
+            const scroll = () => renderer!.root.findByType(ScrollView);
+            const layoutClock = (y: number) => {
+                const clockRow = renderer!.root.findAll(node => node.props.layout?.duration === 280 && node.props.onLayout)[0];
+                clockRow.props.onLayout({ nativeEvent: { layout: { y, height: 28 } } });
+            };
+            const before = rowOrder();
+            expect(before.indexOf("agenda-now-line")).toBeLessThan(before.indexOf("selected-day-agenda-card"));
+            await act(async () => {
+                scroll().props.onLayout({ nativeEvent: { layout: { height: 72 } } });
+                layoutClock(0);
+            });
+
+            await act(async () => { jest.advanceTimersByTime(2_024); });
+            const after = rowOrder();
+            expect(marker()).toBe(originalMarker);
+            expect(marker().props.accessibilityLabel).toBe("현재 시각 오후 12:19");
+            expect(after.indexOf("selected-day-agenda-card")).toBeLessThan(after.indexOf("agenda-now-line"));
+            await act(async () => { layoutClock(64); });
+            if (expanded) {
+                expect(scrollTo).not.toHaveBeenCalled();
+            } else {
+                expect(scrollTo).toHaveBeenLastCalledWith({ y: 24, animated: true });
+                scrollTo.mockClear();
+                await act(async () => {
+                    scroll().props.onScrollBeginDrag();
+                    layoutClock(96);
+                });
+                expect(scrollTo).not.toHaveBeenCalled();
+            }
+        } finally {
+            scrollTo.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
+    test.each([false, true])("날짜 전환 중에는 이전 목록을 숨기고 최근 선택의 일정만 조작한다 (펼침 %s)", async expanded => {
+        jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+        const transitionDuration = getAgendaDateTransitionDuration(1);
+        const completions: Animated.EndCallback[] = [];
+        const timing = Animated.timing.bind(Animated);
+        const motion = jest.spyOn(Animated, "timing").mockImplementation((value, config) => (
+            config.duration === transitionDuration ? {
+                start: callback => { if (callback) completions.push(callback); },
+                stop: jest.fn(),
+                reset: jest.fn(),
+            } : timing(value, config)
+        ));
+        const items = [schedule("first", 14, 9, "이전 일정"), schedule("next", 15, 9, "다음 일정")];
+        const renderDate = (day: string, dayItems = items) => (
+            <ThemeProvider>
+                <SelectedDayAgendaPanel selectedDay={`2026-07-${day}`} items={dayItems}
+                    loading={false} error={null} bottomInset={0} onPressRetry={jest.fn()}
+                    onOpenSchedule={jest.fn()} onRequestViewMode={jest.fn()}
+                    sheetDisclosure={{ expanded, onChange: jest.fn() }} />
+            </ThemeProvider>
+        );
+        const scrolls = () => renderer!.root.findAllByType(ScrollView);
+        await act(async () => { renderer = TestRenderer.create(renderDate("14")); });
+        const firstList = scrolls()[0];
+        await act(async () => { renderer!.update(renderDate("15")); });
+
+        expect(scrolls()[0]).toBe(firstList);
+        expect(scrolls().map(node => node.props.scrollEnabled)).toEqual([false, true]);
+        expect(renderedNodeText(scrolls()[1])).toContain("다음 일정");
+        expect(renderer!.root.findAll(node => node.props.accessibilityElementsHidden === true &&
+            node.props.pointerEvents === "none").length).toBeGreaterThan(0);
+
+        await act(async () => { renderer!.update(renderDate("16")); });
+        expect(renderedText(renderer!)).not.toContain("이전 일정");
+        expect(renderedNodeText(scrolls()[1])).toContain("일정이 없어요");
+        await act(async () => { completions[0]({ finished: true }); });
+        expect(scrolls()).toHaveLength(2);
+        await act(async () => { completions[1]({ finished: true }); });
+        expect(scrolls()).toHaveLength(1);
+        expect(renderedText(renderer!)).not.toContain("다음 일정");
+
+        await act(async () => { renderer!.update(renderDate("16", [...items, schedule("late-data", 16, 12)])); });
+        expect(motion.mock.calls.filter(([, config]) => config.duration === transitionDuration)).toHaveLength(2);
+        expect(renderedNodeText(scrolls()[0])).toContain("late-data");
+    });
+
+    test.each(["detail", "list"])("저장은 편집기를 닫은 뒤 새 행만 순서대로 삽입한다 (%s)", async mode => {
+        jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+        jest.useFakeTimers();
+        const initial = [schedule("earlier", 14, 9, "오전 일정"), schedule("later", 14, 16, "오후 일정")];
+        const inserted = schedule("saved", 14, 11, "새 일정");
+        const renderPanel = (visible: boolean, saved = false) => {
+            const shared = {
+                items: saved ? [...initial, inserted] : initial,
+                loading: false, error: null, bottomInset: 0, onPressRetry: jest.fn(),
+                onOpenSchedule: jest.fn(), onRequestViewMode: jest.fn(),
+                saveReturnVisible: visible, reduceEntryMotion: false,
+            };
+            return <ThemeProvider>
+                {mode === "detail" ? <SelectedDayAgendaPanel {...shared} selectedDay="2026-07-14"
+                    sheetDisclosure={{ expanded: true, onChange: jest.fn() }} savedItemId={saved ? inserted.id : undefined} />
+                    : <MonthAgendaList {...shared} visibleMonth="2026-07-01" entryDate="2026-07-14"
+                        savedEntry={saved ? { itemId: inserted.id, categoryId: category.id } : undefined} />}
+            </ThemeProvider>;
+        };
+        const cards = () => renderer!.root.findAllByType(ScheduleAgendaCard);
+        const entrances = () => renderer!.root.findAll(node => node.type === View && node.props.entering?.delay === 76);
+        try {
+            await act(async () => { renderer = TestRenderer.create(renderPanel(false)); });
+            const laterCard = cards()[1];
+            await act(async () => { renderer!.update(renderPanel(false, true)); });
+            expect(cards().map(card => card.props.item.id)).toEqual(["earlier", "later"]);
+            await act(async () => { renderer!.update(renderPanel(true, true)); });
+            expect(cards().map(card => card.props.item.id)).toEqual(["earlier", "later"]);
+
+            await act(async () => { jest.advanceTimersByTime(40); });
+            expect(cards().map(card => card.props.item.id)).toEqual(["earlier", "saved", "later"]);
+            expect(cards()[2]).toBe(laterCard);
+            expect(entrances()).toHaveLength(1);
+            expect(entrances()[0].findByType(ScheduleAgendaCard).props.item.id).toBe("saved");
+
+            await act(async () => { jest.advanceTimersByTime(310); });
+            await act(async () => { renderer!.update(renderPanel(false, true)); });
+            await act(async () => { renderer!.update(renderPanel(true, true)); });
+            expect(cards().map(card => card.props.item.id)).toEqual(["earlier", "saved", "later"]);
+            expect(entrances()).toHaveLength(0);
         } finally {
             jest.useRealTimers();
         }
@@ -1328,15 +1497,17 @@ describe("schedule agenda presentation", () => {
             });
             const cards = renderer!.root.findAllByType(ScheduleAgendaCard);
             expect(cards.find(card => card.props.item.id === "other")?.props.returnHighlightOpacity).toBeUndefined();
-            const savedCard = cards.find(card => card.props.item.id === "saved")!;
-            expect(savedCard.props.returnHighlightOpacity).toBeDefined();
-            const measureLayout = jest.fn((_content, onLayout) => onLayout(0, 510));
-            savedCard.props.cardRef.current = { measureLayout };
-            scroll.props.innerViewRef.current = {};
+            expect(cards.some(card => card.props.item.id === "saved")).toBe(false);
             const fades = () => timing.mock.calls.filter(([, config]) => config.duration === 240);
             expect(fades()).toHaveLength(0);
-            expect(measureLayout).not.toHaveBeenCalled();
             await act(async () => { renderer!.update(renderList(true)); });
+            await act(async () => { jest.advanceTimersByTime(40); });
+            const savedCard = renderer!.root.findAllByType(ScheduleAgendaCard).find(card => card.props.item.id === "saved")!;
+            expect(savedCard.props.returnHighlightOpacity).toBeDefined();
+            const measureLayout = jest.fn((_content, onLayout) => onLayout(0, 510, 320, 52));
+            savedCard.props.cardRef.current = { measureLayout };
+            scroll.props.innerViewRef.current = {};
+            expect(measureLayout).not.toHaveBeenCalled();
             await act(async () => { jest.advanceTimersByTime(80); });
             expect(measureLayout).toHaveBeenCalledTimes(1);
             const position = scrollTo.mock.lastCall?.[0];
@@ -1375,6 +1546,7 @@ describe("schedule agenda presentation", () => {
             await act(async () => { renderer!.update(renderPanel(true, [other])); });
             expect(fades()).toHaveLength(0);
             await act(async () => { renderer!.update(renderPanel(true, [other, saved])); });
+            await act(async () => { jest.advanceTimersByTime(40); });
             const cards = renderer!.root.findAllByType(ScheduleAgendaCard);
             const savedCard = cards.find(card => card.props.item.id === saved.id)!;
             savedCard.props.cardRef.current = {

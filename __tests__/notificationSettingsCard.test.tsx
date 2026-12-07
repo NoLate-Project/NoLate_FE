@@ -2,7 +2,7 @@ import React from "react";
 import type { ScheduleDepartureStatus } from "../src/api/schedule";
 import type { ScheduleItem } from "../src/modules/schedule/types";
 import { getScheduleAlarmEstimate } from "../src/modules/schedule/scheduleAlarmEstimate";
-import { AppState, Linking, Modal, StyleSheet, Switch } from "react-native";
+import { AppState, Linking, Modal, StyleSheet, Switch, Text } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import NotificationSettingsCard from "../src/modules/schedule/components/form/NotificationSettingsCard";
@@ -153,7 +153,7 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
     });
 
     async function renderCard(alertMode: "STANDARD" | "ALARM", variant: "card" | "flat" = "card",
-        overrides: Partial<React.ComponentProps<typeof NotificationSettingsCard>> = {}) {
+        overrides: Partial<React.ComponentProps<typeof NotificationSettingsCard>> = {}, openSettings = true) {
         await act(async () => {
             renderer = TestRenderer.create(
                 <NotificationSettingsCard
@@ -186,11 +186,34 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
             await Promise.resolve();
             await Promise.resolve();
         });
+        if (openSettings) await press("출발 알림 설정");
     }
 
+    test("알림이 접혀 있어도 이동 시각을 보여주고 설정을 눌렀을 때만 방식을 고른다", async () => {
+        await renderCard("STANDARD", "flat", { arrivalLeadMinutes: 150 }, false);
+        const root = renderer!.root;
+        const disclosure = () => root.findByProps({ accessibilityLabel: "출발 알림 설정" });
+        expect(disclosure().props.accessibilityState.expanded).toBe(false);
+        expect(root.findAllByProps({ accessibilityLabel: "출발 알림 방식" })).toHaveLength(0);
+        expect(root.findByProps({ accessibilityLabel: "도착 목표 오전 9:30" })).toBeTruthy();
+        expect(root.findByProps({ accessibilityLabel: "예상 출발 오전 8:54" })).toBeTruthy();
+        await press("출발 알림 설정");
+        expect(root.findByProps({ accessibilityLabel: "출발 알림 방식" })).toBeTruthy();
+        await press("출발 알림 설정");
+        expect(disclosure().props.accessibilityState.expanded).toBe(false);
+    });
+
+    test("알림이 꺼져 있어도 전날의 출발과 도착 목표를 구분한다", async () => {
+        await renderCard("STANDARD", "card", {
+            enabled: false, startAt: new Date(2027, 0, 1, 1), arrivalLeadMinutes: 150,
+        }, false);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "예상 출발 전날 오후 9:54" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "도착 목표 전날 오후 10:30" })).toBeTruthy();
+    });
+
     test.each([
-        ["2026-11-22T10:50:00Z", "오후 6:40", "오후 7:47 도착 예정"],
-        ["2026-11-22T11:00:00Z", "오후 6:53", "오후 8:00 도착 예정"],
+        ["2026-11-22T10:50:00Z", "오후 6:40", "오후 7:47"],
+        ["2026-11-22T11:00:00Z", "오후 6:53", undefined],
     ])("ODsay 알림 시각이 경로와 일정의 도착 기준을 따른다 (%s)", async (start, departure, arrival) => {
         await renderCard("STANDARD", "flat", {
             startAt: new Date(start),
@@ -202,9 +225,10 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
                 totalDurationMinutes: 67, totalDurationSeconds: 3990, steps: [],
             },
         });
-        const summary = renderer!.root.findByProps({ testID: "notification-flat-summary" });
+        const summary = renderer!.root.findByProps({ testID: "schedule-travel-times" });
         expect(summary.findByProps({ children: departure })).toBeTruthy();
-        expect(summary.findByProps({ children: arrival })).toBeTruthy();
+        if (arrival) expect(summary.findByProps({ accessibilityLabel: `도착 예정 ${arrival}` })).toBeTruthy();
+        else expect(summary.findAllByProps({ children: "도착 예정" })).toHaveLength(0);
     });
 
     test.each(["FREE", "PREMIUM"] as const)(
@@ -263,11 +287,7 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
                 accessibilityLabel: "출발 알람 선택",
             }).props.accessibilityState,
         ).toEqual({ checked: false });
-        expect(
-            renderer!.root.findAllByProps({
-                testID: "notification-alert-mode-disclosure",
-            }),
-        ).toHaveLength(0);
+        expect(renderer!.root.findByProps({ testID: "notification-alert-mode-disclosure" }).props.accessibilityState.expanded).toBe(true);
 
         await act(async () => {
             renderer!.root
@@ -350,7 +370,23 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         for (const copy of ["교통 상황에 따라 권장 출발 시각이 바뀔 수 있어요.", "일정을 저장하면 출발시각을 확인할 수 있어요.", "알림 배너로 알려드려요."]) {
             expect(root.findAllByProps({ children: copy })).toHaveLength(0);
         }
+        expect(root.findAllByType(Text).filter(node => node.props.children === "출발 5분 전에 지도 확인 알림을 보내요.")).toHaveLength(1);
         expect(root.findAllByProps({ accessibilityLabel: "추천 알림 설정 적용" })).toHaveLength(0);
+    });
+
+    test("계산 방법과 비교용 제목을 숨기고 예상 출발만 표시한다", async () => {
+        const item: ScheduleItem = {
+            id: "7", title: "다음 주 약속", startAt: "2026-12-14T05:00:00Z", endAt: "2026-12-14T05:00:00Z",
+            category: { id: "test", title: "검증", color: "#2463DB" }, travelMode: "CAR", notificationEnabled: true,
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 10, departureProvider: "TMAP" },
+            travelMinutes: 40, departAt: "2026-12-14T04:10:17Z",
+        };
+        const estimate = getScheduleAlarmEstimate(item);
+        expect(estimate.departureAt).toBe("2026-12-14T04:10:17.000Z");
+        await renderCard("ALARM", "flat", { startAt: new Date(item.startAt), savedAlarmEstimate: estimate });
+        expect(renderer!.root.findByProps({ children: "예상 출발" })).toBeTruthy();
+        expect(JSON.stringify(renderer!.toJSON())).not.toMatch(/거리로 (예상|예측)|교통 조회 후|등록 직후/);
+        expect(renderer!.root.findByProps({ children: "오후 1:10" })).toBeTruthy();
     });
 
     test.each([
@@ -377,11 +413,11 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         const root = renderer!.root;
         expect(root.findByProps({ children: clock })).toBeTruthy();
         if (minutes) {
-            expect(root.findByProps({ children: `${minutes}분 소요` })).toBeTruthy();
-            expect(root.findByProps({ children: "오전 1:50 도착 예정" })).toBeTruthy();
+            expect(estimate.travelMinutes).toBe(minutes);
+            expect(root.findByProps({ accessibilityLabel: "도착 예정 오전 1:50" })).toBeTruthy();
         } else {
             expect(root.findAllByProps({ children: "28분 소요" })).toHaveLength(0);
-            expect(root.findAllByProps({ children: "오전 1:50 도착 예정" })).toHaveLength(0);
+            expect(root.findAllByProps({ accessibilityLabel: "도착 예정 오전 1:50" })).toHaveLength(0);
         }
     });
 
@@ -394,13 +430,13 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         const root = renderer!.root;
         if (sameAppointment) {
             expect(root.findByProps({ children: "오전 8:40" })).toBeTruthy();
-            expect(root.findByProps({ children: "오전 9:16 도착 예정" })).toBeTruthy();
+            expect(root.findByProps({ accessibilityLabel: "도착 예정 오전 9:16" })).toBeTruthy();
         } else {
-            expect(root.findAllByProps({ testID: "notification-flat-summary-main" })).toHaveLength(0);
+            expect(root.findAllByProps({ testID: "schedule-travel-times" })).toHaveLength(0);
         }
     });
 
-    test("flat UI는 추천 출발 요약과 알림 방식을 한 카드에 모으고 내부 권한 표는 숨긴다", async () => {
+    test("이동 요약은 알림 방식과 분리하고 같은 시각과 소요 시간을 반복하지 않는다", async () => {
         await renderCard("ALARM", "flat");
 
         expect(
@@ -414,27 +450,27 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(
             StyleSheet.flatten(renderer!.root.findByProps({ testID: "notification-settings-toggle-row" }).props.style),
         ).toMatchObject({
-            borderBottomWidth: 0,
-            paddingHorizontal: 0,
+            minHeight: 52,
+            borderTopWidth: StyleSheet.hairlineWidth,
         });
-        expect(renderer!.root.findByProps({ testID: "notification-flat-summary" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ testID: "notification-mode-card" })).toBeTruthy();
         expect(renderer!.root.findByProps({ children: "출발 알림" })).toBeTruthy();
         expect(renderer!.root.findByProps({ children: "푸시 알림" })).toBeTruthy();
         expect(renderer!.root.findByProps({ children: "출발 알람" })).toBeTruthy();
         expect(StyleSheet.flatten(
-            renderer!.root.findByProps({ testID: "notification-flat-summary" }).props.style,
+            renderer!.root.findByProps({ testID: "notification-mode-card" }).props.style,
         )).toMatchObject({
             borderWidth: StyleSheet.hairlineWidth,
             borderRadius: 16,
             backgroundColor: "#F7F7F8",
         });
         expect(StyleSheet.flatten(
-            renderer!.root.findByProps({ testID: "notification-flat-summary-main" }).props.style,
-        )).toMatchObject({ minHeight: 82 });
+            renderer!.root.findByProps({ testID: "schedule-travel-times" }).props.style,
+        )).toMatchObject({ paddingVertical: 12 });
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "notification-alert-mode-picker" }).props.style,
         )).toMatchObject({
-            minHeight: 40,
+            minHeight: 48,
             margin: 8,
             borderRadius: 10,
         });
@@ -446,8 +482,8 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.trackColor)
             .toEqual({ false: "#D1D1D6", true: "#2979FF" });
         expect(StyleSheet.flatten(
-            renderer!.root.findByProps({ children: "권장 출발 시각" }).props.style,
-        )).toMatchObject({ fontWeight: "600" });
+            renderer!.root.findByProps({ children: "예상 출발" }).props.style,
+        )).toMatchObject({ fontWeight: "500" });
         expect(StyleSheet.flatten(
             renderer!.root
                 .findByProps({ testID: "notification-alert-mode-standard" })
@@ -473,9 +509,9 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         });
         const rendered = JSON.stringify(renderer!.toJSON());
         expect(rendered).not.toContain("교통 상황 반영");
-        expect(rendered).toContain("권장 출발 시각");
-        expect(rendered).toContain("36분 소요");
-        expect(rendered).toContain("오후 12:00 도착 예정");
+        expect(rendered).toContain("예상 출발");
+        expect(rendered).not.toContain("36분 소요");
+        expect(rendered).not.toContain("도착 예정");
         expect(rendered).toContain("소리 및 진동");
         expect(rendered).not.toContain("권장값 적용");
         expect(rendered).toContain("차임");

@@ -57,7 +57,7 @@ describe("departure alarm sync contract", () => {
         });
     });
 
-    it("parses a v2 occurrence plan while retaining elapsed slots for reconciliation", () => {
+    it.each([false, true])("validates the complete v2 plan but only keeps the departure alarm (legacy=%s)", (legacy) => {
         const occurrences = [
             {
                 occurrenceId: "M15",
@@ -109,7 +109,7 @@ describe("departure alarm sync contract", () => {
             alarmTriggerAt: "2026-07-29T02:10:00Z",
             alarmTitle: "지금 출발할 시간이에요",
             snoozeMinutes: "5",
-            alarmOccurrencesJson: JSON.stringify(occurrences),
+            alarmOccurrencesJson: JSON.stringify(legacy ? occurrences : occurrences.slice(-1)),
         }, memberId, now);
 
         expect(plan).toMatchObject({
@@ -117,12 +117,6 @@ describe("departure alarm sync contract", () => {
             generation: 5,
             validationRevision: 3,
             occurrences: [
-                {
-                    occurrenceId: "M15",
-                    nativeAlarmId: "schedule:41:member:7:occurrence:M15",
-                },
-                expect.objectContaining({ occurrenceId: "M10" }),
-                expect.objectContaining({ occurrenceId: "M5" }),
                 {
                     occurrenceId: "M0",
                     nativeAlarmId: "schedule:41:member:7:occurrence:M0",
@@ -142,7 +136,7 @@ describe("departure alarm sync contract", () => {
             alarmTriggerAt: "2026-07-29T02:10:00Z",
             alarmTitle: "지금 출발할 시간이에요",
             snoozeMinutes: "5",
-            alarmOccurrencesJson: JSON.stringify(occurrences),
+            alarmOccurrencesJson: JSON.stringify(legacy ? occurrences : occurrences.slice(-1)),
         }, memberId, now)).toMatchObject({ occurrenceId: "M0" });
     });
 

@@ -1,5 +1,7 @@
 import type { ScheduleAlertMode } from "./types";
 
+export const MAP_CHECK_HINT = "출발 5분 전에 지도 확인 알림을 보내요.";
+
 export const SCHEDULE_ALERT_MODE_PRESENTATION: Record<
     ScheduleAlertMode,
     {

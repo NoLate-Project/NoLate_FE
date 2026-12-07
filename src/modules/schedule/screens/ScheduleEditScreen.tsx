@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Calendar } from "react-native-calendars";
 import { useReducedMotion } from "react-native-reanimated";
 import "../components/calendar/calendarKoreanLocale";
@@ -16,9 +16,10 @@ import { getScheduleRouteCardScrollOffset } from "../components/form/scheduleRou
 import { scheduleFormCategoryManagerRoute, useCategoryManagementReturn } from "../components/form/useCategoryManagementReturn";
 import ScheduleCalendarSelectBox from "../components/form/ScheduleCalendarSelectBox";
 import { getWritableScheduleCategories } from "../categoryPermissions";
-import { formatScheduleFormDate, startOfLocalScheduleDay } from "../scheduleFormDate";
+import { startOfLocalScheduleDay } from "../scheduleFormDate";
 import styles from "./ScheduleEditScreen.styles";
-import { editDateText, hhmmText, mergeDateTime,
+import ScheduleDateTimeFields from "../components/form/ScheduleDateTimeFields";
+import { mergeDateTime,
     type ScheduleEditScreenProps } from "./scheduleEditPresentation";
 import { useScheduleEditScreen } from "./useScheduleEditScreen";
 
@@ -126,7 +127,8 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
             </View>
         );
     }
-    const { colors, mode, state, initialScrollToEnd, id, title, setTitle, notes, setNotes, titleFocused, setTitleFocused, notesFocused, setNotesFocused, categoryId, setCategoryId, categoryPickerOpen, categoryPickerClosing, originText, destinationText, travelMode, allDay, hasEndTime, notificationEnabled, setNotificationEnabled, alertMode, setAlertMode, notificationLeadMinutes, setNotificationLeadMinutes, notificationIntervalMinutes, setNotificationIntervalMinutes, detailLoading, mutationPending, categoryLoading, categoryError, calendarId, setCalendarId, calendars, calendarLoading, calendarError, setCalendarRetryKey, startDay, endDay, startTime, endTime, picker, displayPicker, router, insets, fieldAccent, inactiveSwitchTrack, formPlaceholderColor, editPageBackgroundStyle, developmentPreview, canDeleteSchedule, canChangeCalendar, editScrollRef, initialScrollAppliedRef, markFormDirty, setCategoryPickerExpanded, closeCategoryPicker, toggleCategoryPicker, categoryPickerMarginBottom, categoryChevronRotation, requestCloseEditScreen, categoryOptions, writableCalendars, category, routeInfo, routeReady, retryCategoryLoad, handleEndTimeEnabledChange, handleAllDayChange, togglePicker, heightAnim, outerOpacity, contentFade, openRoutePlanner, clearRoute, onDayPress, onTimeChange, save, remove, calendarTheme, isDisplayDate, isDisplayTime, calendarSelected } = screen;
+    const { colors, mode, state, initialScrollToEnd, id, title, setTitle, notes, setNotes, titleFocused, setTitleFocused, notesFocused, setNotesFocused, categoryId, setCategoryId, categoryPickerOpen, categoryPickerClosing, originText, destinationText, travelMode, allDay, hasEndTime, notificationEnabled, setNotificationEnabled, alertMode, setAlertMode, notificationLeadMinutes, setNotificationLeadMinutes, notificationIntervalMinutes, setNotificationIntervalMinutes, detailLoading, mutationPending, categoryLoading, categoryError, calendarId, setCalendarId, calendars, calendarLoading, calendarError, setCalendarRetryKey, startDay, endDay, startTime, endTime, picker, displayPicker, router, insets, fieldAccent, formPlaceholderColor, editPageBackgroundStyle, developmentPreview, canDeleteSchedule, canChangeCalendar, editScrollRef, initialScrollAppliedRef, markFormDirty, setCategoryPickerExpanded, closeCategoryPicker, toggleCategoryPicker, categoryPickerMarginBottom, categoryChevronRotation, requestCloseEditScreen, categoryOptions, writableCalendars, category, routeInfo, routeReady, retryCategoryLoad, handleEndTimeEnabledChange, handleAllDayChange, togglePicker, heightAnim, outerOpacity, contentFade, openRoutePlanner, clearRoute, onDayPress, onTimeChange, save, remove, calendarTheme, isDisplayDate, isDisplayTime, calendarSelected } = screen;
+    const appointment = mergeDateTime(startDay, startTime);
     const toggleCategoriesInForm = () => {
         toggleCategoryPicker();
         if (!largeText || categoryPickerOpen) return;
@@ -138,20 +140,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
             }
         });
     };
-    const endTimeSwitch = (
-        <Switch
-            accessibilityLabel="종료 시간"
-            accessibilityHint="켜면 종료 날짜와 시간을 설정합니다"
-            value={hasEndTime}
-            onValueChange={handleEndTimeEnabledChange}
-            trackColor={{ false: inactiveSwitchTrack, true: fieldAccent }}
-            thumbColor="#FFFFFF"
-            style={styles.toggleSwitch}
-        />
-    );
-    const endDateLabel = !largeText && allDay ? "마지막 날" : "종료 날짜";
-    const dateFieldBackground = largeText ? "transparent" : colors.surface2;
-    const selectedDateFieldBackground = mode === "dark" ? "rgba(75,157,255,0.12)" : "rgba(41,121,255,0.07)";
     return (
         <View
             testID="schedule-edit-root"
@@ -215,7 +203,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                             },
                         ]}
                     >
-                        <Text maxFontSizeMultiplier={largeText ? 2.5 : undefined} style={[styles.navigationSaveText, largeText && styles.navigationSaveTextLarge, { color: mode === "dark" ? "#4B9DFF" : "#2979FF" }]}>
+                        <Text maxFontSizeMultiplier={largeText ? 2.5 : undefined} style={[styles.navigationSaveText, largeText && styles.navigationSaveTextLarge, mode === "dark" && styles.navigationSaveTextDark]}>
                             {mutationPending ? "저장 중" : "저장"}
                         </Text>
                     </Pressable>
@@ -256,27 +244,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 />
             ) : null}
 
-            <ScheduleCalendarSelectBox
-                calendars={writableCalendars}
-                value={calendarId}
-                loading={calendarLoading}
-                error={calendarError}
-                locked={!canChangeCalendar}
-                optionWidth={largeText ? Math.max(160, width - 64) : undefined}
-                onRetry={() => setCalendarRetryKey((value) => value + 1)}
-                onChange={(nextCalendarId) => {
-                    if (!canChangeCalendar || nextCalendarId === calendarId) return;
-                    markFormDirty();
-                    closeCategoryPicker();
-                    setCalendarId(nextCalendarId);
-                    const nextCategories = getWritableScheduleCategories(state.categories).filter((candidate) => (
-                        (candidate.calendarId ?? null) === nextCalendarId
-                    ));
-                    setCategoryId(nextCategories[0]?.id ?? "");
-                }}
-                onManageCalendars={() => router.push("/schedule/calendars")}
-            />
-
             {categoryPickerOpen || categoryPickerClosing ? (
                 <Pressable
                     testID="schedule-edit-category-dismiss-layer"
@@ -289,7 +256,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
             ) : null}
 
             <View style={styles.categorySection}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>제목</Text>
                 <View
                     testID="schedule-edit-title-field"
                     style={[
@@ -319,7 +285,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                         multiline={largeText}
                         lineBreakStrategyIOS="hangul-word"
                         submitBehavior="blurAndSubmit"
-                        placeholder="예) 회의"
+                        placeholder="일정 제목"
                         placeholderTextColor={formPlaceholderColor}
                         style={[
                             styles.titleInput,
@@ -392,173 +358,44 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 </Animated.View>
             </View>
 
-            <Text style={[styles.label, { color: colors.textSecondary }]}>일시</Text>
-            <View
-                testID="schedule-edit-datetime-card"
-                style={[
-                    styles.dateTimeCard,
-                    {
-                        borderColor: colors.border,
-                        backgroundColor: largeText ? colors.surface2 : colors.surface,
-                    },
-                ]}
-            >
-                <View style={styles.dateTimeToggleRow}>
-                    <Text style={[styles.dateTimeRowTitle, { color: colors.textPrimary }]}>종일</Text>
-                    <Switch
-                        accessibilityLabel="종일 일정"
-                        accessibilityHint="켜면 시간 없이 날짜만 설정합니다"
-                        value={allDay}
-                        onValueChange={handleAllDayChange}
-                        trackColor={{ false: inactiveSwitchTrack, true: fieldAccent }}
-                        thumbColor="#FFFFFF"
-                        style={styles.toggleSwitch}
-                    />
-                </View>
+            <ScheduleCalendarSelectBox
+                calendars={writableCalendars}
+                value={calendarId}
+                loading={calendarLoading}
+                error={calendarError}
+                locked={!canChangeCalendar}
+                optionWidth={largeText ? Math.max(160, width - 64) : undefined}
+                onRetry={() => setCalendarRetryKey((value) => value + 1)}
+                onChange={(nextCalendarId) => {
+                    if (!canChangeCalendar || nextCalendarId === calendarId) return;
+                    markFormDirty();
+                    closeCategoryPicker();
+                    setCalendarId(nextCalendarId);
+                    const nextCategories = getWritableScheduleCategories(state.categories).filter((candidate) => (
+                        (candidate.calendarId ?? null) === nextCalendarId
+                    ));
+                    setCategoryId(nextCategories[0]?.id ?? "");
+                }}
+                onManageCalendars={() => router.push("/schedule/calendars")}
+            />
 
-                <View style={[styles.dateTimeDivider, { backgroundColor: colors.border }]} />
-
-                <View testID="schedule-edit-start-row" style={[styles.dateTimeValueRow, largeText ? !allDay && styles.dateTimeValueRowLarge : styles.dateTimeFieldRow]}>
-                    {!largeText && !allDay && (
-                        <Text style={[styles.dateTimeRowTitle, styles.dateTimeFieldLabel, { color: colors.textPrimary }]}>시작</Text>
-                    )}
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`시작 날짜 ${formatScheduleFormDate(startDay)}`}
-                        accessibilityState={{ expanded: picker === "startDate" }}
-                        onPress={() => togglePicker("startDate")}
-                        style={({ pressed }) => [
-                            styles.dateTimeDateAction,
-                            largeText ? !allDay && styles.dateTimeDateActionLarge : styles.dateTimeDateActionInline,
-                            !largeText && styles.dateTimeField,
-                            {
-                                backgroundColor: picker === "startDate" ? selectedDateFieldBackground : dateFieldBackground,
-                                opacity: pressed ? 0.62 : 1,
-                            },
-                        ]}
-                    >
-                        {(largeText || allDay) && <Text style={[styles.dateTimeRowTitle, { color: colors.textPrimary }]}>시작</Text>}
-                        <Text
-                            lineBreakStrategyIOS="hangul-word"
-                            style={[
-                                largeText ? styles.dateTimeDateText : styles.dateTimeDateTextInline,
-                                !largeText && styles.dateTimeFieldValue,
-                                { color: largeText ? colors.textSecondary : colors.textPrimary },
-                            ]}
-                        >
-                            {largeText ? editDateText(startDay) : formatScheduleFormDate(startDay)}
-                        </Text>
-                        {!largeText && <Ionicons accessible={false} name="calendar-outline" size={16} color={picker === "startDate" ? fieldAccent : colors.textSecondary} />}
-                    </Pressable>
-                    {!allDay ? (
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`시작 시간 ${hhmmText(startTime)}`}
-                            accessibilityState={{ expanded: picker === "startTime" }}
-                            onPress={() => togglePicker("startTime")}
-                            style={({ pressed }) => [
-                                styles.dateTimeClockAction,
-                                largeText ? styles.dateTimeClockActionLarge : styles.dateTimeClockField,
-                                !largeText && styles.dateTimeField,
-                                {
-                                    backgroundColor: picker === "startTime" ? selectedDateFieldBackground : dateFieldBackground,
-                                    opacity: pressed ? 0.62 : 1,
-                                },
-                            ]}
-                        >
-                            <Text style={[styles.dateTimeClockText, !largeText && styles.dateTimeClockFieldText, { color: colors.textPrimary }]}>{hhmmText(startTime)}</Text>
-                            <Ionicons accessible={false} name={largeText ? "chevron-forward-outline" : "time-outline"} size={16} color={picker === "startTime" ? fieldAccent : colors.textSecondary} />
-                        </Pressable>
-                    ) : largeText ? (
-                        <Ionicons accessible={false} name="chevron-forward-outline" size={16} color={colors.textSecondary} />
-                    ) : null}
-                </View>
-
-                <View style={[styles.dateTimeDivider, { backgroundColor: colors.border }]} />
-
-                {!largeText && !allDay && (
-                    <View testID="schedule-edit-end-toggle-row" style={styles.dateTimeToggleRow}>
-                        <Text style={[styles.dateTimeRowTitle, { color: colors.textPrimary }]}>종료 일시</Text>
-                        {endTimeSwitch}
-                    </View>
-                )}
-                {!largeText && !allDay && hasEndTime && <View style={[styles.dateTimeDivider, { backgroundColor: colors.border }]} />}
-
-                {(largeText || allDay || hasEndTime) && <View testID="schedule-edit-end-row" style={[styles.dateTimeValueRow, largeText ? !allDay && styles.dateTimeValueRowLarge : styles.dateTimeFieldRow]}>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${endDateLabel} ${formatScheduleFormDate(endDay)}`}
-                        accessibilityState={{
-                            disabled: !allDay && !hasEndTime,
-                            expanded: picker === "endDate",
-                        }}
-                        disabled={!allDay && !hasEndTime}
-                        onPress={() => togglePicker("endDate")}
-                        style={({ pressed }) => [
-                            styles.dateTimeDateAction,
-                            largeText ? !allDay && styles.dateTimeDateActionLarge : styles.dateTimeDateActionInline,
-                            !largeText && styles.dateTimeField,
-                            {
-                                backgroundColor: picker === "endDate" ? selectedDateFieldBackground : dateFieldBackground,
-                                opacity: !allDay && !hasEndTime ? 0.55 : pressed ? 0.62 : 1,
-                            },
-                        ]}
-                    >
-                        {(!hasEndTime || allDay || largeText) && (
-                            <Text style={[styles.dateTimeRowTitle, { color: colors.textPrimary }]}>
-                                {!largeText && allDay ? "마지막 날" : "종료"}
-                            </Text>
-                        )}
-                        <Text
-                            lineBreakStrategyIOS="hangul-word"
-                            style={[
-                                largeText ? styles.dateTimeDateText : styles.dateTimeDateTextInline,
-                                !largeText && styles.dateTimeFieldValue,
-                                { color: largeText ? colors.textSecondary : colors.textPrimary },
-                            ]}
-                        >
-                            {!allDay && !hasEndTime ? "설정 안 함" : largeText ? editDateText(endDay) : formatScheduleFormDate(endDay)}
-                        </Text>
-                        {!largeText && (allDay || hasEndTime) && (
-                            <Ionicons accessible={false} name="calendar-outline" size={16} color={picker === "endDate" ? fieldAccent : colors.textSecondary} />
-                        )}
-                    </Pressable>
-                    {allDay ? (
-                        largeText && <Ionicons accessible={false} name="chevron-forward-outline" size={16} color={colors.textSecondary} />
-                    ) : (
-                        <View style={[styles.dateTimeEndControls, largeText ? styles.dateTimeEndControlsLarge : styles.dateTimeClockField]}>
-                            {hasEndTime ? (
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`종료 시간 ${hhmmText(endTime)}`}
-                                    accessibilityState={{ expanded: picker === "endTime" }}
-                                    onPress={() => togglePicker("endTime")}
-                                    style={({ pressed }) => [
-                                        styles.dateTimeClockAction,
-                                        largeText && styles.dateTimeEndClockAction,
-                                        largeText && styles.dateTimeClockActionLarge,
-                                        !largeText && styles.dateTimeField,
-                                        !largeText && styles.dateTimeFieldValue,
-                                        {
-                                            backgroundColor: picker === "endTime" ? selectedDateFieldBackground : dateFieldBackground,
-                                            opacity: pressed ? 0.62 : 1,
-                                        },
-                                    ]}
-                                >
-                                    <Text style={[styles.dateTimeClockText, !largeText && styles.dateTimeClockFieldText, { color: colors.textPrimary }]}>{hhmmText(endTime)}</Text>
-                                    <Ionicons
-                                        accessible={false}
-                                        name={largeText ? "chevron-forward-outline" : "time-outline"}
-                                        size={16}
-                                        color={picker === "endTime" ? fieldAccent : colors.textSecondary}
-                                    />
-                                </Pressable>
-                            ) : null}
-                            {largeText && endTimeSwitch}
-                        </View>
-                    )}
-                </View>}
-            </View>
+            <ScheduleDateTimeFields
+                variant="edit"
+                largeText={largeText}
+                appointment={appointment}
+                endDay={endDay}
+                endTime={endTime}
+                allDay={allDay}
+                hasEndTime={hasEndTime}
+                picker={picker}
+                togglePicker={togglePicker}
+                handleAllDayChange={handleAllDayChange}
+                handleEndTimeEnabledChange={handleEndTimeEnabledChange}
+                routeReady={routeReady}
+                arrivalLead={screen.arrivalLead}
+                onArrivalLeadChange={screen.onArrivalLeadChange}
+                disabled={mutationPending}
+            />
 
             <Animated.View style={[styles.pickerContainer, {
                 borderColor:  colors.border,
@@ -591,7 +428,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     )}
                     {isDisplayTime && (
                         <DateTimePicker
-                            value={displayPicker === "startTime" ? startTime : endTime}
+                            value={displayPicker === "startTime" ? appointment : endTime}
                             mode="time"
                             display={Platform.OS === "ios" ? "spinner" : "default"}
                             themeVariant={mode === "dark" ? "dark" : "light"}
@@ -630,6 +467,9 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     intervalMinutes={notificationIntervalMinutes}
                     routeInfo={routeInfo}
                     savedAlarmEstimate={screen.savedAlarmEstimate}
+                    arrivalLeadMinutes={screen.arrivalLead}
+                    editingStart={picker === "startTime"}
+                    onArrivalLeadChange={mutationPending ? undefined : screen.onArrivalLeadChange}
                     routePlannedArrivalAt={screen.routePlannedArrivalAt}
                     startAt={allDay
                         ? startOfLocalScheduleDay(startDay)

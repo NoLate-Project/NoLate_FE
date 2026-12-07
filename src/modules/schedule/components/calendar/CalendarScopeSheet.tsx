@@ -18,6 +18,7 @@ import type { ScheduleCalendar, ScheduleCalendarRole } from "../../../../api/sch
 import type { CalendarScope } from "../../calendarScope";
 import { useTheme } from "../../../theme/ThemeContext";
 import CalendarGlassSurface from "./CalendarGlassSurface";
+import CalendarArrivalSettings from "./CalendarArrivalSettings";
 import CalendarViewSettings, { type CalendarLayoutSetting } from "./CalendarViewSettings";
 
 type Props = {
@@ -34,6 +35,9 @@ type Props = {
     onClose: () => void;
     reduceMotionEnabled?: boolean;
 };
+
+type CalendarSettingsTarget = { id: number | null; title: string };
+type FocusTarget = "settings" | "arrival" | number | `gear:${CalendarScope}`;
 
 type CalendarOption = {
     key: CalendarScope;
@@ -99,18 +103,23 @@ export default function CalendarScopeSheet({
     const selectionSurface = mode === "dark" ? "rgba(88,151,255,0.14)" : "rgba(41,121,255,0.09)";
     const selectionBorder = mode === "dark" ? "#638FC8" : "#6C98ED";
     const options = buildOptions(calendars);
-    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [page, setPage] = useState<"view" | "arrival" | CalendarSettingsTarget>();
+    const settingsOpen = page !== undefined;
+    const targetCalendar = typeof page === "object" ? page : undefined;
+    const settingsTitle = targetCalendar ? `${targetCalendar.title} 설정` : page === "arrival" ? "도착 여유시간" : "보기 설정";
+    const gearButtons = useRef(new Map<FocusTarget, View>());
+    const arrivalButton = useRef<View>(null);
     const scopeScrollY = useRef(0);
     const scopeOffset = useRef({ x: 0, y: 0 });
     const settingsButton = useRef<View>(null);
     const shareButtons = useRef(new Map<number, View>());
-    const returnFocus = useRef<"settings" | number | undefined>(undefined);
+    const returnFocus = useRef<FocusTarget | undefined>(undefined);
     const showingShare = Boolean(shareContent);
     const optionsVisible = visible && !settingsOpen && !showingShare;
 
     useEffect(() => {
         if (!visible) {
-            setSettingsOpen(false);
+            setPage(undefined);
             scopeScrollY.current = 0;
             scopeOffset.current = { x: 0, y: 0 };
             returnFocus.current = undefined;
@@ -121,8 +130,8 @@ export default function CalendarScopeSheet({
         if (!optionsVisible || returnFocus.current === undefined) return;
         const task = requestAnimationFrame(() => {
             const id = returnFocus.current;
-            const target = id === "settings" ? settingsButton.current
-                : id === undefined ? null : shareButtons.current.get(id);
+            const target = id === "arrival" ? arrivalButton.current : id === "settings" ? settingsButton.current
+                : typeof id === "number" ? shareButtons.current.get(id) : id ? gearButtons.current.get(id) : null;
             const handle = findNodeHandle(target ?? null);
             if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
             returnFocus.current = undefined;
@@ -130,7 +139,7 @@ export default function CalendarScopeSheet({
         return () => cancelAnimationFrame(task);
     }, [optionsVisible]);
 
-    const rememberPosition = (target: "settings" | number) => {
+    const rememberPosition = (target: FocusTarget) => {
         scopeOffset.current = { x: 0, y: Math.max(0, scopeScrollY.current) };
         returnFocus.current = target;
     };
@@ -147,12 +156,12 @@ export default function CalendarScopeSheet({
 
     const openSettings = () => {
         rememberPosition("settings");
-        setSettingsOpen(true);
+        setPage("view");
     };
 
     const goBack = () => {
         if (showingShare) onCloseShare?.();
-        else if (settingsOpen) setSettingsOpen(false);
+        else if (settingsOpen) setPage(undefined);
         else onClose();
     };
 
@@ -198,13 +207,13 @@ export default function CalendarScopeSheet({
                                 </Pressable>
                             ) : null}
                             <View style={styles.headingCopy}>
-                                <Text accessibilityRole="header" maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: colors.textPrimary }]}>
-                                    {settingsOpen ? "보기 설정" : largeText ? "캘린더 선택" : "표시할 캘린더"}
+                                <Text accessibilityRole="header" numberOfLines={targetCalendar ? 2 : undefined} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: colors.textPrimary }]}>
+                                    {settingsOpen ? settingsTitle : largeText ? "캘린더 선택" : "표시할 캘린더"}
                                 </Text>
                             </View>
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={settingsOpen ? "보기 설정과 캘린더 선택 닫기" : "캘린더 선택 닫기"}
+                                accessibilityLabel={targetCalendar ? "캘린더 설정 닫기" : settingsOpen ? `${settingsTitle}과 캘린더 선택 닫기` : "캘린더 선택 닫기"}
                                 onPress={onClose}
                                 style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.55 : 1 }]}
                             >
@@ -212,7 +221,9 @@ export default function CalendarScopeSheet({
                             </Pressable>
                         </View>
 
-                        {settingsOpen ? (
+                        {page === "arrival" || targetCalendar ? (
+                            <CalendarArrivalSettings calendars={calendars} target={targetCalendar} onSaved={goBack} />
+                        ) : settingsOpen ? (
                             <CalendarViewSettings
                                 firstDay={firstDay}
                                 onChangeFirstDay={onChangeFirstDay}
@@ -235,6 +246,7 @@ export default function CalendarScopeSheet({
                                 >
                                     {options.map((option, index) => {
                                         const selected = value === option.key;
+                                        const gearKey = `gear:${option.key}` as const;
                                         return (
                                             <React.Fragment key={String(option.key)}>
                                             {index === 2 ? (
@@ -335,25 +347,54 @@ export default function CalendarScopeSheet({
                                                         <Text maxFontSizeMultiplier={2} style={[styles.shareButtonText, { color: largeText ? colors.textPrimary : selectionAccent }]}>공유하기</Text>
                                                     </Pressable>
                                                 ) : null}
+                                                {option.key !== "all" && (
+                                                    <Pressable
+                                                        ref={node => {
+                                                            if (node) gearButtons.current.set(gearKey, node);
+                                                            else gearButtons.current.delete(gearKey);
+                                                        }}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`${option.title} 설정`}
+                                                        accessibilityHint="새 일정의 도착 여유시간을 설정해요."
+                                                        onPress={() => {
+                                                            rememberPosition(gearKey);
+                                                            setPage({ id: option.calendar?.id ?? null, title: option.title });
+                                                        }}
+                                                        style={({ pressed }) => [
+                                                            styles.gear, largeText && styles.gearLarge,
+                                                            { borderTopColor: colors.border, opacity: pressed ? 0.55 : 1 },
+                                                        ]}
+                                                    >
+                                                        <Ionicons accessible={false} name="settings-outline" size={21} color={colors.textSecondary} />
+                                                        {largeText && <Text style={[styles.actionText, { color: colors.textPrimary }]}>설정</Text>}
+                                                    </Pressable>
+                                                )}
                                             </View>
                                             </React.Fragment>
                                         );
                                     })}
                                 </ScrollView>
 
-                                <View style={[styles.actions, { borderTopColor: colors.border }]}>
+                                <View style={[styles.actions, !largeText && styles.inlineActions, { borderTopColor: colors.border }]}>
                                     <Pressable
                                         ref={settingsButton}
                                         accessibilityRole="button"
                                         accessibilityLabel="캘린더 보기 설정"
                                         onPress={openSettings}
                                         style={({ pressed }) => [
-                                            styles.action,
+                                            styles.action, !largeText && styles.inlineAction,
                                             { backgroundColor: colors.surface2, opacity: pressed ? 0.62 : 1 },
                                         ]}
                                     >
                                         <Ionicons name="options-outline" size={19} color={colors.textPrimary} />
                                         <Text maxFontSizeMultiplier={1.5} style={[styles.actionText, { color: colors.textPrimary }]}>보기 설정</Text>
+                                    </Pressable>
+                                    <Pressable ref={arrivalButton} accessibilityRole="button" accessibilityLabel="캘린더별 도착 여유시간"
+                                        onPress={() => { rememberPosition("arrival"); setPage("arrival"); }}
+                                        style={({ pressed }) => [styles.action, !largeText && styles.inlineAction,
+                                            { backgroundColor: colors.surface2, opacity: pressed ? 0.62 : 1 }]}>
+                                        <Ionicons accessible={false} name="time-outline" size={19} color={colors.textPrimary} />
+                                        <Text maxFontSizeMultiplier={1.5} style={[styles.actionText, { color: colors.textPrimary }]}>도착 여유시간</Text>
                                     </Pressable>
                                 </View>
                             </Animated.View>
@@ -484,6 +525,8 @@ const styles = StyleSheet.create({
         width: 28,
         alignItems: "flex-end",
     },
+    gear: { minHeight: 48, minWidth: 48, alignItems: "center", justifyContent: "center" },
+    gearLarge: { flexDirection: "row", gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
     shareButton: {
         width: 72,
         alignSelf: "stretch",
@@ -505,7 +548,10 @@ const styles = StyleSheet.create({
         gap: 8,
         padding: 8,
     },
+    inlineActions: { flexDirection: "row" },
+    inlineAction: { flex: 1 },
     actions: {
+        gap: 8,
         borderTopWidth: StyleSheet.hairlineWidth,
         paddingTop: 12,
     },
@@ -519,6 +565,7 @@ const styles = StyleSheet.create({
         gap: 7,
     },
     actionText: {
+        flexShrink: 1,
         fontSize: 14,
         fontWeight: "800",
     },

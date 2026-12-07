@@ -13,7 +13,6 @@ import {
     type TransitPassStop,
 } from "./tmapApi";
 import { assessRoutePlausibility } from "./routePlausibility";
-import { OdsayApiError } from "./odsayApiError";
 
 export type {
     PlaceSearchItem,
@@ -314,7 +313,7 @@ function buildFutureTransitSearchTimes(departureAt: Date): Date[] {
 
 /**
  * 화면이 직접 provider API를 호출하지 않게 하는 라우팅 경계.
- * 대중교통은 ODsay로 고정한다. 지도 렌더러와 자동차·도보 공급자는 별개다.
+ * 대중교통은 서버의 TMAP 경로만 사용한다.
  * 자동차/도보 등 다른 수단의 공급자 정책은 기존 래퍼에 위임한다.
  */
 export async function getRouteAlternativeOptions(
@@ -338,7 +337,7 @@ export async function getRouteAlternativeOptions(
     const now = Date.now();
     const cached = routeCache.get(cacheKey);
     if (!options.forceRefresh && cached && cached.expiresAt > now
-        && (mode !== "TRANSIT" || cached.options.every((route) => route.provider === "odsay"))) {
+        && (mode !== "TRANSIT" || cached.options.every((route) => route.provider === "tmap"))) {
         return cloneRouteOptions(cached.options);
     }
     if (cached) routeCache.delete(cacheKey);
@@ -353,15 +352,11 @@ export async function getRouteAlternativeOptions(
         targetArrivalAt ? { targetArrivalAt } : { departureAt }
     ).then((legacyOptions) => {
         const renderableOptions = legacyOptions.filter(isRenderableProviderRoute);
-        if (mode === "TRANSIT" && renderableOptions.some((option) => option.provider !== "odsay")) {
-            throw new RouteSearchError("PROVIDER_UNAVAILABLE", "ODsay 대중교통 경로를 확인할 수 없습니다. 다시 검색해 주세요.");
+        if (mode === "TRANSIT" && renderableOptions.some((option) => option.provider !== "tmap")) {
+            throw new RouteSearchError("PROVIDER_UNAVAILABLE", "대중교통 경로를 확인할 수 없습니다. 다시 검색해 주세요.");
         }
         return renderableOptions
             .map((option) => ({ ...attachRouteQuality(option, origin, destination), providerCheckedAt: new Date(now).toISOString() }));
-    }).catch((error: unknown) => {
-        // maasRP returns the documented no-data code even when the HTTP request succeeds.
-        if (mode === "TRANSIT" && error instanceof OdsayApiError && error.providerCode === "400") return [];
-        throw error;
     });
 
     const resolveTransitServiceState = async (
@@ -380,7 +375,7 @@ export async function getRouteAlternativeOptions(
 
         const unknown = providerOptions.filter((option) => !isKnownNotOperatingTransitRoute(option));
         if (unknown.length > 0) {
-            // maasRP의 경로 추정값은 시간대를 반복 조회해도 운행 증거로 바뀌지 않는다.
+            // 경로 추정값은 시간대를 반복 조회해도 운행 증거로 바뀌지 않는다.
             // 미확인은 운행 종료와도 구분하고, 화면에 절대 도착시각을 확정해 주지 않는다.
             return unknown.map((option) => withTransitDepartureState(
                 option,
@@ -434,21 +429,13 @@ export async function getRouteAlternativeOptions(
         })
         .catch((error: unknown) => {
             if (error instanceof RouteSearchError) throw error;
-            if (mode === "TRANSIT" && error instanceof OdsayApiError && error.providerCode === "429") {
-                throw new RouteSearchError(
-                    "PROVIDER_QUOTA_EXCEEDED",
-                    "대중교통 경로 제공사의 조회 한도를 초과했습니다. 한도 복구 후 다시 이용해 주세요."
-                );
-            }
-            if (mode === "TRANSIT" && error instanceof OdsayApiError && error.providerCode === "500") {
-                throw new RouteSearchError("PROVIDER_UNAVAILABLE",
-                    "경로 제공사에서 오류가 발생했습니다. 잠시 후 다시 이용해 주세요." + (__DEV__ ? " [ODSAY:500]" : ""));
+            const status = (error as { response?: { status?: number } } | null)?.response?.status;
+            if (mode === "TRANSIT" && status === 429) {
+                throw new RouteSearchError("PROVIDER_QUOTA_EXCEEDED", "대중교통 조회 한도를 초과했어요. 잠시 후 다시 시도해 주세요.");
             }
             throw new RouteSearchError(
                 "PROVIDER_UNAVAILABLE",
-                "경로 서비스에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 검색해 주세요." +
-                (__DEV__ && error instanceof OdsayApiError && /^[A-Z_0-9-]{1,32}$/.test(error.providerCode ?? "")
-                    ? ` [ODSAY:${error.providerCode}]` : "")
+                "경로 서비스에 연결하지 못했습니다. 네트워크를 확인한 뒤 다시 검색해 주세요."
             );
         })
         .finally(() => {

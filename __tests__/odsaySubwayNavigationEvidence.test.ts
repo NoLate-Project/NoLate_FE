@@ -1,5 +1,5 @@
 jest.mock('../src/api/env', () => ({getEnv: jest.fn(() => undefined)}));
-import {parseTransitOptionsFromOdsay} from '../src/modules/map/odsayApi';
+import {parseTransitOptionsFromOdsay} from '../test-support/legacyTransitFixture';
 
 const rawLeg = () => ({trafficType: 1, duration: 10, distance: 3000, stationCount: 2,
     startID: 222, endID: 224, startName: '합성 출발역', endName: '합성 도착역',

@@ -14,7 +14,7 @@ export function matchesAlarmAppointment(scheduleStartAt: string, formStartAt: Da
     return Math.floor(Date.parse(scheduleStartAt) / 60_000) === Math.floor(formStartAt.getTime() / 60_000);
 }
 
-/** The reminder may retain an earlier departure after the provider's travel estimate expires. */
+/** Resolve the same saved or refreshed departure used on the detail screen. */
 export function getScheduleAlarmEstimate(item: ScheduleItem, departureStatus?: ScheduleDepartureStatus): ScheduleAlarmEstimate {
     const status = String(departureStatus?.scheduleId) === item.id ? departureStatus : undefined;
     const saved = getDayTimelineEventMetadata(item);

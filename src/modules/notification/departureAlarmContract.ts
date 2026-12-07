@@ -1,5 +1,6 @@
 export type DepartureAlarmOperation = "UPSERT" | "CANCEL";
 
+// Keep the retired ids so both snapshot replay and cancellation remove old device alarms.
 export const DEPARTURE_ALARM_OCCURRENCE_IDS = ["M15", "M10", "M5", "M0"] as const;
 export type DepartureAlarmOccurrenceId = typeof DEPARTURE_ALARM_OCCURRENCE_IDS[number];
 export type DepartureAlarmDecision = "ADVANCE_NOTICE" | "DEPART_NOW";
@@ -127,15 +128,12 @@ export function parseDepartureAlarmSyncPlanCommand(
     return {
         ...outer,
         planSchemaVersion: 2,
-        occurrences,
+        // Validate the entire legacy payload first. Only M0 rings. M5 is now a remote map push.
+        occurrences: [m0],
     };
 }
 
-/**
- * Compatibility helper for call sites that still expect one command. A v2 plan exposes its M0
- * occurrence, while synchronization code must use parseDepartureAlarmSyncPlanCommand so it does
- * not silently discard M15/M10/M5.
- */
+/** Compatibility helper for call sites that still expect a single command. */
 export function parseDepartureAlarmSyncCommand(
     data?: Record<string, unknown>,
     expectedRecipientMemberId?: number,
@@ -260,9 +258,9 @@ function parseV2Occurrences(
     } catch {
         return undefined;
     }
-    if (!Array.isArray(values) || values.length !== DEPARTURE_ALARM_OCCURRENCE_IDS.length) {
-        return undefined;
-    }
+    if (!Array.isArray(values)) return undefined;
+    const expectedIds = values.length === 1 ? ["M0"] : DEPARTURE_ALARM_OCCURRENCE_IDS;
+    if (values.length !== expectedIds.length) return undefined;
 
     const seen = new Set<DepartureAlarmOccurrenceId>();
     const occurrences: DepartureAlarmSyncCommand[] = [];
@@ -319,7 +317,7 @@ function parseV2Occurrences(
             snoozeMinutes,
         });
     }
-    if (!DEPARTURE_ALARM_OCCURRENCE_IDS.every(
+    if (!expectedIds.every(
         (occurrenceId, index) => occurrences[index]?.occurrenceId === occurrenceId,
     )) return undefined;
 

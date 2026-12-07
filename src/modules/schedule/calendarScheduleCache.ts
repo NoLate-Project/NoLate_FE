@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { routeArrivalLead } from "./arrivalLead";
+import { isTmapAlarm, withPersonalTmapAlarm } from "./departureAlarmInputs";
 import { dedupeCalendarSchedules } from "./calendarScheduleDedupe";
 import { getMonthRange } from "./calendarRange";
 import type { ScheduleItem } from "./types";
@@ -101,7 +103,9 @@ function isScheduleItem(value: unknown): value is ScheduleItem {
  * 화면 복원에 필요한 일정 요약만 저장한다. 경로 좌표, 메모, 참여자 이메일처럼
  * 달력 첫 화면에 필요하지 않은 정보는 디스크 캐시에 남기지 않는다.
  */
-function toPersistedScheduleItem(item: ScheduleItem): ScheduleItem {
+function toPersistedScheduleItem(schedule: ScheduleItem): ScheduleItem {
+    const item = withPersonalTmapAlarm(schedule);
+    const alarm = isTmapAlarm(item.route);
     return {
         id: item.id,
         ownerMemberId: item.ownerMemberId,
@@ -115,6 +119,8 @@ function toPersistedScheduleItem(item: ScheduleItem): ScheduleItem {
         allDay: item.allDay,
         travelMinutes: item.travelMinutes,
         departAt: item.departAt,
+        route: alarm ? { departureAlarmOnly: true, departureProvider: "TMAP",
+            arrivalLeadMinutes: routeArrivalLead(item.route) } : undefined,
         departedAt: item.departedAt,
         myDepartedAt: item.myDepartedAt,
         travelMode: item.travelMode,

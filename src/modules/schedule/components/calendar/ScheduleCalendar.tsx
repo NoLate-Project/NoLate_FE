@@ -242,6 +242,7 @@ export default function ScheduleCalendar({
         commitController: detailMonthCommitController,
         todayFocusTarget,
         animatedDayHeight,
+        monthAgendaFocus,
     });
     const {
         calendarEventMarkings,
@@ -518,6 +519,8 @@ export default function ScheduleCalendar({
                                         colors.selectedDayBg
                                     }
                                     selectedDayText={colors.selectedDayText}
+                                    selectedDayKey={getCalendarDaySelectionKey(selectedDay)}
+                                    reduceMotionEnabled={reduceMotionEnabled}
                                     initialSelectedDayKey={
                                         getCalendarDaySelectionKey(initialDate)
                                     }

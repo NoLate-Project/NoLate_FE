@@ -17,3 +17,9 @@ export function resolveProductionRouteDetailAdUnitId(
     const candidate = configuredAndroidAdUnitId?.trim();
     return candidate && ADMOB_AD_UNIT_ID_PATTERN.test(candidate) ? candidate : undefined;
 }
+
+/** Banner inventory must use its own ad unit, never an interstitial or App ID. */
+export function resolveProductionBannerAdUnitId(platform: string, ios?: string, android?: string): string | undefined {
+    const candidate = (platform === "ios" ? ios : platform === "android" ? android : undefined)?.trim();
+    return candidate && ADMOB_AD_UNIT_ID_PATTERN.test(candidate) ? candidate : undefined;
+}

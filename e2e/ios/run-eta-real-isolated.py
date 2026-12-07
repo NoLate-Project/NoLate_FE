@@ -254,8 +254,8 @@ def main():
                         help='After accepting the direct 360, observe the same vehicle at both stops with up to 20 public reads')
     parser.add_argument('--max-evaluations', type=int, choices=(1, 2, 3), default=3,
                         help='Bound actual provider calls; fewer than two accepted UI cases remains PARTIAL')
-    parser.add_argument('--journey-provider', choices=('odsay', 'tmap'), default='odsay',
-                        help='Defaults to a fresh ODsay selected route; choose Tmap explicitly for legacy route verification')
+    parser.add_argument('--journey-provider', choices=('tmap',), default='tmap',
+                        help='Use a saved TMAP route. Live selection of historical routes has been retired.')
     parser.add_argument('--mixed-route-order', choices=('bus-rail', 'rail-bus'),
                         help='Select a matching ODsay journey with one Seoul bus and one subway ride')
     parser.add_argument('--verify-deferred-rail-bus', action='store_true',
@@ -313,6 +313,9 @@ def main():
     parser.add_argument('--verify-live-bus-preview', action='store_true',
                         help='Compare the live bus preview on the private Gangnam–Yeoksam schedule with the saved route')
     args = parser.parse_args()
+    if (args.public_nowon_sillim or args.public_map_points or args.public_gangnam_yeoksam_bus
+            or args.mixed_route_order or args.verify_short_first_ride or args.verify_odsay_timetable_selection):
+        parser.error('This fixture needs a retired route seed. Use a saved TMAP input or run the alarm registration test.')
     if args.prebuilt_xctestrun is not None:
         try:
             args.prebuilt_xctestrun = pinned_xctestrun(args.prebuilt_xctestrun)
@@ -779,7 +782,7 @@ def main():
             }
             assert prepared['stationTimetableEnabled'] is not args.without_station_timetable
         target = dt.datetime.fromisoformat(prepared['targetArrivalAt']).astimezone(SEOUL).isoformat()
-        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=base, EXPO_PUBLIC_TRANSIT_PROVIDER=args.journey_provider,
+        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=base,
                    REACT_NATIVE_PACKAGER_HOSTNAME='127.0.0.1', CI='1')
         with log('metro.log') as output:
             metro = subprocess.Popen(['npx', 'expo', 'start', '--dev-client', '--localhost', '--port', '8086', '--max-workers', '2'],

@@ -12,6 +12,7 @@ jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
 }));
 
 jest.mock("../src/modules/map/TmapMapView", () => () => null);
+jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 24 }) }));
 jest.mock("../src/modules/journey/useSavedJourneyGuidanceView", () => ({
     useSavedJourneyGuidanceView: () => ({ snapshot: null, stage: null }),
 }));
@@ -118,11 +119,10 @@ describe("plain schedule detail presentation", () => {
         expect(presentation.notificationLabel).toBe(expected);
     });
 
-    test("이동 카드에 실제 알림 방식과 교통 확인 시점을 표시한다", () => {
-        expect(getDepartureAlertLabel(true, "ALARM", 30)).toBe("출발 알람 · 출발 30분 전부터 확인");
-        expect(getDepartureAlertLabel(true, "STANDARD", 60)).toBe("푸시 알림 · 출발 1시간 전부터 확인");
-        expect(getDepartureAlertLabel(true, "ALARM", null)).toBe("출발 알람");
-        expect(getDepartureAlertLabel(false, "ALARM", 30)).toBe("출발 알림 꺼짐");
+    test("이동 카드에 출발 알림 방식과 지도 확인 시점을 표시한다", () => {
+        expect(getDepartureAlertLabel(true, "ALARM")).toBe("출발 알람 · 출발 5분 전 지도 확인");
+        expect(getDepartureAlertLabel(true, "STANDARD")).toBe("푸시 알림 · 출발 5분 전 지도 확인");
+        expect(getDepartureAlertLabel(false, "ALARM")).toBe("출발 알림 꺼짐");
     });
 
     test("꺼진 알림은 저장된 ALARM 선호가 남아 있어도 없음으로 표시한다", () => {
@@ -529,15 +529,15 @@ describe("PlainScheduleDetailView", () => {
                 <PlainScheduleDetailView item={makeSchedule({ notes, sharePermission: editable ? "EDITOR" : "VIEWER", notificationEnabled: true })}
                     contentTopInset={0} contentBottomInset={0} onAddMemo={editable ? addMemo : undefined}
                     participants={{ count: 3, expanded, onToggle: toggle, renderRows: () => <Text>민지</Text> }}
-                    travelPlan={{ mapSummary: { mode, origin: "동작역", destination: "신림역", notificationLabel: "푸시 알림" }, statusLabel: "출발 알림 켜짐", actionLabel: "지도 앱 열기",
+                    travelPlan={{ mapSummary: { mode, origin: "동작역", destination: "신림역", notificationLabel: "푸시 알림" }, statusLabel: "출발 알림 켜짐", actionLabel: "길찾기",
                         pending: false, onPress: jest.fn() }} />
             </ThemeProvider>
         );
         const relevantText = () => renderer!.root.findAllByType(Text).map(node => node.props.children)
-            .filter(text => ["장소", "참여자", "민지", "알림", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "메모 추가", "2번 출구"].includes(text));
+            .filter(text => ["장소", "참여자", "민지", "알림", "동작역 → 신림역", "푸시 알림", "길찾기", "메모 추가", "2번 출구"].includes(text));
         const disclosure = () => renderer!.root.findByProps({ accessibilityLabel: "참여자 3명" });
         await act(async () => { renderer = TestRenderer.create(render("", true)); });
-        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "메모 추가"]);
+        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "길찾기", "메모 추가"]);
         expect(disclosure().props.accessibilityState.expanded).toBe(false);
         await act(async () => disclosure().props.onPress());
         expect(toggle).toHaveBeenCalledTimes(1);
@@ -545,9 +545,9 @@ describe("PlainScheduleDetailView", () => {
         expect(addMemo).toHaveBeenCalledTimes(1);
         await act(async () => { renderer!.update(render("2번 출구", false, true)); });
         expect(disclosure().props.accessibilityState.expanded).toBe(true);
-        expect(relevantText()).toEqual(["장소", "참여자", "민지", "동작역 → 신림역", "푸시 알림", "지도 앱 열기", "2번 출구"]);
+        expect(relevantText()).toEqual(["장소", "참여자", "민지", "동작역 → 신림역", "푸시 알림", "길찾기", "2번 출구"]);
         await act(async () => { renderer!.update(render("", false)); });
-        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "지도 앱 열기"]);
+        expect(relevantText()).toEqual(["장소", "참여자", "동작역 → 신림역", "푸시 알림", "길찾기"]);
     });
 
     test.each([
@@ -557,8 +557,8 @@ describe("PlainScheduleDetailView", () => {
         await act(async () => {
             renderer = TestRenderer.create(<ThemeProvider>
                 <PlainScheduleDetailView item={makeSchedule({ locationName })} contentTopInset={0} contentBottomInset={0}
-                    travelPlan={{ mapSummary: { mode: "TRANSIT", origin: "동작역", destination: "신림역", departure: "오전 9:10", notificationLabel: "출발 알람 · 출발 30분 전부터 확인" },
-                        statusLabel: "출발 알림 켜짐", actionLabel: "지도 앱 열기", pending: false, onPress: openMap }} />
+                    travelPlan={{ mapSummary: { mode: "TRANSIT", origin: "동작역", destination: "신림역", departure: "오전 9:10", notificationLabel: "출발 알람 · 출발 5분 전 지도 확인" },
+                        statusLabel: "출발 알림 켜짐", actionLabel: "길찾기", pending: false, onPress: openMap }} />
             </ThemeProvider>);
         });
         const labels = renderer!.root.findAllByType(Text).map(node => node.props.children);
@@ -566,7 +566,7 @@ describe("PlainScheduleDetailView", () => {
         expect(labels).toContain("오전 9:10");
         expect(labels.includes("장소")).toBe(separateLocation);
         if (separateLocation) expect(labels).toContain(locationName);
-        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.onPress());
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "길찾기" }).props.onPress());
         expect(openMap).toHaveBeenCalledTimes(1);
     });
 
@@ -607,13 +607,84 @@ describe("PlainScheduleDetailView", () => {
     });
 
     test.each([
-        { stale: false, modeLabel: "자동차 · 38분" },
-        { stale: true, modeLabel: "자동차" },
-    ])("지도 카드에서 출발시각과 같은 조회의 소요시간만 보여 준다 (stale=$stale)", async ({ stale, modeLabel }) => {
+        { mode: "CAR", participants: 1, label: "출발했어요" },
+        { mode: "TRANSIT", participants: 3, label: "참여자에게 출발 알리기" },
+    ] as const)("$mode 지도 선택창에서 직접 누른 경우에만 출발을 기록하고 지도 선택을 유지한다", async ({ mode, participants, label }) => {
+        const recordDeparture = jest.fn();
+        const schedule = makeSchedule({
+            id: "40", travelMode: mode, notificationEnabled: true, travelCollaborationEnabled: true,
+            origin: { name: "동작역", lat: 37.5, lng: 126.98 },
+            destination: { name: "신림역", lat: 37.48, lng: 126.93 },
+        });
+        const render = (state: Partial<ScheduleDetailPresentation> = {}) => (
+            <ThemeProvider><ScheduleDetailBackground
+                presentation={{ item: schedule, currentMemberId: 1, authoritativeDetailLoaded: true, isPlainSchedule: true,
+                    scheduleScreenVisible: true, nowMs: Date.parse(schedule.startAt) - 3600000, recordDeparture,
+                    recommendedDepartureAt: new Date("2026-07-14T09:20:00"),
+                    insets: { bottom: 0 }, plainHeaderHeight: 96, colors: { background: "#fff" }, ...state,
+                } as unknown as ScheduleDetailPresentation}
+                participantCount={participants} renderTravelPlanRows={() => null} mapReady={false} mapRevision={0}
+                onMapLoadStateChange={jest.fn()}
+            /></ThemeProvider>
+        );
+        await act(async () => { renderer = TestRenderer.create(render()); });
+        const root = renderer!.root;
+        const showChooser = () => act(async () => { root.findByProps({ accessibilityLabel: "길찾기" }).props.onPress(); });
+        const findRoute = root.findByProps({ accessibilityLabel: "길찾기" });
+        expect(findRoute.findByProps({ name: "trail-sign-outline" })).toBeTruthy();
+        expect(findRoute.props.accessibilityHint).toContain("지도 앱");
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        await showChooser();
+        const announce = root.findByProps({ accessibilityLabel: label });
+        expect(announce.props.disabled).toBe(false);
+        expect(announce.findByProps({ name: participants > 1 ? "people-outline" : "checkmark-circle-outline" })).toBeTruthy();
+        await act(async () => root.findByProps({ accessibilityLabel: "닫기" }).props.onPress());
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        await showChooser();
+        expect(recordDeparture).not.toHaveBeenCalled();
+        await act(async () => root.findByProps({ accessibilityLabel: label }).props.onPress());
+        expect(recordDeparture).toHaveBeenCalledTimes(1);
+        await act(async () => renderer!.update(render({ departureActionPending: true })));
+        expect(root.findByProps({ accessibilityLabel: "출발 기록 중" }).props.disabled).toBe(true);
+        expect(root.findByProps({ accessibilityLabel: "네이버지도" }).props.disabled).toBe(true);
+        await act(async () => renderer!.update(render({ departureSubmissionStatus: "failed" })));
+        await act(async () => root.findByProps({ accessibilityLabel: "출발 기록 재시도" }).props.onPress());
+        expect(recordDeparture).toHaveBeenCalledTimes(2);
+        await act(async () => renderer!.update(render({ currentMemberDepartedAt: "2026-07-14T09:14:00" })));
+        expect(root.findByProps({ children: "오전 9:14 출발 완료" })).toBeTruthy();
+        expect(root.findByProps({ accessibilityLabel: "네이버지도" }).props.disabled).toBe(false);
+        expect(root.findByProps({ children: "출발 완료" })).toBeTruthy();
+        expect(root.findByProps({ children: "오전 9:14" })).toBeTruthy();
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        expect(root.findAllByProps({ testID: "plain-schedule-detail-notification" })).toHaveLength(0);
+        expect(root.findByProps({ accessibilityLabel: "길찾기" })).toBeTruthy();
+        await act(async () => root.findByProps({ accessibilityLabel: "닫기" }).props.onPress());
+        await showChooser();
+        expect(root.findByProps({ children: "오전 9:14 출발 완료" })).toBeTruthy();
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        await act(async () => renderer!.update(render({ item: { ...schedule, travelCollaborationEnabled: false } })));
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        await act(async () => renderer!.update(render({ nowMs: Date.parse(schedule.endAt!) })));
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        await act(async () => renderer!.update(render({ item: { ...schedule, shareContentMode: "SCHEDULE_ONLY" } })));
+        expect(root.findAllByProps({ accessibilityLabel: label })).toHaveLength(0);
+        if (participants > 1) {
+            await act(async () => renderer!.update(render({ item: { ...schedule, origin: undefined } })));
+            expect(root.findAllByProps({ accessibilityLabel: "길찾기" })).toHaveLength(0);
+            expect(root.findByProps({ accessibilityLabel: "참여자에게 출발 알리기" }).props.disabled).toBe(false);
+        }
+    });
+
+    test.each([
+        { stale: false, modeLabel: "자동차 · 38분", savedClock: false },
+        { stale: true, modeLabel: "자동차", savedClock: false },
+        { stale: true, modeLabel: "자동차 · 28분", savedClock: true },
+    ])("지도 카드에서 출발시각과 같은 조회의 소요시간만 보여 준다 (stale=$stale, savedClock=$savedClock)", async ({ stale, modeLabel, savedClock }) => {
         const departure = "2026-12-05T08:40:00+09:00";
         const schedule = makeSchedule({
             id: "2", travelMode: "CAR", notificationEnabled: true, travelMinutes: 28,
-            departAt: "2026-12-05T08:50:00+09:00",
+            departAt: savedClock ? departure : "2026-12-05T08:50:00+09:00",
+            route: { departureAlarmOnly: true, departureProvider: "TMAP" },
             origin: { name: "동작역", lat: 37.50, lng: 126.98 }, destination: { name: "신림역", lat: 37.48, lng: 126.93 },
         });
         await act(async () => {
@@ -627,11 +698,12 @@ describe("PlainScheduleDetailView", () => {
             /></ThemeProvider>);
         });
         const root = renderer!.root;
-        expect(root.findByProps({ children: "추천 출발" })).toBeTruthy();
+        expect(root.findByProps({ children: "예상 출발" })).toBeTruthy();
+        expect(JSON.stringify(renderer!.toJSON())).not.toMatch(/거리로 (예상|예측)|교통 조회 후|등록 직후/);
         expect(root.findByProps({ children: "오전 8:40" })).toBeTruthy();
         expect(root.findByProps({ children: modeLabel })).toBeTruthy();
-        expect(root.findAllByProps({ children: "자동차 · 28분" })).toHaveLength(0);
-        expect(root.findByProps({ accessibilityLabel: "지도 앱 열기" }).props.accessibilityRole).toBe("button");
+        if (!savedClock) expect(root.findAllByProps({ children: "자동차 · 28분" })).toHaveLength(0);
+        expect(root.findByProps({ accessibilityLabel: "길찾기" }).props.accessibilityRole).toBe("button");
     });
 
     test("펼친 경로의 메모 버튼은 시트 움직임을 따르고 기존 메모를 연다", async () => {

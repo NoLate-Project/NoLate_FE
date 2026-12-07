@@ -134,7 +134,6 @@ export function RouteSelectResultsScreen({
         routeErrorCode,
         showTransitRecovery,
         routeSubmitPending,
-        waitingForPreview,
         appliesToSchedule,
         returnsToScheduleDraft,
         routePointUiRevisionRef,
@@ -924,23 +923,23 @@ export function RouteSelectResultsScreen({
                                             </Pressable>
                                             <Pressable
                                                 onPress={() => saveRouteOption(option, displayIndex)}
-                                                disabled={routeSubmitPending || waitingForPreview}
+                                                disabled={routeSubmitPending}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={appliesToSchedule ? "이 경로를 일정에 적용" : "이 경로 저장"}
                                                 accessibilityState={{
-                                                    busy: routeSubmitPending || waitingForPreview,
-                                                    disabled: routeSubmitPending || waitingForPreview,
+                                                    busy: routeSubmitPending,
+                                                    disabled: routeSubmitPending,
                                                 }}
                                                 style={[
                                                     styles.routeCardPrimaryButton,
                                                     largeRouteText && styles.routeCardActionExpanded,
                                                     {
                                                         backgroundColor: routeUi.accentBlue,
-                                                        opacity: routeSubmitPending || waitingForPreview ? 0.58 : 1,
+                                                        opacity: routeSubmitPending ? 0.58 : 1,
                                                     },
                                                 ]}
                                             >
-                                                <Text lineBreakStrategyIOS="hangul-word" style={[styles.routeCardPrimaryButtonText, largeRouteText && styles.routeCardActionTextExpanded]}>{routeSubmitPending || waitingForPreview ? waitingForPreview ? "시간표 확인 중" : "저장 중" : appliesToSchedule ? "일정에 적용" : "이 경로로 저장"}</Text>
+                                                <Text lineBreakStrategyIOS="hangul-word" style={[styles.routeCardPrimaryButtonText, largeRouteText && styles.routeCardActionTextExpanded]}>{routeSubmitPending ? "저장 중" : appliesToSchedule ? "일정에 적용" : "이 경로로 저장"}</Text>
                                             </Pressable>
                                         </View>
                                     )}

@@ -145,6 +145,17 @@ export function createScheduleCalendarStyles({
         fontWeight: "700",
         backgroundColor: "transparent",
     },
+    glidingMonthSelectionWeek: {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        flexDirection: "row",
+    },
+    glidingMonthSelectionCell: {
+        flex: 1,
+        alignItems: "center",
+        justifyContent: "center",
+    },
     detailMonthPagerViewport: {
         overflow: "hidden",
         width: "100%",

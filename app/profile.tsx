@@ -1,3 +1,4 @@
+import ProfileInquiries from "../src/modules/profile/ProfileInquiries";
 import ProfileAppSettings from "../src/modules/profile/ProfileAppSettings";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
@@ -236,6 +237,7 @@ export function ProfileScreen() {
                 accessibilityElementsHidden={hasOpenModal}
                 importantForAccessibility={hasOpenModal ? "no-hide-descendants" : "auto"}
                 keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={[
                     styles.content,
@@ -602,6 +604,7 @@ export function ProfileScreen() {
                 <View style={styles.section}>
                     <Text key={fontScale} accessibilityRole="header" style={[styles.sectionTitle, { color: colors.textSecondary }]}>이용 안내</Text>
                     <View style={[styles.settingsList, compactProfile && styles.compactSettingsList]}>
+                        {displayMemberId && profileVisible ? <ProfileInquiries key={displayMemberId} /> : null}
                         <ProfileSurface flat={compactProfile}
                             interactive
                             variant="card"

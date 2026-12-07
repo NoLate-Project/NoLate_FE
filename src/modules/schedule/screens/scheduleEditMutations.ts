@@ -11,7 +11,7 @@ import { resolveScheduleAlertModePayload } from "../scheduleAlertMode";
 import { normalizeScheduleFormRange } from "../scheduleFormDate";
 import { buildScheduleFormLocationName, buildScheduleFormPlace } from "../scheduleFormPlace";
 import { hasPersistableScheduleRoute } from "../scheduleRouteTiming";
-import { refreshOdsayScheduleTiming } from "../refreshOdsayScheduleTiming";
+import { resolveDraftTiming } from "../resolveDraftTiming";
 import { useScheduleStore } from "../store";
 import { applyTravelPlanToScheduleItem } from "../travelPlanPresentation";
 import type { ScheduleAlertMode, ScheduleCategory, ScheduleItem, TravelMode } from "../types";
@@ -94,7 +94,7 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
         try {
             mutationPendingRef.current = true;
             setMutationPending(true);
-            const reconciledRouteTiming = await refreshOdsayScheduleTiming({
+            const reconciledRouteTiming = await resolveDraftTiming({
                 departAt, route, travelMinutes, plannedArrivalAt: routeTimingTargetArrivalRef.current,
                 nextArrivalAt: nextStartAt, origin: nextOrigin, destination: nextDestination,
             });

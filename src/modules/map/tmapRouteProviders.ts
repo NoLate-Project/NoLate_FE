@@ -4,10 +4,7 @@ import { parseTmapPedestrianGeometry } from './tmapPedestrianGeometry';
 import type {
     Place,
 } from "../schedule/types";
-import {
-    getOdsayTransitRouteOptions,
-} from "./odsayApi";
-
+import { unwrapApiResponse, type ApiEnvelope } from "../../api/response";
 import {
     infoMapDebug,
     scheduleOpenStreetMapRequest,
@@ -237,17 +234,22 @@ export function parseTransitOptionsFromTmap(data: any): TransitRouteOption[] {
     return parsed.sort((a: TransitRouteOption, b: TransitRouteOption) => a.minutes - b.minutes);
 }
 
-/**
- * 저장·ETA 재조회·길안내가 같은 ODsay 원본 경로를 사용한다.
- * 키 누락·외부 오류·빈 결과를 TMAP 경로로 대체하지 않는다.
- */
-export async function getTransitRouteViaPreferredProvider(
+/** The legacy route list uses the authenticated server. Alarm registration never calls this endpoint. */
+export async function getTmapTransitRoutes(
     origin: Place,
     destination: Place,
     departureAt = new Date()
 ): Promise<TransitRouteOption[]> {
-    infoMapDebug("[대중교통옵션] 선택한 공급자", "odsay");
-    return getOdsayTransitRouteOptions(origin, destination, departureAt);
+    if (!Number.isFinite(departureAt.getTime())) return [];
+    // Search timestamps are minute-resolution Korean local time, including on devices abroad.
+    const searchDttm = new Date(departureAt.getTime() + 9 * 60 * 60_000)
+        .toISOString().slice(0, 16).replace(/\D/g, "");
+    // Parsing a saved itinerary must not initialize authentication or load mobile settings.
+    const { default: api } = require("../../api/api") as typeof import("../../api/api");
+    const { data } = await api.post<ApiEnvelope<unknown>>("/api/routes/transit", {
+        startX: origin.lng, startY: origin.lat, endX: destination.lng, endY: destination.lat, searchDttm,
+    }, { timeout: 10_000 });
+    return parseTransitOptionsFromTmap(unwrapApiResponse(data));
 }
 
 /** 지도 공급자 호출과 대체 경로를 조율해 `getDrivingAlternatives` 결과를 반환합니다. */

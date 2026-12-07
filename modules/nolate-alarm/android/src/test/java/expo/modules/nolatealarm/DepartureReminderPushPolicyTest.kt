@@ -17,6 +17,14 @@ class DepartureReminderPushPolicyTest {
   private val logicalEventKey = "event:00000000-0000-4000-8000-000000000041"
 
   @Test
+  fun mapChecksOpenTheRouteWithoutOfferingDepartureCompletion() {
+    val check = validData() + mapOf("departNow" to "false", "departureReminderDecision" to "ADVANCE_NOTICE")
+    assertFalse(requireNotNull(DepartureReminderPayload.fromPushData(check, null, now)).allowDepartureAction)
+    val departure = validData() + ("departNow" to "true")
+    assertTrue(requireNotNull(DepartureReminderPayload.fromPushData(departure, null, now)).allowDepartureAction)
+  }
+
+  @Test
   fun canonicalPayloadParsesAndSharesTheForegroundOsIdentity() {
     val parsed = DepartureReminderPayload.fromPushData(validData(), "provider-41", now)
 

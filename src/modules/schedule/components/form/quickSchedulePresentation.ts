@@ -11,7 +11,6 @@ import {
   dateFromDraftTime,
   formatKoreanDate,
   formatKoreanTime,
-  formatNotification,
   resolvePhotoPreviewAspectRatio,
   toHm,
   toYmd,
@@ -149,6 +148,7 @@ export function buildQuickSchedulePresentation({
 export function getQuickSchedulePreviewValue(
   draft: PreviewDraft,
   field: PreviewField,
+  compact = false,
 ) {
   switch (field) {
     case "date":
@@ -158,6 +158,9 @@ export function getQuickSchedulePreviewValue(
       const startAt = dateFromDraftTime(draft.date, draft.time);
       const endAt = new Date(startAt.getTime() + draft.durationMinutes * 60_000);
       const endTime = formatKoreanTime(toHm(endAt));
+      if (compact && toYmd(startAt) === toYmd(endAt) && (startAt.getHours() < 12) === (endAt.getHours() < 12)) {
+        return `${formatKoreanTime(draft.time)}–${endTime.slice(endTime.indexOf(" ") + 1)}`;
+      }
       return toYmd(startAt) === toYmd(endAt)
         ? `${formatKoreanTime(draft.time)} ~ ${endTime}`
         : `${formatKoreanTime(draft.time)} ~ ${formatKoreanDate(
@@ -171,9 +174,7 @@ export function getQuickSchedulePreviewValue(
       ) {
         return "없음";
       }
-      return `${formatNotification(
-        draft.notificationLeadMinutes,
-      )} · ${getScheduleAlertModeLabel(draft.alertMode)}`;
+      return getScheduleAlertModeLabel(draft.alertMode);
     case "location":
       return draft.location === "장소 미정" ? "미정" : draft.location;
     case "memo":

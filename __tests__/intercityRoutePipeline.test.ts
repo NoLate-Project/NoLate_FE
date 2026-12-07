@@ -6,7 +6,7 @@ jest.mock('../src/api/env', () => ({ getEnv: jest.fn(() => undefined) }));
 
 import capturedTmap from '../e2e/evidence/intercity-2026-10-12/tmap-response.json';
 import { parseTransitOptionsFromTmap } from '../src/modules/map/tmapApi';
-import { parseTransitOptionsFromOdsay } from '../src/modules/map/odsayApi';
+import { parseTransitOptionsFromOdsay } from '../test-support/legacyTransitFixture';
 import { isTransitRideKind } from '../src/modules/map/transitModes';
 import { buildRouteInfoFromAlternative, getRouteInfoFromRoute } from '../src/modules/schedule/routeInfo';
 import { normalizeRouteAlternativeToSegments } from '../src/modules/schedule/routePlanner/routeTransitGeometryBuilder';

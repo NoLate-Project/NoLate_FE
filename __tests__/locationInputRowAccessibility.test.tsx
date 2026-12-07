@@ -120,7 +120,7 @@ describe("LocationInputRow accessibility", () => {
         });
         expect(pressableStyle).toMatchObject({ minHeight: 58, paddingVertical: 10 });
         expect(pressedStyle).toMatchObject({ backgroundColor: "#fff" });
-        expect(labelStyle).toMatchObject({ marginBottom: 6, fontSize: 12, fontWeight: "600" });
+        expect(labelStyle).toMatchObject({ marginBottom: 6, fontSize: 16, fontWeight: "700" });
         const chevron = renderer!.root.findByProps({ name: "chevron-forward-outline" });
         expect(chevron.props).toMatchObject({ size: 16, color: "#246BFE" });
     });

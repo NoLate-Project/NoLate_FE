@@ -12,12 +12,13 @@ import {
 } from "../../../notification/departureAlarm";
 import { requestPushPermissionAndRegisterCurrentDevice } from "../../../notification/pushPermission";
 import { useTheme } from "../../../theme/ThemeContext";
-import { formatRouteClock, formatRouteDuration, isOdsayTimetableRouteInfo, roundRouteArrivalMinute } from "../../routeInfo";
+import { getScheduleAlertModeLabel, MAP_CHECK_HINT } from "../../scheduleAlertMode";
+import ScheduleTravelTimes from "./ScheduleTravelTimes";
 import AlarmSoundSettings from "./AlarmSoundSettings";
 import { AlarmModeOption, CompactAlarmModeOption } from "./NotificationAlertModeOptions";
 import type { NotificationSettingsCardProps as Props } from "./NotificationSettingsCard.types";
 import { getCustomAlarmIssue, getNotificationPermissionIssue } from "./notificationAlarmIssues";
-import { getNotificationRouteTiming, getNotificationSettingsPalette } from "./notificationSettingsPalette";
+import { getNotificationSettingsPalette } from "./notificationSettingsPalette";
 
 /** 출발 알림의 활성화·방식·권한·알람음을 한곳에서 설정하도록 전체 상호작용을 조율합니다. */
 export default function NotificationSettingsCard({
@@ -25,18 +26,18 @@ export default function NotificationSettingsCard({
     routeReady,
     enabled,
     alertMode,
-    leadMinutes,
-    intervalMinutes,
     routeInfo,
     startAt,
+    arrivalLeadMinutes = 0,
     routePlannedArrivalAt,
     savedAlarmEstimate,
+    editingStart,
+    onArrivalLeadChange,
     onEnabledChange,
     onAlertModeChange,
-    onLeadMinutesChange,
-    onIntervalMinutesChange,
 }: Props) {
     const { colors, mode } = useTheme();
+    const [expanded, setExpanded] = useState(false);
     const [capabilities, setCapabilities] = useState<DepartureAlarmCapabilities | null>(null);
     const [capabilityLoading, setCapabilityLoading] = useState(false);
     const [capabilityError, setCapabilityError] = useState<string | null>(null);
@@ -60,12 +61,9 @@ export default function NotificationSettingsCard({
         inactiveSwitchTrack,
         warningColor,
     } = getNotificationSettingsPalette({ dark: mode === "dark", surface: colors.surface });
-    const routeMinutes = savedAlarmEstimate ? savedAlarmEstimate.travelMinutes : routeInfo?.totalDurationMinutes;
-    const { recommendedDepartureAt, arrivalAt } = getNotificationRouteTiming(routeInfo, startAt, routePlannedArrivalAt, savedAlarmEstimate);
-    const arrivalText = formatRouteClock(isOdsayTimetableRouteInfo(routeInfo) ? roundRouteArrivalMinute(arrivalAt) : arrivalAt);
-    const showTiming = savedAlarmEstimate ? !!recommendedDepartureAt : !!routeInfo;
     const showAlarmControls = enabled && alertMode === "ALARM";
     const flat = variant === "flat";
+    const muted = mode === "dark" ? "#AEAEB2" : colors.textSecondary;
 
     useEffect(() => {
         mountedRef.current = true;
@@ -173,35 +171,40 @@ export default function NotificationSettingsCard({
     return (
         <View
             testID={flat ? "notification-settings-flat" : "notification-settings-card"}
-            style={[
-                styles.container,
-                {
-                    borderColor: colors.border,
-                    backgroundColor: colors.surface2,
-                },
-                flat && styles.flatContainer,
-            ]}
+            style={styles.flatContainer}
         >
-            <View
-                testID="notification-settings-toggle-row"
-                style={[
-                    styles.header,
-                    flat && styles.flatHeader,
-                    flat && { borderBottomColor: colors.border },
-                ]}
-            >
-                <View style={styles.headerText}>
-                    <Text style={[styles.title, { color: colors.textPrimary }]}>
-                        출발 알림
-                    </Text>
-                </View>
+            {routeReady && (
+                <ScheduleTravelTimes startAt={startAt} routeInfo={routeInfo} arrivalLeadMinutes={arrivalLeadMinutes}
+                    onArrivalLeadChange={onArrivalLeadChange}
+                    routePlannedArrivalAt={routePlannedArrivalAt} savedAlarmEstimate={savedAlarmEstimate} editingStart={editingStart} />
+            )}
+            <View testID="notification-settings-toggle-row"
+                style={[styles.header, { borderTopColor: colors.border }]}>
+                <Pressable
+                    testID="notification-alert-mode-disclosure"
+                    accessibilityRole="button"
+                    accessibilityLabel="출발 알림 설정"
+                    accessibilityState={{ expanded: enabled && expanded, disabled: !enabled }}
+                    accessibilityValue={{ text: enabled ? getScheduleAlertModeLabel(alertMode) : "꺼짐" }}
+                    disabled={!enabled}
+                    onPress={() => setExpanded(open => !open)}
+                    style={({ pressed }) => [styles.disclosure, pressed && styles.pressedRow]}
+                >
+                    <Text style={[styles.title, { color: colors.textPrimary }]}>출발 알림</Text>
+                    {enabled && !expanded && <Text style={[styles.currentMode, { color: muted }]}>{getScheduleAlertModeLabel(alertMode)}</Text>}
+                    {enabled && <Ionicons accessible={false} name={expanded ? "chevron-up-outline" : "chevron-down-outline"} size={16} color={muted} />}
+                </Pressable>
                 <Switch
                     accessibilityLabel={flat ? "출발 알림 사용" : "출발 알림"}
                     accessibilityHint={canEnable || enabled ? undefined : "경로 선택이 필요합니다"}
                     value={enabled}
                     disabled={!canEnable && !enabled}
-                    onValueChange={onEnabledChange}
+                    onValueChange={value => {
+                        setExpanded(value);
+                        onEnabledChange(value);
+                    }}
                     trackColor={{ false: inactiveSwitchTrack, true: accentBlue }}
+                    hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
                     thumbColor="#FFFFFF"
                     style={styles.compactSwitch}
                 />
@@ -213,38 +216,8 @@ export default function NotificationSettingsCard({
 
             {enabled ? (
                 <View style={styles.settings}>
-                    {flat ? (
-                        <View
-                            testID="notification-flat-summary"
-                            style={[
-                                styles.flatSummaryCard,
-                                {
-                                    borderColor: colors.border,
-                                    backgroundColor: colors.surface2,
-                                },
-                            ]}
-                        >
-                            {showTiming ? (
-                            <View testID="notification-flat-summary-main" style={styles.flatSummaryMain}>
-                                <View style={styles.flatSummaryCopy}>
-                                    <Text style={[styles.flatSummaryLabel, { color: colors.textSecondary }]}>
-                                        권장 출발 시각
-                                    </Text>
-                                    <Text style={[styles.flatSummaryTime, { color: colors.textPrimary }]}>
-                                        {recommendedDepartureAt ? formatRouteClock(recommendedDepartureAt) : "-"}
-                                    </Text>
-                                    {(!!arrivalText || !savedAlarmEstimate) && <Text style={[styles.flatSummaryArrival, { color: colors.textSecondary }]}>
-                                        {arrivalText ? `${arrivalText} 도착 예정` : "도착 시간 미정"}
-                                    </Text>}
-                                </View>
-                                {routeMinutes != null && <View style={[styles.flatDurationPill, { backgroundColor: colors.border }]}>
-                                    <Text style={[styles.flatDurationText, { color: colors.textSecondary }]}>
-                                        {`${formatRouteDuration(routeMinutes)} 소요`}
-                                    </Text>
-                                </View>}
-                            </View>
-                            ) : null}
-                            {showTiming && <View style={[styles.flatSummaryDivider, { backgroundColor: colors.border }]} />}
+                    {expanded && (flat ? (
+                        <View testID="notification-mode-card" style={[styles.modeCard, { borderColor: colors.border, backgroundColor: colors.surface2 }]}>
                             <View
                                 testID="notification-alert-mode-picker"
                                 accessibilityRole="radiogroup"
@@ -273,51 +246,6 @@ export default function NotificationSettingsCard({
                             </View>
                         </View>
                     ) : (
-                        <>
-                            {showTiming ? (
-                            <View
-                                style={[
-                                    styles.recommendationCard,
-                                    {
-                                        borderColor: colors.inputBorder,
-                                        backgroundColor: colors.inputBackground,
-                                    },
-                                ]}
-                            >
-                            <View style={styles.recommendationCol}>
-                                <Text style={[styles.label, { color: colors.textSecondary }]}>권장 출발</Text>
-                                <Text style={[styles.recommendationValue, { color: colors.textPrimary }]}>
-                                    {recommendedDepartureAt ? formatRouteClock(recommendedDepartureAt) : "-"}
-                                </Text>
-                            </View>
-                            <View style={[styles.recommendationDivider, { backgroundColor: colors.border }]} />
-                            <View style={styles.recommendationCol}>
-                                <Text style={[styles.label, { color: colors.textSecondary }]}>도착 예정</Text>
-                                <Text style={[styles.recommendationValue, { color: colors.textPrimary }]}>
-                                    {arrivalText || "-"}
-                                </Text>
-                            </View>
-                            </View>
-                            ) : null}
-                            <View style={styles.reminderMetaRow}>
-                                <Text style={[styles.description, styles.reminderMetaText, { color: colors.textSecondary }]}>
-                                    {`출발 ${formatRouteDuration(leadMinutes)} 전부터 확인`}
-                                </Text>
-                                {(leadMinutes !== 60 || intervalMinutes < 10) && (
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        accessibilityLabel="추천 알림 설정 적용"
-                                        onPress={() => {
-                                            onLeadMinutesChange(60);
-                                            onIntervalMinutesChange(Math.max(intervalMinutes, 10));
-                                        }}
-                                        style={[styles.useButton, { borderColor: accentBlue }]}
-                                    >
-                                        <Text style={[styles.useButtonText, { color: accentBlue }]}>추천 설정 적용</Text>
-                                    </Pressable>
-                                )}
-                            </View>
-
                         <View
                             style={[styles.modeSection, { borderTopColor: colors.border }]}
                         >
@@ -358,21 +286,13 @@ export default function NotificationSettingsCard({
                                 />
                             </View>
                         </View>
-                        </>
-                    )}
+                    ))}
 
-                    {!flat && alertMode === "ALARM" ? (
-                        <View
-                            accessible
-                            accessibilityLabel="교통 상황이 바뀌면 푸시 알림을 보내요"
-                            style={styles.modeFootnote}
-                        >
-                            <Ionicons accessible={false} name="notifications-outline" size={16} color={accentBlue} />
-                            <Text style={[styles.modeFootnoteText, { color: colors.textSecondary }]}>
-                                교통 상황이 바뀌면 푸시 알림을 보내요.
-                            </Text>
-                        </View>
-                    ) : null}
+                    {expanded && (
+                        <Text style={[styles.modeFootnoteText, { color: colors.textSecondary }]}>
+                            {MAP_CHECK_HINT}
+                        </Text>
+                    )}
 
                     {visibleNotificationIssue ? (
                         <View
@@ -537,7 +457,7 @@ export default function NotificationSettingsCard({
                         </View>
                     ) : null}
                     <AlarmSoundSettings
-                        available={showAlarmControls && !customAlarmUnsupported}
+                        available={expanded && showAlarmControls && !customAlarmUnsupported}
                         disabled={pendingAction !== null}
                         flat={flat}
                     />

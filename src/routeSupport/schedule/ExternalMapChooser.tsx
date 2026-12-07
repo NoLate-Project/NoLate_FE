@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import config from '../../../app.json';
+import { DepartureButton, type DepartureAction } from '../../modules/schedule/components/detail/DepartureButton';
 import { externalMapLinks, mapAppNames, mapAppsForRoute, mapPlaceLabel, type ExternalMapApp, type ExternalMapRoute } from '../../modules/schedule/externalMapRoute';
 import { useTheme } from '../../modules/theme/ThemeContext';
 import { useSystemReduceMotion } from '../../modules/performance/useSystemReduceMotion';
@@ -15,9 +16,15 @@ const appIcons = {
   google: require('../../../assets/map-apps/google.png'),
 } satisfies Record<ExternalMapApp, number>;
 
-type Props = { fromAlarm?: boolean; route: ExternalMapRoute; onClose: () => void };
+type Props = {
+  fromAlarm?: boolean;
+  route: ExternalMapRoute;
+  departureAction?: DepartureAction;
+  actualDeparture?: string;
+  onClose: () => void;
+};
 
-export function ExternalMapChooser({ route, fromAlarm = false, onClose }: Props) {
+export function ExternalMapChooser({ route, fromAlarm = false, departureAction, actualDeparture, onClose }: Props) {
   const { colors, mode } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
@@ -33,7 +40,7 @@ export function ExternalMapChooser({ route, fromAlarm = false, onClose }: Props)
     return () => { mounted.current = false; };
   }, []);
   const [openingApp, setOpeningApp] = useState<ExternalMapApp>();
-  const busy = openingApp !== undefined;
+  const busy = openingApp !== undefined || !!departureAction?.pending;
   const [error, setError] = useState('');
   const preferenceKey = 'nolate:alarm-map:' + route.mode;
   const [remember, setRemember] = useState(false);
@@ -58,7 +65,7 @@ export function ExternalMapChooser({ route, fromAlarm = false, onClose }: Props)
     return () => { active = false; };
   }, [fromAlarm, preferenceKey, route.mode]);
   async function open(app: ExternalMapApp, saveChoice = remember) {
-    if (opening.current) return;
+    if (opening.current || departureAction?.pending) return;
     opening.current = true;
     setOpeningApp(app);
     setError('');
@@ -128,6 +135,19 @@ export function ExternalMapChooser({ route, fromAlarm = false, onClose }: Props)
             <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
             <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, { color: colors.textPrimary }]}>{error}</Text>
           </View> : null}
+          {actualDeparture ? (
+            <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${actualDeparture} 출발 완료`}
+              style={[styles.departure, styles.completed]}>
+              <Ionicons name="checkmark-circle-outline" size={20} color={colors.textSecondary} accessible={false} importantForAccessibility="no" />
+              <Text style={[styles.completedLabel, { color: colors.textPrimary }]}>
+                {`${actualDeparture} 출발 완료`}
+              </Text>
+            </View>
+          ) : departureAction ? (
+            <View style={styles.departure}>
+              <DepartureButton {...departureAction} disabled={openingApp !== undefined} />
+            </View>
+          ) : null}
         </ScrollView>
       </View>
     </View>
@@ -154,8 +174,9 @@ const styles = StyleSheet.create({
   appName: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
   rowName: { flex: 1, textAlign: 'left' },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, marginHorizontal: 24, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  nativeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 24, paddingVertical: 12, minHeight: 52, borderTopWidth: StyleSheet.hairlineWidth },
-  nativeMark: { width: 26, height: 26 },
+  departure: { marginTop: 8, marginHorizontal: 20 },
+  completed: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minHeight: 52, gap: 8, paddingVertical: 12 },
+  completedLabel: { flexShrink: 1, fontSize: 16, lineHeight: 22, fontWeight: '600', textAlign: 'center' },
   nativeLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
   feedback: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 12, padding: 12, marginHorizontal: 20, marginVertical: 8 },
   error: { flex: 1, fontSize: 15, lineHeight: 22 },

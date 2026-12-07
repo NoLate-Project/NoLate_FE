@@ -45,7 +45,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
     },
         previewSourceLabel: {
         flexShrink: 1,
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: "600",
     },
         previewSourceBody: {
@@ -166,7 +166,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewDateTimeValueInline: {
         flexDirection: "row",
         flexWrap: "wrap",
-        columnGap: 14,
+        columnGap: 10,
     },
         previewInlineField: {
         minWidth: 0,
@@ -195,6 +195,10 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         fontWeight: "600",
         flexShrink: 1,
     },
+        previewClock: { fontSize: 16, lineHeight: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
+        travel: { borderRadius: 12, marginBottom: 8 },
+        optionalLabel: { fontSize: 14, fontWeight: "500", minWidth: 64 },
+        optionalStack: { flexDirection: "column", alignItems: "stretch", gap: 4 },
         previewInfoValueRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -202,7 +206,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         gap: 6,
     },
         previewInfoValue: {
-        fontSize: 14.5,
+        fontSize: 16,
         lineHeight: 20,
         fontWeight: "600",
         flexShrink: 1,
@@ -255,11 +259,9 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         width: "100%",
         height: StyleSheet.hairlineWidth,
     },
-        previewOptionalCopy: {
-        flex: 1,
-        minWidth: 0,
-    },
         previewOptionalValueRow: {
+        flexShrink: 1,
+        justifyContent: "flex-end",
         flexDirection: "row",
         alignItems: "center",
         flexWrap: "wrap",

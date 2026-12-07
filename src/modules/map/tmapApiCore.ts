@@ -10,9 +10,6 @@ import type {
     TravelMode,
 } from "../schedule/types";
 
-import {
-    hasOdsayApiKey,
-} from "./odsayApi";
 import { validTotalDurationSeconds } from "./routeDuration";
 
 /** TMAP 경로 처리의 `warnMapDebug` 계산 단계를 독립적으로 수행합니다. */
@@ -461,11 +458,6 @@ export function resolveTmapAppKey(): string | undefined {
 /** 현재 설정이나 좌표가 `hasTmapAppKey` 조건을 만족하는지 확인합니다. */
 export function hasTmapAppKey(): boolean {
     return !!resolveTmapAppKey();
-}
-
-/** 현재 설정이나 좌표가 `hasTransitRouteProvider` 조건을 만족하는지 확인합니다. */
-export function hasTransitRouteProvider(): boolean {
-    return hasOdsayApiKey();
 }
 
 // Tmap API 요청 공통 헤더를 구성한다.

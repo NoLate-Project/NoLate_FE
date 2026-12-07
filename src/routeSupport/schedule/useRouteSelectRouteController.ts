@@ -1,3 +1,4 @@
+import { isFreshSavedBusPreview } from "../../modules/schedule/savedBusPreview";
 import { arrivalDeadline, routeArrivalLead } from "../../modules/schedule/arrivalLead";
 import { assertTicketService, getImportedTicket } from '../../modules/schedule/importedTicket';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6,8 +7,6 @@ import { useRouter } from "expo-router";
 import { useImmediateNavigationTransition } from "../../modules/performance/ImmediateNavigationTransition";
 import { usePreMountedSceneActivity } from "../../modules/performance/preMountedSceneActivity";
 import { useSystemReduceMotion } from "../../modules/performance/useSystemReduceMotion";
-import { applyOdsayBusPreview, applyOdsayEntranceEstimate, buildOdsayBusPreviewInput, buildOdsayTimetablePreviewInput, isFreshOdsayBusPreview } from "../../api/transitTimetablePreview";
-import { useOdsayTimetablePreview } from "../../modules/schedule/useOdsayTimetablePreview";
 
 import {
     getRouteAlternativeOptions,
@@ -29,7 +28,6 @@ import { buildIntercityJourney, validateIntercityJourneyTiming, type IntercitySe
 import { buildRouteInfoFromAlternative } from "../../modules/schedule/routeInfo";
 import {
     primeRouteDetailAdvertising,
-    showRouteDetailInterstitialIfEligible,
 } from "../../modules/advertising/routeDetailInterstitial";
 import {
     TRANSIT_FILTER_ITEMS,
@@ -184,37 +182,11 @@ export function useRouteSelectRouteController({
         }, { ALL: 0, SUBWAY: 0, BUS: 0, MIXED: 0, TRAIN: 0 }),
         [routeAlternatives]
     );
-    const [routeResultsTimingKey, setRouteResultsTimingKey] = useState<string>();
-    const baseVisibleRoutes = useMemo(() => {
+    const visibleRouteAlternatives = useMemo(() => {
         const sorted = sortRouteAlternativesForDisplay(routeAlternatives.filter(option => !option.intercityJourney), travelMode, transitRouteFilter);
         const anchored = routeAlternatives.filter(option => option.intercityJourney && (transitRouteFilter === "ALL" || getTransitFilterCount([option], transitRouteFilter) > 0));
         return [...anchored, ...sorted].slice(0, 5);
     }, [routeAlternatives, transitRouteFilter, travelMode]);
-    const baseSelection = baseVisibleRoutes.find(option => option.id === requestedRouteId) ?? baseVisibleRoutes[0];
-    const previewInput = useMemo(() => {
-        if (routeResultsTimingKey !== routeTimingKey && !usingResumedList) return undefined;
-        if (!baseSelection || routeLoading ||
-            !shouldShowRouteResults || sceneActive === false) return undefined;
-        if (explicitDeparture) {
-            const time = { requestedDepartureAt: explicitDeparture.toISOString() };
-            return { timetable: buildOdsayTimetablePreviewInput(baseSelection, time, origin, destination),
-                bus: buildOdsayBusPreviewInput(baseSelection, time, origin, destination) };
-        }
-        if (!routeTargetArrivalAt) return undefined;
-        const time = { targetArrivalAt: routeTargetArrivalAt.toISOString() };
-        return { timetable: buildOdsayTimetablePreviewInput(baseSelection, time, origin, destination),
-            bus: buildOdsayBusPreviewInput(baseSelection, time, origin, destination) };
-    }, [baseSelection, destination, explicitDeparture, origin, routeLoading, routeResultsTimingKey,
-        routeTargetArrivalAt, routeTimingKey, sceneActive, shouldShowRouteResults, usingResumedList]);
-    const { preview: currentPreview, missingEntranceWalk, busPreview, waiting: waitingForPreview } =
-        useOdsayTimetablePreview(previewInput?.timetable, previewInput?.bus);
-    const visibleRouteAlternatives = useMemo(() => (currentPreview || missingEntranceWalk || busPreview) && baseSelection
-        ? baseVisibleRoutes.map(option => option === baseSelection
-            ? busPreview ? applyOdsayBusPreview(option, busPreview)
-                : missingEntranceWalk ? applyOdsayEntranceEstimate(option, missingEntranceWalk)
-                    : { ...option, odsayTimetablePreview: currentPreview }
-            : option)
-        : baseVisibleRoutes, [baseSelection, baseVisibleRoutes, currentPreview, missingEntranceWalk, busPreview]);
     const selectedRoute = visibleRouteAlternatives.find(option => option.id === requestedRouteId)
         ?? visibleRouteAlternatives[0];
     const selectedRouteId = selectedRoute?.id;
@@ -420,7 +392,6 @@ export function useRouteSelectRouteController({
                 const displayItems = sortRouteAlternativesForDisplay(candidates, travelMode, "ALL");
                 const firstDisplayRouteId = displayItems[0]?.id;
                 setRouteAlternatives(candidates);
-                setRouteResultsTimingKey(routeTimingKey);
                 setSelectedRouteId(firstDisplayRouteId);
                 setNoProviderRoute(travelMode === "TRANSIT" && candidates.length === 0);
                 setRouteFailure(candidates.length ? undefined : { message: "표시할 경로가 없습니다." });
@@ -431,9 +402,8 @@ export function useRouteSelectRouteController({
                     !explicitDeparture &&
                     initial?.targetArrivalAt &&
                     firstRoute &&
-                    // maasRP의 SearchTime은 추정 구간의 기준 시각만 바꾼다.
-                    // 같은 후보를 다시 검색해도 예정 대기나 환승 시간이 보정되지 않는다.
-                    !(firstRoute.provider === "odsay" && firstRoute.providerTimeBasis === "route_estimate") &&
+                    // A duration estimate does not establish the timetable. Do not buy a second estimate.
+                    firstRoute.providerTimeBasis !== "route_estimate" &&
                     scheduleTimingRefinedRef.current !== routeTimingKey
                 ) {
                     scheduleTimingRefinedRef.current = routeTimingKey;
@@ -506,9 +476,8 @@ export function useRouteSelectRouteController({
         const isCurrentEntry = () => selectionMountedRef.current &&
             pendingMapEntryRef.current === entry && mapEntryContextRef.current === mapEntryContext;
         try {
-            await showRouteDetailInterstitialIfEligible();
             if (!isCurrentEntry()) return;
-            // Use the candidate and list the user still sees after the ad check.
+            // Preserve the selected candidate without interrupting route exploration.
             persistInitial(targetRoute.minutes, targetSessionId, targetRoute);
             setRouteCandidateListSnapshot(targetSessionId, {
                 alternatives: routeAlternatives,
@@ -554,7 +523,7 @@ export function useRouteSelectRouteController({
     }, [destination, importedTicket, initial?.targetArrivalAt, origin]);
 
     const saveRouteOption = useCallback((routeOption: RouteAlternativeOption, routeIndex: number) => {
-        if (routeSubmitPendingRef.current || waitingForPreview) return;
+        if (routeSubmitPendingRef.current) return;
         if (!sessionId) {
             Alert.alert("저장할 일정이 없어요", "일정 화면에서 이동 경로를 다시 열어 주세요.");
             return;
@@ -568,9 +537,8 @@ export function useRouteSelectRouteController({
             try { validateIntercityJourneyTiming(routeOption.intercityJourney, initial?.targetArrivalAt); }
             catch (cause) { Alert.alert("운행편 확인 필요", cause instanceof Error ? cause.message : "다시 선택해 주세요."); return; }
         }
-        // Preview data only belongs to this selected candidate and this search context.
-        const preview = routeOption.id === baseSelection?.id ? currentPreview : undefined;
-        const bus = routeOption.id === baseSelection?.id && isFreshOdsayBusPreview(busPreview) ? busPreview : undefined;
+        const preview = routeOption.odsayTimetablePreview;
+        const bus = isFreshSavedBusPreview(routeOption.odsayBusPreview) ? routeOption.odsayBusPreview : undefined;
         if (routeOption.odsayBusPreview && !bus) {
             Alert.alert("버스 예측이 만료됐어요", "경로를 다시 검색해 최신 도착 시각을 확인해 주세요.", [
                 { text: "닫기", style: "cancel" },
@@ -640,7 +608,6 @@ export function useRouteSelectRouteController({
             routeSubmitResetTimerRef.current = null;
         }, 800);
     }, [
-        busPreview,
         importedTicket,
         close,
         destinationAddress,
@@ -657,9 +624,7 @@ export function useRouteSelectRouteController({
         routeDepartureAt,
         sessionId,
         travelMode,
-        baseSelection?.id,
-        currentPreview,
-        waitingForPreview,
+
     ]);
 
     useEffect(() => () => {
@@ -695,7 +660,6 @@ export function useRouteSelectRouteController({
         routeLoading,
         routeScheduleBased,
         routeSubmitPending,
-        waitingForPreview,
         routeTargetArrivalAt,
         saveRouteOption,
         selectTransitFilter,

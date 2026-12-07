@@ -34,6 +34,9 @@ class DepartureReminderInteractionActivity : Activity() {
       if (!DepartureReminderAccountStore(this).isActive(payload.recipientMemberId)) {
         return@synchronized CommitResult.REJECTED
       }
+      if (source?.action == DEPARTURE_REMINDER_ACTION_DEPART && !payload.allowDepartureAction) {
+        return@synchronized CommitResult.REJECTED
+      }
       val recorded = when (source?.action) {
         DEPARTURE_REMINDER_ACTION_DEPART -> DepartureAlarmActionJournal(this).record(
           StoredDepartureActionEvent(

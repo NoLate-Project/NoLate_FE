@@ -5,9 +5,8 @@ const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 if (process.env.CI !== '1' ||
-    process.env.EXPO_PUBLIC_LOCAL_API_BASE_URL !== 'http://127.0.0.1:5524' ||
-    process.env.EXPO_PUBLIC_TRANSIT_PROVIDER !== 'tmap') {
-    throw new Error('Use this config only with the dedicated local API, CI=1 and explicit TMAP selection.');
+    process.env.EXPO_PUBLIC_LOCAL_API_BASE_URL !== 'http://127.0.0.1:5524') {
+    throw new Error('Use this config only with the dedicated local API, CI=1.');
 }
 const projectRoot = path.resolve(__dirname, '../..');
 const config = getDefaultConfig(projectRoot);

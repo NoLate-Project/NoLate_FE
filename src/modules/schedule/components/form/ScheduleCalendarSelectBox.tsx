@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -23,8 +24,8 @@ function contentModeLabel(calendar: ScheduleCalendar) {
 }
 
 /**
- * 새 일정의 소속을 개인 영역 또는 쓰기 가능한 공유 캘린더 중에서 고른다.
- * 개인 영역을 항상 첫 항목으로 유지해 네트워크 오류가 나도 일정 생성 자체는 막지 않는다.
+ * 수정 중에는 현재 캘린더만 표시하고 누르면 쓰기 가능한 캘린더를 펼친다.
+ * 소유자가 아닌 멤버에게는 캘린더 이동을 허용하지 않는다.
  */
 export default function ScheduleCalendarSelectBox({
     calendars,
@@ -38,70 +39,64 @@ export default function ScheduleCalendarSelectBox({
     onManageCalendars,
 }: Props) {
     const { colors, mode } = useTheme();
+    const [expanded, setExpanded] = useState(false);
     const accent = mode === "dark" ? "#8BB7FF" : "#2F80FF";
     const selectedCalendar = calendars.find((calendar) => calendar.id === value);
-    const lockedTitle = value === null
+    const currentTitle = value === null
         ? "개인 일정"
         : selectedCalendar?.title ?? "현재 공유 캘린더";
-    const lockedColor = selectedCalendar?.color ?? colors.textSecondary;
+    const currentColor = selectedCalendar?.color ?? colors.textSecondary;
 
     return (
         <View style={styles.root}>
             <View style={styles.header}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>저장할 캘린더</Text>
+                <Pressable
+                    testID={locked ? "schedule-calendar-assignment-locked" : undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel={locked ? `${currentTitle}, 일정 소유자만 캘린더 변경 가능` : "저장할 캘린더"}
+                    accessibilityValue={{ text: currentTitle }}
+                    accessibilityState={{ expanded: !locked && expanded, disabled: locked }}
+                    disabled={locked}
+                    onPress={() => setExpanded(open => !open)}
+                    style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+                >
+                    <Text style={[styles.label, { color: colors.textSecondary }]}>캘린더</Text>
+                    <View style={[styles.dot, { backgroundColor: currentColor }]} />
+                    <Text numberOfLines={optionWidth ? undefined : 1} style={[styles.value, { color: colors.textPrimary }]}>{currentTitle}</Text>
+                    <Ionicons accessible={false} name={locked ? "lock-closed-outline" : expanded ? "chevron-up-outline" : "chevron-down-outline"}
+                        size={16} color={colors.textSecondary} />
+                </Pressable>
                 {onManageCalendars ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="공유 캘린더 관리"
-                        hitSlop={8}
                         onPress={onManageCalendars}
                         style={({ pressed }) => [styles.manageButton, { opacity: pressed ? 0.55 : 1 }]}
                     >
-                        <Ionicons name="settings-outline" size={16} color={colors.textSecondary} />
+                        <Ionicons name="settings-outline" size={18} color={colors.textSecondary} />
                     </Pressable>
                 ) : null}
             </View>
 
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.optionRow}
-                keyboardShouldPersistTaps="handled"
-            >
-                {locked ? (
-                    <CalendarOption
-                        title={lockedTitle}
-                        color={lockedColor}
-                        selected
-                        accent={accent}
-                        disabled
-                        optionWidth={optionWidth}
-                        onPress={() => undefined}
-                    />
-                ) : (
-                    <>
+            {expanded && !locked && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.optionRow}
+                    keyboardShouldPersistTaps="handled">
+                    {[{ id: null, title: "개인 일정", color: colors.textSecondary }, ...calendars].map(calendar => (
                         <CalendarOption
-                            title="개인 일정"
-                            color={colors.textSecondary}
-                            selected={value === null}
+                            key={calendar.id ?? "personal"}
+                            title={calendar.title}
+                            color={calendar.color}
+                            selected={calendar.id === value}
                             accent={accent}
                             optionWidth={optionWidth}
-                            onPress={() => onChange(null)}
+                            onPress={() => {
+                                onChange(calendar.id);
+                                setExpanded(false);
+                            }}
                         />
-                        {calendars.map((calendar) => (
-                            <CalendarOption
-                                key={calendar.id}
-                                title={calendar.title}
-                                color={calendar.color}
-                                selected={calendar.id === value}
-                                accent={accent}
-                                optionWidth={optionWidth}
-                                onPress={() => onChange(calendar.id)}
-                            />
-                        ))}
-                    </>
-                )}
-            </ScrollView>
+                    ))}
+                </ScrollView>
+            )}
 
             {locked ? (
                 <Text style={[styles.hint, { color: colors.textSecondary }]}>이 일정의 소유자만 캘린더를 변경할 수 있어요.</Text>
@@ -130,7 +125,6 @@ function CalendarOption({
     color,
     selected,
     accent,
-    disabled = false,
     optionWidth,
     onPress,
 }: {
@@ -138,7 +132,6 @@ function CalendarOption({
     color: string;
     selected: boolean;
     accent: string;
-    disabled?: boolean;
     optionWidth?: number;
     onPress: () => void;
 }) {
@@ -146,13 +139,9 @@ function CalendarOption({
 
     return (
         <Pressable
-            testID={disabled ? "schedule-calendar-assignment-locked" : undefined}
             accessibilityRole="radio"
-            accessibilityLabel={disabled
-                ? `${title}, 일정 소유자만 캘린더 변경 가능`
-                : `${title} 캘린더 선택`}
-            accessibilityState={{ selected, disabled }}
-            disabled={disabled}
+            accessibilityLabel={`${title} 캘린더 선택`}
+            accessibilityState={{ selected }}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.option,
@@ -187,23 +176,18 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
     },
-    label: {
-        fontSize: 12,
-        fontWeight: "700",
-    },
-    manageButton: {
-        width: 28,
-        height: 28,
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    trigger: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
+    pressed: { opacity: 0.6 },
+    label: { fontSize: 14, fontWeight: "500", marginRight: "auto" },
+    value: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
+    manageButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     optionRow: {
         gap: 7,
         paddingVertical: 2,
         paddingRight: 6,
     },
     option: {
-        height: 38,
+        minHeight: 44,
         maxWidth: 176,
         borderWidth: 1,
         borderRadius: 8,

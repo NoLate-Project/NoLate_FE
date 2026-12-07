@@ -1,4 +1,6 @@
+import { ScheduleBannerAd } from "../../../advertising/ScheduleBannerAd";
 import DepartureMapCard, { type DepartureMapSummary } from "./DepartureMapCard";
+import { DepartureButton, type DepartureAction } from "./DepartureButton";
 import { ImportedTicketDisclosure } from './ImportedTicketSummary';
 import ScheduleSharingInformation, { ScheduleDetailReadingRow } from './ScheduleSharingInformation';
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -29,6 +31,7 @@ function Ionicons(props: React.ComponentProps<typeof ExpoIonicons>) {
 }
 
 type Props = {
+    advertisingEnabled?: boolean;
     item: ScheduleItem;
     contentTopInset: number;
     contentBottomInset: number;
@@ -42,6 +45,7 @@ type Props = {
     };
     travelPlan?: {
         mapSummary?: DepartureMapSummary;
+        departureAction?: DepartureAction;
         statusLabel: string;
         actionLabel: string;
         pending: boolean;
@@ -200,6 +204,7 @@ export default function PlainScheduleDetailView({
     item,
     contentTopInset,
     contentBottomInset,
+    advertisingEnabled = false,
     onAddMemo,
     participants,
     travelPlan,
@@ -309,7 +314,7 @@ export default function PlainScheduleDetailView({
     )) : null;
 
     const mapCard = mapSummary && travelPlan ? (
-        <DepartureMapCard summary={mapSummary} onOpen={() => travelPlan.onPress()}>
+        <DepartureMapCard summary={mapSummary} actionLabel={travelPlan.actionLabel} onOpen={() => travelPlan.onPress()}>
             {section("notification", <View testID="plain-schedule-detail-notification" accessible
                 accessibilityLabel={mapSummary.notificationLabel} style={styles.mapNotification}>
                 <Ionicons name="notifications-outline" size={15} color={colors.textSecondary} />
@@ -482,6 +487,7 @@ export default function PlainScheduleDetailView({
                                 </Pressable>
                             </View>
                         )}
+                        {!mapCard && travelPlan.departureAction && <DepartureButton {...travelPlan.departureAction} />}
                         {memo && <View style={styles.travelMemo}>{memo}</View>}
                     </View>
                 ) : null}
@@ -489,6 +495,7 @@ export default function PlainScheduleDetailView({
 
                 {!receivedReading && !travelPlan ? memo : null}
                 <ScheduleSharingInformation item={item} inline />
+                {advertisingEnabled && !editing && <ScheduleBannerAd enabled />}
             </View>
         </ScrollView>
     );

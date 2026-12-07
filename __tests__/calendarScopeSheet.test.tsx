@@ -2,8 +2,11 @@ import React from "react";
 import { Dimensions, Modal, ScrollView, Text } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { newRouteArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import CalendarScopeSheet from "../src/modules/schedule/components/calendar/CalendarScopeSheet";
 
+jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: async () => ({ id: 7 }) }));
 jest.mock("../src/modules/theme/ThemeModeSwitch", () => () => null);
 jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -75,6 +78,57 @@ describe("CalendarScopeSheet", () => {
         });
         return props;
     };
+
+    test("공유 캘린더에 2시간 30분을 저장하고 앱 기본값으로 되돌린다", async () => {
+        await AsyncStorage.clear();
+        const props = await renderSheet();
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        const press = async (label: string) => act(async () => { await button(label).props.onPress(); });
+        await press("캘린더별 도착 여유시간");
+        await press("가족 캘린더 도착 여유시간");
+        for (let i = 0; i < 2; i++) await press("1시간 늘리기");
+        for (let i = 0; i < 4; i++) await press("5분 늘리기");
+        expect(await newRouteArrivalLead(undefined, 21)).toBe(10);
+        await press("도착 여유시간 저장");
+        expect(await newRouteArrivalLead(undefined, 21)).toBe(150);
+        expect(await newRouteArrivalLead(undefined, null)).toBe(10);
+        await press("캘린더 선택으로 돌아가기");
+        await press("캘린더별 도착 여유시간");
+        expect(button("가족 캘린더 도착 여유시간").props.accessibilityValue.text).toBe("2시간 30분 전");
+        await press("가족 캘린더 도착 여유시간");
+        await press("앱 기본값 사용");
+        expect(await newRouteArrivalLead(undefined, 21)).toBe(10);
+        expect(props.onChange).not.toHaveBeenCalled();
+    });
+
+    test("설정 아이콘은 선택이나 공유 없이 해당 캘린더만 열고 저장 후 목록 위치를 복원한다", async () => {
+        await AsyncStorage.clear();
+        const props = await renderSheet({ value: "personal" });
+        const root = renderer!.root;
+        const button = (accessibilityLabel: string) => root.findByProps({ accessibilityLabel });
+        const press = async (label: string) => act(async () => { await button(label).props.onPress(); });
+        expect(root.findAllByProps({ accessibilityLabel: "전체 일정 설정" })).toHaveLength(0);
+        await act(async () => root.findByType(ScrollView).props.onScroll({ nativeEvent: { contentOffset: { y: 100 } } }));
+        await press("가족 캘린더 설정");
+        expect(root.findAllByProps({ accessibilityLabel: "개인 일정 도착 여유시간" })).toHaveLength(0);
+        await press("1시간 늘리기");
+        await press("도착 여유시간 저장");
+        expect(root.findByType(ScrollView).props.contentOffset).toEqual({ x: 0, y: 100 });
+        expect(button("개인 일정 보기").props.accessibilityState.selected).toBe(true);
+        expect(await newRouteArrivalLead(undefined, 21)).toBe(70);
+        await press("개인 일정 설정");
+        expect(button("5분 늘리기").props.accessibilityValue.text).toBe("10분 전");
+        await press("5분 줄이기");
+        await press("캘린더 선택으로 돌아가기");
+        expect(await newRouteArrivalLead(undefined, null)).toBe(10);
+        await press("가족 캘린더 설정");
+        expect(button("5분 늘리기").props.accessibilityValue.text).toBe("1시간 10분 전");
+        await press("앱 기본값 사용");
+        expect(await newRouteArrivalLead(undefined, 21)).toBe(10);
+        expect(props.onChange).not.toHaveBeenCalled();
+        expect(props.onShareCalendar).not.toHaveBeenCalled();
+        expect(props.onClose).not.toHaveBeenCalled();
+    });
 
     test("현재 캘린더를 선택 상태로 표시한다", async () => {
         jest.spyOn(require("react-native"), "useWindowDimensions")

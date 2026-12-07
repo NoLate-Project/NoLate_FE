@@ -212,6 +212,11 @@ jest.mock('react-native-reanimated', () => {
     FadeOut: {
       duration: (duration) => ({ reduceMotion: (reduceMotion) => ({ duration, reduceMotion }) }),
     },
+    LinearTransition: {
+      duration: (duration) => ({
+        easing: (easing) => ({ reduceMotion: (reduceMotion) => ({ duration, easing, reduceMotion }) }),
+      }),
+    },
     Keyframe: class Keyframe {
       constructor(frames) { this.frames = frames; }
       duration(duration) {
@@ -219,13 +224,17 @@ jest.mock('react-native-reanimated', () => {
       }
     },
     FadeInDown: {
-      duration: (duration) => ({
-        easing: (easing) => ({
-          withInitialValues: (initialValues) => ({
-            reduceMotion: (reduceMotion) => ({ duration, easing, initialValues, reduceMotion }),
+      duration: (duration) => {
+        const build = (delay) => ({
+          easing: (easing) => ({
+            withInitialValues: (initialValues) => ({
+              reduceMotion: (reduceMotion) => ({ duration, easing, initialValues, reduceMotion,
+                ...(delay === undefined ? {} : { delay }) }),
+            }),
           }),
-        }),
-      }),
+        });
+        return { ...build(), delay: build };
+      },
     },
     Easing: {
       bezier: () => easingIdentity,
@@ -265,6 +274,7 @@ jest.mock('react-native-reanimated', () => {
     },
     runOnJS,
     runOnUI,
+    useAnimatedReaction: jest.fn(),
     useAnimatedProps: (factory) => {
       const props = factory();
       Object.defineProperty(props, '__mockFactory', {

@@ -1,15 +1,22 @@
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { TextInput } from "react-native";
+import { TextInput, View } from "react-native";
 import { Calendar, type DateData } from "react-native-calendars";
 import Reanimated, {
     type SharedValue,
+    Easing,
+    ReduceMotion,
+    cancelAnimation,
     useAnimatedProps,
+    useAnimatedReaction,
     useAnimatedStyle,
+    useSharedValue,
+    withTiming,
 } from "react-native-reanimated";
 
 import type { CalendarDayMetadata } from "../../calendarMetadata";
 import type { DetailMonthSwipeDirection } from "../../calendarMotion";
+import { CALENDAR_TRANSITION_DURATION_MS } from "../../calendarMotionBudget";
 import {
     CALENDAR_CONTENT_BOTTOM_PADDING,
     CALENDAR_HEADER_SPACING,
@@ -209,6 +216,8 @@ export type DetailMonthPagerSelectionLayerProps = {
     monthAgendaFocus?: SharedValue<number>;
     selectedDayBackground: string;
     selectedDayText: string;
+    selectedDayKey: number;
+    reduceMotionEnabled: boolean;
     initialSelectedDayKey: number;
     initialVisualMonthOrdinal: number;
 };
@@ -227,6 +236,12 @@ export type DetailMonthPagerSelectionGlyphOptions = Pick<
     | "monthAgendaFocus"
 > & {
     position: DetailMonthPagerSelectionPosition;
+    glide?: DetailMonthSelectionGlide;
+};
+
+type DetailMonthSelectionGlide = {
+    column: SharedValue<number>;
+    active: SharedValue<boolean>;
 };
 
 export const DETAIL_MONTH_GREGORIAN_OFFSETS = [
@@ -271,6 +286,36 @@ export function getAgendaWeekFocusOffset(row: number, cellHeight: number): numbe
     return Math.max(0, row) * cellHeight;
 }
 
+export function getDetailMonthGlideColumns(
+    previousKey: number,
+    nextKey: number,
+    monthOrdinal: number,
+    firstDay: 0 | 1
+) {
+    "worklet";
+
+    const previousDate = previousKey % 100;
+    const nextDate = nextKey % 100;
+    const targetYear = Math.floor(monthOrdinal / 12);
+    const targetMonthKey = targetYear * 100 + monthOrdinal % 12 + 1;
+    if (previousDate === nextDate || previousDate < 1 || nextDate < 1
+        || Math.floor(previousKey / 100) !== targetMonthKey
+        || Math.floor(nextKey / 100) !== targetMonthKey) return null;
+
+    const leading = getDetailMonthLeadingDayCountOnUI(monthOrdinal, firstDay);
+    const from = leading + previousDate - 1;
+    const to = leading + nextDate - 1;
+    if (Math.floor(from / DETAIL_MONTH_GRID_COLUMN_COUNT) !== Math.floor(to / DETAIL_MONTH_GRID_COLUMN_COUNT)) return null;
+    return { from: from % DETAIL_MONTH_GRID_COLUMN_COUNT, to: to % DETAIL_MONTH_GRID_COLUMN_COUNT };
+}
+
+function getDetailMonthSelectionCellWidth(pageWidth: number): number {
+    "worklet";
+
+    return Math.max(1, pageWidth - DETAIL_MONTH_GRID_HORIZONTAL_PADDING * 2)
+        / DETAIL_MONTH_GRID_COLUMN_COUNT;
+}
+
 /** 월 이동 중 선택 표시가 현재·이전·다음 페이지를 자연스럽게 따라가도록 위치와 텍스트 애니메이션을 만든다. */
 export function useDetailMonthPagerSelectionGlyph({
     position,
@@ -284,6 +329,7 @@ export function useDetailMonthPagerSelectionGlyph({
     slotDayHeights,
     axis,
     monthAgendaFocus,
+    glide,
 }: DetailMonthPagerSelectionGlyphOptions) {
     const animatedContainerStyle = useAnimatedStyle(() => {
         const targetOrdinal = visualMonthOrdinal.value + position;
@@ -312,10 +358,9 @@ export function useDetailMonthPagerSelectionGlyph({
                 : CALENDAR_DAY_HEIGHTS.detail
         );
         const geometry = getDetailMonthCellGeometry(cellHeight);
-        const cellWidth = Math.max(
-            1,
-            pageWidth - DETAIL_MONTH_GRID_HORIZONTAL_PADDING * 2
-        ) / DETAIL_MONTH_GRID_COLUMN_COUNT;
+        const cellWidth = getDetailMonthSelectionCellWidth(pageWidth);
+        const isGliding = glide?.active.value === true;
+        const visibleColumn = isGliding && glide ? glide.column.value : column;
         const isVertical = axis.value === 2;
         const pageTranslateX = isVertical ? 0 : position * pageWidth;
         const pageTranslateY = isVertical
@@ -332,7 +377,7 @@ export function useDetailMonthPagerSelectionGlyph({
         return {
             opacity: isInWindow
                 && selectedKey > 0
-                && selectedKey !== todayKey
+                && (selectedKey !== todayKey || isGliding)
                 ? 1
                 : 0,
             width: geometry.circleSize,
@@ -343,7 +388,7 @@ export function useDetailMonthPagerSelectionGlyph({
                     translateX:
                         pageTranslateX
                         + DETAIL_MONTH_GRID_HORIZONTAL_PADDING
-                        + column * cellWidth
+                        + visibleColumn * cellWidth
                         + (cellWidth - geometry.circleSize) / 2,
                 },
                 {
@@ -375,6 +420,18 @@ export function useDetailMonthPagerSelectionGlyph({
             lineHeight: geometry.dayLineHeight,
         };
     }, [position]);
+    const glidingWeekStyle = useAnimatedStyle(() => {
+        if (!glide?.active.value) return { opacity: 0 };
+        const slotId = visualMonthOrdinal.value - windowStartOrdinal.value;
+        const geometry = getDetailMonthCellGeometry(slotDayHeights.value[slotId] ?? CALENDAR_DAY_HEIGHTS.detail);
+        const cellWidth = getDetailMonthSelectionCellWidth(pageWidth);
+        return {
+            opacity: 1,
+            width: cellWidth * DETAIL_MONTH_GRID_COLUMN_COUNT,
+            height: geometry.circleSize,
+            transform: [{ translateX: -glide.column.value * cellWidth - (cellWidth - geometry.circleSize) / 2 }],
+        };
+    }, [pageWidth]);
     const animatedDayProps = useAnimatedProps(() => {
         const targetOrdinal = visualMonthOrdinal.value + position;
         const slotId = targetOrdinal - windowStartOrdinal.value;
@@ -398,6 +455,7 @@ export function useDetailMonthPagerSelectionGlyph({
         animatedContainerStyle,
         animatedDayStyle,
         animatedDayProps,
+        glidingWeekStyle,
     };
 }
 
@@ -416,9 +474,49 @@ export function DetailMonthPagerSelectionLayer({
     monthAgendaFocus,
     selectedDayBackground,
     selectedDayText,
+    selectedDayKey,
+    reduceMotionEnabled,
     initialSelectedDayKey,
     initialVisualMonthOrdinal,
 }: DetailMonthPagerSelectionLayerProps) {
+    const glideColumn = useSharedValue(0);
+    const glideActive = useSharedValue(false);
+    useAnimatedReaction(
+        () => ({ key: animatedSelectedDayKey.value, month: visualMonthOrdinal.value, axis: axis.value }),
+        (selection, previousSelection) => {
+            if (!previousSelection) return;
+            if (reduceMotionEnabled || selection.axis !== 0 || selection.month !== previousSelection.month) {
+                if (glideActive.value) {
+                    cancelAnimation(glideColumn);
+                    glideActive.value = false;
+                }
+                return;
+            }
+            if (selection.key === previousSelection.key) return;
+            const columns = getDetailMonthGlideColumns(previousSelection.key, selection.key, selection.month, firstDay);
+            if (!columns) {
+                cancelAnimation(glideColumn);
+                glideActive.value = false;
+                return;
+            }
+            if (!glideActive.value) glideColumn.value = columns.from;
+            glideActive.value = true;
+            glideColumn.value = withTiming(columns.to, {
+                duration: CALENDAR_TRANSITION_DURATION_MS,
+                easing: Easing.out(Easing.cubic),
+                reduceMotion: ReduceMotion.System,
+            }, (finished) => {
+                if (finished) glideActive.value = false;
+            });
+        },
+        [firstDay, reduceMotionEnabled]
+    );
+    const settledDayStyle = useAnimatedStyle(() => ({ opacity: glideActive.value ? 0 : 1 }));
+    const monthOrdinal = Math.floor(selectedDayKey / 10_000) * 12 + Math.floor(selectedDayKey / 100) % 100 - 1;
+    const selectedDate = selectedDayKey % 100;
+    const selectedColumn = (getDetailMonthLeadingDayCountOnUI(monthOrdinal, firstDay) + selectedDate - 1)
+        % DETAIL_MONTH_GRID_COLUMN_COUNT;
+    const weekStartDate = selectedDate - selectedColumn;
     const sharedGlyphOptions = {
         pageWidth,
         firstDay,
@@ -438,6 +536,7 @@ export function DetailMonthPagerSelectionLayer({
     const current = useDetailMonthPagerSelectionGlyph({
         ...sharedGlyphOptions,
         position: 0,
+        glide: { column: glideColumn, active: glideActive },
     });
     const next = useDetailMonthPagerSelectionGlyph({
         ...sharedGlyphOptions,
@@ -485,8 +584,28 @@ export function DetailMonthPagerSelectionLayer({
                                 styles.detailMonthSelectionDayText,
                                 { color: selectedDayText },
                                 glyph.animatedDayStyle,
+                                glyph.position === 0 && settledDayStyle,
                             ]}
                         />
+                        {glyph.position === 0 ? (
+                            // The circular mask reveals alternate ink without moving the grid's numerals.
+                            <Reanimated.View style={[styles.glidingMonthSelectionWeek, glyph.glidingWeekStyle]}>
+                                {Array.from({ length: DETAIL_MONTH_GRID_COLUMN_COUNT }, (_, column) => (
+                                    <View key={column} style={styles.glidingMonthSelectionCell}>
+                                        <Reanimated.Text
+                                            allowFontScaling={false}
+                                            style={[
+                                                styles.detailMonthSelectionDayText,
+                                                { color: selectedDayText },
+                                                glyph.animatedDayStyle,
+                                            ]}
+                                        >
+                                            {weekStartDate + column}
+                                        </Reanimated.Text>
+                                    </View>
+                                ))}
+                            </Reanimated.View>
+                        ) : null}
                     </Reanimated.View>
                 );
             })}

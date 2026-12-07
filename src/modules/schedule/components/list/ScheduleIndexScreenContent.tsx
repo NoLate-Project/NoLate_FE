@@ -1,3 +1,4 @@
+import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSaveAdvertising";
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
 import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
@@ -25,6 +26,7 @@ import {
 import { ADD_MENU_SOURCE } from '../../addHandoffMotion';
 import { CALENDAR_PRIMARY_PILL_LAYOUT } from '../../calendarMotion';
 import { DayDisplay } from '../calendar/ScheduleDayDisplay';
+import { StartupCalendarReadyContext } from '../../../performance/StartupCalendarReadyContext';
 
 function getCalendarErrorMessage(message?: string | null) {
   if (!message) return null;
@@ -123,6 +125,7 @@ type Props = { initialCalendarViewMode: CalendarViewModePreference };
 
 /** 일정 목록 컨트롤러가 준비한 달력, 검색 결과, 툴바와 모달을 화면에 조합합니다. */
 export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
+  const onStartupCalendarLayout = React.useContext(StartupCalendarReadyContext);
   const controller = useScheduleIndexController(initialCalendarViewMode);
   const {
     isFocused,
@@ -312,6 +315,14 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
       setYearHandoff({ day, from });
     }
   }, [fontScale, reduceMotionEnabled, selectOverviewMonth, selectedDay]);
+  const saveAdvertising = useScheduleSaveAdvertising(isFocused, modalVisible || quickModalVisible);
+  const saveWithAdvertising: typeof addAndRevealItem = async payload => {
+    await addAndRevealItem(payload);
+    // Do not interrupt urgent schedules or route users through an ad near departure.
+    if (Date.parse(payload.startAt) > Date.now() + 60 * 60 * 1000) saveAdvertising.saved();
+  };
+  const closeQuickWithAdvertising = () => { handleQuickModalClosed(); saveAdvertising.closed(); };
+  const closeManualWithAdvertising = () => { handleScheduleModalClosed(); saveAdvertising.closed(); };
   const showYearHandoff = isFocused && !reduceMotionEnabled && fontScale <= 1.25;
   React.useEffect(() => {
     if (!showYearHandoff) clearYearHandoff();
@@ -320,6 +331,7 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     <CalendarYearDateTargets.Provider value={yearDateTargets}>
     <ScheduleRouteFocusBoundary
       focused={isFocused}
+      onLayout={onStartupCalendarLayout ?? undefined}
       testID="schedule-index-route-root"
       style={[styles.root, { backgroundColor: colors.calendarBackground }]}
     >
@@ -668,10 +680,10 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         prewarm={addFormsPrewarmed}
         resumeDrafts
         morphPresenterRef={quickMorphPresenterRef}
-        onClose={handleQuickModalClosed}
+        onClose={closeQuickWithAdvertising}
         onCloseStart={handleQuickModalCloseStart}
         onAnalyze={handleQuickAnalyze}
-        onSave={addAndRevealItem}
+        onSave={saveWithAdvertising}
         onFeedback={async feedback => {
           await recordQuickScheduleReliabilityFeedbackDurably(feedback);
         }}
@@ -696,9 +708,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         visible={modalVisible}
         prewarm={addFormsPrewarmed}
         morphPresenterRef={manualMorphPresenterRef}
-        onClose={handleScheduleModalClosed}
+        onClose={closeManualWithAdvertising}
         onCloseStart={handleQuickModalCloseStart}
-        onSubmit={addAndRevealItem}
+        onSubmit={saveWithAdvertising}
         categories={writableCategories}
         categoryError={categoryError}
         categoryLoading={categoryLoading}

@@ -8,6 +8,7 @@ import type { SharedValue } from "react-native-reanimated";
 
 import ScheduleCalendar from "../src/modules/schedule/components/calendar/ScheduleCalendar";
 import { DetailMonthPagerGrid } from "../src/modules/schedule/components/calendar/DetailMonthPagerGrid";
+import { getDetailMonthGlideColumns } from "../src/modules/schedule/components/calendar/DetailMonthPagerSelection";
 import type {
     DetailMonthPageLayouts,
     TodayFocusTarget,
@@ -19,6 +20,7 @@ import {
     getDetailMonthSwipeSettleDuration,
 } from "../src/modules/schedule/calendarMotion";
 import { shiftCalendarMonth } from "../src/modules/schedule/calendarNavigation";
+import { getCalendarMonthOrdinal } from "../src/modules/schedule/components/calendar/scheduleCalendarModel";
 
 jest.mock("../src/modules/schedule/components/calendar/CalendarWeekBlur", () => ({
     CalendarWeekBlur: () => null,
@@ -242,6 +244,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
     let onRegisterDetailMonthMotionShift: jest.Mock | undefined;
     let renderedHeightFixture: DetailMonthHeightFixture | null;
     let renderedHeaderOffset: number;
+    let renderedAgendaFocus: SharedValue<number> | undefined;
     let renderedOnCommitDetailMonth: jest.Mock | undefined;
     let renderedFirstDay: 0 | 1;
     let renderedItems: React.ComponentProps<typeof ScheduleCalendar>["items"];
@@ -285,6 +288,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         onRegisterDetailMonthMotionShift = undefined;
         renderedHeightFixture = null;
         renderedHeaderOffset = 0;
+        renderedAgendaFocus = undefined;
         renderedOnCommitDetailMonth = undefined;
         renderedFirstDay = 0;
         renderedItems = EMPTY_SCHEDULE_ITEMS;
@@ -357,6 +361,7 @@ describe("ScheduleCalendar detail month swipe motion", () => {
                     renderedHeightFixture?.motionActive
                 }
                 headerOffset={renderedHeaderOffset}
+                monthAgendaFocus={renderedAgendaFocus}
             />
         );
     }
@@ -1237,6 +1242,22 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         }
     });
 
+    test.each([0.5, 1])("주간 행이 올라오면 화면 좌표의 날짜를 선택한다 (펼침 진행 %s)", async focus => {
+        renderedAgendaFocus = { value: focus } as SharedValue<number>;
+        renderedOnCommitDetailMonth = jest.fn();
+        await renderCalendar("2026-12-08");
+
+        const december9 = getDetailMonthCellCenter("2026-12", "2026-12-09");
+        tapDetailMonthAt(december9.x, 10);
+        expect(renderedOnCommitDetailMonth).not.toHaveBeenCalled();
+        tapDetailMonthAt(december9.x, december9.y - december9.cellHeight * focus);
+        expect(renderedOnCommitDetailMonth).toHaveBeenLastCalledWith("2026-12-09");
+
+        const december8 = getDetailMonthCellCenter("2026-12", "2026-12-08");
+        tapDetailMonthAt(december8.x, december8.y - december8.cellHeight * focus);
+        expect(renderedOnCommitDetailMonth).toHaveBeenLastCalledWith("2026-12-08");
+    });
+
     test("overflow day 전환은 ACK rebase 뒤 target month를 원점에 유지한다", async () => {
         renderedOnCommitDetailMonth = jest.fn();
         const reanimated = getReanimatedMocks();
@@ -1506,6 +1527,15 @@ describe("ScheduleCalendar detail month swipe motion", () => {
         expect(StyleSheet.flatten(grid.findByProps({
             testID: "detail-month-grid-row-2026-02-5",
         }).props.style).display).toBe("none");
+    });
+
+    test("선택 원은 같은 주에서 앞뒤로 이동하고 주나 월이 넘어가면 바로 자리를 잡는다", () => {
+        const december = getCalendarMonthOrdinal("2026-12-01");
+        expect(getDetailMonthGlideColumns(20261207, 20261208, december, 0)).toEqual({ from: 1, to: 2 });
+        expect(getDetailMonthGlideColumns(20261208, 20261207, december, 0)).toEqual({ from: 2, to: 1 });
+        expect(getDetailMonthGlideColumns(20261205, 20261206, december, 0)).toBeNull();
+        expect(getDetailMonthGlideColumns(20261206, 20261207, december, 1)).toBeNull();
+        expect(getDetailMonthGlideColumns(20261130, 20261201, december, 0)).toBeNull();
     });
 
     test("전역 3-glyph selection은 31일을 순차 월말 보정하고 현재 날짜 접근성을 즉시 갱신한다", async () => {

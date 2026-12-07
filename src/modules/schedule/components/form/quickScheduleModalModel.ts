@@ -132,12 +132,6 @@ export const FIELD_LABEL: Record<PreviewField, string> = PREVIEW_FIELDS.reduce(
   },
   {} as Record<PreviewField, string>,
 );
-export const NOTIFICATION_OPTIONS = [
-  { label: "10분", value: "10" },
-  { label: "30분", value: "30" },
-  { label: "1시간", value: "60" },
-];
-
 /** 인식된 문자열을 빠른 일정 입력 제한에 맞추고 잘림 여부를 함께 반환한다. */
 export function limitRecognizedText(value: string) {
   return {
@@ -266,14 +260,6 @@ export function formatKoreanTime(hm: string) {
   const period = hours >= 12 ? "오후" : "오전";
   const displayHours = hours % 12 === 0 ? 12 : hours % 12;
   return `${period} ${displayHours}:${pad2(minutes)}`;
-}
-
-/** 알림 선행 시간을 사용자가 읽기 쉬운 분·시간 단위로 표시한다. */
-export function formatNotification(minutes?: number) {
-  if (minutes === undefined) return "사용 안 함";
-  if (minutes < 60) return `${minutes}분 전`;
-  if (minutes % 60 === 0) return `${minutes / 60}시간 전`;
-  return `${minutes}분 전`;
 }
 
 /** 네이티브 시트 전환이 끝난 다음 사진 선택 작업을 안전하게 실행하고 취소 함수를 반환한다. */

@@ -55,7 +55,11 @@ describe('schedule calendar view mode preference wiring', () => {
     expect(preferenceGate).toContain('loadCalendarViewModePreference().finally');
     expect(preferenceGate).toContain('isAuthenticated && isCurationCompleted && !calendarViewPreferenceReady');
     expect(rootLayoutSource).toContain('<RootNavigator isLoading={isLoading} />');
-    expect(rootLayoutSource).toContain('if (isLoading) { return ( <View');
+    // The startup cover can outlive loading, but the navigator must not mount under an unresolved preference.
+    const root = normalizeSourceContract(rootLayoutSource);
+    expect(root).toContain('const showStartupCover = isLoading || awaitsCalendar;');
+    expect(root).toMatch(/\{!isLoading && \( <StartupCalendarReadyContext\.Provider [^>]*> \{renderNavigator\(\)\} <\/StartupCalendarReadyContext\.Provider> \)\}/);
+    expect(root).toMatch(/\{showStartupCover && \( <Animated\.View[^>]*> <StatusBar [^>]*\/> <BrandedLoadingState /);
     expect(scheduleRouteSource).toContain('getCachedCalendarViewModePreference() ?? DEFAULT_CALENDAR_VIEW_MODE');
     expect(scheduleRouteSource).not.toContain('setInitialCalendarViewMode');
     expect(scheduleRouteSource).toContain(

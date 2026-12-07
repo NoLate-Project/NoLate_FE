@@ -69,7 +69,7 @@ import { useScheduleDetailSheetController } from './useScheduleDetailSheetContro
 import { useScheduleDetailMapController } from './useScheduleDetailMapController';
 import { applyMatchedTransitTimeline } from '../../modules/schedule/matchedTransitTimeline';
 import { buildSavedTransitProgressFromSteps } from '../../modules/schedule/transitRouteProgress';
-import { useCurrentTransitEstimate } from './useCurrentTransitEstimate';
+import type { TransitRouteOption } from '../../modules/map/tmapApiCore';
 import { useScheduleDepartureStatusController } from './useScheduleDepartureStatusController';
 
 /** 상세와 수정 화면이 같은 일정의 출발 상태 조회와 경로 저장 상태를 공유한다. */
@@ -403,7 +403,7 @@ export function useScheduleDetailController({
     snapSheet,
   });
   const startNow = navigationScheduleId === id && !liveActivityEntry && navigationEnd?.scheduleId !== id;
-  const currentTransitEstimate = undefined as ReturnType<typeof useCurrentTransitEstimate>;
+  const currentTransitEstimate = undefined as TransitRouteOption | undefined;
   const currentProviderRouteInfo = undefined;
   const currentTravelMinutes = displayedDepartureTiming.travelMinutes;
   const routeDetailInfo = useMemo(() => inspectedTravelPlan
@@ -536,19 +536,8 @@ export function useScheduleDetailController({
 
   const journeyGuidanceAvailable = !internalPreviewItem && !inspectedTravelPlan && canOpenJourneyGuidance(item);
 
-  const completeDeparture = useCallback(async () => {
+  const recordDeparture = useCallback(async () => {
     if (inspectedTravelPlan) return;
-    if (journeyGuidanceAvailable && id) {
-      // Enter guidance on the current map. Preparation and GPS, not this tap,
-      // determine whether the journey has actually started.
-      setRestartedAfterSessionId(observedNavigationEnd?.sessionId);
-      setGuidanceStartedAt(Date.now());
-      setNavigationScheduleId(id);
-      // This tap is the explicit start intent. Keep the map visible while the
-      // owned route and iOS permission are checked; no second preparation page.
-      snapSheet('compact');
-      return;
-    }
     if (!id || currentMemberDepartedAt || departureRequests.has(id)) return;
     if (internalPreviewItem) {
       setDepartureSubmission({ scheduleId: id, status: 'recorded' });
@@ -590,11 +579,24 @@ export function useScheduleDetailController({
     internalPreviewItem,
     inspectedTravelPlan,
     item?.departureParticipants,
-    journeyGuidanceAvailable,
     nowMs,
-    observedNavigationEnd?.sessionId,
-    snapSheet,
   ]);
+
+  const completeDeparture = useCallback(async () => {
+    if (inspectedTravelPlan) return;
+    if (journeyGuidanceAvailable && id) {
+      // Enter guidance on the current map. Preparation and GPS, not this tap,
+      // determine whether the journey has actually started.
+      setRestartedAfterSessionId(observedNavigationEnd?.sessionId);
+      setGuidanceStartedAt(Date.now());
+      setNavigationScheduleId(id);
+      // This tap is the explicit start intent. Keep the map visible while the
+      // owned route and iOS permission are checked; no second preparation page.
+      snapSheet('compact');
+      return;
+    }
+    await recordDeparture();
+  }, [id, inspectedTravelPlan, journeyGuidanceAvailable, observedNavigationEnd?.sessionId, recordDeparture, snapSheet]);
 
   const requestDepartureNudge = useCallback(
     async (targetMemberId: number, targetLabel: string) => {
@@ -751,6 +753,7 @@ export function useScheduleDetailController({
           departureAt: item.departAt,
           route: item.route,
         }),
+        calendarId: item.calendarId ?? item.category.calendarId,
         appliesToExistingSchedule: true,
       },
     );
@@ -967,6 +970,7 @@ export function useScheduleDetailController({
     moveToCurrentLocation,
     showWholeRoute,
     completeDeparture,
+    recordDeparture,
     journeyGuidanceAvailable,
     navigationMode,
     navigationEnd,

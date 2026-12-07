@@ -13,6 +13,9 @@ export type NotificationSettingsCardProps = {
     intervalMinutes: number;
     routeInfo?: RouteInfo;
     startAt?: Date;
+    arrivalLeadMinutes?: number;
+    editingStart?: boolean;
+    onArrivalLeadChange?: (minutes: number) => void;
     routePlannedArrivalAt?: string;
     savedAlarmEstimate?: ScheduleAlarmEstimate;
     /** @deprecated Ignored. Schedule settings are independent of subscriptions. */

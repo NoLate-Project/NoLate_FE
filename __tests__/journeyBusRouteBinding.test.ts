@@ -1,4 +1,4 @@
-import { syntheticBusMappingRoute } from "../src/modules/journey/journeyBusMappingFixture";
+import { syntheticBusMappingRoute } from "../test-support/journeyBusMappingFixture";
 import { projectJourneyBusBinding, resolveJourneyBusRouteMapping } from "../src/modules/journey/journeyBusRouteBinding";
 import type { AutomaticJourneyBinding } from "../src/modules/journey/automaticJourney";
 jest.mock("../src/api/env", () => ({ getEnv: () => { throw new Error("NO_KEYS"); } }));

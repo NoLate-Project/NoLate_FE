@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import { getNotificationActionCategoryFromData } from "./pushNavigation";
 
 import {
     canonicalNativeAlarmIdsForPlan,
@@ -176,6 +177,7 @@ type NativeAlarmModule = {
         nolateNotificationTitle: string;
         nolateNotificationBody: string;
         nolateNotificationTag: string;
+        departNow: string;
         providerMessageId?: string;
     }): Promise<string>;
 };
@@ -613,6 +615,7 @@ export async function presentNativeDepartureReminderWithBoundAccount(
             nolateNotificationTitle: data.nolateNotificationTitle as string,
             nolateNotificationBody: data.nolateNotificationBody as string,
             nolateNotificationTag: data.nolateNotificationTag as string,
+            departNow: getNotificationActionCategoryFromData(data) ? "true" : "false",
             ...(providerMessageId ? { providerMessageId } : {}),
         });
         if (

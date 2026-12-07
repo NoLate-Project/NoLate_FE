@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useTheme } from "../../../theme/ThemeContext";
+import { DEPARTURE_TIME_LABEL } from "../../departureAlarmInputs";
 import { formatRouteDuration } from "../../routeInfo";
 import type { ExternalMapRoute } from "../../externalMapRoute";
 
@@ -13,10 +14,12 @@ export type DepartureMapSummary = {
     notificationLabel: string;
     minutes?: number | null;
     departure?: string;
+    actualDeparture?: string;
 };
 
-export default function DepartureMapCard({ summary, children, onOpen }: {
+export default function DepartureMapCard({ summary, actionLabel, children, onOpen }: {
     summary: DepartureMapSummary;
+    actionLabel: string;
     children: ReactNode;
     onOpen: () => void;
 }) {
@@ -26,29 +29,33 @@ export default function DepartureMapCard({ summary, children, onOpen }: {
     const travelMode = summary.mode === "CAR" ? "자동차" : "대중교통";
     const hasDuration = typeof summary.minutes === "number" && Number.isFinite(summary.minutes) && summary.minutes > 0;
     const transport = hasDuration ? `${travelMode} · ${formatRouteDuration(summary.minutes ?? undefined)}` : travelMode;
+    const clock = summary.actualDeparture || summary.departure;
+    const label = summary.actualDeparture ? "출발 완료" : !clock ? "이동 경로"
+        : DEPARTURE_TIME_LABEL;
 
     return (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.summary}>
                 <View style={styles.labels}>
-                    <Text style={[styles.label, { color: colors.textSecondary }]}>{summary.departure ? "추천 출발" : "이동 경로"}</Text>
+                    <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
                     <Text style={[styles.mode, { color: colors.textSecondary }]}>{transport}</Text>
                 </View>
-                {summary.departure && (
-                    <Text accessibilityLiveRegion="polite" style={[styles.clock, { color: colors.textPrimary }]}>{summary.departure}</Text>
+                {clock && (
+                    <Text accessibilityLiveRegion="polite" style={[styles.clock, { color: colors.textPrimary }]}>{clock}</Text>
                 )}
                 <Text accessibilityLabel={`${summary.origin}에서 ${summary.destination}까지`}
                     lineBreakStrategyIOS="hangul-word" style={[styles.route, { color: colors.textPrimary }]}>
                     {`${summary.origin} → ${summary.destination}`}
                 </Text>
-                {children}
+                {!summary.actualDeparture && children}
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="지도 앱 열기" onPress={onOpen}
+            <Pressable accessibilityRole="button" accessibilityLabel={actionLabel}
+                accessibilityHint="길안내에 사용할 지도 앱을 선택합니다." onPress={onOpen}
                 style={({ pressed }) => [styles.action, { backgroundColor: dark
                     ? (pressed ? "#243C63" : "#172944")
                     : (pressed ? "#DFEAFF" : "#F2F6FF") }]}>
-                <Ionicons name="map-outline" color={blue} size={20} accessible={false} importantForAccessibility="no" />
-                <Text style={[styles.actionText, { color: blue }]}>지도 앱 열기</Text>
+                <Ionicons name="trail-sign-outline" color={blue} size={20} accessible={false} importantForAccessibility="no" />
+                <Text style={[styles.actionText, { color: blue }]}>{actionLabel}</Text>
                 <Ionicons name="chevron-forward-outline" color={blue} size={18} accessible={false} importantForAccessibility="no" />
             </Pressable>
         </View>

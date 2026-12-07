@@ -2,7 +2,7 @@ jest.mock("../src/api/env", () => ({
     getEnv: jest.fn(() => undefined),
 }));
 
-import { parseTransitOptionsFromOdsay } from "../src/modules/map/odsayApi";
+import { parseTransitOptionsFromOdsay } from "../test-support/legacyTransitFixture";
 import { buildRouteInfoFromAlternative } from "../src/modules/schedule/routeInfo";
 
 type ParsedCoord = { lat: number; lng: number };

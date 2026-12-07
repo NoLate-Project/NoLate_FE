@@ -427,7 +427,7 @@ def main():
         # Login needs a future date parameter but must not arm an alarm. Slow
         # Metro/XCTest bootstrap must finish before creating a measured M0.
         login_context = {'targetArrivalAt': (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()}
-        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=BASE, EXPO_PUBLIC_TRANSIT_PROVIDER='tmap',
+        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=BASE,
                    REACT_NATIVE_PACKAGER_HOSTNAME='127.0.0.1', CI='1')
         with log('metro.log') as output:
             metro = subprocess.Popen(['npx', 'expo', 'start', '--dev-client', '--localhost', '--port', '8086', '--max-workers', '2'],

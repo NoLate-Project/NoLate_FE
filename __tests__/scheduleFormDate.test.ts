@@ -1,4 +1,5 @@
 import {
+    endAfterStartTimeChange,
     formatScheduleFormDate,
     getDefaultScheduleFormStart,
     getDefaultScheduleStartTime,
@@ -10,6 +11,15 @@ import {
 } from "../src/modules/schedule/scheduleFormDate";
 
 describe("schedule form date presentation", () => {
+    it("keeps the duration when the edited start moves the end past midnight", () => {
+        const start = new Date(2026, 11, 31, 21);
+        const end = new Date(2026, 11, 31, 22);
+        const range = { startDay: start, startTime: start, endDay: end, endTime: end, allDay: false, hasEndTime: true };
+        const selected = new Date(2026, 11, 31, 23, 30);
+        expect(endAfterStartTimeChange(range, selected)).toEqual(new Date(2027, 0, 1, 0, 30));
+        expect(endAfterStartTimeChange({ ...range, hasEndTime: false }, selected)).toBeUndefined();
+    });
+
     it("computes the default start time from the moment the form opens", () => {
         const openedAt = new Date(2026, 6, 17, 17, 15, 48, 320);
         const start = getDefaultScheduleStartTime(openedAt);

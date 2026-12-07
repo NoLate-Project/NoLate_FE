@@ -1,6 +1,6 @@
-import { syntheticBusMappingRoute } from '../src/modules/journey/journeyBusMappingFixture';
+import { syntheticBusMappingRoute } from '../test-support/journeyBusMappingFixture';
 import { buildSavedJourneyInput } from '../src/modules/journey/savedJourneyGuidance';
-import { parseTransitOptionsFromOdsay } from '../src/modules/map/odsayApi';
+import { parseTransitOptionsFromOdsay } from '../test-support/legacyTransitFixture';
 
 /** Artificial saved metadata only. No HTTP, keys, recorded journey or real route certification. */
 export function savedJourneyProviderFixture() {

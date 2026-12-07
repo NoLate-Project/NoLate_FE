@@ -32,3 +32,11 @@ describe("production AdMob ad units", () => {
         expect(resolveProductionRouteDetailAdUnitId("web")).toBeUndefined();
     });
 });
+
+import { resolveProductionBannerAdUnitId } from '../src/modules/advertising/adMobAdUnits';
+test('banner inventory requires a platform-specific ad unit and rejects App IDs', () => {
+    expect(resolveProductionBannerAdUnitId('ios')).toBeUndefined();
+    expect(resolveProductionBannerAdUnitId('android', 'ca-app-pub-1234567890123456/1234567890')).toBeUndefined();
+    expect(resolveProductionBannerAdUnitId('ios', 'ca-app-pub-1234567890123456~1234567890')).toBeUndefined();
+    expect(resolveProductionBannerAdUnitId('ios', 'ca-app-pub-1234567890123456/1234567890')).toBe('ca-app-pub-1234567890123456/1234567890');
+});

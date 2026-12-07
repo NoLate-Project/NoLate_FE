@@ -6,6 +6,9 @@ import type { TransitRouteFilter } from "./routePlanner/params";
 
 export type RoutePlannerPayload = {
     returnToScheduleDraft?: boolean;
+    calendarId?: number | null;
+    // New drafts resolve an untouched default against the final calendar at submit time.
+    inheritArrivalLead?: boolean;
     appliesToExistingSchedule?: boolean;
     origin?: Place;
     destination?: Place;
@@ -255,10 +258,12 @@ export function setRoutePlannerResult(sessionId: string, result: RoutePlannerPay
     const lead = result.arrivalLeadMinutes ?? session.initial?.arrivalLeadMinutes ?? routeArrivalLead(result.route);
     if ((result.travelMode === "CAR" || result.travelMode === "TRANSIT") && result.route && typeof result.route === "object") {
         const appointment = result.appointmentAt ?? session.initial?.appointmentAt ?? result.targetArrivalAt;
+        const route: Record<string, unknown> = { ...result.route, arrivalLeadMinutes: lead, departureCheckMode: "once" };
+        if (result.inheritArrivalLead && isDepartureAlarmRoute(route)) delete route.arrivalLeadMinutes;
         session.result = {
             ...result,
             targetArrivalAt: appointment,
-            route: { ...result.route, arrivalLeadMinutes: lead, departureCheckMode: "once" },
+            route,
         };
     } else {
         session.result = result;

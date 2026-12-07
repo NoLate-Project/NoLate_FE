@@ -5,6 +5,7 @@ import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 import ScheduleAddModal from "../src/modules/schedule/components/form/ScheduleAddModal";
 import CategorySelectBox from "../src/modules/schedule/components/form/CategorySelectBox";
 import { MORPH_OPEN_DURATION_MS } from "../src/modules/schedule/components/form/scheduleAddModalModel";
+import { readCalendarArrivalLead, saveCalendarArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import { setRoutePlannerResult } from "../src/modules/schedule/routePlannerSession";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 
@@ -195,8 +196,8 @@ describe("ScheduleAddModal close flow", () => {
             borderRadius: 14,
             backgroundColor: "#f7f7f8",
         });
+        expect(renderer!.root.findByProps({ testID: "schedule-add-scroll" }).findAllByProps({ testID: "schedule-add-save" })).toHaveLength(0);
         expect(timeCardStyle).toMatchObject({
-            borderWidth: StyleSheet.hairlineWidth,
             borderRadius: 14,
             backgroundColor: "#fff",
         });
@@ -339,12 +340,12 @@ describe("ScheduleAddModal close flow", () => {
             typeof node.props.accessibilityLabel === "string"
             && node.props.accessibilityLabel.startsWith("시작 날짜 ")
         ))[0];
-        expect(startDateButton.findByProps({ name: "calendar-outline" }).props.accessible).toBe(false);
+        expect(startDateButton.props.accessibilityState.expanded).toBe(false);
         const startTimeButton = renderer!.root.findAll(node => (
             typeof node.props.accessibilityLabel === "string"
             && node.props.accessibilityLabel.startsWith("시작 시간 ")
         ))[0];
-        expect(startTimeButton.findByProps({ name: "time-outline" }).props.accessible).toBe(false);
+        expect(startTimeButton.props.accessibilityState.expanded).toBe(false);
         expect(StyleSheet.flatten(startDateButton.props.style({ pressed: true })).backgroundColor)
             .toBe("rgba(60,60,67,0.05)");
 
@@ -671,6 +672,66 @@ describe("ScheduleAddModal close flow", () => {
         expect(hardwareBackHandler?.()).toBe(true);
         expect(alertSpy).toHaveBeenCalledTimes(1);
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test("캘린더의 150분 기본값을 등록할 일정에서만 145분으로 바꿀 수 있다", async () => {
+        await saveCalendarArrivalLead(5, 21, 150);
+        const onSubmit = jest.fn().mockResolvedValue(undefined);
+        const startAt = new Date(2027, 0, 1, 21).toISOString();
+        try {
+            await act(async () => {
+                renderer = TestRenderer.create(<ThemeProvider><ScheduleAddModal visible
+                    onClose={jest.fn()} onSubmit={onSubmit} categories={[{ ...category, calendarId: 21 }]} defaultDay="2027-01-01"
+                    initialValues={{ originSource: "TEXT", originRequired: false, parseSource: "RULE", aiAttempted: false,
+                        needsReview: false, warnings: [], missingFields: [], title: "리허설", startAt, travelMode: "CAR",
+                        origin: { name: "집", lat: 37.5, lng: 127 }, destination: { name: "공연장", lat: 37.55, lng: 126.97 },
+                        route: { departureAlarmOnly: true } }}
+                /></ThemeProvider>);
+            });
+            const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+            await act(async () => button("도착 목표 오후 6:30").props.onPress());
+            await act(async () => button("5분 줄이기").props.onPress());
+            expect(button("도착 목표 오후 6:35")).toBeTruthy();
+            expect(button("시작 시간 오후 9:00").props.accessibilityState.expanded).toBe(false);
+            await act(async () => button("일정 저장").props.onPress());
+            expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+                startAt, route: expect.objectContaining({ arrivalLeadMinutes: 145 }),
+            }));
+            expect(await readCalendarArrivalLead(5, 21)).toBe(150);
+        } finally {
+            await saveCalendarArrivalLead(5, 21, null);
+        }
+    });
+
+    test("직접 입력은 전날 도착이어도 실제 일정 날짜의 시작을 편집한다", async () => {
+        const onSubmit = jest.fn().mockResolvedValue(undefined);
+        const startAt = new Date(2027, 0, 1, 1);
+        const endAt = new Date(2027, 0, 1, 2);
+        await act(async () => {
+            renderer = TestRenderer.create(<ThemeProvider><ScheduleAddModal visible
+                onClose={jest.fn()} onSubmit={onSubmit} categories={[category]} defaultDay="2027-01-01"
+                initialValues={{ originSource: "TEXT", originRequired: false, parseSource: "RULE", aiAttempted: false,
+                    needsReview: false, warnings: [], missingFields: [], title: "공연", startAt: startAt.toISOString(),
+                    endAt: endAt.toISOString(), hasExplicitEndTime: true, travelMode: "CAR",
+                    origin: { name: "집", lat: 37.5, lng: 127 }, destination: { name: "공연장", lat: 37.55, lng: 126.97 },
+                    route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } }}
+            /></ThemeProvider>);
+        });
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        expect(button("시작 날짜 2027. 1. 1.")).toBeDefined();
+        expect(button("도착 목표 전날 오후 10:30")).toBeTruthy();
+        expect(button("시작 시간 오전 1:00").props.accessibilityValue.text).toBe("전날 오후 10:30 도착 목표");
+        await act(async () => button("시작 시간 오전 1:00").props.onPress());
+        const picker = renderer!.root.findByProps({ mode: "time" });
+        expect(picker.props.value).toEqual(startAt);
+        await act(async () => picker.props.onChange({ type: "set" }, new Date(2027, 0, 1, 3)));
+        expect(button("시작 날짜 2027. 1. 1.")).toBeDefined();
+        expect(button("시작 시간 오전 3:00").props.accessibilityValue.text).toBe("오전 12:30 도착 목표");
+        await act(async () => button("일정 저장").props.onPress());
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+            startAt: new Date(2027, 0, 1, 3).toISOString(), endAt: new Date(2027, 0, 1, 4).toISOString(),
+            route: expect.objectContaining({ arrivalLeadMinutes: 150 }),
+        }));
     });
 
     test("경로 연결 전 승차권 일정의 수정은 확인된 표와 이름을 보존한다", async () => {

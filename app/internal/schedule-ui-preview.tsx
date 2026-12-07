@@ -47,7 +47,7 @@ const actualRouteDetailRoute = {
     mode: "TRANSIT" as const,
     minutes: 36,
     source: "api" as const,
-    provider: "odsay" as const,
+    provider: "tmap" as const,
     transferCount: 1,
     walkMeters: 510,
     fareWon: 1_500,
@@ -278,6 +278,28 @@ const quickParseResult: ScheduleParseResult = {
     alertMode: "ALARM",
 };
 
+// 세 폼에서 같은 일정과 이동 계획을 비교하는 개발용 예시.
+const rehearsal: ScheduleItem = {
+    ...previewItem,
+    title: "공연 리허설",
+    startAt: "2026-12-07T21:00:00+09:00",
+    endAt: "2026-12-07T22:00:00+09:00",
+    locationName: "예술의전당",
+    destination: { name: "예술의전당", lat: 37.48, lng: 127.01 },
+    travelMode: "CAR",
+    travelMinutes: 40,
+    departAt: "2026-12-07T17:50:00+09:00",
+    route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 },
+    alertMode: "STANDARD",
+    notes: "무대 왼쪽 입구에서 만나기",
+};
+const rehearsalParse: ScheduleParseResult = {
+    ...quickParseResult,
+    title: rehearsal.title, notes: rehearsal.notes, startAt: rehearsal.startAt, endAt: rehearsal.endAt,
+    destination: rehearsal.destination, travelMode: rehearsal.travelMode, travelMinutes: rehearsal.travelMinutes,
+    route: rehearsal.route, alertMode: rehearsal.alertMode,
+};
+
 function PreviewBackdrop({ label }: { label: string }) {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
@@ -372,10 +394,12 @@ function DetailPreview() {
 }
 
 function EditPreview({
+    item,
     initialFocusMemo = false,
     initialScrollToEnd = false,
     initialCategoryPickerOpen = false,
 }: {
+    item: ScheduleItem;
     initialFocusMemo?: boolean;
     initialScrollToEnd?: boolean;
     initialCategoryPickerOpen?: boolean;
@@ -384,8 +408,8 @@ function EditPreview({
 
     useEffect(() => {
         dispatch({ type: "SET_CATEGORIES", categories: previewCategories });
-        dispatch({ type: "UPDATE_ITEM", item: previewItem });
-    }, [dispatch]);
+        dispatch({ type: "UPDATE_ITEM", item });
+    }, [dispatch, item]);
 
     if (!state.itemsById[PREVIEW_ID]) {
         return <PreviewBackdrop label="일정 수정 화면을 준비하고 있어요" />;
@@ -435,6 +459,7 @@ function RouteInputPreview() {
 export default function ScheduleUiPreviewScreen() {
     const params = useLocalSearchParams<{
         view?: PreviewScreen;
+        example?: "arrival";
         editField?: "memo";
         transport?: "car";
         id?: string;
@@ -448,6 +473,9 @@ export default function ScheduleUiPreviewScreen() {
     const router = useRouter();
     const { dispatch } = useScheduleStore();
     const screen = params.view ?? "create";
+    const arrivalExample = params.example === "arrival";
+    const parsed = arrivalExample ? rehearsalParse : quickParseResult;
+    const editItem = arrivalExample ? rehearsal : previewItem;
     const [visibleModalScreen, setVisibleModalScreen] = useState<"create" | "quick" | null>(null);
 
     useEffect(() => {
@@ -486,8 +514,9 @@ export default function ScheduleUiPreviewScreen() {
             return <PreviewBackdrop label="일정 수정 화면을 준비하고 있어요" />;
         }
         return (
-            <ScheduleProvider initialState={previewScheduleState}>
+            <ScheduleProvider initialState={{ ...previewScheduleState, itemsById: { [PREVIEW_ID]: editItem } }}>
                 <EditPreview
+                    item={editItem}
                     initialFocusMemo={params.editField === "memo"}
                     key={`edit-${params.section ?? "top"}-${params.category ?? "closed"}`}
                     initialScrollToEnd={params.section === "bottom"}
@@ -524,7 +553,7 @@ export default function ScheduleUiPreviewScreen() {
                 <PreviewBackdrop label="빠른 일정 · 실제 컴포넌트 QA" />
                 <QuickScheduleModal
                     visible={visibleModalScreen === "quick"}
-                    initialText={quickInitialText}
+                    initialText={arrivalExample ? "12월 7일 오후 9시부터 10시까지 예술의전당 공연 리허설" : quickInitialText}
                     initialRequestId={`schedule-ui-preview-request-${quickPreviewField ?? "preview"}`}
                     initialPreviewField={quickPreviewField}
                     defaultDay={PREVIEW_DAY}
@@ -535,7 +564,7 @@ export default function ScheduleUiPreviewScreen() {
                     sourceHeight={164}
                     sourceRightOffset={8}
                     closeTargetWidth={150}
-                    onAnalyze={async () => quickParseResult}
+                    onAnalyze={async () => parsed}
                     onSave={() => undefined}
                     onClose={() => setVisibleModalScreen(null)}
                 />
@@ -549,7 +578,7 @@ export default function ScheduleUiPreviewScreen() {
             <ScheduleAddModal
                 visible={visibleModalScreen === "create"}
                 presentation="morph"
-                initialValues={params.field === "notification" ? quickParseResult : undefined}
+                initialValues={arrivalExample || params.field === "notification" ? parsed : undefined}
                 categories={previewCategories}
                 defaultDay={PREVIEW_DAY}
                 sourceTopOffset={4}

@@ -23,8 +23,8 @@ export function savedJourneyProviderPreflight(input: JourneyRouteInput | null, s
         checks.push({ code, state: present ? 'PRESENT' : 'MISSING', detail: present ? good : missing });
     add('ROUTE_INPUT', !issue, subway?'도보와 대중교통 구간이 연결된 경로예요.':'도보와 버스가 연결된 경로예요.', issue ?? '저장 경로 입력이 필요해요.');
     add('BUS_PROVIDER', input?.provider === 'odsay' && input.source === 'api',
-        'ODsay 저장 경로 형식이에요. 실제 공급자 검증은 아직 필요해요.',
-        '현재 버스 연결은 ODsay의 서울 버스 원본 식별자가 필요해요. TMAP·공개 정류장 자료만으로는 준비하지 않아요.');
+        '이전에 저장한 버스 경로예요. 운행 정보 확인이 필요해요.',
+        '저장한 경로에서 버스 노선과 정류장을 확인할 수 없어요.');
     const walk = !!input && !issue && (!!input.walkingSnapshot || input.legs.filter(leg=>leg.kind==='WALK').every(leg => {
         return leg?.kind === 'WALK' && leg.exact && leg.geometryInputComplete && leg.coordinates.length >= 2
             && leg.geometrySource === 'WALK_STEPS_LINESTRING';

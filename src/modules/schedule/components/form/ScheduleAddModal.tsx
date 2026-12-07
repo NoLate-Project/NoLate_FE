@@ -125,13 +125,8 @@ export default function ScheduleNewModal({
       setKeyboardOverlap(0);
       return;
     }
-    if (!largeText) setKeyboardOverlap(0);
     let active = true;
     const show = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
-      if (!largeText) {
-        revealFocusedMemo(endCoordinates.screenY);
-        return;
-      }
       formSurfaceRef.current?.measureInWindow((_x, y, _width, height) => {
         if (active && height > 0) {
           setKeyboardOverlap(Math.max(0, Math.ceil(y + height - endCoordinates.screenY)));
@@ -144,7 +139,7 @@ export default function ScheduleNewModal({
       show.remove();
       hide.remove();
     };
-  }, [largeText, revealFocusedMemo, shouldRender, visible]);
+  }, [shouldRender, visible]);
   useEffect(() => {
     if (keyboardOverlap <= 0) return;
     const frame = requestAnimationFrame(() => {
@@ -299,7 +294,7 @@ export default function ScheduleNewModal({
   const canOpenCategories = writableCategories.length > 0 || Boolean(onManageCategories);
   const reportFormHeight = (width: number, height: number) => {
     if (height <= 0) return;
-    const fixedHeight = headerHeightRef.current + (largeText ? saveFooterHeightRef.current : 0);
+    const fixedHeight = headerHeightRef.current + saveFooterHeightRef.current;
     handleMorphContentSizeChange(width, height + fixedHeight);
   };
   const toggleCategory = () => {
@@ -508,7 +503,7 @@ export default function ScheduleNewModal({
                   style={[styles.scrollView, largeText && styles.scrollViewLarge]}
                   keyboardShouldPersistTaps="handled"
                   keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : undefined}
-                  automaticallyAdjustKeyboardInsets={Platform.OS === 'ios' && !largeText}
+                  automaticallyAdjustKeyboardInsets={false}
                   showsVerticalScrollIndicator={false}
                   contentContainerStyle={[styles.scrollContent, largeText && styles.scrollContentLarge]}
                   onScroll={({ nativeEvent }) => { formOffsetRef.current = nativeEvent.contentOffset.y; }}
@@ -533,11 +528,6 @@ export default function ScheduleNewModal({
                       largeText && styles.formBodyLarge,
                     ]}
                   >
-                    <Text
-                      style={[styles.label, { color: colors.textSecondary }]}
-                    >
-                      제목
-                    </Text>
                     <View
                       testID="schedule-add-title-field"
                       style={[
@@ -710,6 +700,9 @@ export default function ScheduleNewModal({
                         leadMinutes={notificationLeadMinutes}
                         intervalMinutes={notificationIntervalMinutes}
                         routeInfo={routeInfo}
+                        arrivalLeadMinutes={controller.arrivalLead}
+                        editingStart={controller.picker === "startTime"}
+                        onArrivalLeadChange={controller.submitting ? undefined : controller.onArrivalLeadChange}
                         routePlannedArrivalAt={controller.routePlannedArrivalAt}
                         startAt={
                           allDay
@@ -736,11 +729,7 @@ export default function ScheduleNewModal({
                       />
                     )}
 
-                    <Text
-                      style={[styles.label, { color: colors.textSecondary }]}
-                    >
-                      메모
-                    </Text>
+                    {memoExpanded && <Text style={[styles.label, { color: colors.textSecondary }]}>메모</Text>}
                     {memoExpanded ? (
                       <View
                         testID="schedule-add-memo-field"
@@ -811,24 +800,20 @@ export default function ScheduleNewModal({
                         />
                       </Pressable>
                     )}
-
-                    {!largeText && saveButton}
                   </View>
                 </ScrollView>
-                {largeText && (
-                  <View
-                    style={[
-                      styles.saveFooter,
-                      { borderTopColor: colors.border, backgroundColor: colors.surface, marginBottom: keyboardOverlap },
-                    ]}
-                    onLayout={({ nativeEvent: { layout } }) => {
-                      saveFooterHeightRef.current = layout.height;
-                      reportFormHeight(layout.width, formContentHeightRef.current);
-                    }}
-                  >
-                    {saveButton}
-                  </View>
-                )}
+                <View
+                  style={[
+                    styles.saveFooter,
+                    { borderTopColor: colors.border, backgroundColor: colors.surface, marginBottom: keyboardOverlap },
+                  ]}
+                  onLayout={({ nativeEvent: { layout } }) => {
+                    saveFooterHeightRef.current = layout.height;
+                    reportFormHeight(layout.width, formContentHeightRef.current);
+                  }}
+                >
+                  {saveButton}
+                </View>
               </SheetContentView>
             )}
           </Reanimated.View>
