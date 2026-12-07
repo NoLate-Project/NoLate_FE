@@ -35,7 +35,8 @@ describe("production AdMob ad units", () => {
 
 import { resolveProductionBannerAdUnitId } from '../src/modules/advertising/adMobAdUnits';
 test('banner inventory requires a platform-specific ad unit and rejects App IDs', () => {
-    expect(resolveProductionBannerAdUnitId('ios')).toBeUndefined();
+    expect(resolveProductionBannerAdUnitId('ios')).toBe('ca-app-pub-6334753209593250/2647845959');
+    expect(resolveProductionBannerAdUnitId('ios', '')).toBe('ca-app-pub-6334753209593250/2647845959');
     expect(resolveProductionBannerAdUnitId('android', 'ca-app-pub-1234567890123456/1234567890')).toBeUndefined();
     expect(resolveProductionBannerAdUnitId('ios', 'ca-app-pub-1234567890123456~1234567890')).toBeUndefined();
     expect(resolveProductionBannerAdUnitId('ios', 'ca-app-pub-1234567890123456/1234567890')).toBe('ca-app-pub-1234567890123456/1234567890');
