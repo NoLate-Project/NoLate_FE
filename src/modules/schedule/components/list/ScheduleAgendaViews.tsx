@@ -38,6 +38,7 @@ import {
     type MonthAgendaPanelKind,
     type MonthAgendaSteppedTarget,
 } from "../../calendarMotion";
+import { getAgendaTimeMs } from "../../scheduleTravelClock";
 import type { ScheduleItem } from "../../types";
 import { getFloatingActionBarClearance } from "../shared/floatingActionBarLayout";
 import { MONTH_AGENDA_SHEET_HEADER_HEIGHT } from "../calendar/viewMode";
@@ -714,7 +715,7 @@ function SelectedDayAgendaBody({
     const showsNow = clockEnabled && selectedDay === getTodayDateString(now);
     const pinnedNow = showsNow && allDayCount === selectedItems.length;
     const nextTimedRow = showsNow && !pinnedNow
-        ? selectedItems.findIndex(item => !item.allDay && Date.parse(item.startAt) > now.getTime())
+        ? selectedItems.findIndex(item => !item.allDay && getAgendaTimeMs(item) > now.getTime())
         : -1;
     const nowLineIndex = showsNow && !pinnedNow
         ? (nextTimedRow < 0 ? selectedItems.length : nextTimedRow) : -1;

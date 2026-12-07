@@ -31,7 +31,10 @@ export default function NotificationSettingsCard({
     arrivalLeadMinutes = 0,
     routePlannedArrivalAt,
     savedAlarmEstimate,
-    editingStart,
+    dateTimePickerOpen,
+    travelMinutes,
+    arrivalDisabled,
+    onArrivalEditorToggle,
     onArrivalLeadChange,
     onEnabledChange,
     onAlertModeChange,
@@ -173,10 +176,11 @@ export default function NotificationSettingsCard({
             testID={flat ? "notification-settings-flat" : "notification-settings-card"}
             style={styles.flatContainer}
         >
-            {routeReady && (
+            {routeReady && startAt && (
                 <ScheduleTravelTimes startAt={startAt} routeInfo={routeInfo} arrivalLeadMinutes={arrivalLeadMinutes}
-                    onArrivalLeadChange={onArrivalLeadChange}
-                    routePlannedArrivalAt={routePlannedArrivalAt} savedAlarmEstimate={savedAlarmEstimate} editingStart={editingStart} />
+                    onArrivalLeadChange={onArrivalLeadChange} arrivalDisabled={arrivalDisabled} travelMinutes={travelMinutes}
+                    dateTimePickerOpen={dateTimePickerOpen} onEditorToggle={onArrivalEditorToggle}
+                    routePlannedArrivalAt={routePlannedArrivalAt} savedAlarmEstimate={savedAlarmEstimate} />
             )}
             <View testID="notification-settings-toggle-row"
                 style={[styles.header, { borderTopColor: colors.border }]}>

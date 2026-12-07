@@ -16,7 +16,6 @@ import { getScheduleRouteCardScrollOffset } from "../components/form/scheduleRou
 import { scheduleFormCategoryManagerRoute, useCategoryManagementReturn } from "../components/form/useCategoryManagementReturn";
 import ScheduleCalendarSelectBox from "../components/form/ScheduleCalendarSelectBox";
 import { getWritableScheduleCategories } from "../categoryPermissions";
-import { startOfLocalScheduleDay } from "../scheduleFormDate";
 import styles from "./ScheduleEditScreen.styles";
 import ScheduleDateTimeFields from "../components/form/ScheduleDateTimeFields";
 import { mergeDateTime,
@@ -391,10 +390,14 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 togglePicker={togglePicker}
                 handleAllDayChange={handleAllDayChange}
                 handleEndTimeEnabledChange={handleEndTimeEnabledChange}
-                routeReady={routeReady}
+                travel={routeReady ? {
+                    routeInfo, savedAlarmEstimate: screen.savedAlarmEstimate,
+                    routePlannedArrivalAt: screen.routePlannedArrivalAt,
+                    travelMinutes: screen.displayedTravelMinutes,
+                    onArrivalLeadChange: screen.onArrivalLeadChange,
+                    arrivalDisabled: mutationPending,
+                } : undefined}
                 arrivalLead={screen.arrivalLead}
-                onArrivalLeadChange={screen.onArrivalLeadChange}
-                disabled={mutationPending}
             />
 
             <Animated.View style={[styles.pickerContainer, {
@@ -441,6 +444,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
 
             <View ref={routeSectionRef} collapsable={false}>
                 <LocationInputRow
+                    durationInTravelDetails={routeReady}
                     originValue={originText}
                     destinationValue={destinationText}
                     travelMode={travelMode}
@@ -465,16 +469,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     scheduleId={id}
                     leadMinutes={notificationLeadMinutes}
                     intervalMinutes={notificationIntervalMinutes}
-                    routeInfo={routeInfo}
-                    savedAlarmEstimate={screen.savedAlarmEstimate}
-                    arrivalLeadMinutes={screen.arrivalLead}
-                    editingStart={picker === "startTime"}
-                    onArrivalLeadChange={mutationPending ? undefined : screen.onArrivalLeadChange}
-                    routePlannedArrivalAt={screen.routePlannedArrivalAt}
-                    startAt={allDay
-                        ? startOfLocalScheduleDay(startDay)
-                        : mergeDateTime(startDay, startTime)}
-
                     onEnabledChange={(value) => { markFormDirty(); setNotificationEnabled(value); }}
                     onAlertModeChange={(value) => { markFormDirty(); setAlertMode(value); }}
                     onLeadMinutesChange={(value) => { markFormDirty(); setNotificationLeadMinutes(value); }}

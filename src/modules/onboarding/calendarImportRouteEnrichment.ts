@@ -133,7 +133,7 @@ export async function enrichCalendarCandidateWithRoute(
 
     return {
         payload: { ...fallbackPayload, origin, destination, locationName: destination.name, travelMode: settings.travelMode,
-            route: alarmRoute(await newRouteArrivalLead(undefined, fallbackPayload.calendarId)), travelMinutes: undefined, departAt: undefined, notificationEnabled: false },
+            route: alarmRoute(await newRouteArrivalLead(undefined, fallbackPayload.category.id)), travelMinutes: undefined, departAt: undefined, notificationEnabled: false },
         routePrepared: true, hints,
     };
 }

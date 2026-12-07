@@ -15,6 +15,8 @@ export type DepartureMapSummary = {
     minutes?: number | null;
     departure?: string;
     actualDeparture?: string;
+    arrivalTarget?: string;
+    day?: string;
 };
 
 export default function DepartureMapCard({ summary, actionLabel, children, onOpen }: {
@@ -29,9 +31,10 @@ export default function DepartureMapCard({ summary, actionLabel, children, onOpe
     const travelMode = summary.mode === "CAR" ? "자동차" : "대중교통";
     const hasDuration = typeof summary.minutes === "number" && Number.isFinite(summary.minutes) && summary.minutes > 0;
     const transport = hasDuration ? `${travelMode} · ${formatRouteDuration(summary.minutes ?? undefined)}` : travelMode;
-    const clock = summary.actualDeparture || summary.departure;
-    const label = summary.actualDeparture ? "출발 완료" : !clock ? "이동 경로"
-        : DEPARTURE_TIME_LABEL;
+    const clock = summary.actualDeparture || summary.departure || summary.arrivalTarget;
+    const status = summary.actualDeparture ? "출발 완료" : summary.departure ? DEPARTURE_TIME_LABEL
+        : summary.arrivalTarget ? "도착 목표" : "이동 경로";
+    const label = summary.day ? `${summary.day} ${status}` : status;
 
     return (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>

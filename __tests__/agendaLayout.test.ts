@@ -32,6 +32,17 @@ function item(
 }
 
 describe("agenda layout", () => {
+    test("상세형과 목록형은 원래 날짜에 표시하고 같은 날의 출발 시각 순서로 정렬한다", () => {
+        const rehearsal = { ...item("show", localIso(2026, 7, 14, 21), localIso(2026, 7, 14, 22)),
+            notificationEnabled: true, travelMode: "CAR" as const, travelMinutes: 40,
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } };
+        const meeting = item("meeting", localIso(2026, 7, 14, 18), localIso(2026, 7, 14, 19));
+        const rows = [meeting, rehearsal];
+        expect(getSelectedDayAgendaItems(rows, "2026-07-14")).toEqual([rehearsal, meeting]);
+        expect(buildMonthAgendaSections(rows, "2026-07")[0].items).toEqual([rehearsal, meeting]);
+        expect(rehearsal.startAt).toBe(localIso(2026, 7, 14, 21));
+    });
+
     test("보이는 달과 겹치는 일정을 ID 중복 없이 시작 시각 순으로 반환한다", () => {
         const items: ScheduleItem[] = [
             item("later", localIso(2026, 7, 20, 9), localIso(2026, 7, 20, 10)),

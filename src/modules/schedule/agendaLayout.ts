@@ -1,3 +1,4 @@
+import { getAgendaTimeMs } from "./scheduleTravelClock";
 import type { ScheduleItem } from "./types";
 
 const WEEKDAY_LABELS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
@@ -295,9 +296,9 @@ function dedupeAndSort(items: ScheduleItem[]): ScheduleItem[] {
 
     return Array.from(itemsById.values())
         .filter((item) => getItemRange(item) !== null)
-        .sort((left, right) => (
-            new Date(left.startAt).getTime() - new Date(right.startAt).getTime()
-        ));
+        .map(item => ({ item, time: getAgendaTimeMs(item) }))
+        .sort((left, right) => left.time - right.time)
+        .map(entry => entry.item);
 }
 
 export function formatAgendaSectionHeader(dateKey: string): string {
@@ -371,7 +372,7 @@ export function buildMonthAgendaSections(
         }));
 }
 
-/** Returns unique, start-time-sorted schedules overlapping a selected local day. */
+/** Returns unique, display-time-sorted schedules overlapping a selected local day. */
 export function getSelectedDayAgendaItems(
     items: ScheduleItem[],
     selectedDay: string

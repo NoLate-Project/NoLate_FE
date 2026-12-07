@@ -12,10 +12,11 @@ import {
   type QuickSchedulePreviewDraft as PreviewDraft,
   type QuickSchedulePreviewField as PreviewField,
 } from "../../quickScheduleDraft";
+import { scheduleSummaryHours } from "../../scheduleFormDate";
 import { changeScheduleArrivalLead } from "../../scheduleRouteTiming";
 import { getRouteInfoFromRoute } from "../../routeInfo";
 import ScheduleTravelTimes from "./ScheduleTravelTimes";
-import { arrivalCaption } from "./ScheduleStartArrival";
+import { arrivalCaption } from "./useDraftArrivalLead";
 import CategoryPickerRow from "./CategorySelectBox";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
@@ -221,6 +222,67 @@ export function QuickSchedulePreviewStep({
     previewScroll.current?.scrollToEnd({ animated: false });
   };
 
+  const previewField = (field: "date" | "time", summary?: string) => (
+    <Pressable
+      key={field}
+      ref={focusField === field ? focusTarget : undefined}
+      onPress={() => onOpenEditField(field)}
+      disabled={submitting}
+      accessibilityRole="button"
+      accessibilityLabel={`${FIELD_LABEL[field]} 수정`}
+      accessibilityValue={{ text: getPreviewAccessibilityValue(field) }}
+      accessibilityState={{ disabled: submitting }}
+      style={({ pressed }) => [
+        summary ? styles.timelineField : styles.previewInlineField,
+        !summary && inlineDateTime && styles.previewInlineFieldCompact,
+        !summary && largeText && field === "time" && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: previewDividerColor },
+        { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 },
+      ]}
+    >
+      {summary ? (
+        <Text style={[styles.timelineDate, field === "time" && styles.previewClock, { color: colors.textPrimary }]}>
+          {summary}{field === "time" && <Text style={styles.timelineLabel}> 시작</Text>}
+        </Text>
+      ) : (
+        <View style={largeText ? styles.previewInfoCopy : styles.previewInlineCopy}>
+          {largeText && <Text style={[styles.previewLabel, { color: previewLabelColor }]}>{FIELD_LABEL[field]}</Text>}
+          <View style={styles.previewInlineContent}>
+            <Text lineBreakStrategyIOS="hangul-word" style={[styles.previewInlineValue, field === "time" && styles.previewClock, { color: colors.textPrimary }]}>
+              {getPreviewValue(previewDraft, field, true)}
+            </Text>
+            {renderPreviewBadge(field)}
+          </View>
+        </View>
+      )}
+      {!summary && fieldChevron}
+    </Pressable>
+  );
+  const dateTimeRow = (
+    <View style={[!largeText && styles.previewInfoRow, styles.previewPlaceRow, { borderTopColor: previewDividerColor }]}>
+      {!largeText && (
+        <View style={[styles.previewInfoIcon, { backgroundColor: previewIconBackground }]}>
+          <Ionicons accessible={false} name="calendar-outline" size={16} color={BLUE} />
+        </View>
+      )}
+      <View style={!largeText && styles.previewInfoCopy}>
+        <View testID="quick-schedule-preview-date-time" style={[styles.previewDateTimeValue, inlineDateTime && styles.previewDateTimeValueInline]}>
+          {previewField("date")}
+          {previewField("time")}
+        </View>
+      </View>
+    </View>
+  );
+  const endAt = previewDraft.hasExplicitEndTime
+    ? new Date(appointment.getTime() + previewDraft.durationMinutes * 60_000) : undefined;
+  const showRange = endAt && endAt.toDateString() !== appointment.toDateString();
+  const timeline = !hasRoute || showRange || getPreviewBadge("date") || getPreviewBadge("time")
+    ? undefined
+    : {
+      date: previewField("date", getPreviewValue(previewDraft, "date", true)),
+      start: previewField("time", scheduleSummaryHours(appointment).start),
+      endLabel: endAt && `종료 ${scheduleSummaryHours(endAt).start}`,
+    };
+
   return (
     <View style={styles.previewStep}>
       <ScrollView
@@ -314,46 +376,21 @@ export function QuickSchedulePreviewStep({
           </Animated.View>
         </View>
 
-        <View style={[!largeText && styles.previewInfoRow, styles.previewPlaceRow, { borderTopColor: previewDividerColor }]}>
-          {!largeText && (
-            <View style={[styles.previewInfoIcon, { backgroundColor: previewIconBackground }]}>
-              <Ionicons accessible={false} name="calendar-outline" size={16} color={BLUE} />
-            </View>
-          )}
-          <View style={!largeText && styles.previewInfoCopy}>
-            <View testID="quick-schedule-preview-date-time" style={[styles.previewDateTimeValue, inlineDateTime && styles.previewDateTimeValueInline]}>
-              {(["date", "time"] as const).map(field => (
-                <Pressable
-                  key={field}
-                  ref={focusField === field ? focusTarget : undefined}
-                  onPress={() => onOpenEditField(field)}
-                  disabled={submitting}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${FIELD_LABEL[field]} 수정`}
-                  accessibilityValue={{ text: getPreviewAccessibilityValue(field) }}
-                  accessibilityState={{ disabled: submitting }}
-                  style={({ pressed }) => [
-                    styles.previewInlineField,
-                    inlineDateTime && styles.previewInlineFieldCompact,
-                    largeText && field === "time" && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: previewDividerColor },
-                    { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 },
-                  ]}
-                >
-                  <View style={largeText ? styles.previewInfoCopy : styles.previewInlineCopy}>
-                    {largeText && <Text style={[styles.previewLabel, { color: previewLabelColor }]}>{FIELD_LABEL[field]}</Text>}
-                    <View style={styles.previewInlineContent}>
-                      <Text lineBreakStrategyIOS="hangul-word" style={[styles.previewInlineValue, field === "time" && styles.previewClock, { color: colors.textPrimary }]}>
-                        {getPreviewValue(previewDraft, field, true)}
-                      </Text>
-                      {renderPreviewBadge(field)}
-                    </View>
-                  </View>
-                  {fieldChevron}
-                </Pressable>
-              ))}
-            </View>
+        {hasRoute ? (
+          <View style={styles.travel}>
+            <ScheduleTravelTimes tinted timeline={timeline} startAt={appointment} routeInfo={routeInfo}
+              arrivalLeadMinutes={arrivalLead} routePlannedArrivalAt={previewDraft.routeTimingPreviousArrivalAt}
+              onEditorToggle={onArrivalEditorToggle}
+              travelMinutes={previewDraft.travelMinutes} arrivalDisabled={submitting}
+              onArrivalLeadChange={minutes => setPreviewDraft(current => {
+                if (!current) return current;
+                const start = dateFromDraftTime(current.date, current.time);
+                return { ...current, ...changeScheduleArrivalLead(current.route, minutes, start, current.travelMinutes) };
+              })}>
+              {dateTimeRow}
+            </ScheduleTravelTimes>
           </View>
-        </View>
+        ) : dateTimeRow}
 
         <Pressable
           ref={focusField === "location" ? focusTarget : undefined}
@@ -374,18 +411,6 @@ export function QuickSchedulePreviewStep({
           {fieldChevron}
         </Pressable>
 
-        {hasRoute && (
-          <View style={[styles.travel, { backgroundColor: colors.surface2 }]}>
-            <ScheduleTravelTimes startAt={appointment} routeInfo={routeInfo}
-              arrivalLeadMinutes={arrivalLead} routePlannedArrivalAt={previewDraft.routeTimingPreviousArrivalAt}
-              onEditorToggle={onArrivalEditorToggle}
-              onArrivalLeadChange={submitting ? undefined : minutes => setPreviewDraft(current => {
-                if (!current) return current;
-                const start = dateFromDraftTime(current.date, current.time);
-                return { ...current, ...changeScheduleArrivalLead(current.route, minutes, start, current.travelMinutes) };
-              })} />
-          </View>
-        )}
         {destinationChanged && (
           <Reanimated.View entering={animateDestinationNotice ? previewDetailEntry : undefined} style={[styles.previewRouteReset, { backgroundColor: colors.surface2 }]}>
             <Text accessibilityLiveRegion="polite" lineBreakStrategyIOS="hangul-word" style={[styles.previewRouteResetText, { color: colors.textSecondary }]}>

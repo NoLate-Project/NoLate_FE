@@ -42,10 +42,14 @@ export default function ScheduleAddDateTimeSection({ controller, largeText = fal
         togglePicker={controller.togglePicker}
         handleAllDayChange={controller.handleAllDayChange}
         handleEndTimeEnabledChange={controller.handleEndTimeEnabledChange}
-        routeReady={controller.routeReady}
+        travel={controller.routeReady ? {
+          routeInfo: controller.routeInfo,
+          routePlannedArrivalAt: controller.routePlannedArrivalAt,
+          travelMinutes: controller.travelMinutes,
+          onArrivalLeadChange: controller.onArrivalLeadChange,
+          arrivalDisabled: controller.submitting,
+        } : undefined}
         arrivalLead={controller.arrivalLead}
-        onArrivalLeadChange={controller.onArrivalLeadChange}
-        disabled={controller.submitting}
       />
 
       <Animated.View

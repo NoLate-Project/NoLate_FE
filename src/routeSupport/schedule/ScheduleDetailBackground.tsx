@@ -1,5 +1,5 @@
 import { getAlarmTravelMinutes } from "../../modules/schedule/scheduleAlarmEstimate";
-import { formatRouteClock } from "../../modules/schedule/routeInfo";
+import { getScheduleTravelClock } from "../../modules/schedule/scheduleTravelClock";
 import { getExternalMapRoute, mapPlaceLabel } from "../../modules/schedule/externalMapRoute";
 import { getDepartureAlertLabel } from "../../modules/schedule/plainScheduleDetailPresentation";
 import { consumeDepartureGuidanceTap } from "../../modules/notification/customAlarmCapability";
@@ -122,7 +122,11 @@ export function ScheduleDetailBackground({
   const ownEstimate = !presentation.inspectedTravelPlan || presentation.inspectedTravelPlan.memberId === presentation.currentMemberId;
   const personalPlan = item.myTravelPlan ?? item;
   const sharedDeparture = participantCount > 1;
-  const actualDeparture = formatRouteClock(presentation.currentMemberDepartedAt);
+  const travelClock = getScheduleTravelClock(item,
+    alarmEnabled && ownEstimate && presentation.recommendedDepartureAt && Number.isFinite(presentation.recommendedDepartureAt.getTime())
+      ? presentation.recommendedDepartureAt.toISOString() : undefined,
+    presentation.currentMemberDepartedAt);
+  const actualDeparture = travelClock?.kind === 'actual' ? travelClock.clock : undefined;
   const canRecordDeparture = detailReady && presentation.currentMemberId != null &&
     !presentation.inspectedTravelPlan && item.travelCollaborationEnabled !== false &&
     item.shareContentMode !== "SCHEDULE_ONLY" && !item.allDay && !actualDeparture &&
@@ -134,8 +138,7 @@ export function ScheduleDetailBackground({
     failed: presentation.departureSubmissionStatus === 'failed',
     onPress: presentation.recordDeparture,
   } : undefined;
-  const departureTime = !actualDeparture && alarmEnabled && ownEstimate && presentation.recommendedDepartureAt
-    ? formatRouteClock(presentation.recommendedDepartureAt) : undefined;
+  const departureTime = travelClock?.kind === 'departure' ? travelClock.clock : undefined;
   const travelMinutes = getAlarmTravelMinutes(item, presentation.departureStatus, presentation.recommendedDepartureAt);
   const mapActionSurface = {
     backgroundColor: isDark ? '#20242C' : '#FFFFFF',
@@ -227,6 +230,7 @@ export function ScheduleDetailBackground({
         <PlainScheduleDetailView
           advertisingEnabled={presentation.scheduleScreenVisible && !presentation.internalPreviewItem && !presentation.navigationMode && !presentation.departureAlarmTap && !presentation.liveActivityEntry && !editing}
           item={item}
+          travelClock={travelClock}
           onAddMemo={presentation.canEditSchedule ? () => presentation.openScheduleEditor("memo") : undefined}
           contentTopInset={
             plainHeaderHeight + PLAIN_SCHEDULE_DETAIL_CONTENT_GAP
@@ -252,9 +256,11 @@ export function ScheduleDetailBackground({
                     minutes: departureTime ? travelMinutes : undefined,
                     departure: departureTime,
                     actualDeparture,
+                    arrivalTarget: travelClock?.kind === 'arrival' ? travelClock.clock : undefined,
+                    day: travelClock?.day,
                   } : undefined,
                   statusLabel: routeSavePending ? '저장 중' : canRetryRouteSave ? '저장하지 못했어요'
-                    : routeSaveConfirmed ? '저장했어요' : actualDeparture ? `${actualDeparture} 출발` : departureTime ? `${departureTime} 출발` : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
+                    : routeSaveConfirmed ? '저장했어요' : actualDeparture ? '출발 완료' : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
                   actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '길찾기' : '출발 알림 설정',
                   pending: routeSavePending,
                   confirmed: routeSaveConfirmed && !routeSavePending && !canRetryRouteSave,

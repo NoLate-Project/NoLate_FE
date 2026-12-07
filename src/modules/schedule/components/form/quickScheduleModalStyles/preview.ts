@@ -196,7 +196,10 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         flexShrink: 1,
     },
         previewClock: { fontSize: 16, lineHeight: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
-        travel: { borderRadius: 12, marginBottom: 8 },
+        travel: { marginVertical: 8 },
+        timelineField: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center" },
+        timelineDate: { fontSize: 15, fontWeight: "500" },
+        timelineLabel: { fontSize: 14, fontWeight: "500" },
         optionalLabel: { fontSize: 14, fontWeight: "500", minWidth: 64 },
         optionalStack: { flexDirection: "column", alignItems: "stretch", gap: 4 },
         previewInfoValueRow: {

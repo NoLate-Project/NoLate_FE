@@ -3,6 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import apiClient from "../src/api/api";
+import { saveCategoryArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import QuickScheduleModal from "../src/modules/schedule/components/form/QuickScheduleModal";
 import { QuickScheduleModalShell } from "../src/modules/schedule/components/form/QuickScheduleModalShell";
 import { getRoutePlannerInitial, setRoutePlannerResult } from "../src/modules/schedule/routePlannerSession";
@@ -12,6 +13,7 @@ import type { ScheduleCategory, ScheduleParseResult } from "../src/modules/sched
 const mockRouterPush = jest.fn();
 let mockPathname = "/schedule";
 
+jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: async () => ({ id: 7 }) }));
 jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
     default: () => ({ ...require("react-native").Dimensions.get("window"), fontScale: 1 }),
@@ -773,6 +775,34 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ mode: "time" })).toBeDefined();
     });
 
+    test("미리보기는 선택한 카테고리를 따르고 직접 바꾼 값은 유지한다", async () => {
+        const a = { id: "71", title: "공연", color: "#16A085", calendarId: 21 };
+        const b = { ...a, id: "72", title: "회의" };
+        await saveCategoryArrivalLead(7, a.id, 150);
+        try {
+            await renderAndAnalyze(jest.fn().mockResolvedValue(parsedWithReadyRoute({
+                startAt: "2026-07-17T21:00:00+09:00", route: { departureAlarmOnly: true },
+            })), jest.fn(), a, jest.fn(), [a, b]);
+            const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+            const press = async (label: string) => act(async () => { button(label).props.onPress(); });
+            expect(button("예상 출발 오후 6:00")).toBeTruthy();
+            await press("카테고리 선택, 현재 공연");
+            await press("회의 카테고리");
+            expect(button("예상 출발 오후 8:20")).toBeTruthy();
+            await act(async () => { await saveCategoryArrivalLead(7, b.id, 30); });
+            await press("예상 출발 오후 8:00");
+            await press("5분 줄이기");
+            await press("카테고리 선택, 현재 회의");
+            await press("공연 카테고리");
+            expect(button("예상 출발 오후 8:05")).toBeTruthy();
+        } finally {
+            await act(async () => {
+                await saveCategoryArrivalLead(7, a.id, null);
+                await saveCategoryArrivalLead(7, b.id, null);
+            });
+        }
+    });
+
     test("미리보기의 도착 목표에서 일찍 도착을 0분으로 바꿔도 시작과 종료는 유지한다", async () => {
         const onSave = jest.fn().mockResolvedValue(undefined);
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsedWithReadyRoute({
@@ -780,14 +810,19 @@ describe("QuickScheduleModal flow", () => {
             route: { departureAlarmOnly: true, arrivalLeadMinutes: 5 },
         })), onSave);
         const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
-        await act(async () => button("도착 목표 오후 8:55").props.onPress());
-        expect(renderer!.root.findByProps({ children: "이 일정에만 적용" })).toBeTruthy();
+        await act(async () => button("예상 출발 오후 8:25").props.onPress());
+        const editor = renderer!.root.findByProps({ testID: "schedule-travel-times" });
+        expect(editor.findAllByProps({ children: "일찍 도착" })).toHaveLength(0);
+        const order = editor.findAll(node => node.props.accessibilityLabel === "5분 늘리기" || node.props.children === "이 일정의 여유시간");
+        expect(order[0].props.children).toBe("이 일정의 여유시간");
+        expect(order[order.length - 1].props.accessibilityLabel).toBe("5분 늘리기");
         expect(renderer!.root.findAllByProps({ mode: "time" })).toHaveLength(0);
         await act(async () => button("5분 줄이기").props.onPress());
-        expect(button("도착 목표 시작 시각").props.accessibilityState.expanded).toBe(true);
+        expect(button("예상 출발 오후 8:30").props.accessibilityState.expanded).toBe(true);
         expect(button("5분 줄이기").props.disabled).toBe(true);
-        await act(async () => button("도착 목표 시작 시각").props.onPress());
+        await act(async () => button("예상 출발 오후 8:30").props.onPress());
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "5분 늘리기" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ children: "이 일정의 여유시간" })).toHaveLength(0);
         await act(async () => findButtonByText("일정 저장").props.onPress());
         expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
             startAt: "2026-07-17T12:00:00.000Z", endAt: "2026-07-17T13:00:00.000Z",
@@ -803,16 +838,31 @@ describe("QuickScheduleModal flow", () => {
         })), onSave);
         const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
         expect(button("시간 수정").props.accessibilityValue.text).toBe("오후 9:00 ~ 오후 10:00, 오후 6:30 도착 목표");
-        expect(button("도착 목표 오후 6:30")).toBeTruthy();
-        expect(button("시간 수정").findByProps({ children: "오후 9:00–10:00" })).toBeTruthy();
+        expect(button("예상 출발 오후 6:00")).toBeTruthy();
+        const plan = renderer!.root.findByProps({ testID: "schedule-travel-times" });
+        expect(plan.findByProps({ accessibilityLabel: "시간 수정" })).toBeTruthy();
+        expect(plan.findByProps({ accessibilityLabel: "예상 출발 오후 6:00" }).props.accessibilityValue.text).toBe("도착 목표 오후 6:30");
+        expect(plan.findAllByProps({ children: "종료 오후 10시" })).toHaveLength(0);
+        expect(button("예상 출발 오후 6:00").findAllByProps({ children: "오후 6:30" })).toHaveLength(0);
         expect(button("시간 수정").findAllByProps({ children: "오후 6:30 도착 목표" })).toHaveLength(0);
+        await act(async () => button("예상 출발 오후 6:00").props.onPress());
+        expect(plan.findByProps({ children: "도착 목표 오후 6:30" })).toBeTruthy();
+        expect(plan.findByProps({ children: "종료 오후 10시" })).toBeTruthy();
+        expect(button("5분 늘리기").props.accessibilityHint).toBe("도착 목표가 앞당겨져요.");
+        await act(async () => button("5분 늘리기").props.onPress());
+        expect(button("예상 출발 오후 5:55").props.accessibilityState.expanded).toBe(true);
+        expect(button("시간 수정").props.accessibilityValue.text).toBe("오후 9:00 ~ 오후 10:00, 오후 6:25 도착 목표");
+        expect(button("5분 줄이기").props.accessibilityHint).toBe("도착 목표가 늦춰져요.");
+        await act(async () => button("5분 줄이기").props.onPress());
+        expect(button("예상 출발 오후 6:00")).toBeTruthy();
+        await act(async () => button("5분 줄이기").props.onPress());
+        expect(button("예상 출발 오후 6:05").props.accessibilityState.expanded).toBe(true);
         await act(async () => button("시간 수정").props.onPress());
         const body = renderer!.root.findByProps({ testID: "quick-date-time-scroll" });
-        expect(body.findByProps({ accessibilityLabel: "5분 줄이기" })).toBeTruthy();
+        expect(body.findAllByProps({ accessibilityLabel: "예상 출발 오후 6:05" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "5분 줄이기" })).toHaveLength(0);
         expect(body.findAllByProps({ accessibilityLabel: "수정 확인" })).toHaveLength(0);
         const picker = () => renderer!.root.findByProps({ mode: "time" });
-        expect(picker().props.value).toEqual(new Date("2026-07-17T21:00:00+09:00"));
-        await act(async () => button("5분 줄이기").props.onPress());
         expect(picker().props.value).toEqual(new Date("2026-07-17T21:00:00+09:00"));
         await act(async () => button("수정 확인").props.onPress());
         expect(button("시간 수정").props.accessibilityValue.text).toBe("오후 9:00 ~ 오후 10:00, 오후 6:35 도착 목표");

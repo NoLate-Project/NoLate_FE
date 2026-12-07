@@ -7,10 +7,27 @@ import {
     getScheduleCalendarDateKey,
     getScheduleFormEndWhenMovingStartDate,
     normalizeScheduleFormRange,
+    scheduleSummaryDay,
+    scheduleSummaryHours,
     startOfLocalScheduleDay,
 } from "../src/modules/schedule/scheduleFormDate";
 
 describe("schedule form date presentation", () => {
+    it("shows a short local day without hiding a different year", () => {
+        const today = new Date(2026, 11, 31, 23, 59);
+        expect(scheduleSummaryDay(new Date(2026, 11, 31), today)).toBe("오늘");
+        expect(scheduleSummaryDay(new Date(2027, 0, 1), today)).toBe("내일");
+        expect(scheduleSummaryDay(new Date(2027, 0, 2), today)).toBe("2027년 1월 2일");
+        expect(scheduleSummaryDay(new Date(2026, 11, 7), today)).toBe("12월 7일 (월)");
+    });
+
+    it("only omits whole-hour minutes and a repeated meridiem", () => {
+        const time = (hour: number, minute = 0) => new Date(2026, 11, 7, hour, minute);
+        expect(scheduleSummaryHours(time(21), time(22))).toEqual({ start: "오후 9시", end: "10시" });
+        expect(scheduleSummaryHours(time(11, 30), time(12))).toEqual({ start: "오전 11:30", end: "오후 12:00" });
+        expect(scheduleSummaryHours(time(0)).start).toBe("오전 12시");
+    });
+
     it("keeps the duration when the edited start moves the end past midnight", () => {
         const start = new Date(2026, 11, 31, 21);
         const end = new Date(2026, 11, 31, 22);

@@ -47,11 +47,11 @@ import BrandedLoader from "../../src/ui/BrandedLoader";
 import { useScreenFirstPaintPerformance } from "../../src/modules/performance/useScreenFirstPaintPerformance";
 import { useImmediateNavigationTransition } from "../../src/modules/performance/ImmediateNavigationTransition";
 import { useSystemReduceMotion } from "../../src/modules/performance/useSystemReduceMotion";
-import { ColorPicker, ContentModeControl, MemberRow, roleLabel } from "../../src/routeSupport/schedule/CalendarsSettingsComponents";
+import CalendarItemCreator from "../../src/routeSupport/schedule/CalendarItemCreator";
+import { CALENDAR_COLORS, ColorPicker, ContentModeControl, MemberRow, roleLabel } from "../../src/routeSupport/schedule/CalendarsSettingsComponents";
 
 const BRAND_BLUE = "#2F80FF";
 const settingsEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
-const createFormEntry = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
 const calendarDetailEntry = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 /** API 오류를 사용자 안내 문구로 정규화하며 네트워크 오류에는 재시도 힌트를 덧붙입니다. */
 function errorMessage(error: unknown) {
@@ -111,6 +111,7 @@ export default function ScheduleCalendarsScreen() {
     const scopeSavePending = useRef(false);
     const busy = mutating || savingScope;
     const [sharingCalendarId, setSharingCalendarId] = useState<number | null>(null);
+    const creatingCalendar = useRef(false);
     const [newTitle, setNewTitle] = useState("");
     const [newColor, setNewColor] = useState(BRAND_BLUE);
     const [newContentMode, setNewContentMode] = useState<ScheduleShareContentMode>("SCHEDULE_ONLY");
@@ -141,10 +142,6 @@ export default function ScheduleCalendarsScreen() {
     const accent = mode === "dark" ? "#8BB7FF" : BRAND_BLUE;
     const subtleAccent = mode === "dark" ? "#26354A" : "#EFF4FC";
     const destructive = mode === "dark" ? "#FF6961" : "#D70015";
-    const addButtonStateStyle = {
-        backgroundColor: accent,
-        opacity: !newTitle.trim() || busy ? 0.42 : 1,
-    };
     const destructiveBorderStyle = { borderColor: destructive };
     const destructiveTextStyle = { color: destructive };
 
@@ -179,6 +176,12 @@ export default function ScheduleCalendarsScreen() {
     };
 
     const selectCalendarRow = (calendarId: number) => {
+        if (showCreateForm) {
+            if (creatingCalendar.current) return;
+            Keyboard.dismiss();
+            setShowCreateForm(false);
+            settingsAnchor.current = null;
+        }
         if (!largeText) {
             pendingSettingsReveal.current = calendarId;
             if (calendarId === selectedIdRef.current && detailReady) revealSettings();
@@ -337,7 +340,8 @@ export default function ScheduleCalendarsScreen() {
 
     const createCalendar = useCallback(async () => {
         const title = newTitle.trim();
-        if (!title || busy) return;
+        if (!title || busy || creatingCalendar.current) return;
+        creatingCalendar.current = true;
         setBusy(true);
         try {
             const created = await createScheduleCalendar({
@@ -349,9 +353,12 @@ export default function ScheduleCalendarsScreen() {
             selectCalendar(created.id);
             setShowCreateForm(false);
             setNewTitle("");
+            setNewColor(BRAND_BLUE);
+            setNewContentMode("SCHEDULE_ONLY");
         } catch (error) {
             Alert.alert("캘린더 생성 실패", errorMessage(error));
         } finally {
+            creatingCalendar.current = false;
             setBusy(false);
         }
     }, [busy, newColor, newContentMode, newTitle, selectCalendar]);
@@ -692,58 +699,19 @@ export default function ScheduleCalendarsScreen() {
                 contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
             >
                 {!focusedCalendarView && <>
-                <View style={styles.section}>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="새 캘린더 만들기"
-                        accessibilityState={{ expanded: showCreateForm, disabled: busy }}
-                        disabled={busy}
-                        onPress={() => {
-                            if (showCreateForm) Keyboard.dismiss();
-                            setShowCreateForm(open => !open);
-                        }}
-                        style={[styles.createDisclosure, { borderColor: colors.border, backgroundColor: colors.surface }]}
-                    >
-                        <Ionicons accessible={false} name="add-circle-outline" size={20} color={accent} />
-                        <Text maxFontSizeMultiplier={2} style={[styles.preferenceTitle, styles.rowText, { color: colors.textPrimary }]}>
-                            새 캘린더 만들기
-                        </Text>
-                        <Ionicons accessible={false} name={showCreateForm ? "chevron-up-outline" : "chevron-down-outline"} size={18} color={colors.textSecondary} />
-                    </Pressable>
-                    {showCreateForm ? (
-                        <Animated.View entering={createFormEntry} style={styles.section}>
-                            {!largeText && <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>이름</Text>}
-                            <View style={[styles.inputRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                                <TextInput
-                                    accessibilityLabel="새 캘린더 이름"
-                                    maxFontSizeMultiplier={1.8}
-                                    value={newTitle}
-                                    onChangeText={setNewTitle}
-                                    placeholder="예: 가족 일정"
-                                    placeholderTextColor={colors.inputPlaceholder}
-                                    maxLength={80}
-                                    returnKeyType="done"
-                                    onSubmitEditing={createCalendar}
-                                    style={[styles.input, { color: colors.textPrimary }]}
-                                />
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel="공유 캘린더 추가"
-                                    accessibilityState={{ disabled: !newTitle.trim() || busy, busy }}
-                                    disabled={!newTitle.trim() || busy}
-                                    onPress={createCalendar}
-                                    style={[styles.addButton, largeText ? addButtonStateStyle : styles.createTextButton]}
-                                >
-                                    {largeText ? <Ionicons name="add" size={22} color="#FFFFFF" />
-                                        : <Text style={[styles.createTextButtonLabel, { color: newTitle.trim() ? accent : colors.textSecondary }]}>{mutating ? "만드는 중" : "만들기"}</Text>}
-                                </Pressable>
-                            </View>
-                            <ColorPicker value={newColor} onChange={setNewColor} />
-                            {!largeText && <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>공유 범위</Text>}
-                            <ContentModeControl value={newContentMode} onChange={setNewContentMode} />
-                        </Animated.View>
-                    ) : null}
-                </View>
+                <CalendarItemCreator kind="캘린더" expanded={showCreateForm}
+                    onToggle={() => setShowCreateForm(open => !open)}
+                    title={newTitle} onTitleChange={setNewTitle}
+                    color={newColor} colorName={CALENDAR_COLORS.find(item => item.color === newColor)?.name ?? "색상"}
+                    renderPalette={close => <ColorPicker value={newColor} disabled={busy} showHeading={false}
+                        onChange={color => { setNewColor(color); close(); }} />}
+                    scope={{
+                        label: contentModeLabel(newContentMode),
+                        render: close => <ContentModeControl value={newContentMode} disabled={busy}
+                            onChange={next => { setNewContentMode(next); close(); }} />,
+                    }}
+                    busy={busy} saving={mutating} onCreate={createCalendar}
+                />
 
                 <View style={styles.calendarList}>
                     <View style={[styles.listHeading, !largeText && styles.listHeadingStandard, { borderBottomColor: colors.border }]}>
@@ -761,7 +729,7 @@ export default function ScheduleCalendarsScreen() {
                             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>공유 캘린더가 없어요</Text>
                         </View>
                     ) : calendars.map((calendar) => {
-                        const selectedRow = calendar.id === selectedId;
+                        const selectedRow = !showCreateForm && calendar.id === selectedId;
                         return (
                             <Pressable
                                 key={calendar.id}
@@ -804,7 +772,7 @@ export default function ScheduleCalendarsScreen() {
                         이 공유 캘린더를 열 수 없어요.
                     </Text>
                 ) : null}
-                {selected ? (detailReady || (hasSelectedDetail && returnCategoryIdRef.current === selected.id)) ? (
+                {selected && (!showCreateForm || focusedCalendarView) ? (detailReady || (hasSelectedDetail && returnCategoryIdRef.current === selected.id)) ? (
                     <Animated.View key={selected.id} entering={calendarDetailEntry}
                         onLayout={event => onSettingsLayout(selected.id, event)}
                         pointerEvents={detailReady ? "auto" : "none"}

@@ -13,6 +13,7 @@ import {
     buildPlainScheduleDetailPresentation,
     type PlainScheduleDetailPresentation,
 } from "../../plainScheduleDetailPresentation";
+import type { ScheduleTravelClock } from "../../scheduleTravelClock";
 import type { ScheduleItem } from "../../types";
 import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
 import {
@@ -33,6 +34,7 @@ function Ionicons(props: React.ComponentProps<typeof ExpoIonicons>) {
 type Props = {
     advertisingEnabled?: boolean;
     item: ScheduleItem;
+    travelClock?: ScheduleTravelClock;
     contentTopInset: number;
     contentBottomInset: number;
     onAddMemo?: () => void;
@@ -170,8 +172,9 @@ function DetailInfoRow({
     );
 }
 
-function ScheduleHero({ presentation, receivedReading }: {
+function ScheduleHero({ presentation, receivedReading, date }: {
     presentation: PlainScheduleDetailPresentation;
+    date?: React.ReactNode;
     receivedReading: boolean;
 }) {
     const { colors } = useTheme();
@@ -186,15 +189,18 @@ function ScheduleHero({ presentation, receivedReading }: {
             >
                 {presentation.title}
             </Text>
-            {!receivedReading && <View
-                accessible
-                accessibilityLabel={`카테고리 ${presentation.categoryTitle}`}
-                style={[styles.categoryChip, largeText && styles.categoryChipLarge, { borderColor: colors.border }]}
-            >
-                <View style={[styles.categoryDot, { backgroundColor: presentation.categoryColor }]} />
-                <Text numberOfLines={largeText ? undefined : 1} style={[styles.categoryText, { color: colors.textPrimary }]}>
-                    {presentation.categoryTitle}
-                </Text>
+            {(!receivedReading || date) && <View style={styles.heroMeta}>
+                {!receivedReading && <View
+                    accessible
+                    accessibilityLabel={`카테고리 ${presentation.categoryTitle}`}
+                    style={[styles.categoryChip, largeText && styles.categoryChipLarge, { borderColor: colors.border }]}
+                >
+                    <View style={[styles.categoryDot, { backgroundColor: presentation.categoryColor }]} />
+                    <Text numberOfLines={largeText ? undefined : 1} style={[styles.categoryText, { color: colors.textPrimary }]}>
+                        {presentation.categoryTitle}
+                    </Text>
+                </View>}
+                {date}
             </View>}
         </View>
     );
@@ -202,6 +208,7 @@ function ScheduleHero({ presentation, receivedReading }: {
 
 export default function PlainScheduleDetailView({
     item,
+    travelClock,
     contentTopInset,
     contentBottomInset,
     advertisingEnabled = false,
@@ -218,6 +225,10 @@ export default function PlainScheduleDetailView({
     const accent = mode === "dark" ? "#4B9DFF" : "#2979FF";
     const hasNotification = item.notificationEnabled === true;
     const mapSummary = travelPlan?.mapSummary;
+    const clockInMap = Boolean(mapSummary?.actualDeparture || mapSummary?.departure || mapSummary?.arrivalTarget);
+    const timeLabel = travelClock
+        ? [travelClock.day, travelClock.clock, travelClock.label].filter(Boolean).join(" ")
+        : presentation.timeRangeLabel;
     const separateNotification = hasNotification && !mapSummary;
     const locationInMapCard = Boolean(mapSummary && (presentation.location === mapSummary.destination
         || presentation.location?.replace(/\s*→\s*/g, " → ") === `${mapSummary.origin} → ${mapSummary.destination}`));
@@ -343,14 +354,20 @@ export default function PlainScheduleDetailView({
             showsVerticalScrollIndicator={false}
         >
             <View ref={page} collapsable={false} testID="plain-schedule-detail-page" style={styles.pageContent}>
-                {section("title", <ScheduleHero presentation={presentation} receivedReading={receivedReading} />)}
+                {section("title", <ScheduleHero presentation={presentation} receivedReading={receivedReading}
+                    date={clockInMap && section("time", (
+                        <Text testID="plain-schedule-detail-date" style={[styles.receivedDate, { color: colors.textSecondary }]}>
+                            {presentation.dateLabel}
+                        </Text>
+                    ))}
+                />)}
 
-                {section("time", receivedReading ? (
+                {!clockInMap && section("time", receivedReading ? (
                     <View testID="plain-schedule-detail-time" accessible
-                        accessibilityLabel={`일시 ${presentation.dateLabel} ${presentation.timeRangeLabel}`}
+                        accessibilityLabel={`일시 ${presentation.dateLabel} ${timeLabel}`}
                         style={styles.receivedTime}>
                         <Text style={[styles.receivedDate, { color: colors.textSecondary }]}>{presentation.dateLabel}</Text>
-                        <Text style={[styles.receivedTimeRange, { color: colors.textPrimary }]}>{presentation.timeRangeLabel}</Text>
+                        <Text style={[styles.receivedTimeRange, { color: colors.textPrimary }]}>{timeLabel}</Text>
                     </View>
                 ) : <View
                     testID="plain-schedule-detail-info-group"
@@ -367,8 +384,8 @@ export default function PlainScheduleDetailView({
                         icon="calendar-outline"
                         label="일시"
                         value={presentation.dateLabel}
-                        secondaryValue={presentation.timeRangeLabel}
-                        badge={presentation.durationLabel}
+                        secondaryValue={timeLabel}
+                        badge={travelClock ? undefined : presentation.durationLabel}
                         featured
                         last
                     />
@@ -517,6 +534,7 @@ const styles = StyleSheet.create({
         marginBottom: 18,
         gap: 8,
     },
+    heroMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
     heroTitle: {
         fontSize: 24,
         lineHeight: 30,

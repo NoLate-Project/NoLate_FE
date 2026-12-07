@@ -4,7 +4,10 @@ import {
     extractCalendarRouteHints,
     shouldPrepareCalendarImportRoutes,
 } from "../src/modules/onboarding/calendarImportRouteEnrichment";
+import { saveCategoryArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import type { DeviceCalendarCandidate } from "../src/modules/onboarding/deviceCalendarImport";
+
+jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: async () => ({ id: 7 }) }));
 
 const CANDIDATE: DeviceCalendarCandidate = {
     id: "APPLE_DEVICE:calendar:event:2099-01-02T12:00:00.000Z",
@@ -74,6 +77,19 @@ describe("calendar import route enrichment", () => {
             locationName: "https://meet.google.com/abc-defg-hij",
             notes: undefined,
         }).destinationQuery).toBeUndefined();
+    });
+
+    test("가져온 일정도 앱에서 선택한 카테고리의 여유시간을 사용한다", async () => {
+        const origin = { name: "집", lat: 37.53, lng: 126.96 };
+        await saveCategoryArrivalLead(7, SETTINGS.category.id, 150);
+        try {
+            const result = await enrichCalendarCandidateWithRoute(CANDIDATE, SETTINGS, origin, {
+                resolvePlace: async query => ({ name: query, lat: 37.51, lng: 127.06 }),
+            });
+            expect(result.payload.route).toMatchObject({ arrivalLeadMinutes: 150 });
+        } finally {
+            await saveCategoryArrivalLead(7, SETTINGS.category.id, null);
+        }
     });
 
     test("좌표를 확인하면 경로 조회 없이 알림 설정값을 준비한다", async () => {

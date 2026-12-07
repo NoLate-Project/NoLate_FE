@@ -33,6 +33,13 @@ export function getNotificationRouteTiming(route: RouteInfo | undefined, startAt
             arrivalAt: typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0
                 ? new Date(departure + minutes * 60_000) : undefined };
     }
+    // 선택한 고정편은 도착 목표를 바꿔도 저장할 때와 같은 운행 시각을 유지한다.
+    if (route?.intercityJourney) {
+        const departure = Date.parse(route.departureTime);
+        const arrival = Date.parse(route.arrivalTime);
+        if (departure < arrival) return { recommendedDepartureAt: new Date(departure), arrivalAt: new Date(arrival) };
+        return {};
+    }
     if (route?.provider === "odsay" && route.timeBasis === "provider_schedule" && route.providerTimeBasis === "timetable") {
         const departure = Date.parse(route.departureTime);
         const arrival = Date.parse(route.arrivalTime);

@@ -283,7 +283,7 @@ describe("schedule agenda presentation", () => {
         expect(onOpenSchedule).toHaveBeenCalledWith("meeting", expect.any(Function));
     });
 
-    test("월간 시트는 긴 도착지를 줄이고 권장 출발을 같은 열에 놓는다", async () => {
+    test("월간 시트는 이동 일정의 출발만 시간 열에 표시하고 긴 도착지에 공간을 남긴다", async () => {
         const destination = "서울 성동구 성수동 서울숲 커뮤니티센터 별관";
         const getDimensions = Dimensions.get.bind(Dimensions);
         jest.spyOn(Dimensions, "get").mockImplementation(name => ({ ...getDimensions(name), fontScale: 1 }));
@@ -309,25 +309,31 @@ describe("schedule agenda presentation", () => {
         });
 
         const context = renderer!.root.findByProps({ testID: "agenda-card-context-row" });
-        expect(StyleSheet.flatten(context.props.style)).toMatchObject({
-            flexDirection: "row",
-            flexWrap: "nowrap",
-            alignItems: "flex-start",
-            paddingStart: 20,
-        });
         expect(context.findByProps({ name: "location-outline" })).toBeDefined();
         const location = context.findByProps({ testID: "agenda-card-location-row" });
-        expect(StyleSheet.flatten(location.props.style).flexShrink).toBe(1);
         expect(location.findByType(Text).props).toMatchObject({ children: destination, numberOfLines: 1, ellipsizeMode: "tail" });
-        const departure = context.findByProps({ testID: "agenda-card-departure-row" });
-        expect(StyleSheet.flatten(departure.props.style)).toMatchObject({ flexShrink: 0, marginStart: "auto", width: 112 });
-        expect(departure.findAllByType(Text)[0].props.numberOfLines).toBe(1);
-        const [time, recommendation] = departure.findAllByType(Text)[0].props.children.props.children;
-        expect(time.props.children).toBe("오전 9:40");
-        expect(recommendation).toBe(" 예상 출발");
-        expect(departure.findAllByProps({ name: "navigate-outline" })).toHaveLength(0);
-        expect(renderer!.root.findAllByProps({ testID: "selected-day-agenda-card" })[0]
-            .props.accessibilityLabel).toContain(`${destination}, 오전 9:40 예상 출발`);
+        const time = renderer!.root.findByProps({ testID: "agenda-card-time-column" });
+        expect(time.findAllByType(Text).map(node => node.props.children)).toEqual(["오전 9:40", "예상 출발"]);
+        expect(context.findAllByProps({ testID: "agenda-card-departure-row" })).toHaveLength(0);
+        const label = renderer!.root.findAllByProps({ testID: "selected-day-agenda-card" })[0].props.accessibilityLabel;
+        expect(label).toContain("오전 9:40 예상 출발");
+        expect(label).not.toContain("오전 10:00");
+        expect(label).toContain(destination);
+    });
+
+    test.each([true, false])("상세형과 목록형은 여유시간과 이동을 뺀 시각 하나를 표시한다 (daily=%s)", async daily => {
+        const item = { ...schedule("rehearsal", 14, 21, "공연 리허설"), travelMode: "CAR" as const,
+            notificationEnabled: true, travelMinutes: 40, route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } };
+        const render = (travelMinutes?: number) => <ThemeProvider><ScheduleAgendaCard
+            item={{ ...item, travelMinutes }} groupRow daily={daily} inAgendaSheet={daily} onPress={jest.fn()} />
+        </ThemeProvider>;
+        await act(async () => { renderer = TestRenderer.create(render(40)); });
+        const labels = () => renderer!.root.findByProps({ testID: "agenda-card-time-column" })
+            .findAllByType(Text).map(node => node.props.children);
+        expect(labels()).toEqual(["오후 5:50", "예상 출발"]);
+        expect(renderedText(renderer!)).not.toContain("오후 9:00");
+        await act(async () => { renderer!.update(render()); });
+        expect(labels()).toEqual(["오후 6:30", "도착 목표"]);
     });
 
     test("월간 시트 연결선은 시간 일정의 첫 점과 마지막 점 사이에만 나타난다", async () => {
@@ -915,52 +921,26 @@ describe("schedule agenda presentation", () => {
 
         const text = renderedText(renderer!);
         expect(text).toContain("2박 3일");
-        expect(text).toContain("7/14 오전 9:00");
-        expect(text).toContain("7/16 오전 11:00");
-        expect(text).not.toContain("9:00 - 11:00");
-        expect(text).not.toContain("→");
-        expect(text).toContain("오전 8:17 출발");
-        expect(text).not.toContain("대중교통");
-        expect(text).not.toContain("경로 준비됨");
-        expect(renderer!.root.findByProps({
-            testID: "agenda-multi-day-summary",
-        })).toBeDefined();
-        const titleRow = renderer!.root.findByProps({
-            testID: "agenda-card-title-row",
-        });
-        const timeColumn = renderer!.root.findByProps({
-            testID: "agenda-card-time-column",
-        });
-        const contextRow = renderer!.root.findByProps({
-            testID: "agenda-card-context-row",
-        });
-        expect(renderedNodeText(renderer!.root.findByProps({ testID: "agenda-multi-day-summary" }))).toContain("2박 3일");
-        expect(renderedNodeText(timeColumn)).toContain("7/14 오전 9:00");
-        expect(renderedNodeText(timeColumn)).toContain("7/16 오전 11:00");
-        expect(renderedNodeText(timeColumn)).not.toContain("2박 3일");
-        expect(timeColumn.findAllByType(Text).every((node) => (
-            node.props.adjustsFontSizeToFit === undefined
-            && node.props.minimumFontScale === undefined
-        ))).toBe(true);
-        expect(renderedNodeText(contextRow)).toContain("인천역");
-        expect(renderedNodeText(contextRow)).toContain("오전 8:17 출발");
+        expect(text).toContain("7월 14일–16일");
+        expect(text).not.toContain("오전 9:00");
+        expect(text).not.toContain("오전 11:00");
+        expect(text).toContain("오전 8:17 예상 출발");
+        const titleRow = renderer!.root.findByProps({ testID: "agenda-card-title-row" });
         expect(titleRow.findByType(Text).props.numberOfLines).toBe(2);
-        const locationRow = renderer!.root.findByProps({ testID: "agenda-card-location-row" });
-        const departureRow = renderer!.root.findByProps({ testID: "agenda-card-departure-row" });
-        expect(locationRow).not.toBe(departureRow);
-        expect(renderedNodeText(locationRow)).toBe("인천역");
-        expect(renderedNodeText(departureRow)).toBe("오전 8:17 출발");
-        const card = renderer!.root.findByType(ScheduleAgendaCard);
-        expect(card.props.showMultiDaySummary).toBe(true);
-        const pressable = renderer!.root.find((node) => (
-            typeof node.props.accessibilityLabel === "string"
-            && node.props.accessibilityLabel.startsWith("인천여행")
-        ));
-        expect(pressable.props.accessibilityLabel).toContain("2박 3일");
-        expect(pressable.props.accessibilityLabel)
-            .toContain("7월 14일 오전 9:00 → 7월 16일 오전 11:00");
+        const timeColumn = renderer!.root.findByProps({ testID: "agenda-card-time-column" });
+        expect(renderedNodeText(timeColumn)).toContain("오전 8:17");
+        expect(renderedNodeText(timeColumn)).not.toContain("2박 3일");
+        expect(timeColumn.findAllByType(Text).every(node => (
+            node.props.adjustsFontSizeToFit === undefined && node.props.minimumFontScale === undefined
+        ))).toBe(true);
+        expect(renderedNodeText(renderer!.root.findByProps({ testID: "agenda-card-location-row" }))).toBe("인천역");
+        expect(renderer!.root.findAllByProps({ testID: "agenda-card-departure-row" })).toHaveLength(0);
+        expect(renderer!.root.findByType(ScheduleAgendaCard).props.showMultiDaySummary).toBe(true);
+        const pressable = renderer!.root.find(node => node.props.accessibilityLabel?.startsWith("인천여행"));
+        expect(pressable.props.accessibilityLabel).toContain("7월 14일–16일 · 2박 3일");
         expect(pressable.props.accessibilityLabel).toContain("대중교통 이동");
-        expect(pressable.props.accessibilityLabel).toContain("오전 8:17 출발 · 43분");
+        expect(pressable.props.accessibilityLabel).toContain("오전 8:17 예상 출발");
+        expect(pressable.props.accessibilityLabel).toContain("43분");
         expect(renderer!.root.findAllByProps({ name: "bus-outline" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ name: "chevron-forward-outline" })).toHaveLength(0);
     });

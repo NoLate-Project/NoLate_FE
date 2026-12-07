@@ -753,7 +753,7 @@ export function useScheduleDetailController({
           departureAt: item.departAt,
           route: item.route,
         }),
-        calendarId: item.calendarId ?? item.category.calendarId,
+        categoryId: item.category.id,
         appliesToExistingSchedule: true,
       },
     );

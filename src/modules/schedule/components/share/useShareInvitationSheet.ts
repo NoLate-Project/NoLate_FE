@@ -35,7 +35,9 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
     const [loading, setLoading] = useState(false);
     const [creating, setCreating] = useState(false);
     const [invitations, setInvitations] = useState<ScheduleShareInvitation[]>([]);
-    const [generatedLink, setGeneratedLink] = useState<string | null>(null);
+    const [generated, setGenerated] = useState<{
+        url: string; resourceKey: string; invitationId: string; settings: CreateShareInvitationPayload;
+    } | null>(null);
     const [directError, setDirectError] = useState<string | null>(null);
     const [linkError, setLinkError] = useState<string | null>(null);
     const [revokingInvitationId, setRevokingInvitationId] = useState<string | null>(null);
@@ -64,6 +66,13 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
         () => invitations.find((invitation) => invitation.status === "PENDING") ?? invitations[0],
         [invitations]
     );
+
+    // 발급된 링크의 권한과 제한은 화면의 선택을 바꿔도 바뀌지 않는다.
+    const generatedLink = generated && generated.resourceKey === resourceRequestKey
+        && generated.invitationId === latestInvitation?.id && latestInvitation.status === "PENDING"
+        && generated.settings.permission === permission && generated.settings.contentMode === contentMode
+        && generated.settings.ttlHours === ttlHours && generated.settings.maxAcceptCount === maxAcceptCount
+        ? generated.url : null;
 
     /** 현재 공유 대상의 초대 목록을 요청하고 요청 세대가 최신일 때만 결과를 반영합니다. */
     const loadInvitations = useCallback(async () => {
@@ -117,12 +126,18 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
         setCreating(false);
         setRevokingInvitationId(null);
         setInvitations([]);
-        setGeneratedLink(null);
+        setGenerated(null);
         setTargetQuery("");
         setLastDirectShareLabel(null);
         setDirectError(null);
         setLinkError(null);
         setContentMode(initialContentMode);
+        // 다른 일정이나 새 공유 세션에 직전의 편집 권한을 넘기지 않는다.
+        if (resourceType === "schedule") {
+            setPermission("VIEWER");
+            setTtlHours(72);
+            setMaxAcceptCount(1);
+        }
 
         if (resourceRequestKey) {
             loadInvitations().catch(() => undefined);
@@ -137,7 +152,7 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
                 activeResourceKeyRef.current = null;
             }
         };
-    }, [initialContentMode, loadInvitations, resourceRequestKey]);
+    }, [initialContentMode, loadInvitations, resourceRequestKey, resourceType]);
 
     /** 생성된 초대 링크와 대상 제목을 운영체제 공유 시트로 전달합니다. */
     const shareGeneratedLink = useCallback(async (link: string) => {
@@ -183,13 +198,13 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
             setInvitations((current) => [invitation, ...current.filter((item) => item.id !== invitation.id)]);
 
             if (!invitation.token) {
-                setGeneratedLink(null);
+                setGenerated(null);
                 Alert.alert("초대 링크를 만들지 못했어요", "잠시 후 다시 시도해 주세요.");
                 return;
             }
 
             const link = createShareInviteUrl(invitation.token);
-            setGeneratedLink(link);
+            setGenerated({ url: link, resourceKey: requestKey, invitationId: invitation.id, settings: payload });
             await shareGeneratedLink(link);
         } catch (createError) {
             if (!isCurrentScheduleShareRequest(
@@ -310,7 +325,7 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
                         setInvitations((current) => current.map((item) => (
                             item.id === invitation.id ? { ...item, status: "REVOKED" } : item
                         )));
-                        setGeneratedLink(null);
+                        setGenerated(null);
                     } catch (error) {
                         if (!isCurrentScheduleShareRequest(
                             activeResourceKeyRef.current,
@@ -367,7 +382,6 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
         modeContentEntrance.stopAnimation();
 
         if (nextMode === "direct") setDirectError(null);
-        else setLinkError(null);
 
         if (reduceMotionEnabled) {
             modePosition.setValue(nextPosition);

@@ -1,14 +1,11 @@
-import styles, { AGENDA_DEPARTURE_COLUMN_WIDTH } from './ScheduleAgendaCard.styles';
+import styles from './ScheduleAgendaCard.styles';
 import React, { useMemo, useRef } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { getScheduleShareBadgeLabel } from '../../../share/sharePermissionPresentation';
 import { useTheme } from '../../../theme/ThemeContext';
-import {
-  getCalendarDepartureLabel,
-  getDayTimelineEventMetadata,
-} from '../../dayTimelineLayout';
-import { getActiveCalendarScheduleCacheMemberId } from '../../calendarScheduleCache';
+import { getDayTimelineEventMetadata } from '../../dayTimelineLayout';
+import { getAgendaTravelClock } from '../../scheduleTravelClock';
 import {
   formatAgendaDetailScheduleTime,
   formatAgendaDetailTimeColumn,
@@ -62,25 +59,17 @@ export default function ScheduleAgendaCard({
   const isDetailCard = groupRow && !compact;
   const categoryColor = item.category?.color ?? '#8e8e93';
   const metadata = useMemo(() => getDayTimelineEventMetadata(item), [item]);
-  const scheduleTime = useMemo(
-    () => formatAgendaDetailScheduleTime(item),
-    [item],
-  );
-  const timeColumn = useMemo(() => formatAgendaDetailTimeColumn(item), [item]);
+  const travelClock = getAgendaTravelClock(item, metadata);
+  const scheduleTime = travelClock
+    ? [travelClock.day, travelClock.clock, travelClock.label].filter(Boolean).join(' ')
+    : formatAgendaDetailScheduleTime(item);
+  const timeColumn = travelClock
+    ? { startLabel: travelClock.clock, endLabel: [travelClock.day, travelClock.label].filter(Boolean).join(' ') }
+    : formatAgendaDetailTimeColumn(item);
   const dateRange = useMemo(() => getAgendaMultiDaySummary(item), [item]);
   const multiDaySummary = showMultiDaySummary ? dateRange : null;
-  const { departureText, departurePassed, recommendsDeparture, departureLabel, departureSuffix } = getCalendarDepartureLabel(
-    item, metadata.departureAt, getActiveCalendarScheduleCacheMemberId(), daily,
-  );
-  const travelText = item.routeSetupRequired
-    ? ''
-    : [
-        departureLabel,
-        metadata.travelMinutes ? `${metadata.travelMinutes}분` : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-  const travelCue = departureLabel || travelText;
+  const stayLabel = travelClock && multiDaySummary
+    ? `${multiDaySummary.dateRangeLabel} · ${multiDaySummary.stayLabel}` : multiDaySummary?.stayLabel;
   const sharePermission =
     item.sharePermission ?? item.category?.sharePermission;
   const isShared = item.category?.shared === true || Boolean(sharePermission);
@@ -93,10 +82,9 @@ export default function ScheduleAgendaCard({
       : undefined;
   const routeSetupAction = inAgendaSheet && item.routeSetupRequired ? onOpenRouteSetup : undefined;
   const showsRouteStatus = item.routeSetupRequired && !routeSetupAction;
-  const inlineTravel = (inAgendaSheet || daily) && Boolean(travelText);
   const travelActionColor = mode === 'dark' ? '#74B5FF' : '#205FC5';
-  const hasContext = Boolean(metadata.location || travelText || showsRouteStatus);
-  const departureColor = departurePassed ? colors.textSecondary : travelActionColor;
+  const hasContext = Boolean(metadata.location || showsRouteStatus);
+  const clockColor = travelClock && travelClock.kind !== 'actual' ? travelActionColor : colors.textPrimary;
   const routeStatusColor = mode === 'dark' ? '#FF9F0A' : '#B85F00';
   const availableSwipeActionText = [
     swipeActions?.onEdit ? '수정' : '',
@@ -115,7 +103,7 @@ export default function ScheduleAgendaCard({
   const hasDatedTime =
     timeColumn.startLabel.length > 10 ||
     (timeColumn.endLabel?.length ?? 0) > 10;
-  const useFullWidthTime = fontScale > 1.35 && (dateRange !== null || hasDatedTime);
+  const useFullWidthTime = fontScale > 1.35 && (Boolean(travelClock) || dateRange !== null || hasDatedTime);
   const timeFontLimit = useFullWidthTime ? 1.7 : 1.4;
   const maxTimeLines = agendaTimeline ? 3 : 2;
   const timeLineLimit = useFullWidthTime ? undefined : hasDatedTime ? maxTimeLines : 1;
@@ -138,7 +126,7 @@ export default function ScheduleAgendaCard({
         style={[
           styles.timePrimary,
           useFullWidthTime && styles.inlineTimeLabel,
-          { color: colors.textPrimary },
+          { color: clockColor },
         ]}
       >
         {timeColumn.startLabel}
@@ -146,7 +134,7 @@ export default function ScheduleAgendaCard({
       {timeColumn.endLabel ? (
         <Text
           maxFontSizeMultiplier={timeFontLimit}
-          numberOfLines={timeLineLimit}
+          numberOfLines={travelClock ? undefined : timeLineLimit}
           style={[
             styles.timeSecondary,
             useFullWidthTime && styles.inlineTimeLabel,
@@ -185,11 +173,11 @@ export default function ScheduleAgendaCard({
         accessibilityRole="button"
         accessibilityLabel={[
           item.title,
-          multiDaySummary?.stayLabel,
+          stayLabel,
           scheduleTime,
           travelModeAccessibilityLabel,
           metadata.location,
-          travelText || undefined,
+          !item.routeSetupRequired && metadata.travelMinutes ? `${metadata.travelMinutes}분` : undefined,
           item.routeSetupRequired ? '경로 미설정' : undefined,
           shareAccessibilityLabel,
         ]
@@ -291,27 +279,20 @@ export default function ScheduleAgendaCard({
           {hasContext ? (
             <View
               testID="agenda-card-context-row"
-              style={[styles.context, inlineTravel && styles.sheetTravelContext,
-                inlineTravel && metadata.location && styles.sheetTravelContextWithLocation]}
+              style={styles.context}
             >
-              {inlineTravel && metadata.location ? (
-                <View style={styles.sheetLocationIcon}>
-                  <ScheduleIcon name="location" color={colors.textSecondary} />
-                </View>
-              ) : null}
               {metadata.location ? (
                 <View
                   testID="agenda-card-location-row"
-                  style={[styles.metadataRow, inlineTravel && styles.sheetLocation]}
+                  style={styles.metadataRow}
                 >
-                  {!inlineTravel && <ScheduleIcon name="location" color={colors.textSecondary} />}
+                  <ScheduleIcon name="location" color={colors.textSecondary} />
                   <Text
                     maxFontSizeMultiplier={1.5}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                     style={[
                       styles.metadataText,
-                      inlineTravel && styles.sheetMetadataText,
                       { color: colors.textSecondary },
                     ]}
                   >
@@ -348,33 +329,6 @@ export default function ScheduleAgendaCard({
                     {onOpenRouteSetup ? '경로 설정' : '경로 미설정'}
                   </Text>
                 </Pressable>
-              ) : travelText ? (
-                <View
-                  testID="agenda-card-departure-row"
-                  style={[
-                    styles.metadataRow,
-                    inlineTravel && styles.sheetTravelMetadata,
-                    inlineTravel && { width: AGENDA_DEPARTURE_COLUMN_WIDTH * Math.min(fontScale || 1, 1.5) },
-                  ]}
-                >
-                  {!inlineTravel && <ScheduleIcon name="departure" color={departureColor} />}
-                  <Text
-                    maxFontSizeMultiplier={1.5}
-                    numberOfLines={inlineTravel ? 1 : undefined}
-                    style={[
-                      styles.metadataText,
-                      inlineTravel ? styles.sheetMetadataText : styles.departureText,
-                      { color: inlineTravel ? colors.textSecondary : departureColor },
-                    ]}
-                  >
-                    {inlineTravel && recommendsDeparture && departureText ? (
-                      <>
-                        <Text style={[styles.departureText, styles.departureTime, { color: departureColor }]}>{departureText}</Text>
-                        {` ${departureSuffix}`}
-                      </>
-                    ) : travelCue}
-                  </Text>
-                </View>
               ) : null}
             </View>
           ) : null}
@@ -390,7 +344,7 @@ export default function ScheduleAgendaCard({
                     maxFontSizeMultiplier={1.4}
                     style={[styles.badgeText, { color: colors.textSecondary }]}
                   >
-                    {multiDaySummary.stayLabel}
+                    {stayLabel}
                   </Text>
                 </View>
               ) : null}

@@ -16,7 +16,6 @@ import {
 import Reanimated, { useReducedMotion } from 'react-native-reanimated';
 import styles from './ScheduleAddModal.styles';
 
-import { startOfLocalScheduleDay } from '../../scheduleFormDate';
 import CategoryLoadErrorBanner from './CategoryLoadErrorBanner';
 import CategoryPickerRow from './CategorySelectBox';
 import LocationInputRow from './LocationInputRow';
@@ -27,7 +26,6 @@ import { getScheduleRouteCardScrollOffset } from './scheduleRouteCardPosition';
 
 import {
   FORM_ACCENT,
-  mergeDateTime,
   MORPH_CLOSE_TARGET_WIDTH,
   MORPH_SOURCE_HEIGHT,
   MORPH_SOURCE_WIDTH,
@@ -224,7 +222,6 @@ export default function ScheduleNewModal({
     SheetMotionView,
     SheetSurfaceView,
     alertMode,
-    allDay,
     category,
     categoryChevronRotation,
     categoryPickerMarginBottom,
@@ -278,8 +275,6 @@ export default function ScheduleNewModal({
     setTitleFocused,
     sheetMotionStyle,
     sheetSurfaceProps,
-    startDay,
-    startTime,
     submit,
     submitting,
 
@@ -674,6 +669,7 @@ export default function ScheduleNewModal({
 
                     <View ref={routeSectionRef} collapsable={false}>
                       <LocationInputRow
+                        durationInTravelDetails={routeReady}
                         originValue={originText}
                         destinationValue={destinationText}
                         travelMode={travelMode}
@@ -699,17 +695,6 @@ export default function ScheduleNewModal({
                         alertMode={alertMode}
                         leadMinutes={notificationLeadMinutes}
                         intervalMinutes={notificationIntervalMinutes}
-                        routeInfo={routeInfo}
-                        arrivalLeadMinutes={controller.arrivalLead}
-                        editingStart={controller.picker === "startTime"}
-                        onArrivalLeadChange={controller.submitting ? undefined : controller.onArrivalLeadChange}
-                        routePlannedArrivalAt={controller.routePlannedArrivalAt}
-                        startAt={
-                          allDay
-                            ? startOfLocalScheduleDay(startDay)
-                            : mergeDateTime(startDay, startTime)
-                        }
-
                         onEnabledChange={value => {
                           markFormDirty();
                           setNotificationEnabled(value);

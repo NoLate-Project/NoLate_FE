@@ -1,9 +1,9 @@
 import React from "react";
-import { Text, TextInput } from "react-native";
+import { Share, Text, TextInput } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import ShareInvitationSheet from "../src/modules/schedule/components/share/ShareInvitationSheet";
-import { createScheduleShare, getScheduleShareInvitations } from "../src/api/scheduleSharing";
+import { createScheduleShare, createScheduleShareInvitation, getScheduleShareInvitations } from "../src/api/scheduleSharing";
 import type { ScheduleShare, ScheduleShareInvitation } from "../src/api/scheduleSharing";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 
@@ -152,8 +152,123 @@ describe("ShareInvitationSheet async resource state", () => {
         ))[0];
         const visibleText = () => renderer!.root.findAllByType(Text)
             .map((node) => React.Children.toArray(node.props.children).join("")).join("\n");
-        return { field, button, visibleText };
+        const press = (label: string) => act(() => { button(label).props.onPress(); });
+        const radios = () => renderer!.root.findAllByProps({ accessibilityRole: "radio" });
+        return { field, button, visibleText, press, radios };
     }
+
+    test("일정 공유는 받는 사람과 현재 설정만 보이고 권한과 범위를 하나씩 펼친다", async () => {
+        const { field, button, press, radios } = await renderDirectShare();
+        expect(field().props.accessibilityLabel).toBe("공유 대상 회원 번호 또는 이메일");
+        expect(button("공유 권한").props.accessibilityValue.text).toBe("보기만 가능");
+        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정만");
+        expect(radios()).toHaveLength(0);
+
+        await press("공유 권한");
+        expect(button("보기 권한, 이 일정 조회").props.accessibilityState.selected).toBe(true);
+        expect(button("편집 권한, 이 일정 수정·삭제")).toBeDefined();
+        await press("공유 범위");
+        expect(button("편집 권한, 이 일정 수정·삭제")).toBeUndefined();
+        expect(button("일정만").props.accessibilityState.selected).toBe(true);
+        await press("일정 + 각자 경로");
+        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        expect(radios()).toHaveLength(0);
+
+        await press("공유 권한");
+        await press("편집 권한, 이 일정 수정·삭제");
+        expect(button("공유 권한").props.accessibilityValue.text).toBe("수정·삭제 가능");
+        expect(radios()).toHaveLength(0);
+        await press("공유 범위");
+        await press("링크 초대");
+        expect(radios()).toHaveLength(0);
+        expect(button("공유 권한").props.accessibilityValue.text).toBe("수정·삭제 가능");
+        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        expect(createScheduleShare).not.toHaveBeenCalled();
+        expect(createScheduleShareInvitation).not.toHaveBeenCalled();
+    });
+
+    test("링크 초대는 만료 기간과 인원을 요약하고 탭을 바꾸면 선택지를 접는다", async () => {
+        const { button, press, radios } = await renderDirectShare();
+        expect(button("링크 설정")).toBeUndefined();
+        await press("링크 초대");
+        expect(button("링크 설정").props.accessibilityValue.text).toBe("3일 · 1명까지");
+        expect(radios()).toHaveLength(0);
+        await press("링크 설정");
+        for (const label of ["24시간", "3일", "7일", "1명", "5명", "10명"]) {
+            expect(button(label).props.accessibilityState.selected).toBe(label === "3일" || label === "1명");
+        }
+        await press("공유 권한");
+        expect(button("3일")).toBeUndefined();
+        expect(button("보기 권한, 이 일정 조회")).toBeDefined();
+        await press("직접 공유");
+        expect(button("링크 설정")).toBeUndefined();
+        expect(radios()).toHaveLength(0);
+        await press("링크 초대");
+        expect(radios()).toHaveLength(0);
+        expect(createScheduleShare).not.toHaveBeenCalled();
+        expect(createScheduleShareInvitation).not.toHaveBeenCalled();
+    });
+
+    test("다른 일정을 열면 이전 편집 권한과 링크 제한이 기본값으로 돌아온다", async () => {
+        const { button, press, radios } = await renderDirectShare();
+        await press("공유 권한");
+        await press("편집 권한, 이 일정 수정·삭제");
+        await press("링크 초대");
+        await press("링크 설정");
+        await press("7일");
+        await press("10명");
+        expect(button("링크 설정").props.accessibilityValue.text).toBe("7일 · 10명까지");
+        await act(async () => {
+            renderer!.update(
+                <ThemeProvider>
+                    <ShareInvitationSheet visible resourceType="schedule" resourceId="schedule-b"
+                        title="두 번째 일정" onClose={jest.fn()} />
+                </ThemeProvider>
+            );
+        });
+        expect(button("공유 권한").props.accessibilityValue.text).toBe("보기만 가능");
+        expect(button("링크 설정").props.accessibilityValue.text).toBe("3일 · 1명까지");
+        expect(radios()).toHaveLength(0);
+    });
+
+    test("직접 공유 중 발생한 초대 조회 오류는 링크 탭에서 다시 시도할 수 있다", async () => {
+        mockGetInvitations.mockRejectedValueOnce(new Error("network"));
+        const { press, button } = await renderDirectShare();
+        await press("링크 초대");
+        const retry = "네트워크 상태를 확인한 뒤 다시 시도해 주세요. 최근 공유 초대 다시 불러오기";
+        expect(button(retry)).toBeDefined();
+        await press(retry);
+        expect(mockGetInvitations).toHaveBeenCalledTimes(2);
+        expect(button(retry)).toBeUndefined();
+    });
+
+    test("기존 링크와 다른 권한이나 제한을 고르면 이전 링크의 재공유 동작을 숨긴다", async () => {
+        const send = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction });
+        try {
+            const { press, button } = await renderDirectShare();
+            jest.mocked(createScheduleShareInvitation).mockResolvedValueOnce({
+                ...invitation("test-id", "schedule-a", 0, 1), token: "local-mock-token",
+            });
+            await press("링크 초대");
+            await press("공유 권한");
+            await press("편집 권한, 이 일정 수정·삭제");
+            await act(async () => button("링크 만들고 공유").props.onPress());
+            expect(button("생성한 공유 링크 다시 공유")).toBeDefined();
+            await press("공유 권한");
+            await press("보기 권한, 이 일정 조회");
+            expect(button("생성한 공유 링크 다시 공유")).toBeUndefined();
+            expect(button("공유 링크 해제")).toBeDefined();
+            await press("공유 권한");
+            await press("편집 권한, 이 일정 수정·삭제");
+            expect(button("생성한 공유 링크 다시 공유")).toBeDefined();
+            await press("링크 설정");
+            await press("5명");
+            expect(button("생성한 공유 링크 다시 공유")).toBeUndefined();
+            expect(send).toHaveBeenCalledTimes(1);
+        } finally {
+            send.mockRestore();
+        }
+    });
 
     test("공유 대상 입력을 지우면 현재 검증 오류가 함께 사라진다", async () => {
         const { field, button, visibleText } = await renderDirectShare();

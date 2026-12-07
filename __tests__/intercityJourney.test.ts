@@ -1,6 +1,7 @@
 jest.mock('../src/routeSupport/schedule/RouteSelectAnimatedControls', () => ({ ROUTE_SEGMENT_FALLBACK_COLORS: { walk: '#aaa', etc: '#bbb' } }));
 jest.mock('../src/api/env', () => ({ getEnv: jest.fn(() => undefined) }));
 import { buildRouteDropdownSummaryItems } from '../src/routeSupport/schedule/routeSelectRouteModel';
+import { getNotificationRouteTiming } from '../src/modules/schedule/components/form/notificationSettingsPalette';
 import { buildIntercityJourney } from '../src/modules/schedule/intercityJourney';
 import { buildRouteInfoFromAlternative, getRouteInfoFromRoute } from '../src/modules/schedule/routeInfo';
 import { reconcileScheduleRouteTiming, resolveSelectedRouteTiming } from '../src/modules/schedule/scheduleRouteTiming';
@@ -63,6 +64,14 @@ test('stores seconds for connection legs returned in whole minutes', async () =>
     expect(legs.reduce((total, leg) => total + leg.durationSeconds!, 0)).toBe(route.totalDurationSeconds);
     expect(legs.find(leg => leg.kind === 'TRAIN')?.startDateTime).toBe(new Date(service.departureAt).toISOString());
     expect(approach.transitLegs![0].durationSeconds).toBeUndefined();
+});
+
+test('the departure shown in the schedule form stays anchored to the selected service', async () => {
+    const route = await buildIntercityJourney(args());
+    const info = buildRouteInfoFromAlternative(route, origin, destination);
+    const preview = getNotificationRouteTiming(info, new Date('2026-10-12T20:00:00+09:00'));
+    expect(preview.recommendedDepartureAt?.toISOString()).toBe(route.intercityJourney!.departureAt);
+    expect(preview.arrivalAt?.toISOString()).toBe(route.intercityJourney!.arrivalAt);
 });
 
 test('serialization, map normalization, schedule selection and an appointment edit preserve the fixed service', async () => {

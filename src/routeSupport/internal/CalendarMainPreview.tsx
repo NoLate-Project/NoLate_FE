@@ -63,6 +63,7 @@ const exercise = {
   title: '운동',
   color: '#48BE8B',
 };
+const fixtureCategories = [personal, exercise, { ...work, calendarId: teamCalendar.id }];
 const items: ScheduleItem[] = [
   {
     id: 'main-preview-meeting',
@@ -467,7 +468,7 @@ export default function CalendarMainPreview({
         ]}
       />
       {calendarSheetOpen && (
-        <CalendarScopeSheet visible calendars={fixtureCalendars} value={calendarScope} onChange={setCalendarScope}
+        <CalendarScopeSheet visible calendars={fixtureCalendars} categories={fixtureCategories} value={calendarScope} onChange={setCalendarScope}
           onShareCalendar={showPreviewMessage('캘린더 공유')} onClose={() => setCalendarSheetOpen(false)}
           firstDay={firstDay} onChangeFirstDay={setFirstDay} calendarLayout={{ value: viewMode, onChange: setViewMode }} />
       )}

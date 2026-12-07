@@ -227,9 +227,6 @@ export default function QuickScheduleModal({
     };
     const {
         arrivalLead,
-        editingLead,
-        editingAppointment,
-        changeEditingLead,
         cancelEditField,
         confirmEditField,
         editingAlertMode,
@@ -400,8 +397,8 @@ export default function QuickScheduleModal({
     const cardTop = sourceTop;
     const notificationRouteReady = canUseRouteNotification(previewDraft);
     // Allow one row for the edit heading and one for a date/time pair that wraps with chevrons.
-    const previewExtraHeight = (notificationRouteReady ? 28 : 0) + (selectingField ? 88 : 0)
-        + (notificationRouteReady && editingArrival ? 88 : 0);
+    const previewExtraHeight = (notificationRouteReady && !selectingField ? -24 : 0) + (selectingField ? 88 : 0)
+        + (notificationRouteReady && editingArrival ? 148 : 0);
     const targetCardHeight = presentedStep === "input"
             ? inputMode === "photo" && (!selectedPhoto || isPhotoRecognizing)
                 ? selectedPhoto ? 512 : 244
@@ -409,7 +406,7 @@ export default function QuickScheduleModal({
             : presentedStep === "edit" && editingField
             ? editingField === "notification" && !notificationRouteReady
                 ? 344
-                : EDIT_CARD_HEIGHT_BY_FIELD[editingField] + (editingField === "time" && notificationRouteReady ? 120 : 0)
+                : EDIT_CARD_HEIGHT_BY_FIELD[editingField]
             : FLOW_CARD_HEIGHT_BY_STEP[presentedStep] + (presentedStep === "preview" ? previewExtraHeight : 0);
     const restingCardBottom = height - Math.max(insets.bottom, 16) - 12;
     const cardBottom = keyboardTop === undefined ? restingCardBottom : Math.min(restingCardBottom, keyboardTop - 8);
@@ -806,9 +803,6 @@ export default function QuickScheduleModal({
         if (!editingField || !previewDraft) return null;
         return (
             <QuickScheduleEditStep
-                editingLead={editingLead}
-                editingAppointment={editingAppointment}
-                onChangeLead={changeEditingLead}
                 colors={colors}
                 editingAlertMode={editingAlertMode}
                 editingField={editingField}

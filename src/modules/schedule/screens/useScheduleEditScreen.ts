@@ -461,7 +461,7 @@ export function useScheduleEditScreen({
     }, [endDay, markFormDirty, setPicker, startDay, startTime]);
 
     const { openRoutePlanner, clearRoute, routeDraftChange, routeReturn } = useScheduleEditRoutePlanner({
-        calendarId,
+        categoryId: category?.id,
         pathname,
         router,
         routePlannerSessionId,

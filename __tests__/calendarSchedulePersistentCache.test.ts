@@ -12,6 +12,7 @@ import {
   setCalendarScheduleCacheServerRevision,
 } from '../src/modules/schedule/calendarScheduleCache';
 import { getDayTimelineEventMetadata } from '../src/modules/schedule/dayTimelineLayout';
+import { getAgendaTravelClock } from '../src/modules/schedule/scheduleTravelClock';
 import { getScheduleAlarmEstimate } from '../src/modules/schedule/scheduleAlarmEstimate';
 import { getMonthRange } from '../src/modules/schedule/calendarRange';
 import type { ScheduleItem } from '../src/modules/schedule/types';
@@ -69,6 +70,20 @@ describe('account-scoped persistent calendar schedule cache', () => {
     expect(readCalendarScheduleCache(august.startAt, august.endAt).items).toEqual([
       expect.objectContaining({ id: '101', title: '복원할 일정' }),
     ]);
+  });
+
+  it('keeps the arrival target when no departure is available, without persisting the route', async () => {
+    const august = getMonthRange('2026-08-01');
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    const item = { ...persistedSchedule(), travelMode: 'CAR', notificationEnabled: false,
+      route: { departureAlarmOnly: true, arrivalLeadMinutes: 150, path: [1] } };
+    await refreshCalendarScheduleCache(august.startAt, august.endAt, jest.fn().mockResolvedValue([item]));
+    await constants.flushPersistence();
+    await constants.resetMemory();
+    await activateCalendarScheduleCacheForAuthenticatedAccount(7);
+    const restored = readCalendarScheduleCache(august.startAt, august.endAt).items[0];
+    expect(restored.route).toEqual({ arrivalLeadMinutes: 150 });
+    expect(getAgendaTravelClock(restored)).toMatchObject({ label: '도착 목표', clock: '오전 9:30' });
   });
 
   it('restores the TMAP departure clock and lead without storing route details or a live summary', async () => {

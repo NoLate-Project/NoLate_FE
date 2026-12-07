@@ -84,6 +84,7 @@ jest.mock("../src/modules/theme/ThemeContext", () => ({
 jest.mock("../src/ui/BrandedLoader", () => "BrandedLoader");
 
 import ScheduleCalendarsScreen from "../app/schedule/calendars";
+import { createScheduleCalendar } from "../src/api/scheduleCalendars";
 import type {
     ScheduleCalendar,
     ScheduleCalendarMember,
@@ -172,6 +173,58 @@ describe("schedule calendar departure-alarm recovery", () => {
             });
         }
     }
+
+    it("새 캘린더는 색상과 공유 범위를 한 번에 하나씩 열고 선택한 값으로 한 번만 만든다", async () => {
+        const creation = deferred<ScheduleCalendar>();
+        jest.mocked(createScheduleCalendar).mockReturnValueOnce(creation.promise);
+        await renderScreen();
+        const root = renderer!.root;
+        const field = (accessibilityLabel: string) => root.findByProps({ accessibilityLabel });
+        const press = async (label: string) => act(async () => field(label).props.onPress());
+        expect(field("새 캘린더 만들기").props.accessibilityState.expanded).toBe(false);
+        expect(root.findAllByProps({ accessibilityLabel: "새 캘린더 이름" })).toHaveLength(0);
+        await press("새 캘린더 만들기");
+        expect(field("새 캘린더 만들기").props.accessibilityState.expanded).toBe(true);
+        expect(field("공유 캘린더 추가").props.disabled).toBe(true);
+        expect(field("표시 색상").props.accessibilityValue.text).toBe("파랑");
+        expect(field("공유 범위").props.accessibilityValue.text).toBe("일정만");
+        expect(root.findAllByProps({ accessibilityLabel: "보라 색상" })).toHaveLength(0);
+        expect(root.findAllByProps({ accessibilityLabel: "일정만" })).toHaveLength(0);
+
+        await press("표시 색상");
+        expect(field("파랑 색상").props.accessibilityState.selected).toBe(true);
+        await press("공유 범위");
+        expect(root.findAllByProps({ accessibilityLabel: "파랑 색상" })).toHaveLength(0);
+        expect(field("일정만").props.accessibilityState.selected).toBe(true);
+        await press("일정 + 각자 경로");
+        expect(field("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        await press("표시 색상");
+        expect(root.findAllByProps({ accessibilityLabel: "일정만" })).toHaveLength(0);
+        await press("보라 색상");
+        expect(field("표시 색상").props.accessibilityValue.text).toBe("보라");
+        await act(async () => field("새 캘린더 이름").props.onChangeText("  업무  "));
+        expect(field("공유 캘린더 추가").props.disabled).toBe(false);
+
+        await act(async () => {
+            field("새 캘린더 이름").props.onSubmitEditing();
+            field("공유 캘린더 추가").props.onPress();
+        });
+        expect(createScheduleCalendar).toHaveBeenCalledTimes(1);
+        expect(createScheduleCalendar).toHaveBeenCalledWith({
+            title: "업무", color: "#AF52DE", defaultContentMode: "SCHEDULE_AND_TRAVEL",
+        });
+        expect(field("새 캘린더 이름").props.editable).toBe(false);
+        expect(field("표시 색상").props.disabled).toBe(true);
+        expect(field("공유 범위").props.disabled).toBe(true);
+        expect(field("공유 캘린더 추가").props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+        await act(async () => {
+            creation.resolve(secondOwnerCalendar);
+            await creation.promise;
+        });
+        expect(field("새 캘린더 만들기").props.accessibilityState.expanded).toBe(false);
+        expect(root.findAllByProps({ accessibilityLabel: "새 캘린더 이름" })).toHaveLength(0);
+        expect(field("업무, 소유자, 1명").props.accessibilityState.selected).toBe(true);
+    });
 
     it.each([false, true])("shows list recovery after a failed load (focused=%s)", async (focused) => {
         if (focused) Object.assign(mockParams, { id: "7", view: "calendar" });

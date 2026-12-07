@@ -1,4 +1,5 @@
 import { getScheduleAlertModeLabel } from "../../scheduleAlertMode";
+import { scheduleSummaryDay, scheduleSummaryHours } from "../../scheduleFormDate";
 import {
   isQuickScheduleRouteReady as canUseRouteNotification,
   type QuickSchedulePreviewDraft as PreviewDraft,
@@ -9,6 +10,7 @@ import {
   LOW_RECOGNITION_CONFIDENCE,
   PHOTO_PREVIEW_STAGE_HEIGHT,
   dateFromDraftTime,
+  dateFromYmd,
   formatKoreanDate,
   formatKoreanTime,
   resolvePhotoPreviewAspectRatio,
@@ -152,14 +154,15 @@ export function getQuickSchedulePreviewValue(
 ) {
   switch (field) {
     case "date":
-      return formatKoreanDate(draft.date);
+      return compact ? scheduleSummaryDay(dateFromYmd(draft.date)) : formatKoreanDate(draft.date);
     case "time": {
-      if (!draft.hasExplicitEndTime) return formatKoreanTime(draft.time);
       const startAt = dateFromDraftTime(draft.date, draft.time);
+      if (!draft.hasExplicitEndTime) return compact ? scheduleSummaryHours(startAt).start : formatKoreanTime(draft.time);
       const endAt = new Date(startAt.getTime() + draft.durationMinutes * 60_000);
       const endTime = formatKoreanTime(toHm(endAt));
-      if (compact && toYmd(startAt) === toYmd(endAt) && (startAt.getHours() < 12) === (endAt.getHours() < 12)) {
-        return `${formatKoreanTime(draft.time)}–${endTime.slice(endTime.indexOf(" ") + 1)}`;
+      if (compact && toYmd(startAt) === toYmd(endAt)) {
+        const hours = scheduleSummaryHours(startAt, endAt);
+        return `${hours.start}–${hours.end}`;
       }
       return toYmd(startAt) === toYmd(endAt)
         ? `${formatKoreanTime(draft.time)} ~ ${endTime}`

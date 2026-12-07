@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     },
     title: {
         marginTop: 2,
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: "800",
         letterSpacing: 0,
     },
@@ -115,6 +115,9 @@ const styles = StyleSheet.create({
         gap: 14,
         paddingBottom: 14,
     },
+    scheduleContent: { gap: 8, paddingBottom: 12 },
+    rule: { height: StyleSheet.hairlineWidth },
+    scheduleDescription: { marginTop: 4, fontSize: 13, lineHeight: 18, fontWeight: "500" },
     contentScroll: {
         flexShrink: 1,
         minHeight: 0,
@@ -244,9 +247,9 @@ const styles = StyleSheet.create({
     },
     chip: {
         minWidth: 72,
-        height: 36,
+        minHeight: 44,
         borderWidth: 1,
-        borderRadius: 18,
+        borderRadius: 12,
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: 12,

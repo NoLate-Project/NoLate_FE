@@ -1,5 +1,5 @@
 import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
-import { DEPARTURE_TIME_LABEL, isTmapAlarm, withPersonalTmapAlarm } from "./departureAlarmInputs";
+import { DEPARTURE_TIME_LABEL, isTmapAlarm, withPersonalDepartureAlarm } from "./departureAlarmInputs";
 import { startOfDay } from "../../../lib/util/data";
 import { getRouteInfoFromRoute, isRouteInfo, type RouteInfo } from "./routeInfo";
 import { resolveSavedDepartureAt } from "./scheduleRouteTiming";
@@ -129,7 +129,7 @@ function inferTravelMode(routeInfo?: RouteInfo): TravelMode | undefined {
 }
 
 export function getDayTimelineEventMetadata(schedule: ScheduleItem): DayTimelineEventMetadata {
-    const item = withPersonalTmapAlarm(schedule);
+    const item = withPersonalDepartureAlarm(schedule);
     const routeObject = item.route as Record<string, unknown> | undefined;
     const persistedRouteInfo = isRouteInfo(item.route)
         ? item.route
@@ -294,11 +294,15 @@ export function formatDayTimelineDeparture(value?: string) {
     return `${meridiem} ${hour}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
+export function getCalendarActualDeparture(item: ScheduleItem, memberId: number | null) {
+    return item.travelCollaborationEnabled === false ? undefined : validDateString(item.myDepartedAt)
+        ?? (canManagePresentedSchedule(item, memberId) ? validDateString(item.departedAt) : undefined);
+}
+
 /** Deliberately keep the planned clock available to ETA calculations after a member has left. */
 export function getCalendarDepartureLabel(item: ScheduleItem, planned: string | undefined, memberId: number | null,
                                           showRecommendation: boolean, nowMs = Date.now()) {
-    const actual = item.travelCollaborationEnabled === false ? undefined : validDateString(item.myDepartedAt)
-        ?? (canManagePresentedSchedule(item, memberId) ? validDateString(item.departedAt) : undefined);
+    const actual = getCalendarActualDeparture(item, memberId);
     const date = actual ?? planned;
     const departureText = formatDayTimelineDeparture(date);
     const departurePassed = Boolean(actual || (date && Date.parse(date) < nowMs));

@@ -20,7 +20,7 @@ export async function createScheduleForAddItem(
     const scheduledTravel = !payload.allDay && !payload.routeSetupRequired && (payload.travelMinutes || isDepartureAlarmRoute(route)) &&
         (payload.travelMode === "CAR" || payload.travelMode === "TRANSIT");
     if (scheduledTravel && (!route || typeof route === "object") && savedArrivalLead(route) === undefined) {
-        const lead = await newRouteArrivalLead(route, payload.calendarId ?? payload.category.calendarId);
+        const lead = await newRouteArrivalLead(route, payload.category.id);
         const timing = reconcileScheduleRouteTiming({
             route, travelMinutes: payload.travelMinutes, departAt: payload.departAt,
             plannedArrivalAt: payload.startAt, nextArrivalAt: arrivalDeadline(payload.startAt, lead),

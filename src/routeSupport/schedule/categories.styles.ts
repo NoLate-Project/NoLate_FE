@@ -28,25 +28,19 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
         textAlign: "center",
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: "800",
         letterSpacing: 0,
     },
     calendarContext: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
-    calendarName: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: "800" },
+    calendarName: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: "800" },
     content: {
         paddingHorizontal: 20,
         gap: 16,
     },
     contentStandard: { gap: 0 },
     calendarContextStandard: { marginBottom: 16 },
-    card: {
-        borderWidth: 1,
-        borderRadius: 18,
-        padding: 16,
-        gap: 12,
-    },
-    cardStandard: { marginBottom: 20 },
+    creator: { marginBottom: 20 },
     sectionTitle: {
         fontSize: 16,
         fontWeight: "800",
@@ -89,13 +83,6 @@ const styles = StyleSheet.create({
     disabledControl: {
         opacity: 0.4,
     },
-    primaryButton: {
-        minHeight: 46,
-        paddingVertical: 8,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
-    },
     primaryButtonText: {
         fontSize: 14,
         fontWeight: "800",
@@ -109,6 +96,10 @@ const styles = StyleSheet.create({
     },
     listHeaderStandard: { minHeight: 42, borderBottomWidth: StyleSheet.hairlineWidth },
     listCount: { fontSize: 12, fontWeight: "600" },
+    arrivalBody: { gap: 8, paddingTop: 4, paddingBottom: 4 },
+    arrivalBodyLarge: { paddingHorizontal: 16 },
+    arrivalTitle: { fontSize: 16, fontWeight: "600" },
+    arrivalHint: { fontSize: 14, lineHeight: 21, marginBottom: 4 },
     categoryCard: {
         borderWidth: 1,
         borderRadius: 16,

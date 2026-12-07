@@ -4,17 +4,32 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { useTheme } from "../../../theme/ThemeContext";
 import { buildPlainScheduleDetailPresentation } from "../../plainScheduleDetailPresentation";
+import { scheduleSummaryHours } from "../../scheduleFormDate";
 import type { ScheduleItem } from "../../types";
 
 export type SharedScheduleFacts = {
     dateTime?: string;
+    fullDateTime?: string;
     location?: string;
 };
 
 export function getSharedScheduleFacts(item: ScheduleItem): SharedScheduleFacts {
     const { dateLabel, timeRangeLabel } = buildPlainScheduleDetailPresentation(item);
+    const fullDateTime = [dateLabel, timeRangeLabel].filter(Boolean).join(" · ");
+    const start = new Date(item.startAt);
+    const end = new Date(item.endAt);
+    const showEnd = item.hasEndTime !== false && end > start;
+    // 공유받는 사람은 자신의 경로를 정한다. 여기에는 일정의 실제 일시만 쓴다.
+    let dateTime = fullDateTime;
+    if (!item.allDay && Number.isFinite(start.getTime()) && (!showEnd || start.toDateString() === end.toDateString())) {
+        const day = start.getFullYear() === new Date().getFullYear()
+            ? dateLabel.replace(/^\d+년 /, "") : dateLabel;
+        const hours = scheduleSummaryHours(start, showEnd ? end : undefined);
+        dateTime = `${day} · ${hours.start}${hours.end ? `–${hours.end}` : ""}`;
+    }
     return {
-        dateTime: [dateLabel, timeRangeLabel].filter(Boolean).join(" · "),
+        dateTime,
+        fullDateTime,
         location: item.locationName?.trim() || item.destination?.name?.trim(),
     };
 }
@@ -24,7 +39,8 @@ export function SharedScheduleSummary({ title, facts, headingRef }: {
     facts?: SharedScheduleFacts;
     headingRef?: React.Ref<Text>;
 }) {
-    const { colors } = useTheme();
+    const { colors, mode } = useTheme();
+    const muted = mode === "dark" ? "#AEAEB2" : "#595961";
     return (
         <View testID="shared-schedule-summary" style={styles.summary}>
             <Text ref={headingRef} accessibilityRole="header" accessibilityLiveRegion="polite"
@@ -32,12 +48,12 @@ export function SharedScheduleSummary({ title, facts, headingRef }: {
                 {title}
             </Text>
             {facts?.dateTime ? <View style={styles.fact}>
-                <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} accessible={false} />
-                <Text style={[styles.value, { color: colors.textSecondary }]}>{facts.dateTime}</Text>
+                <Ionicons name="calendar-outline" size={16} color={muted} accessible={false} />
+                <Text accessibilityLabel={facts.fullDateTime} style={[styles.value, { color: muted }]}>{facts.dateTime}</Text>
             </View> : null}
             {facts?.location ? <View style={styles.fact}>
-                <Ionicons name="location-outline" size={16} color={colors.textSecondary} accessible={false} />
-                <Text style={[styles.value, { color: colors.textSecondary }]}>{facts.location}</Text>
+                <Ionicons name="location-outline" size={16} color={muted} accessible={false} />
+                <Text style={[styles.value, { color: muted }]}>{facts.location}</Text>
             </View> : null}
         </View>
     );
@@ -45,7 +61,7 @@ export function SharedScheduleSummary({ title, facts, headingRef }: {
 
 const styles = StyleSheet.create({
     summary: { flexShrink: 1, minWidth: 0, gap: 5 },
-    title: { fontSize: 22, lineHeight: 28, fontWeight: "700", marginBottom: 3 },
+    title: { fontSize: 16, lineHeight: 22, fontWeight: "700", marginBottom: 2 },
     fact: { flexDirection: "row", alignItems: "flex-start", gap: 7 },
     value: { flexShrink: 1, fontSize: 14, lineHeight: 19, fontWeight: "500" },
 });

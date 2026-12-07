@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { Easing, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { useTheme } from '../../../theme/ThemeContext';
+import { getAgendaTravelClock } from '../../scheduleTravelClock';
 import type { ScheduleItem } from '../../types';
 import { getScheduleCalendarDateKey } from '../../scheduleFormDate';
 
@@ -295,7 +296,9 @@ export default function CalendarSearchResults({
                 );
               }
               const { item, date, dateKey, index } = entry;
-              const time = item.allDay ? '종일' : formatScheduleTime(item.startAt);
+              const clock = getAgendaTravelClock(item);
+              const time = clock ? [clock.day, clock.clock, clock.label].filter(Boolean).join(' ')
+                : item.allDay ? '종일' : formatScheduleTime(item.startAt);
               const place = normalizedQuery.length >= SEARCH_MIN_QUERY_LENGTH && !normalizeSearchText(item.title).includes(normalizedQuery)
                 ? [item.destination?.name, item.locationName, item.origin?.name].find(
                     name => name && normalizeSearchText(name).includes(normalizedQuery),
@@ -383,7 +386,7 @@ export default function CalendarSearchResults({
                     { color: colors.textSecondary },
                   ]}
                 >
-                  {time}
+                  {clock ? `${clock.clock}\n${[clock.day, clock.label].filter(Boolean).join(' ')}` : time}
                 </Text>}
               </Pressable>
               );

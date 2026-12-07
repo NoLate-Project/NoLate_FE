@@ -539,8 +539,8 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     title: {
-        fontSize: 24,
-        fontWeight: "900",
+        fontSize: 16,
+        fontWeight: "700",
         textAlign: "center",
         letterSpacing: 0,
     },

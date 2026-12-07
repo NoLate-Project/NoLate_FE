@@ -14,7 +14,10 @@ export type NotificationSettingsCardProps = {
     routeInfo?: RouteInfo;
     startAt?: Date;
     arrivalLeadMinutes?: number;
-    editingStart?: boolean;
+    travelMinutes?: number | null;
+    arrivalDisabled?: boolean;
+    dateTimePickerOpen?: boolean;
+    onArrivalEditorToggle?: (open: boolean) => void;
     onArrivalLeadChange?: (minutes: number) => void;
     routePlannedArrivalAt?: string;
     savedAlarmEstimate?: ScheduleAlarmEstimate;

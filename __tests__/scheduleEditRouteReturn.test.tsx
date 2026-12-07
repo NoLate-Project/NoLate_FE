@@ -1,5 +1,5 @@
 import type { ScheduleDepartureStatus } from "../src/api/schedule";
-import NotificationSettingsCard from "../src/modules/schedule/components/form/NotificationSettingsCard";
+import ScheduleTravelTimes from "../src/modules/schedule/components/form/ScheduleTravelTimes";
 import React from "react";
 import { getScheduleRouteCardScrollOffset } from "../src/modules/schedule/components/form/scheduleRouteCardPosition";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
@@ -330,6 +330,10 @@ describe("ScheduleEditScreen route return", () => {
         ).backgroundColor).toBe("#2C2C2E");
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "schedule-edit-datetime-card" }).props.style,
+        ).backgroundColor).toBe("#2C2C2E");
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "일시 상세 설정" }).props.onPress());
+        expect(StyleSheet.flatten(
+            renderer!.root.findByProps({ testID: "schedule-edit-datetime-card" }).props.style,
         ).backgroundColor).toBe("#1C1C1E");
         expect(renderer!.root.findByProps({ accessibilityLabel: "일정 제목" }).props.placeholderTextColor)
             .toBe("rgba(235,235,245,0.50)");
@@ -364,6 +368,8 @@ describe("ScheduleEditScreen route return", () => {
         expect(formSections.indexOf("schedule-edit-datetime-card"))
             .toBeLessThan(formSections.indexOf("mock-location-input"));
         expect(renderer!.root.findByProps({ testID: "mock-location-input" }).props.variant).toBe("edit");
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "종일 일정" })).toHaveLength(0);
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "일시 상세 설정" }).props.onPress());
         for (const row of ["start", "end"]) {
             const dateTimeRow = renderer!.root.findByProps({ testID: `schedule-edit-${row}-row` });
             const fields = dateTimeRow.findAll(node =>
@@ -371,6 +377,10 @@ describe("ScheduleEditScreen route return", () => {
                 && /^(시작|종료) (날짜|시간) /.test(node.props.accessibilityLabel ?? ""),
             );
             expect(fields).toHaveLength(2);
+            expect(fields[0].parent).toBe(fields[1].parent);
+            expect(StyleSheet.flatten(fields[0].parent?.props.style)).toMatchObject({
+                flexDirection: "row", borderRadius: 10, backgroundColor: "#F7F7F8",
+            });
             for (const field of fields) {
                 expect(StyleSheet.flatten(field.props.style({ pressed: false }))).toMatchObject({
                     minHeight: 44,
@@ -388,7 +398,8 @@ describe("ScheduleEditScreen route return", () => {
                     color: "#000000", fontSize: 15, fontVariant: ["tabular-nums"],
                 });
             } else {
-                expect(dateTimeRow.findByProps({ children: "같은 날" })).toBeTruthy();
+                const sameDay = dateTimeRow.findByProps({ children: "같은 날" });
+                expect(StyleSheet.flatten(sameDay.props.style).color).toBe("#000000");
             }
         }
         const calendar = renderer!.root.findByProps({ accessibilityLabel: "저장할 캘린더" });
@@ -650,7 +661,7 @@ describe("ScheduleEditScreen route return", () => {
             params: { sessionId },
         });
         expect(getRoutePlannerInitial(sessionId)).toEqual({
-            calendarId: null,
+            categoryId: mockCategory.id,
             returnToScheduleDraft: true,
             origin: mockItem.origin,
             destination: mockItem.destination,
@@ -708,7 +719,7 @@ describe("ScheduleEditScreen route return", () => {
         mockUpdateSchedule.mockImplementation(async (_id, payload) => ({ ...item, ...payload }));
         await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen />); });
         const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
-        const travel = () => renderer!.root.findByType(NotificationSettingsCard).props;
+        const travel = () => renderer!.root.findByType(ScheduleTravelTimes).props;
         expect(travel().arrivalLeadMinutes).toBe(150);
         await act(async () => travel().onArrivalLeadChange(145));
         expect(travel().arrivalLeadMinutes).toBe(145);
@@ -742,15 +753,23 @@ describe("ScheduleEditScreen route return", () => {
         const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "5분 줄이기" })).toHaveLength(0);
         expect(button("시작 시간 오후 9:00").props.accessibilityValue.text).toBe("오후 6:30 도착 목표");
-        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9:00")).toHaveLength(1);
+        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9시")).toHaveLength(1);
+        const times = renderer!.root.findByProps({ testID: "schedule-travel-times" });
+        expect(times.findByProps({ accessibilityLabel: "예상 출발 오후 5:50" })).toBeTruthy();
+        expect(times.findByProps({ accessibilityLabel: "시작 시간 오후 9:00" })).toBeTruthy();
+        expect(times.findAllByProps({ children: "오후 6:30" })).toHaveLength(0);
         await act(async () => button("시작 시간 오후 9:00").props.onPress());
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "5분 줄이기" })).toHaveLength(0);
         expect(renderer!.root.findByProps({ mode: "time" }).props.value).toEqual(new Date(item.startAt));
+        expect(renderer!.root.findAllByProps({ testID: "schedule-travel-times" })).toHaveLength(0);
+        await act(async () => button("일시 상세 설정").props.onPress());
+        await act(async () => button("예상 출발 오후 5:50").props.onPress());
+        expect(button("시작 시간 오후 9:00").props.accessibilityState.expanded).toBe(false);
         await act(async () => button("5분 줄이기").props.onPress());
-        expect(renderer!.root.findByProps({ mode: "time" }).props.value).toEqual(new Date(item.startAt));
-        expect(button("시작 시간 오후 9:00").props.accessibilityState.expanded).toBe(true);
+        expect(button("예상 출발 오후 5:55").props.accessibilityState.expanded).toBe(true);
         expect(button("시작 시간 오후 9:00").props.accessibilityValue.text).toBe("오후 6:35 도착 목표");
-        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9:00")).toHaveLength(1);
-        const card = renderer!.root.findByType(NotificationSettingsCard);
+        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9시")).toHaveLength(1);
+        const card = renderer!.root.findByType(ScheduleTravelTimes);
         expect(card.props.savedAlarmEstimate).toBeUndefined();
         expect(card.props.routeInfo.totalDurationMinutes).toBe(40);
         await act(async () => button("일정 수정 저장").props.onPress());
@@ -793,9 +812,11 @@ describe("ScheduleEditScreen route return", () => {
         mockState.itemsById["1"] = item;
         mockGetSchedule.mockResolvedValue(item);
         await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen departureStatus={status} />); });
-        const card = renderer!.root.findByType(NotificationSettingsCard);
+        const card = renderer!.root.findByType(ScheduleTravelTimes);
         expect(card.props.savedAlarmEstimate.departureAt).toBe("2026-12-04T16:12:00.000Z");
         expect(card.props.savedAlarmEstimate.travelMinutes).toBeUndefined();
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "예상 출발 오전 1:12" }).props.onPress());
+        expect(renderer!.root.findAllByProps({ children: "이동 약 28분" })).toHaveLength(0);
         await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "이동 경로 수정" }).props.onPress(); });
         const { sessionId } = mockRouterPush.mock.calls[0][0].params;
         expect(getRoutePlannerInitial(sessionId)?.departureAt).toBe(item.departAt);

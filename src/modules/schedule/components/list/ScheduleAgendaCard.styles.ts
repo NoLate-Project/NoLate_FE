@@ -1,8 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { SCHEDULE_ICON_SIZES } from '../shared/ScheduleIcon';
 
 export const AGENDA_TIMELINE = { timeWidth: 72, gap: 8, dotSize: 7 } as const;
-export const AGENDA_DEPARTURE_COLUMN_WIDTH = 112;
 const dailyCategoryDotSize = AGENDA_TIMELINE.dotSize;
 const dailyCategoryDotTop = 19;
 const dailyCategoryDotCenter = dailyCategoryDotTop + dailyCategoryDotSize / 2;
@@ -119,17 +117,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.15,
   },
   context: { gap: 4 },
-  sheetTravelContext: {
-    flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'flex-start',
-    columnGap: 8,
-  },
-  sheetTravelContextWithLocation: { paddingStart: SCHEDULE_ICON_SIZES.metadata + metadataIconGap },
-  sheetLocationIcon: { position: 'absolute', start: 0, top: 0, height: metadataLineHeight, justifyContent: 'center' },
-  sheetLocation: { maxWidth: '100%', flexShrink: 1 },
-  sheetTravelMetadata: { marginStart: 'auto', maxWidth: '100%', flexShrink: 0 },
-  sheetMetadataText: { flex: 0, flexShrink: 1 },
   metadataRow: {
     minWidth: 0,
     flexDirection: 'row',
@@ -144,7 +131,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   departureText: { fontWeight: '600' },
-  departureTime: { fontVariant: ['tabular-nums'] },
   routeSetupActionText: { flex: 0 },
   routeSetupAction: {
     alignSelf: 'flex-start',

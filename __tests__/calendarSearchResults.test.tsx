@@ -78,6 +78,14 @@ describe('calendar search results', () => {
     act(() => row.props.onPress());
     expect(onOpenSchedule).toHaveBeenCalledWith('search-meeting');
   });
+  test('검색 목록에서도 출발 시각만 한 번 읽는다', async () => {
+    const { root, labels } = await render({ searchResults: [{ ...item, travelMode: 'CAR', travelMinutes: 40,
+      notificationEnabled: true, route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } }] });
+    expect(labels()).toContain('오전 10:50');
+    expect(labels()).not.toContain('오후 2:00');
+    expect(root.find(node => node.props.accessibilityLabel?.startsWith(item.title)).props.accessibilityLabel)
+      .toContain('오전 10:50 예상 출발');
+  });
   test('does not expose stale results while loading', async () => {
     const { labels } = await render({ searchLoading: true });
     expect(labels()).toContain('일정을 찾고 있어요');

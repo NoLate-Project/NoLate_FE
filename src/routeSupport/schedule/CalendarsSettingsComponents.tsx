@@ -11,7 +11,7 @@ import { useTheme } from "../../modules/theme/ThemeContext";
 import styles from "./calendars.styles";
 
 const BRAND_BLUE = "#2F80FF";
-const CALENDAR_COLORS = [
+export const CALENDAR_COLORS = [
     { color: BRAND_BLUE, name: "파랑" },
     { color: "#16A085", name: "청록" },
     { color: "#34C759", name: "초록" },
@@ -29,7 +29,9 @@ export function roleLabel(role: ScheduleCalendarRole) {
 }
 
 /** 미리 정의된 캘린더 색상을 단일 선택 라디오 목록으로 렌더링합니다. */
-export function ColorPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function ColorPicker({ value, onChange, disabled = false, showHeading = true }: {
+    value: string; onChange: (value: string) => void; disabled?: boolean; showHeading?: boolean;
+}) {
     const { colors, mode } = useTheme();
     const { width, fontScale } = useWindowDimensions();
     const [measuredWidth, setMeasuredWidth] = React.useState(0);
@@ -44,7 +46,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (val
             style={standardLayout && styles.colorPicker}
             onLayout={standardLayout ? event => setMeasuredWidth(event.nativeEvent.layout.width) : undefined}
         >
-            {standardLayout && <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+            {standardLayout && showHeading && <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                 {selectedName ? `색상 · ${selectedName}` : "색상"}
             </Text>}
             {groups.map(group => (
@@ -55,8 +57,9 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (val
                             <Pressable
                                 key={color}
                                 accessibilityRole="radio"
-                                accessibilityLabel={`${standardLayout ? name : color} 색상`}
-                                accessibilityState={{ selected }}
+                                accessibilityLabel={`${name} 색상`}
+                                accessibilityState={{ selected, disabled }}
+                                disabled={disabled}
                                 onPress={() => onChange(color)}
                                 style={[
                                     styles.colorButton,
@@ -90,7 +93,7 @@ export function ContentModeControl({
 }) {
     const { colors, mode } = useTheme();
     const largeText = useWindowDimensions().fontScale > 1.35;
-    const accent = mode === "dark" ? "#8BB7FF" : BRAND_BLUE;
+    const accent = mode === "dark" ? "#8BB7FF" : "#185ACC";
     return (
         <View style={[styles.modeControl, largeText && styles.modeControlStacked, { backgroundColor: colors.surface2 }]}>
             {([

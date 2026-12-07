@@ -37,12 +37,15 @@ import { measurePerformanceInteraction } from "../../src/modules/performance/int
 import { runAfterScreenTransition } from "../../src/modules/performance/runAfterScreenTransition";
 import { useScreenContentReadyPerformance } from "../../src/modules/performance/useScreenContentReadyPerformance";
 import ShareInvitationSheet from "../../src/modules/schedule/components/share/ShareInvitationSheet";
+import { arrivalLeadLabel } from "../../src/modules/schedule/arrivalLead";
+import { CategoryArrivalEditor, useCategoryArrivalSettings } from "../../src/modules/schedule/components/calendar/CategoryArrivalSettings";
 import CategoryLoadErrorBanner from "../../src/modules/schedule/components/form/CategoryLoadErrorBanner";
 import { useScheduleStore } from "../../src/modules/schedule/store";
 import { useTheme } from "../../src/modules/theme/ThemeContext";
 import { getCategorySharePermissionLabel } from "../../src/modules/share/sharePermissionPresentation";
 import {
     canManageScheduleCategoryMetadata,
+    canWriteScheduleCategory,
     countOwnedScheduleCategories,
 } from "../../src/modules/schedule/categoryPermissions";
 import { getCategoryMoveDestinationCalendars } from "../../src/modules/schedule/calendarPermissions";
@@ -57,6 +60,7 @@ import {
 import BrandedLoader from "../../src/ui/BrandedLoader";
 import { useScreenFirstPaintPerformance } from "../../src/modules/performance/useScreenFirstPaintPerformance";
 import { useImmediateNavigationTransition } from "../../src/modules/performance/ImmediateNavigationTransition";
+import CalendarItemCreator from "../../src/routeSupport/schedule/CalendarItemCreator";
 import CategoryMoveSheet, { type CategoryMoveDestinationId } from "../../src/routeSupport/schedule/CategoryMoveSheet";
 
 const CATEGORY_COLORS = [
@@ -98,6 +102,7 @@ export default function ScheduleCategoriesScreen() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [showCreateForm, setShowCreateForm] = useState(false);
     const [newTitle, setNewTitle] = useState("");
     const [newColor, setNewColor] = useState(CATEGORY_COLORS[0]);
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -127,7 +132,6 @@ export default function ScheduleCategoriesScreen() {
     const moveCalendarSequenceRef = useRef(0);
     const movePreviewSequenceRef = useRef(0);
     const calendarAccessLoading = calendarId !== null && !calendarMembershipsLoaded;
-    const controlsBusy = loading || calendarAccessLoading || saving || moving || movePreviewLoading;
 
     useScreenContentReadyPerformance(
         "category.settings_content_ready",
@@ -158,6 +162,8 @@ export default function ScheduleCategoriesScreen() {
                 && !joinedCalendarIds.has(category.calendarId!);
         }) as ScheduleCategoryItem[];
     }, [calendarId, calendarMemberships, calendarMembershipsLoaded, state.categories]);
+    const arrival = useCategoryArrivalSettings(categoryList);
+    const controlsBusy = loading || calendarAccessLoading || saving || moving || movePreviewLoading || arrival.saving;
     const categoryCapabilitiesReady = !loading && loadError === null && calendarMembershipsLoaded;
     const ownedCategoryCount = useMemo(
         () => calendarId === null ? countOwnedScheduleCategories(categoryList) : categoryList.length,
@@ -408,6 +414,7 @@ export default function ScheduleCategoriesScreen() {
             const category = await createScheduleCategoryToApi(title, newColor, undefined, calendarId);
             dispatch({ type: "UPSERT_CATEGORY", category });
             setNewTitle("");
+            setShowCreateForm(false);
             setNewColor(CATEGORY_COLORS[categoryList.length % CATEGORY_COLORS.length]);
         } catch (error) {
             Alert.alert("카테고리 추가 실패", getErrorMessage(error));
@@ -418,6 +425,8 @@ export default function ScheduleCategoriesScreen() {
     };
 
     const startEditing = (category: { id: string; title: string; color: string }) => {
+        if (arrival.expandedId) arrival.toggle(arrival.expandedId);
+        setShowCreateForm(false);
         setEditingId(category.id);
         setEditingTitle(category.title);
         setEditingColor(category.color);
@@ -663,47 +672,18 @@ export default function ScheduleCategoriesScreen() {
                     </View>
                 ) : null}
                 {canCreateCategory ? (
-                    <View style={[styles.card, !largeText && styles.cardStandard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                        <Text accessibilityRole="header" maxFontSizeMultiplier={1.8} style={[styles.sectionTitle, { color: colors.textPrimary }]}>새 카테고리</Text>
-                        <TextInput
-                            accessibilityLabel="새 카테고리 이름"
-                            maxFontSizeMultiplier={1.8}
-                            textContentType="none"
-                            autoComplete="off"
-                            secureTextEntry={false}
-                            value={newTitle}
-                            editable={!controlsBusy}
-                            onChangeText={setNewTitle}
-                            onSubmitEditing={createCategory}
-                            maxLength={80}
-                            placeholder={largeText ? "카테고리 이름" : "약속, 운동"}
-                            placeholderTextColor={colors.inputPlaceholder}
-                            style={[
-                                styles.input,
-                                {
-                                    backgroundColor: colors.inputBackground,
-                                    borderColor: colors.inputBorder,
-                                    color: colors.textPrimary,
-                                },
-                            ]}
+                    <View style={!largeText && styles.creator}>
+                        <CalendarItemCreator kind="카테고리" expanded={showCreateForm}
+                            onToggle={() => {
+                                if (arrival.expandedId) arrival.toggle(arrival.expandedId);
+                                setShowCreateForm(open => !open);
+                            }}
+                            title={newTitle} onTitleChange={setNewTitle}
+                            color={newColor} colorName={CATEGORY_COLOR_LABELS[CATEGORY_COLORS.indexOf(newColor)]}
+                            renderPalette={close => <ColorPicker value={newColor} disabled={controlsBusy} compact={!largeText}
+                                showHeading={false} onChange={color => { setNewColor(color); close(); }} />}
+                            busy={controlsBusy} saving={saving} onCreate={createCategory}
                         />
-                        <ColorPicker value={newColor} onChange={setNewColor} disabled={controlsBusy} compact={!largeText} />
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="카테고리 추가"
-                            accessibilityState={{ disabled: !newTitle.trim() || controlsBusy, busy: saving }}
-                            disabled={!newTitle.trim() || controlsBusy}
-                            onPress={createCategory}
-                            style={({ pressed }) => [
-                                styles.primaryButton,
-                                {
-                                    backgroundColor: colors.selectedDayBg,
-                                    opacity: !newTitle.trim() || controlsBusy ? 0.4 : pressed ? 0.75 : 1,
-                                },
-                            ]}
-                        >
-                            <Text maxFontSizeMultiplier={1.8} style={[styles.primaryButtonText, { color: colors.selectedDayText }]}>{saving ? "추가 중" : largeText ? "추가" : "카테고리 추가"}</Text>
-                        </Pressable>
                     </View>
                 ) : null}
 
@@ -736,6 +716,10 @@ export default function ScheduleCategoriesScreen() {
                         : calendarRoleById.get(category.calendarId);
                     const isCalendarCategory = category.calendarId != null && calendarRole != null;
                     const isReceivedDirectShare = category.shared === true && calendarRole == null;
+                    const canSetArrival = categoryCapabilitiesReady && canWriteScheduleCategory(category)
+                        && (calendarRole !== "VIEWER" && (category.calendarId == null || isCalendarCategory || isReceivedDirectShare));
+                    const arrivalOpen = canSetArrival && !editing && arrival.expandedId === category.id;
+                    const lead = canSetArrival ? arrival.preferences?.values.get(category.id) : undefined;
                     const metadataWritable = categoryCapabilitiesReady
                         && canManageScheduleCategoryMetadata(category, calendarRole);
                     const canManageAudience = categoryCapabilitiesReady
@@ -835,6 +819,11 @@ export default function ScheduleCategoriesScreen() {
                                                     </View>
                                                 )}
                                             </View>
+                                            {lead !== undefined && !arrivalOpen && (
+                                                <Text style={[styles.categoryAssist, { color: colors.textSecondary }]}>
+                                                    {lead === 0 ? "시작 시각에 도착" : `${arrivalLeadLabel(lead)} 도착`}
+                                                </Text>
+                                            )}
                                             {isReceivedDirectShare && (
                                                 <Text style={[styles.categoryAssist, { color: colors.textSecondary }]} numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={1.8}>
                                                     받은 카테고리 · {getCategorySharePermissionLabel(category.sharePermission)}
@@ -843,6 +832,20 @@ export default function ScheduleCategoriesScreen() {
                                         </View>
                                     </View>
                                     <View style={styles.rowActions}>
+                                        {canSetArrival && (
+                                            <Pressable
+                                                ref={arrivalOpen ? arrival.trigger : undefined}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`${category.title} 도착 여유시간 설정`}
+                                                accessibilityValue={lead !== undefined ? { text: arrivalLeadLabel(lead) } : undefined}
+                                                accessibilityState={{ disabled: controlsBusy, expanded: arrivalOpen }}
+                                                disabled={controlsBusy}
+                                                onPress={() => { setShowCreateForm(false); arrival.toggle(category.id); }}
+                                                style={({ pressed }) => [styles.iconAction, { opacity: controlsBusy ? 0.32 : pressed ? 0.55 : 1 }]}
+                                            >
+                                                <Ionicons accessible={false} name={arrivalOpen ? "chevron-up-outline" : "settings-outline"} size={21} color={colors.textSecondary} />
+                                            </Pressable>
+                                        )}
                                         {canManageAudience ? (
                                             <Pressable
                                                 ref={button => {
@@ -903,6 +906,13 @@ export default function ScheduleCategoriesScreen() {
                                         ) : null}
                                     </View>
                                 </View>
+                            )}
+                            {arrivalOpen && (
+                                <Animated.View entering={editorEntry} style={[styles.arrivalBody, largeText && styles.arrivalBodyLarge]}>
+                                    <Text accessibilityRole="header" style={[styles.arrivalTitle, { color: colors.textPrimary }]}>도착 여유시간</Text>
+                                    <Text style={[styles.arrivalHint, { color: colors.textSecondary }]}>새 일정에 적용돼요. 일정마다 바꿀 수 있어요.</Text>
+                                    <CategoryArrivalEditor settings={arrival} />
+                                </Animated.View>
                             )}
                         </View>
                     );
@@ -977,11 +987,13 @@ function ColorPicker({
     onChange,
     disabled = false,
     compact = false,
+    showHeading = true,
 }: {
     value: string;
     onChange: (color: string) => void;
     disabled?: boolean;
     compact?: boolean;
+    showHeading?: boolean;
 }) {
     const { colors, mode } = useTheme();
     const selectedIndex = CATEGORY_COLORS.indexOf(value.toLowerCase());
@@ -990,7 +1002,7 @@ function ColorPicker({
 
     return (
         <View>
-            {compact && <View style={styles.colorHeading}>
+            {compact && showHeading && <View style={styles.colorHeading}>
                 <Text style={[styles.colorLabel, { color: colors.textPrimary }]}>표시 색상</Text>
                 <Text style={[styles.colorLabel, { color: colors.textSecondary }]}>{colorName}</Text>
             </View>}

@@ -749,7 +749,7 @@ export function useRouteSelectController({
         async saveAlarmInputs() {
             if (!sessionId || !hasRouteCoords || !origin || !destination || confirmedAlarm.current) return;
             confirmedAlarm.current = true;
-            const lead = initial?.arrivalLeadMinutes ?? await newRouteArrivalLead(initial?.route, initial?.calendarId);
+            const lead = initial?.arrivalLeadMinutes ?? await newRouteArrivalLead(initial?.route, initial?.categoryId);
             setRoutePlannerResult(sessionId, { origin, destination, travelMode, locationName: destination.name,
                 targetArrivalAt: initial?.targetArrivalAt, appointmentAt: initial?.appointmentAt,
                 inheritArrivalLead: initial?.inheritArrivalLead,

@@ -9,9 +9,9 @@ export function isTmapAlarm(route: unknown): boolean {
 }
 
 /** Shared schedules may carry the member's alarm only in myTravelPlan. */
-export function withPersonalTmapAlarm(item: ScheduleItem): ScheduleItem {
+export function withPersonalDepartureAlarm(item: ScheduleItem): ScheduleItem {
     const plan = item.myTravelPlan;
-    if (!plan || plan.status !== "READY" || String(plan.scheduleId) !== item.id || !isTmapAlarm(plan.route)) return item;
+    if (!plan || plan.status !== "READY" || String(plan.scheduleId) !== item.id || !isDepartureAlarmRoute(plan.route)) return item;
     return {
         ...item,
         travelMode: plan.travelMode ?? undefined,

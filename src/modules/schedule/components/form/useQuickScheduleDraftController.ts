@@ -1,7 +1,6 @@
-import { useDraftArrivalLead } from "./ScheduleStartArrival";
-import { changeScheduleArrivalLead } from "../../scheduleRouteTiming";
+import { useDraftArrivalLead } from "./useDraftArrivalLead";
 import { savedArrivalLead } from "../../arrivalLead";
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { Alert, Keyboard } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { cancelAnimation, type SharedValue } from "react-native-reanimated";
@@ -39,7 +38,6 @@ import {
   QUICK_TEXT_LIMIT,
   dateFromDraftTime,
   normalizeTimeInput,
-  toHm,
   type FlowStep,
   type InputMode,
   type TimeEditMode,
@@ -129,8 +127,7 @@ export function useQuickScheduleDraftController({
   const pathname = usePathname();
   const [flowStep, setFlowStep] = useState<FlowStep>("input");
   const [previewDraft, setPreviewDraft] = useState<PreviewDraft | null>(null);
-  const arrivalLead = useDraftArrivalLead(isQuickScheduleRouteReady(previewDraft), previewDraft?.route, selectedCategory?.calendarId);
-  const [editingLead, setEditingLead] = useState(0);
+  const arrivalLead = useDraftArrivalLead(isQuickScheduleRouteReady(previewDraft), previewDraft?.route, selectedCategory?.id);
   const [previewSourceText, setPreviewSourceText] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
   const [editingField, setEditingField] = useState<PreviewField | null>(null);
@@ -228,7 +225,6 @@ export function useQuickScheduleDraftController({
   const openEditField = useCallback((field: PreviewField) => {
     if (!previewDraft || submitting) return;
     setEditingField(field);
-    if (field === "time") setEditingLead(arrivalLead);
     if (field === "notification") {
       setEditingValue(String(previewDraft.notificationLeadMinutes ?? "none"));
     } else {
@@ -236,12 +232,7 @@ export function useQuickScheduleDraftController({
       setEditingValue(value ?? "");
     }
     setEditingAlertMode(previewDraft.alertMode); setTimeEditMode("picker"); setFlowStep("edit");
-  }, [arrivalLead, previewDraft, submitting]);
-
-  const editingAppointment = useMemo(() => {
-    if (!previewDraft || editingField !== "time") return undefined;
-    return dateFromDraftTime(previewDraft.date, normalizeTimeInput(editingValue, previewDraft.time));
-  }, [previewDraft, editingField, editingValue]);
+  }, [previewDraft, submitting]);
 
   useEffect(() => {
     if (!visible || !initialPreviewField || flowStep !== "preview" || !previewDraft) return;
@@ -253,14 +244,7 @@ export function useQuickScheduleDraftController({
   /** 편집 버퍼를 필드 규칙에 맞게 정규화해 초안에 반영하고 미리보기로 돌아간다. */
   const confirmEditField = useCallback(() => {
     if (!editingField) return;
-    if (editingField === "time" && previewDraft && editingAppointment && isQuickScheduleRouteReady(previewDraft)) {
-      let draft = updateQuickSchedulePreviewDraft(previewDraft, "time", toHm(editingAppointment));
-      if (editingLead !== arrivalLead) {
-        const timing = changeScheduleArrivalLead(draft.route, editingLead, editingAppointment, draft.travelMinutes);
-        draft = { ...draft, ...timing };
-      }
-      setPreviewDraft(draft);
-    } else if (editingField === "notification") {
+    if (editingField === "notification") {
       const leadMinutes = editingValue === "none" ? undefined : Number(editingValue);
       setPreviewDraft(current => current ? applyQuickScheduleNotificationSettings(current, { leadMinutes, alertMode: editingAlertMode }) : current);
     } else {
@@ -273,7 +257,7 @@ export function useQuickScheduleDraftController({
       updatePreviewField(editingField, nextValue);
     }
     setEditingField(null); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker"); setFlowStep("preview");
-  }, [arrivalLead, editingLead, editingAppointment, editingAlertMode, editingField, editingValue, previewDraft, updatePreviewField]);
+  }, [editingAlertMode, editingField, editingValue, previewDraft, updatePreviewField]);
 
   /** 변경을 버리고 편집 버퍼를 비운 뒤 미리보기로 돌아간다. */
   const cancelEditField = useCallback(() => {
@@ -291,7 +275,7 @@ export function useQuickScheduleDraftController({
     routePlannerAwayRef.current = false;
     setRoutePlannerInitial(sessionId, {
       returnToScheduleDraft: true,
-      calendarId: selectedCategory?.calendarId,
+      categoryId: selectedCategory?.id,
       inheritArrivalLead: savedArrivalLead(routeDraft.route ?? routeDraft.parsed?.route) === undefined,
       origin: routeDraft.origin, destination,
       travelMode: routeDraft.travelMode ?? routeDraft.parsed?.travelMode ?? "TRANSIT",
@@ -318,7 +302,7 @@ export function useQuickScheduleDraftController({
       setEditingValue(routePlannerReturnValueRef.current);
       setFlowStep(returnField ? "edit" : "preview"); routePlannerReturnFieldRef.current = null;
     }
-  }, [editingField, editingValue, presentationOpacity, previewDraft, progress, router, selectedCategory?.calendarId, setContentMounted, setRendered, submitting]);
+  }, [editingField, editingValue, presentationOpacity, previewDraft, progress, router, selectedCategory?.id, setContentMounted, setRendered, submitting]);
 
   useEffect(() => {
     if (!visible || !routePlannerSessionId) return;
@@ -392,9 +376,6 @@ export function useQuickScheduleDraftController({
 
   return {
     arrivalLead,
-    editingLead,
-    editingAppointment,
-    changeEditingLead: setEditingLead,
     cancelEditField,
     confirmEditField,
     editingAlertMode,

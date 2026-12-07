@@ -3,14 +3,31 @@ import { getAuthMember } from "../auth/authStorage";
 import { arrivalLeadOptions, isArrivalLead, savedArrivalLead } from "./arrivalLead";
 
 export const defaultArrivalLead = 10;
-type CalendarId = number | null;
+const preferenceListeners = new Set<() => void>();
+let revision = 0;
+
+export function subscribeArrivalLeadPreference(listener: () => void) {
+    preferenceListeners.add(listener);
+    return () => { preferenceListeners.delete(listener); };
+}
+
+export function arrivalLeadRevision() {
+    return revision;
+}
+
+function notifyPreferenceChange() {
+    revision++;
+    preferenceListeners.forEach(listener => listener());
+}
 
 function preferenceKey(memberId: number) {
     return `nolate:arrival-lead:${memberId}`;
 }
 
-function calendarKey(memberId: number, calendarId: CalendarId) {
-    return `${preferenceKey(memberId)}:calendar:${calendarId ?? "personal"}`;
+// A category keeps its identity when renamed or moved to another calendar.
+function categoryKey(memberId: number, categoryId: string) {
+    if (!categoryId.trim()) throw new RangeError("Missing category id");
+    return `${preferenceKey(memberId)}:category:${categoryId}`;
 }
 
 export async function readArrivalLeadPreference(memberId?: number): Promise<number> {
@@ -24,28 +41,33 @@ export async function readArrivalLeadPreference(memberId?: number): Promise<numb
     }
 }
 
-export function saveArrivalLeadPreference(memberId: number, minutes: (typeof arrivalLeadOptions)[number]) {
-    return AsyncStorage.setItem(preferenceKey(memberId), String(minutes));
+export async function saveArrivalLeadPreference(memberId: number, minutes: (typeof arrivalLeadOptions)[number]) {
+    await AsyncStorage.setItem(preferenceKey(memberId), String(minutes));
+    notifyPreferenceChange();
 }
 
-export async function readCalendarArrivalLead(memberId: number, calendarId: CalendarId) {
-    const stored = await AsyncStorage.getItem(calendarKey(memberId, calendarId));
+export async function readCategoryArrivalLead(memberId: number, categoryId: string) {
+    const stored = await AsyncStorage.getItem(categoryKey(memberId, categoryId));
     const minutes = Number(stored);
     return isArrivalLead(minutes) && stored === String(minutes) ? minutes : undefined;
 }
 
-export async function saveCalendarArrivalLead(memberId: number, calendarId: CalendarId, minutes: number | null) {
-    const key = calendarKey(memberId, calendarId);
-    if (minutes === null) return AsyncStorage.removeItem(key);
-    if (!isArrivalLead(minutes)) throw new RangeError("Invalid arrival lead");
-    await AsyncStorage.setItem(key, String(minutes));
+export async function saveCategoryArrivalLead(memberId: number, categoryId: string, minutes: number | null) {
+    const key = categoryKey(memberId, categoryId);
+    if (minutes === null) {
+        await AsyncStorage.removeItem(key);
+    } else {
+        if (!isArrivalLead(minutes)) throw new RangeError("Invalid arrival lead");
+        await AsyncStorage.setItem(key, String(minutes));
+    }
+    notifyPreferenceChange();
 }
 
-export async function newRouteArrivalLead(route: unknown, calendarId: CalendarId = null) {
+export async function newRouteArrivalLead(route: unknown, categoryId?: string | null) {
     const saved = savedArrivalLead(route);
     if (saved !== undefined) return saved;
     const member = await getAuthMember().catch(() => null);
     if (!member?.id) return defaultArrivalLead;
-    const custom = await readCalendarArrivalLead(member.id, calendarId).catch(() => undefined);
+    const custom = categoryId ? await readCategoryArrivalLead(member.id, categoryId).catch(() => undefined) : undefined;
     return custom ?? readArrivalLeadPreference(member.id);
 }

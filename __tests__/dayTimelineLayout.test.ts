@@ -15,6 +15,7 @@ import {
     getSingleDayTimelineEntryOffset,
     getTimelineDisplayEntries,
 } from "../src/modules/schedule/dayTimelineLayout";
+import { getAgendaTravelClock, getScheduleTravelClock } from "../src/modules/schedule/scheduleTravelClock";
 import type { ScheduleItem } from "../src/modules/schedule/types";
 import observedDongjakDeparture from "./fixtures/eta-dongjak-protected-departure-20261130.json";
 
@@ -41,6 +42,29 @@ function makeItem(
 }
 
 describe("day timeline layout", () => {
+    test("전날 출발과 도착 목표를 구별하고 이미 계산된 출발에 여유시간을 또 빼지 않는다", () => {
+        const event = makeItem("71", "2026-12-08T01:00:00", "2026-12-08T02:00:00", {
+            travelMode: "CAR", route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 },
+        });
+        expect(getAgendaTravelClock(event)).toMatchObject({ label: "도착 목표", day: "전날", clock: "오후 10:30" });
+        const planned = { ...event, travelMinutes: 40, departAt: "2026-12-07T21:50:00" };
+        expect(getAgendaTravelClock(planned)).toMatchObject({ label: "예상 출발", day: "전날", clock: "오후 9:50" });
+        expect(getAgendaTravelClock({ ...planned, myDepartedAt: "2026-12-07T21:40:00" }))
+            .toMatchObject({ label: "실제 출발", clock: "오후 9:40" });
+        expect(getAgendaTravelClock({ ...planned, routeSetupRequired: true })).toBeUndefined();
+        expect(getAgendaTravelClock({ ...planned, allDay: true })).toBeUndefined();
+        expect(getScheduleTravelClock({ ...event, route: { arrivalLeadMinutes: 0 } })).toBeUndefined();
+    });
+
+    test("공유 일정은 내 출발 예상이 없어도 내가 설정한 도착 목표를 쓴다", () => {
+        const event = makeItem("71", "2026-12-07T21:00:00", "2026-12-07T22:00:00", {
+            travelMode: "CAR", travelMinutes: 10, route: { departureAlarmOnly: true, arrivalLeadMinutes: 5 },
+            myTravelPlan: { scheduleId: 71, memberId: 7, status: "READY", notificationEnabled: false,
+                travelMode: "TRANSIT", route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } },
+        });
+        expect(getAgendaTravelClock(event)).toMatchObject({ label: "도착 목표", clock: "오후 6:30" });
+    });
+
     test.each([undefined, false])("알림 설정이 없는 이전 일정의 캐시된 ETA를 숨긴다 (%s)", notificationEnabled => {
         const event = makeItem("disabled", "2026-07-10T09:00:00", "2026-07-10T10:00:00", {
             travelMode: "CAR", travelMinutes: 25, notificationEnabled,

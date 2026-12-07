@@ -675,6 +675,30 @@ describe("PlainScheduleDetailView", () => {
         }
     });
 
+    test.each([true, false])("상세는 이동 카드에서만 출발 또는 도착 목표를 표시한다 (estimate=%s)", async estimate => {
+        const item = makeSchedule({
+            startAt: "2026-12-07T21:00:00+09:00", endAt: "2026-12-07T22:00:00+09:00",
+            travelMode: "CAR", notificationEnabled: true, route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 },
+            origin: { name: "서울역", lat: 37.55, lng: 126.97 }, destination: { name: "공연장", lat: 37.48, lng: 127.01 },
+        });
+        await act(async () => {
+            renderer = TestRenderer.create(<ThemeProvider><ScheduleDetailBackground
+                presentation={{ item, currentMemberId: 1, authoritativeDetailLoaded: true, isPlainSchedule: true,
+                    recommendedDepartureAt: estimate ? new Date("2026-12-07T17:50:00+09:00") : undefined,
+                    insets: { bottom: 0 }, plainHeaderHeight: 96, colors: { background: "#fff" },
+                } as unknown as ScheduleDetailPresentation}
+                participantCount={0} renderTravelPlanRows={() => null} mapReady={false} mapRevision={0} onMapLoadStateChange={jest.fn()}
+            /></ThemeProvider>);
+        });
+        const root = renderer!.root;
+        const text = root.findAllByType(Text).map(node => node.props.children);
+        expect(text.filter(value => value === (estimate ? "오후 5:50" : "오후 6:30"))).toHaveLength(1);
+        expect(text).toContain(estimate ? "예상 출발" : "도착 목표");
+        expect(root.findByProps({ testID: "plain-schedule-detail-date" }).props.children).toBe("2026년 12월 7일 (월)");
+        expect(root.findAllByProps({ testID: "plain-schedule-detail-time" })).toHaveLength(0);
+        expect(text.join(" ")).not.toContain("오후 9:00");
+    });
+
     test.each([
         { stale: false, modeLabel: "자동차 · 38분", savedClock: false },
         { stale: true, modeLabel: "자동차", savedClock: false },
@@ -683,6 +707,7 @@ describe("PlainScheduleDetailView", () => {
         const departure = "2026-12-05T08:40:00+09:00";
         const schedule = makeSchedule({
             id: "2", travelMode: "CAR", notificationEnabled: true, travelMinutes: 28,
+            startAt: "2026-12-05T09:30:00+09:00", endAt: "2026-12-05T10:30:00+09:00",
             departAt: savedClock ? departure : "2026-12-05T08:50:00+09:00",
             route: { departureAlarmOnly: true, departureProvider: "TMAP" },
             origin: { name: "동작역", lat: 37.50, lng: 126.98 }, destination: { name: "신림역", lat: 37.48, lng: 126.93 },

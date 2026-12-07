@@ -1,5 +1,6 @@
 import React from "react";
 import { Dimensions } from "react-native";
+import { getSharedScheduleFacts } from "../src/modules/schedule/components/share/SharedScheduleSummary";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 const mockAcceptShareInvitation = jest.fn();
@@ -107,6 +108,25 @@ describe("share invitation departure-alarm recovery", () => {
         expect(mockAcceptShareInvitation).not.toHaveBeenCalled();
     });
 
+    it("공유 요약은 실제 일시와 목적지를 표시하고 개인 출발 정보는 제외한다", () => {
+        const item = {
+            id: "88", title: "리허설", category: { id: "1", title: "공연", color: "#205CC6" },
+            startAt: "2026-12-07T21:00:00", endAt: "2026-12-07T22:00:00",
+            departAt: "2026-12-07T17:50:00", travelMinutes: 40,
+            origin: { name: "개인 출발지" }, destination: { name: "공연장" },
+        };
+        const summary = getSharedScheduleFacts(item);
+        expect(summary.dateTime).toMatch(/12월 7일 \(월\) · 오후 9시–10시$/);
+        expect(summary.location).toBe("공연장");
+        expect(JSON.stringify(summary)).not.toMatch(/5:50|17:50|개인 출발지/);
+        expect(getSharedScheduleFacts({ ...item, hasEndTime: false, destination: undefined }).location).toBeUndefined();
+        expect(getSharedScheduleFacts({ ...item, hasEndTime: false }).dateTime).toMatch(/오후 9시$/);
+        expect(getSharedScheduleFacts({ ...item, allDay: true }).dateTime).toMatch(/종일$/);
+        const overnight = getSharedScheduleFacts({ ...item, endAt: "2026-12-08T01:30:00" });
+        expect(overnight.dateTime).toContain("12월 8일");
+        expect(overnight.dateTime).toBe(overnight.fullDateTime);
+    });
+
     it("awaits one recovery after invitation acceptance succeeds", async () => {
         mockGetSchedule.mockResolvedValue({
             id: "41", title: "팀 디자인 회의", locationName: "성수역 회의실",
@@ -152,7 +172,8 @@ describe("share invitation departure-alarm recovery", () => {
         expect(mockGetSchedule).toHaveBeenCalledWith("41");
         const summary = renderer!.root.findByProps({ testID: "shared-schedule-summary" });
         expect(summary.findAllByProps({ children: "성수역 회의실" }).length).toBeGreaterThan(0);
-        expect(summary.findAllByProps({ children: "2026년 12월 8일 (화) · 오후 2:00 – 3:00" }).length).toBeGreaterThan(0);
+        const dateTime = summary.findByProps({ accessibilityLabel: "2026년 12월 8일 (화) · 오후 2:00 – 3:00" });
+        expect(dateTime.props.children).toMatch(/^(2026년 )?12월 8일 \(화\) · 오후 2시–3시$/);
         expect(mockRecoverDepartureAlarmsAfterMutation).toHaveBeenCalledTimes(1);
         expect(mockAcceptShareInvitation.mock.invocationCallOrder[0])
             .toBeLessThan(mockRecoverDepartureAlarmsAfterMutation.mock.invocationCallOrder[0]);

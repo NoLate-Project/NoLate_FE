@@ -10,6 +10,28 @@ export function formatScheduleFormDate(date: Date): string {
     return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
 }
 
+/** Summary only. Editors and accessibility labels retain the full local date. */
+export function scheduleSummaryDay(date: Date, today = new Date()): string {
+    if (date.toDateString() === today.toDateString()) return "오늘";
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    if (date.toDateString() === tomorrow.toDateString()) return "내일";
+    const day = `${date.getMonth() + 1}월 ${date.getDate()}일`;
+    if (date.getFullYear() !== today.getFullYear()) return `${date.getFullYear()}년 ${day}`;
+    return `${day} (${"일월화수목금토"[date.getDay()]})`;
+}
+
+/** Keep the two ends independently tappable while reading them as one interval. */
+export function scheduleSummaryHours(start: Date, end?: Date) {
+    const wholeHours = start.getMinutes() === 0 && (!end || end.getMinutes() === 0);
+    const period = (date: Date) => date.getHours() < 12 ? "오전" : "오후";
+    const clock = (date: Date) => `${date.getHours() % 12 || 12}${wholeHours ? "시" : `:${pad2(date.getMinutes())}`}`;
+    return {
+        start: `${period(start)} ${clock(start)}`,
+        end: end && `${period(start) === period(end) ? "" : period(end) + " "}${clock(end)}`,
+    };
+}
+
 /** ISO 시각의 로컬 연월일을 보존한 자정 Date를 만든다. */
 export function startOfLocalScheduleDay(date: Date): Date {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());

@@ -2,6 +2,7 @@ import React from "react";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 import { useLocalSearchParams } from "expo-router";
 
+import { newRouteArrivalLead, saveCategoryArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import ScheduleCategoriesScreen from "../app/schedule/categories";
 import {
     createScheduleCategoryToApi,
@@ -29,6 +30,7 @@ jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 
 jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("../src/modules/auth/authStorage", () => ({
+    getAuthMember: async () => ({ id: 7 }),
     subscribeAuthInvalidation: () => () => undefined,
 }));
 jest.mock("expo-router", () => ({
@@ -110,6 +112,25 @@ describe("ScheduleCategoriesScreen load state", () => {
         });
     }
 
+    test("이름 옆 설정에서 하나의 카테고리만 바꾸고 앱 기본값으로 복원한다", async () => {
+        const first = { id: "71", title: "공연", color: "#16A085" };
+        const second = { ...first, id: "72", title: "회의" };
+        mockGetCategories.mockResolvedValueOnce([first, second]);
+        await saveCategoryArrivalLead(7, first.id, null);
+        await renderScreen();
+        const press = async (accessibilityLabel: string) => act(async () => {
+            await renderer!.root.findByProps({ accessibilityLabel }).props.onPress();
+        });
+        await press("공연 도착 여유시간 설정");
+        await press("1시간 늘리기");
+        await press("도착 여유시간 저장");
+        expect(await newRouteArrivalLead(undefined, first.id)).toBe(70);
+        expect(await newRouteArrivalLead(undefined, second.id)).toBe(10);
+        await press("공연 도착 여유시간 설정");
+        await press("앱 기본값 사용");
+        expect(await newRouteArrivalLead(undefined, first.id)).toBe(10);
+    });
+
     test("중첩 화면에서는 이전 장면으로 돌아가며 메인 달력 전환을 요청하지 않는다", async () => {
         mockGetCategories.mockResolvedValueOnce([]);
         mockCloseActiveScene.mockReturnValue(true);
@@ -178,7 +199,15 @@ describe("ScheduleCategoriesScreen load state", () => {
         expect(renderer!.root.findByProps({ children: "카테고리가 없어요" })).toBeDefined();
     });
 
-    test("추가 버튼을 빠르게 연속으로 눌러도 카테고리는 한 번만 생성한다", async () => {
+    async function openCategoryForm() {
+        const trigger = () => renderer!.root.findByProps({ accessibilityLabel: "새 카테고리 만들기" });
+        expect(trigger().props.accessibilityState.expanded).toBe(false);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 카테고리 이름" })).toHaveLength(0);
+        await act(async () => trigger().props.onPress());
+        expect(trigger().props.accessibilityState.expanded).toBe(true);
+    }
+
+    test("색상을 펼쳐 고른 뒤 추가 버튼을 빠르게 연속으로 눌러도 카테고리는 한 번만 생성한다", async () => {
         mockGetCategories.mockResolvedValueOnce([]);
         let resolveCreate!: (value: {
             id: string;
@@ -189,12 +218,22 @@ describe("ScheduleCategoriesScreen load state", () => {
             resolveCreate = resolve;
         }));
         await renderScreen();
+        await openCategoryForm();
+        const field = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        expect(field("카테고리 추가").props.disabled).toBe(true);
+        expect(field("표시 색상").props.accessibilityValue.text).toBe("빨강");
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "파랑 색상" })).toHaveLength(0);
+        await act(async () => field("표시 색상").props.onPress());
+        expect(field("빨강 색상").props.accessibilityState.selected).toBe(true);
+        await act(async () => field("파랑 색상").props.onPress());
+        expect(field("표시 색상").props.accessibilityValue.text).toBe("파랑");
 
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "새 카테고리 이름" })
-                .props.onChangeText("운동");
+                .props.onChangeText("  운동  ");
         });
         const addButton = renderer!.root.findByProps({ accessibilityLabel: "카테고리 추가" });
+        expect(addButton.props.disabled).toBe(false);
         await act(async () => {
             addButton.props.onPress();
             addButton.props.onPress();
@@ -202,15 +241,23 @@ describe("ScheduleCategoriesScreen load state", () => {
         });
 
         expect(mockCreateCategory).toHaveBeenCalledTimes(1);
+        expect(mockCreateCategory).toHaveBeenCalledWith("운동", "#007aff", undefined, null);
+        expect(field("새 카테고리 이름").props.editable).toBe(false);
+        expect(field("표시 색상").props.disabled).toBe(true);
+        expect(field("카테고리 추가").props.accessibilityState).toMatchObject({ disabled: true, busy: true });
         await act(async () => {
-            resolveCreate({ id: "exercise", title: "운동", color: "#ff3b30" });
+            resolveCreate({ id: "exercise", title: "운동", color: "#007aff" });
             await Promise.resolve();
         });
+        expect(field("새 카테고리 만들기").props.accessibilityState.expanded).toBe(false);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 카테고리 이름" })).toHaveLength(0);
+        expect(renderer!.root.findByProps({ children: "운동" })).toBeDefined();
     });
 
     test("카테고리 이름은 iOS 자동 완성이나 보안 입력으로 분류하지 않는다", async () => {
         mockGetCategories.mockResolvedValueOnce([]);
         await renderScreen();
+        await openCategoryForm();
 
         const input = renderer!.root.findByProps({ accessibilityLabel: "새 카테고리 이름" });
         expect(input.props.secureTextEntry).toBe(false);
@@ -244,6 +291,7 @@ describe("ScheduleCategoriesScreen load state", () => {
             sharePermission: "OWNER",
         });
         await renderScreen();
+        await openCategoryForm();
 
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "새 카테고리 이름" })
@@ -278,6 +326,7 @@ describe("ScheduleCategoriesScreen load state", () => {
 
         await renderScreen([cachedPersonalCategory]);
 
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 카테고리 만들기" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({
             children: "이 캘린더의 카테고리를 관리할 권한이 없어요.",
         })).toHaveLength(0);
@@ -301,6 +350,7 @@ describe("ScheduleCategoriesScreen load state", () => {
             await Promise.resolve();
         });
 
+        await openCategoryForm();
         expect(renderer!.root.findByProps({ accessibilityLabel: "새 카테고리 이름" })).toBeDefined();
         expect(renderer!.root.findAllByProps({
             children: "이 캘린더의 카테고리를 관리할 권한이 없어요.",
@@ -335,6 +385,7 @@ describe("ScheduleCategoriesScreen load state", () => {
         }]);
         await renderScreen();
 
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 카테고리 만들기" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "새 카테고리 이름" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "가족 행사 수정" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "가족 행사 삭제" })).toHaveLength(0);

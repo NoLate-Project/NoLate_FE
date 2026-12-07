@@ -6,8 +6,8 @@ import type { TransitRouteFilter } from "./routePlanner/params";
 
 export type RoutePlannerPayload = {
     returnToScheduleDraft?: boolean;
-    calendarId?: number | null;
-    // New drafts resolve an untouched default against the final calendar at submit time.
+    categoryId?: string;
+    // New drafts resolve an untouched default against the final category at submit time.
     inheritArrivalLead?: boolean;
     appliesToExistingSchedule?: boolean;
     origin?: Place;
@@ -214,7 +214,8 @@ function getOrCreateSession(sessionId: string): RoutePlannerSession {
 export function setRoutePlannerInitial(sessionId: string, initial: RoutePlannerPayload): void {
     const session = getOrCreateSession(sessionId);
     const previous = session.initial;
-    if (previous?.travelMode !== initial.travelMode ||
+    if (previous?.categoryId !== initial.categoryId ||
+        previous?.travelMode !== initial.travelMode ||
         previous?.targetArrivalAt !== initial.targetArrivalAt ||
         previous?.origin?.lat !== initial.origin?.lat ||
         previous?.origin?.lng !== initial.origin?.lng ||
@@ -222,7 +223,7 @@ export function setRoutePlannerInitial(sessionId: string, initial: RoutePlannerP
         previous?.destination?.lng !== initial.destination?.lng) {
         delete session.candidateList;
     }
-    const sameTarget = previous?.targetArrivalAt === initial.targetArrivalAt;
+    const sameTarget = previous?.categoryId === initial.categoryId && previous?.targetArrivalAt === initial.targetArrivalAt;
     const appointmentAt = initial.appointmentAt ?? (sameTarget ? previous?.appointmentAt : undefined) ?? initial.targetArrivalAt;
     const lead = initial.arrivalLeadMinutes ?? (sameTarget ? previous?.arrivalLeadMinutes : undefined) ?? routeArrivalLead(initial.route);
     session.initial = appointmentAt && lead ? { ...initial, appointmentAt, arrivalLeadMinutes: lead,

@@ -1,4 +1,4 @@
-import { useDraftArrivalLead } from './ScheduleStartArrival';
+import { useDraftArrivalLead } from './useDraftArrivalLead';
 import { savedArrivalLead } from "../../arrivalLead";
 import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { usePathname, useRouter } from 'expo-router';
@@ -370,7 +370,7 @@ export function useScheduleAddModalController({
               : nextDestination?.name ?? nextOrigin?.name,
           targetArrivalAt,
         }),
-        calendarId: category?.calendarId,
+        categoryId: category?.id,
         inheritArrivalLead: savedArrivalLead(route) === undefined,
         returnToScheduleDraft: true,
       },
@@ -385,7 +385,7 @@ export function useScheduleAddModalController({
     closeSheet(undefined, { notifyCloseStart: false });
     router.push({ pathname: '/schedule/route-select', params: { sessionId } });
   }, [
-    category?.calendarId,
+    category?.id,
     closeSheet,
     destinationResolutionSequenceRef,
     allDay,
@@ -560,7 +560,7 @@ export function useScheduleAddModalController({
     }
   };
 
-  const arrivalLead = useDraftArrivalLead(routeReady, route, category?.calendarId);
+  const arrivalLead = useDraftArrivalLead(routeReady, route, category?.id);
 
   // 캘린더에서 선택한 날짜를 시작/종료 날짜에 반영한다.
   const onDayPress = useCallback(

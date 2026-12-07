@@ -18,12 +18,18 @@ import type { ScheduleCalendar, ScheduleCalendarRole } from "../../../../api/sch
 import type { CalendarScope } from "../../calendarScope";
 import { useTheme } from "../../../theme/ThemeContext";
 import CalendarGlassSurface from "./CalendarGlassSurface";
-import CalendarArrivalSettings from "./CalendarArrivalSettings";
+import type { ScheduleCategory } from "../../types";
+import CategoryLoadErrorBanner from "../form/CategoryLoadErrorBanner";
+import CategoryArrivalSettings from "./CategoryArrivalSettings";
 import CalendarViewSettings, { type CalendarLayoutSetting } from "./CalendarViewSettings";
 
 type Props = {
     visible: boolean;
     calendars: ScheduleCalendar[];
+    categories: ScheduleCategory[];
+    categoryLoading?: boolean;
+    categoryError?: string | null;
+    onRetryCategories?: () => void;
     value: CalendarScope;
     onChange: (scope: CalendarScope) => void;
     onShareCalendar: (calendar: ScheduleCalendar) => void;
@@ -36,7 +42,7 @@ type Props = {
     reduceMotionEnabled?: boolean;
 };
 
-type CalendarSettingsTarget = { id: number | null; title: string };
+type CalendarSettingsTarget = { id: number | null };
 type FocusTarget = "settings" | "arrival" | number | `gear:${CalendarScope}`;
 
 type CalendarOption = {
@@ -84,6 +90,10 @@ const scopeBodyEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 export default function CalendarScopeSheet({
     visible,
     calendars,
+    categories,
+    categoryLoading,
+    categoryError,
+    onRetryCategories,
     value,
     onChange,
     onShareCalendar,
@@ -106,7 +116,7 @@ export default function CalendarScopeSheet({
     const [page, setPage] = useState<"view" | "arrival" | CalendarSettingsTarget>();
     const settingsOpen = page !== undefined;
     const targetCalendar = typeof page === "object" ? page : undefined;
-    const settingsTitle = targetCalendar ? `${targetCalendar.title} 설정` : page === "arrival" ? "도착 여유시간" : "보기 설정";
+    const settingsTitle = targetCalendar || page === "arrival" ? "카테고리별 도착 여유시간" : "보기 설정";
     const gearButtons = useRef(new Map<FocusTarget, View>());
     const arrivalButton = useRef<View>(null);
     const scopeScrollY = useRef(0);
@@ -207,13 +217,13 @@ export default function CalendarScopeSheet({
                                 </Pressable>
                             ) : null}
                             <View style={styles.headingCopy}>
-                                <Text accessibilityRole="header" numberOfLines={targetCalendar ? 2 : undefined} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: colors.textPrimary }]}>
+                                <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: colors.textPrimary }]}>
                                     {settingsOpen ? settingsTitle : largeText ? "캘린더 선택" : "표시할 캘린더"}
                                 </Text>
                             </View>
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={targetCalendar ? "캘린더 설정 닫기" : settingsOpen ? `${settingsTitle}과 캘린더 선택 닫기` : "캘린더 선택 닫기"}
+                                accessibilityLabel={settingsOpen ? `${settingsTitle}과 캘린더 선택 닫기` : "캘린더 선택 닫기"}
                                 onPress={onClose}
                                 style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.55 : 1 }]}
                             >
@@ -222,7 +232,13 @@ export default function CalendarScopeSheet({
                         </View>
 
                         {page === "arrival" || targetCalendar ? (
-                            <CalendarArrivalSettings calendars={calendars} target={targetCalendar} onSaved={goBack} />
+                            categoryError && onRetryCategories ? (
+                                <CategoryLoadErrorBanner onRetry={onRetryCategories} retrying={categoryLoading} />
+                            ) : categoryLoading && !categories.length ? (
+                                <Text style={{ color: colors.textSecondary }}>카테고리를 불러오는 중이에요.</Text>
+                            ) : (
+                                <CategoryArrivalSettings calendars={calendars} categories={categories} scope={targetCalendar?.id} />
+                            )
                         ) : settingsOpen ? (
                             <CalendarViewSettings
                                 firstDay={firstDay}
@@ -347,7 +363,7 @@ export default function CalendarScopeSheet({
                                                         <Text maxFontSizeMultiplier={2} style={[styles.shareButtonText, { color: largeText ? colors.textPrimary : selectionAccent }]}>공유하기</Text>
                                                     </Pressable>
                                                 ) : null}
-                                                {option.key !== "all" && (
+                                                {option.key !== "all" && option.calendar?.myRole !== "VIEWER" && (
                                                     <Pressable
                                                         ref={node => {
                                                             if (node) gearButtons.current.set(gearKey, node);
@@ -355,10 +371,10 @@ export default function CalendarScopeSheet({
                                                         }}
                                                         accessibilityRole="button"
                                                         accessibilityLabel={`${option.title} 설정`}
-                                                        accessibilityHint="새 일정의 도착 여유시간을 설정해요."
+                                                        accessibilityHint="카테고리별로 새 일정의 도착 여유시간을 설정해요."
                                                         onPress={() => {
                                                             rememberPosition(gearKey);
-                                                            setPage({ id: option.calendar?.id ?? null, title: option.title });
+                                                            setPage({ id: option.calendar?.id ?? null });
                                                         }}
                                                         style={({ pressed }) => [
                                                             styles.gear, largeText && styles.gearLarge,
@@ -389,7 +405,7 @@ export default function CalendarScopeSheet({
                                         <Ionicons name="options-outline" size={19} color={colors.textPrimary} />
                                         <Text maxFontSizeMultiplier={1.5} style={[styles.actionText, { color: colors.textPrimary }]}>보기 설정</Text>
                                     </Pressable>
-                                    <Pressable ref={arrivalButton} accessibilityRole="button" accessibilityLabel="캘린더별 도착 여유시간"
+                                    <Pressable ref={arrivalButton} accessibilityRole="button" accessibilityLabel="카테고리별 도착 여유시간"
                                         onPress={() => { rememberPosition("arrival"); setPage("arrival"); }}
                                         style={({ pressed }) => [styles.action, !largeText && styles.inlineAction,
                                             { backgroundColor: colors.surface2, opacity: pressed ? 0.62 : 1 }]}>

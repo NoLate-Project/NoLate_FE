@@ -9,7 +9,6 @@ import { MAP_CHECK_HINT, SCHEDULE_ALERT_MODE_PRESENTATION } from "../../schedule
 import type { ScheduleAlertMode } from "../../types";
 import { getQuickSchedulePreviewRouteInfo, hasQuickScheduleLocationChanged, type QuickSchedulePreviewDraft as PreviewDraft, type QuickSchedulePreviewField as PreviewField } from "../../quickScheduleDraft";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
-import ScheduleStartArrival from "./ScheduleStartArrival";
 import AlarmSoundSettings from "./AlarmSoundSettings";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import {
@@ -33,9 +32,6 @@ type EditColors = {
 
 type QuickScheduleEditStepProps = {
   colors: EditColors;
-  editingLead: number;
-  editingAppointment?: Date;
-  onChangeLead: (minutes: number) => void;
   editingAlertMode: ScheduleAlertMode;
   editingField: PreviewField;
   editingValue: string;
@@ -69,9 +65,6 @@ function formatNotificationRouteClock(value: string | undefined, scheduleDay: st
 /** 미리보기에서 선택한 필드의 날짜·시간·장소·알림 편집 UI와 확인 동작을 표시한다. */
 export function QuickScheduleEditStep({
   colors,
-  editingLead,
-  editingAppointment,
-  onChangeLead,
   editingAlertMode,
   editingField,
   editingValue,
@@ -206,9 +199,6 @@ export function QuickScheduleEditStep({
               selectionColor={BLUE}
               style={[styles.editInput, { color: colors.textPrimary, backgroundColor: inputBackground, borderColor: previewDividerColor }]}
             />
-          )}
-          {editingField === "time" && notificationRouteReady && editingAppointment && (
-            <ScheduleStartArrival appointment={editingAppointment} minutes={editingLead} onChange={onChangeLead} />
           )}
         </ScrollView>
       )}

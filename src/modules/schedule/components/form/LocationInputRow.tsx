@@ -13,6 +13,7 @@ type Props = {
     travelMode?: TravelMode;
     travelMinutes?: number | null;
     routeInfo?: RouteInfo;
+    durationInTravelDetails?: boolean;
     onPress: () => void;
     onClear?: () => void;
     routeButtonRef?: React.Ref<React.ComponentRef<typeof Pressable>>;
@@ -29,6 +30,7 @@ export default function LocationInputRow({
     travelMode,
     travelMinutes,
     routeInfo,
+    durationInTravelDetails,
     onPress,
     onClear,
     routeButtonRef,
@@ -105,7 +107,7 @@ export default function LocationInputRow({
                             </Text>
                             {hasRoute ? (
                                 <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
-                                    {routeMeta}
+                                    {durationInTravelDetails ? modeText : routeMeta}
                                 </Text>
                             ) : (
                                 <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>

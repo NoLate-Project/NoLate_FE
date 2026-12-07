@@ -647,6 +647,10 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         visible={calendarScopeSelectorVisible}
         reduceMotionEnabled={reduceMotionEnabled}
         calendars={scheduleCalendars}
+        categories={state.categories}
+        categoryLoading={categoryLoading}
+        categoryError={categoryError}
+        onRetryCategories={retryCategoryLoad}
         value={activeCalendarScope}
         onChange={changeCalendarScope}
         onShareCalendar={setCalendarShareTarget}
