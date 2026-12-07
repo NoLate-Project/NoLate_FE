@@ -51,10 +51,15 @@ it("refreshes through the previously loaded page and keeps all rows if its refre
         .mockResolvedValueOnce({ items: [notification(6), notification(5)], nextCursor: 5, unreadCount: 5 })
         .mockResolvedValueOnce({ items: [notification(4), notification(3)], nextCursor: 3, unreadCount: 5 })
         .mockResolvedValueOnce({ items: [notification(2)], nextCursor: null, unreadCount: 5 });
-    let goForeground: () => void = () => { throw new Error("Missing AppState listener"); };
-    const appState = jest.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
-        goForeground = () => listener("active");
-        return { remove: jest.fn() };
+    // Both the inbox and its banner subscribe to AppState changes.
+    const foregroundListeners = new Set<() => void>();
+    const goForeground = () => {
+        for (const notify of [...foregroundListeners]) notify();
+    };
+    const appState = jest.spyOn(AppState, "addEventListener").mockImplementation((event, listener) => {
+        const notify = () => listener("active");
+        if (event === "change") foregroundListeners.add(notify);
+        return { remove: () => { foregroundListeners.delete(notify); } };
     });
     let view: ReturnType<typeof TestRenderer.create> | undefined;
     const getIds = () => view!.root.findByType(FlatList).props.data.map((item: AppNotification) => item.id);
@@ -65,6 +70,7 @@ it("refreshes through the previously loaded page and keeps all rows if its refre
         expect(getIds()).toEqual([5, 4, 3, 2]);
 
         await act(async () => { goForeground(); });
+        expect(getInbox).toHaveBeenCalledTimes(4);
         expect(getIds()).toEqual([5, 4, 3, 2]);
 
         await act(async () => { goForeground(); });
