@@ -424,7 +424,7 @@ describe("route search departure context", () => {
         expect(current!.routeTargetArrivalAt).toBeUndefined();
     });
 
-    test("지도 전환을 기다리는 중 필터가 바뀌면 이전 후보로 이동하지 않는다", async () => {
+    test("필터 변경 전의 지도 열기는 무시하고 현재 후보는 전면 광고 없이 바로 연다", async () => {
         const subway = route(14);
         const bus: RouteAlternativeOption = {
             ...route(24),
@@ -434,24 +434,18 @@ describe("route search departure context", () => {
             alternatives: [subway, bus], selectedRouteId: subway.id, transitFilter: "ALL",
             scrollY: 0, departureAt: previousDeparture,
         });
-        let resolveAd!: (outcome: "skipped") => void;
-        jest.mocked(showRouteDetailInterstitialIfEligible).mockReturnValueOnce(
-            new Promise(resolve => { resolveAd = resolve; }),
-        );
+        jest.mocked(showRouteDetailInterstitialIfEligible).mockClear();
         mockRouter.replace.mockClear();
         await act(async () => { renderer = TestRenderer.create(<Harness returnFromMap showResults />); });
 
-        let pendingNavigation!: Promise<void>;
-        act(() => { pendingNavigation = current.openMapForOption(subway, 24); });
-        expect(current.routeMapPending).toBe(true);
+        const openPreviousCandidate = current.openMapForOption;
         act(() => { current.selectTransitFilter("BUS"); });
+        await act(async () => { await openPreviousCandidate(subway, 24); });
+        expect(mockRouter.replace).not.toHaveBeenCalled();
         expect(current.routeMapPending).toBe(false);
         await act(async () => { await current.openMapForOption(bus, 60); });
-        await act(async () => {
-            resolveAd("skipped");
-            await pendingNavigation;
-        });
 
+        expect(showRouteDetailInterstitialIfEligible).not.toHaveBeenCalled();
         expect(current.routeMapPending).toBe(false);
         expect(mockRouter.replace).toHaveBeenCalledTimes(1);
         expect(mockRouter.replace).toHaveBeenCalledWith(expect.objectContaining({
