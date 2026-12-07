@@ -1,4 +1,5 @@
 import { arrivalDeadline, routeArrivalLead } from "./arrivalLead";
+import { DEPARTURE_TIME_LABEL, isTmapAlarm, withPersonalTmapAlarm } from "./departureAlarmInputs";
 import { startOfDay } from "../../../lib/util/data";
 import { getRouteInfoFromRoute, isRouteInfo, type RouteInfo } from "./routeInfo";
 import { resolveSavedDepartureAt } from "./scheduleRouteTiming";
@@ -127,7 +128,8 @@ function inferTravelMode(routeInfo?: RouteInfo): TravelMode | undefined {
     return "ETC";
 }
 
-export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEventMetadata {
+export function getDayTimelineEventMetadata(schedule: ScheduleItem): DayTimelineEventMetadata {
+    const item = withPersonalTmapAlarm(schedule);
     const routeObject = item.route as Record<string, unknown> | undefined;
     const persistedRouteInfo = isRouteInfo(item.route)
         ? item.route
@@ -139,7 +141,12 @@ export function getDayTimelineEventMetadata(item: ScheduleItem): DayTimelineEven
         ?? validPositiveMinutes(routeInfo?.totalDurationMinutes);
     const travelMode = item.travelMode ?? inferTravelMode(routeInfo);
     const fixedService = Boolean(routeInfo?.intercityJourney);
-    let departureAt = resolveSavedDepartureAt({ ...item, startAt: arrivalDeadline(item.startAt, routeArrivalLead(item.route)), travelMinutes, travelMode, fixedService, routeInfo })?.toISOString();
+    // TMAP may recommend leaving immediately or return an exact clock with seconds.
+    // Do not derive another clock from the displayed, rounded duration.
+    const alarmClock = isTmapAlarm(item.route) ? validDateString(item.departAt) : undefined;
+    let departureAt = alarmClock ? new Date(alarmClock).toISOString() : resolveSavedDepartureAt({
+        ...item, startAt: arrivalDeadline(item.startAt, routeArrivalLead(item.route)), travelMinutes, travelMode, fixedService, routeInfo,
+    })?.toISOString();
 
     // 이전 버전이 현재 시각으로 저장한 nested routeInfo보다 일정 시각 기반 계산을 우선한다.
     if (!departureAt && (travelMode !== "TRANSIT" || fixedService)) {
@@ -296,7 +303,8 @@ export function getCalendarDepartureLabel(item: ScheduleItem, planned: string | 
     const departureText = formatDayTimelineDeparture(date);
     const departurePassed = Boolean(actual || (date && Date.parse(date) < nowMs));
     const recommendsDeparture = showRecommendation && !departurePassed;
+    const departureSuffix = DEPARTURE_TIME_LABEL;
     const departureLabel = !departureText ? "" : actual ? `실제 출발 ${departureText}`
-        : recommendsDeparture ? `${departureText} 출발 권장` : `${departureText} 출발`;
-    return { departureText, departurePassed, recommendsDeparture, departureLabel };
+        : recommendsDeparture ? `${departureText} ${departureSuffix}` : `${departureText} 출발`;
+    return { departureText, departurePassed, recommendsDeparture, departureLabel, departureSuffix };
 }

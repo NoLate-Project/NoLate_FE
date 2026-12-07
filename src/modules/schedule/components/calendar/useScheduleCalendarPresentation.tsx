@@ -28,6 +28,8 @@ import {
     DETAIL_MONTH_GRID_CELL_COUNT,
     DETAIL_MONTH_GRID_COLUMN_COUNT,
     DETAIL_MONTH_GRID_ROW_COUNT,
+    getAgendaWeekFocusOffset,
+    getDetailMonthLeadingDayCountOnUI,
     getDetailMonthPageModel,
 } from "./DetailMonthPagerSelection";
 import { createScheduleCalendarStyles } from "./ScheduleCalendar.styles";
@@ -59,6 +61,7 @@ type UseScheduleCalendarPresentationParams = {
     commitController: DetailMonthCommitController;
     todayFocusTarget?: { day: string } | null;
     animatedDayHeight?: SharedValue<number>;
+    monthAgendaFocus?: SharedValue<number>;
 };
 
 /**
@@ -78,6 +81,7 @@ export function useScheduleCalendarPresentation({
     commitController,
     todayFocusTarget,
     animatedDayHeight,
+    monthAgendaFocus,
 }: UseScheduleCalendarPresentationParams) {
     const {
         colors,
@@ -281,8 +285,8 @@ export function useScheduleCalendarPresentation({
             "worklet";
 
             if (!success || detailMonthGestureBlocked.value) return;
-            const slotId = detailMonthVisualMonthOrdinal.value
-                - detailMonthPagerWindowStartOrdinal.value;
+            const monthOrdinal = detailMonthVisualMonthOrdinal.value;
+            const slotId = monthOrdinal - detailMonthPagerWindowStartOrdinal.value;
             const slotDayHeights = detailMonthPagerSlotDayHeights.value;
             if (slotId < 0 || slotId >= slotDayHeights.length) return;
 
@@ -291,12 +295,23 @@ export function useScheduleCalendarPresentation({
                 - DETAIL_MONTH_GRID_HORIZONTAL_PADDING * 2;
             const contentX = event.x
                 - DETAIL_MONTH_GRID_HORIZONTAL_PADDING;
-            const contentY = event.y - CALENDAR_HEADER_SPACING;
+            const viewportY = event.y - CALENDAR_HEADER_SPACING;
+            // The focused week is drawn higher when the agenda sheet is open.
+            // Undo that offset before finding the tapped day in the month grid.
+            const selectedKey = detailMonthVisualSelectedDayKey.value;
+            const monthKey = Math.floor(monthOrdinal / 12) * 100 + monthOrdinal % 12 + 1;
+            const focus = monthAgendaFocus?.value ?? 0;
+            const selectedRow = focus > 0 && Math.floor(selectedKey / 100) === monthKey
+                ? Math.floor((getDetailMonthLeadingDayCountOnUI(monthOrdinal, firstDay)
+                    + selectedKey % 100 - 1) / DETAIL_MONTH_GRID_COLUMN_COUNT)
+                : 0;
+            const contentY = viewportY
+                + getAgendaWeekFocusOffset(selectedRow, cellHeight) * focus;
             if (
                 contentWidth <= 0
                 || contentX < 0
                 || contentX >= contentWidth
-                || contentY < 0
+                || viewportY < 0
                 || contentY
                     >= cellHeight * DETAIL_MONTH_GRID_ROW_COUNT
             ) return;
@@ -308,7 +323,7 @@ export function useScheduleCalendarPresentation({
             );
             const row = Math.floor(contentY / cellHeight);
             runOnJS(handleDetailMonthTapCell)(
-                detailMonthVisualMonthOrdinal.value,
+                monthOrdinal,
                 row * DETAIL_MONTH_GRID_COLUMN_COUNT + column
             );
         }), [
@@ -317,7 +332,10 @@ export function useScheduleCalendarPresentation({
         detailMonthPagerSlotDayHeights,
         detailMonthPagerWindowStartOrdinal,
         detailMonthVisualMonthOrdinal,
+        detailMonthVisualSelectedDayKey,
+        firstDay,
         handleDetailMonthTapCell,
+        monthAgendaFocus,
         todayFocusTarget,
         transitionActive,
         viewMode,

@@ -126,6 +126,9 @@ internal class DepartureReminderPresentationCommand : Record {
   var nolateNotificationTag: String = ""
 
   @Field
+  var departNow: String = "true"
+
+  @Field
   var providerMessageId: String? = null
 }
 
@@ -282,6 +285,7 @@ class NoLateAlarmModule : Module() {
             "etaEventExpiresAt" to command.etaEventExpiresAt,
             "nolateNotificationTitle" to command.nolateNotificationTitle,
             "nolateNotificationBody" to command.nolateNotificationBody,
+            "departNow" to command.departNow,
             "nolateNotificationTag" to command.nolateNotificationTag
           ),
           command.providerMessageId,

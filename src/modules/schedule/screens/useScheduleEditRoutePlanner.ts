@@ -14,6 +14,7 @@ type Setter<T> = Dispatch<SetStateAction<T>>;
 const KEYBOARD_HIDE_TIMEOUT_MS = 420;
 
 type ScheduleEditRoutePlannerInput = {
+    calendarId?: number | null;
     pathname: string;
     router: ReturnType<typeof useRouter>;
     routePlannerSessionId?: string;
@@ -60,7 +61,7 @@ export function useScheduleEditRoutePlanner(input: ScheduleEditRoutePlannerInput
     const cancelPendingRouteOpen = useRef<(() => void) | undefined>(undefined);
     useEffect(() => () => cancelPendingRouteOpen.current?.(), []);
     const {
-        pathname, router, routePlannerSessionId, setRoutePlannerSessionId, routePlannerAwayRef,
+        calendarId, pathname, router, routePlannerSessionId, setRoutePlannerSessionId, routePlannerAwayRef,
         routeTimingTargetArrivalRef, pendingRouteTimingTargetArrivalRef, markFormDirty,
         originText, originAddress, originLat, originLng, destinationText, destinationAddress,
         destinationLat, destinationLng, travelMode, travelMinutes, departAt, route, routeInfo, allDay,
@@ -107,7 +108,7 @@ export function useScheduleEditRoutePlanner(input: ScheduleEditRoutePlannerInput
         // 아직 비어 있는 세션 결과를 소비하지 않는다.
         const open = () => {
             pendingRouteTimingTargetArrivalRef.current = targetArrivalAt.toISOString();
-            setRoutePlannerInitial(sessionId, { ...initial, returnToScheduleDraft: true });
+            setRoutePlannerInitial(sessionId, { ...initial, calendarId, returnToScheduleDraft: true });
             routePlannerAwayRef.current = false;
             setRoutePlannerSessionId(sessionId);
             router.push({ pathname: "/schedule/route-select", params: { sessionId } });
@@ -133,6 +134,7 @@ export function useScheduleEditRoutePlanner(input: ScheduleEditRoutePlannerInput
         };
         Keyboard.dismiss();
     }, [
+        calendarId,
         destinationAddress,
         destinationLat,
         destinationLng,

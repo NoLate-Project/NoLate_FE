@@ -3,7 +3,7 @@ jest.mock("../src/api/env", () => ({
 }));
 
 import { getEnv } from "../src/api/env";
-import { parseTransitOptionsFromOdsay } from "../src/modules/map/odsayApi";
+import { parseTransitOptionsFromOdsay } from "../test-support/legacyTransitFixture";
 import { parseTransitOptionsFromTmap } from "../src/modules/map/tmapApi";
 import type { TransitLegDetail } from "../src/modules/map/tmapApiCore";
 import { parseTransitLegNavigationEvidence } from "../src/modules/map/tmapTransitFields";

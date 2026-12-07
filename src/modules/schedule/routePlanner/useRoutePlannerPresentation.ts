@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { matchesTransitRouteFilter } from '../routeAlternativeRanking';
 import { Ionicons as ExpoIonicons } from '@expo/vector-icons';
-import { applyOdsayBusPreview, applyOdsayEntranceEstimate, buildOdsayBusPreviewInput, buildOdsayTimetablePreviewInput } from '../../../api/transitTimetablePreview';
 
 import {
   canPersistResolvedRoute,
@@ -50,7 +49,6 @@ import { buildTransitRouteProgressSegments, formatTransitWalkingSummary, getTran
 import { getRoutePlannerInitial } from '../routePlannerSession';
 import { applySelectedRouteClocks, resolveSelectedRouteTiming } from '../scheduleRouteTiming';
 import { TRAVEL_MODE_META } from '../travelMode';
-import { useOdsayTimetablePreview } from '../useOdsayTimetablePreview';
 import type { TravelMode } from '../types';
 import type {
   QaCameraPresetId,
@@ -197,48 +195,9 @@ export function useRoutePlannerPresentation({
       visibleAlternatives.findIndex(item => item.id === selectedAlternativeId),
     [selectedAlternativeId, visibleAlternatives],
   );
-  const baseSelection = routeAlternatives[selectedAlternativeIndex];
-  const targetArrivalAt = initial?.targetArrivalAt;
-  const requestedDepartureAt = hasExplicitDeparture ? initialRouteDepartureAt.toISOString() : undefined;
-  const handedOffPreview = baseSelection?.odsayTimetablePreview;
-  const canUseHandoff = Boolean(handedOffPreview && baseSelection === handoffRoute &&
-    baseSelection.provider === 'odsay' && baseSelection.transitServiceState !== 'not_operating' &&
-    !etaLoading && Date.parse(handedOffPreview.departureAt) > Date.now() &&
-    originLat === initial?.origin?.lat && originLng === initial?.origin?.lng &&
-    destinationLat === initial?.destination?.lat && destinationLng === initial?.destination?.lng &&
-    (requestedDepartureAt
-      ? Date.parse(handedOffPreview.departureAt) === Date.parse(requestedDepartureAt)
-      : targetArrivalAt && Date.parse(handedOffPreview.arrivalAt) <= Date.parse(targetArrivalAt)));
-  const previewInput = useMemo(() => {
-    if (!hasRouteReady || !isTransitMode || etaLoading || !baseSelection || canUseHandoff ||
-        baseSelection.transitServiceState === 'not_operating') return undefined;
-    const origin = { lat: originLat, lng: originLng };
-    const destination = { lat: destinationLat, lng: destinationLng };
-    if (requestedDepartureAt) {
-      const time = { requestedDepartureAt };
-      return { timetable: buildOdsayTimetablePreviewInput(baseSelection, time, origin, destination),
-        bus: buildOdsayBusPreviewInput(baseSelection, time, origin, destination) };
-    }
-    if (targetArrivalAt) {
-      const time = { targetArrivalAt };
-      return { timetable: buildOdsayTimetablePreviewInput(baseSelection, time, origin, destination),
-        bus: buildOdsayBusPreviewInput(baseSelection, time, origin, destination) };
-    }
-  }, [baseSelection, canUseHandoff, destinationLat, destinationLng, etaLoading, hasRouteReady,
-      isTransitMode, originLat, originLng, requestedDepartureAt, targetArrivalAt]);
-  const { preview, missingEntranceWalk, busPreview, waiting } = useOdsayTimetablePreview(previewInput?.timetable, previewInput?.bus);
-  const selectedAlternative = useMemo(() => {
-    const currentPreview = canUseHandoff ? handedOffPreview : preview;
-    if (baseSelection && busPreview) return applyOdsayBusPreview(baseSelection, busPreview);
-    if (baseSelection && missingEntranceWalk && !currentPreview) {
-      return applyOdsayEntranceEstimate({...baseSelection, odsayTimetablePreview: undefined}, missingEntranceWalk);
-    }
-    return baseSelection && (currentPreview !== baseSelection.odsayTimetablePreview || busPreview !== baseSelection.odsayBusPreview)
-      ? { ...baseSelection, odsayTimetablePreview: currentPreview, odsayBusPreview: busPreview }
-      : baseSelection;
-  }, [baseSelection, busPreview, canUseHandoff, handedOffPreview, preview, missingEntranceWalk]);
+  const selectedAlternative = routeAlternatives[selectedAlternativeIndex];
   const canSubmitRoute =
-    !routeSubmitPending && !waiting &&
+    !routeSubmitPending &&
     canPersistResolvedRoute({
       hasRouteReady,
       routeLoading: etaLoading,
@@ -390,7 +349,7 @@ export function useRoutePlannerPresentation({
       selectedAlternativeIndex,
     );
     const candidateRouteInfo = isTransitMode && !selectedAlternative.odsayTimetablePreview &&
-      !selectedAlternative.odsayBusPreview && !missingEntranceWalk
+      !selectedAlternative.odsayBusPreview
       ? buildRouteInfoFromNormalizedRoute(
           baseRouteInfo,
           selectedNormalizedRoute,
@@ -413,7 +372,6 @@ export function useRoutePlannerPresentation({
     initial?.targetArrivalAt,
     hasExplicitDeparture,
     isTransitMode,
-    missingEntranceWalk,
     originAddress,
     originDisplay,
     originLat,

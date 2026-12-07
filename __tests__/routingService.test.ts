@@ -6,7 +6,6 @@ import {
     shouldShowRequiredMapAttribution,
 } from "../src/modules/map/routingService";
 import type { Place } from "../src/modules/schedule/types";
-import { OdsayApiError } from "../src/modules/map/odsayApiError";
 
 jest.mock("../src/api/env", () => ({ getEnv: jest.fn() }));
 jest.mock("../src/modules/map/tmapApi", () => ({
@@ -121,13 +120,13 @@ describe("routingService", () => {
     });
 
     test.each([
-        ["400", "NO_PROVIDER_ROUTE"],
-        ["500", "PROVIDER_UNAVAILABLE"],
-        ["HTTP_400", "PROVIDER_UNAVAILABLE"],
-    ])("classifies the maasRP response code %s", async (providerCode, code) => {
-        mockedLegacyRouteSearch.mockRejectedValue(new OdsayApiError(providerCode, "Provider response"));
-
+        [429, "PROVIDER_QUOTA_EXCEEDED"],
+        [500, "PROVIDER_UNAVAILABLE"],
+        [400, "PROVIDER_UNAVAILABLE"],
+    ])("handles backend status %s without retrying another provider", async (status, code) => {
+        mockedLegacyRouteSearch.mockRejectedValue({ response: { status } });
         await expect(getRouteAlternativeOptions(origin, destination, "TRANSIT")).rejects.toMatchObject({ code });
+        expect(mockedLegacyRouteSearch).toHaveBeenCalledTimes(1);
     });
 
     test("accepts a dedicated OpenStreetMap bicycle route", async () => {
@@ -162,7 +161,7 @@ describe("routingService", () => {
             minutes: 58,
             distanceMeters: 50_000,
             source: "api",
-            provider: "odsay",
+            provider: "tmap",
             transitLegs: [{ kind: "SUBWAY", label: "2호선", serviceAvailable: true }],
             pathCoords: [
                 { lat: origin.lat!, lng: origin.lng! },
@@ -188,7 +187,7 @@ describe("routingService", () => {
             minutes: 40,
             distanceMeters: 9_000,
             source: "api",
-            provider: "odsay",
+            provider: "tmap",
             pathCoords: [
                 { lat: origin.lat!, lng: origin.lng! },
                 { lat: destination.lat!, lng: destination.lng! },
@@ -222,11 +221,11 @@ describe("routingService", () => {
         ] },
     ])("keeps missing or partially verified service evidence unknown: $label", async ({ transitLegs }) => {
         mockedLegacyRouteSearch.mockResolvedValue([{
-            id: "odsay-estimated-route",
+            id: "tmap-estimated-route",
             mode: "TRANSIT",
             minutes: 65,
             source: "api",
-            provider: "odsay",
+            provider: "tmap",
             providerTimeBasis: "route_estimate",
             providerDepartureAt: "2026-10-03T15:51:00.000Z",
             providerArrivalAt: "2026-10-03T16:56:00.000Z",
@@ -242,7 +241,7 @@ describe("routingService", () => {
         });
 
         expect(result[0]).toMatchObject({
-            provider: "odsay",
+            provider: "tmap",
             providerTimeBasis: "route_estimate",
             transitServiceState: "unknown",
             routeReliability: "provider_estimate",
@@ -260,7 +259,7 @@ describe("routingService", () => {
             minutes: 34,
             distanceMeters: 9_000,
             source: "api" as const,
-            provider: "odsay" as const,
+            provider: "tmap" as const,
             pathCoords: [
                 { lat: origin.lat!, lng: origin.lng! },
                 { lat: destination.lat!, lng: destination.lng! },
@@ -298,7 +297,7 @@ describe("routingService", () => {
             minutes: 40,
             distanceMeters: 9_000,
             source: "api" as const,
-            provider: "odsay" as const,
+            provider: "tmap" as const,
             pathCoords: [
                 { lat: origin.lat!, lng: origin.lng! },
                 { lat: destination.lat!, lng: destination.lng! },

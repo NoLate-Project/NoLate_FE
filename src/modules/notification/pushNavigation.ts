@@ -149,7 +149,8 @@ export function getNotificationActionCategoryFromData(
     const type = typeof data?.type === "string" ? data.type.trim() : undefined;
     const scheduleId = getScheduleIdFromNotificationData(data);
 
-    return type === "SCHEDULE_DEPARTURE_REMINDER" && scheduleId
+    return type === "SCHEDULE_DEPARTURE_REMINDER" && scheduleId &&
+        String(data?.departNow) !== "false" && data?.departureReminderDecision !== "ADVANCE_NOTICE"
         ? SCHEDULE_DEPARTURE_ACTION_CATEGORY
         : undefined;
 }

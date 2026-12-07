@@ -9,7 +9,7 @@ import {
 import { Alert, BackHandler, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { isFreshOdsayBusPreview } from '../../../api/transitTimetablePreview';
+import { isFreshSavedBusPreview } from '../savedBusPreview';
 
 import { getStoredRouteOverlayGeometryProvenance } from '../../map/savedRouteMapPresentation';
 import type {
@@ -565,7 +565,7 @@ export function useRoutePlannerSubmissionActions({
       return;
     }
 
-    if (selectedAlternative?.odsayBusPreview && !isFreshOdsayBusPreview(selectedAlternative.odsayBusPreview)) {
+    if (selectedAlternative?.odsayBusPreview && !isFreshSavedBusPreview(selectedAlternative.odsayBusPreview)) {
       Alert.alert('버스 예측이 만료됐어요', '경로를 다시 검색해 최신 도착 시각을 확인해 주세요.', [
         { text: '닫기', style: 'cancel' },
         { text: '다시 검색', onPress: () => setRouteRefreshTick(current => current + 1) },

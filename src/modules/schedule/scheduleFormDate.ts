@@ -123,3 +123,11 @@ export function getScheduleAllDayFormEndDay(startAt: Date, endAt: Date): Date {
     inclusiveEndDay.setDate(inclusiveEndDay.getDate() - 1);
     return inclusiveEndDay.getTime() < startDay.getTime() ? startDay : inclusiveEndDay;
 }
+
+/** Move the end by the same interval when editing the actual start of a timed trip. */
+export function endAfterStartTimeChange(input: NormalizeScheduleFormRangeInput, selected: Date) {
+    if (input.allDay || !input.hasEndTime) return undefined;
+    const { startAt, endAt } = normalizeScheduleFormRange(input);
+    const nextStart = mergeScheduleDateTime(input.startDay, selected);
+    return new Date(nextStart.getTime() + (endAt.getTime() - startAt.getTime()));
+}

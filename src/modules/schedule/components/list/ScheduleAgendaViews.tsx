@@ -20,7 +20,7 @@ import {
     View,
     useWindowDimensions,
 } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import Reanimated, { Easing as ReanimatedEasing, LinearTransition, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { useCalendarYearDateTarget } from "../calendar/CalendarYearDateHandoff";
 
 import { useTheme } from "../../../theme/ThemeContext";
@@ -32,7 +32,6 @@ import {
 } from "../../agendaLayout";
 import {
     MONTH_AGENDA_GESTURE,
-    formatCalendarCurrentTime,
     getMonthAgendaGestureTarget,
     getMonthAgendaSteppedTarget,
     shouldClaimMonthAgendaGesture,
@@ -44,11 +43,18 @@ import { getFloatingActionBarClearance } from "../shared/floatingActionBarLayout
 import { MONTH_AGENDA_SHEET_HEADER_HEIGHT } from "../calendar/viewMode";
 import { getTodayDateString } from "../calendar/scheduleCalendarModel";
 import { useCalendarMinute } from "../calendar/useCalendarMinute";
+import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
 import ScheduleAgendaCard from "./ScheduleAgendaCard";
+import AgendaNowLine from "./AgendaNowLine";
+import { useCollapsedAgendaClock } from "./useCollapsedAgendaClock";
+import { savedAgendaReflow, savedAgendaRowEntry, useAgendaSavedInsertion } from "./useAgendaSavedInsertion";
 import type { ScheduleSwipeActionResolver } from "../ScheduleSwipeActions";
 import ScheduleIcon from "../shared/ScheduleIcon";
 
 const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
+const agendaClockLayout = LinearTransition.duration(280)
+    .easing(ReanimatedEasing.out(ReanimatedEasing.cubic))
+    .reduceMotion(ReduceMotion.System);
 
 function getCompactSectionLabels(dateKey: string) {
     const date = new Date(`${dateKey}T00:00:00`);
@@ -110,6 +116,24 @@ type SelectedDayAgendaPanelProps = AgendaStateProps & {
     saveReturnVisible?: boolean;
     reduceEntryMotion?: boolean;
 };
+
+type AgendaDayContent = {
+    visit: number;
+    date: string;
+    items: ScheduleItem[];
+    allDayCount: number;
+    loading: boolean;
+    error: string | null;
+    entry?: AgendaDayEntry;
+};
+
+type AgendaDayEntry = {
+    direction: -1 | 1;
+    progress: Animated.Value;
+    duration: number;
+};
+
+type AgendaDayTransition = AgendaDayEntry & { outgoing?: AgendaDayContent };
 
 type MonthAgendaListProps = AgendaStateProps & {
     visibleMonth: string;
@@ -184,6 +208,7 @@ function useAgendaReturnFocus(
     ready: boolean,
     scrollRef: React.RefObject<ScrollView | null>,
     getTopClearance?: () => number,
+    keepVisible?: React.RefObject<{ height: number; y: number }>,
 ) {
     const cardRef = useRef<View>(null);
     const contentRef = useRef<View>(null);
@@ -203,9 +228,14 @@ function useAgendaReturnFocus(
                 setPositionedRun(run);
                 AccessibilityInfo.sendAccessibilityEvent?.(card, 'focus');
             };
-            card.measureLayout(content, (_x, y) => {
+            card.measureLayout(content, (_x, y, _width, height) => {
                 if (!active || card !== cardRef.current) return;
-                scroll.scrollTo({ y: Math.max(0, y - (getTopClearance?.() ?? 0) - 8), animated: false });
+                const clearance = getTopClearance?.() ?? 0;
+                const viewport = keepVisible?.current;
+                const bottom = y + (Number.isFinite(height) ? height : 0);
+                if (!viewport?.height || y < viewport.y + clearance || bottom > viewport.y + viewport.height) {
+                    scroll.scrollTo({ y: Math.max(0, y - clearance - 8), animated: false });
+                }
                 focusFrame = requestAnimationFrame(focus);
             }, focus);
         });
@@ -214,7 +244,7 @@ function useAgendaReturnFocus(
             cancelAnimationFrame(frame);
             if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
         };
-    }, [getTopClearance, positionedRun, ready, run, scrollRef]);
+    }, [getTopClearance, keepVisible, positionedRun, ready, run, scrollRef]);
     return { cardRef, contentRef, positionedRun };
 }
 
@@ -487,62 +517,87 @@ function MonthAgendaPanelGestureHandle({
     );
 }
 
-function AgendaNowLine({ now, before, after }: { now: Date; before: boolean; after: boolean }) {
-    const { colors, mode } = useTheme();
-    const color = mode === "dark" ? "#FF6961" : "#B42318";
-    const time = `${now.getHours() < 12 ? "오전" : "오후"} ${formatCalendarCurrentTime(now)}`;
-
-    return (
-        <View accessible accessibilityLabel={`현재 시각 ${time}`} testID="agenda-now-line" style={styles.nowRow}>
-            <Text maxFontSizeMultiplier={1.35} numberOfLines={1} style={[styles.nowTime, { color }]}>{time}</Text>
-            <View style={styles.nowRail}>
-                <View style={[styles.nowConnector, { backgroundColor: colors.border, top: before ? 0 : "50%", bottom: after ? 0 : "50%" }]} />
-                <View style={[styles.nowDot, { backgroundColor: color }]} />
-            </View>
-            <View style={[styles.nowLine, { backgroundColor: color }]} />
-        </View>
-    );
-}
-
 /** 월간 상세형 하단에 표시되는 선택일 일정 패널. */
-export function SelectedDayAgendaPanel({
-    sheetDisclosure,
-    selectedDay,
-    items,
-    loading,
-    error,
-    bottomInset,
-    onPressRetry,
-    onOpenSchedule,
-    getScheduleSwipeActions,
-    onRequestScheduleActions,
-    onOpenRouteSetup,
-    onRequestViewMode,
-    returnHighlight,
-    focusTarget,
-    savedItemId,
-    saveReturnVisible = true,
-    reduceEntryMotion = true,
-}: SelectedDayAgendaPanelProps) {
+export function SelectedDayAgendaPanel(props: SelectedDayAgendaPanelProps) {
+    const { sheetDisclosure, selectedDay, items, loading, error, onRequestViewMode,
+        savedItemId, saveReturnVisible = true, reduceEntryMotion = true } = props;
     const { colors } = useTheme();
     const { fontScale } = useWindowDimensions();
     const useDailyCards = fontScale <= 1.35;
-    const showsNow = Boolean(sheetDisclosure?.expanded && useDailyCards && !loading && !error);
-    const now = useCalendarMinute(showsNow);
+    const reduceMotion = useSystemReduceMotion();
+    const animateDayChanges = Platform.OS === "ios" && Boolean(sheetDisclosure) && !reduceMotion;
+    const dayItems = useMemo(() => getSelectedDayAgendaItems(items, selectedDay), [items, selectedDay]);
+    const insertion = useAgendaSavedInsertion({
+        id: savedItemId,
+        visible: saveReturnVisible,
+        ready: !loading && !error && dayItems.some(item => item.id === savedItemId),
+        reduceMotion: reduceMotion || reduceEntryMotion,
+    });
     const { selectedItems, allDayCount } = useMemo(() => {
-        const dayItems = getSelectedDayAgendaItems(items, selectedDay);
-        if (!useDailyCards) return { selectedItems: dayItems, allDayCount: 0 };
-        const allDay = dayItems.filter(item => item.allDay);
+        const visibleItems = insertion.heldId
+            ? dayItems.filter(item => item.id !== insertion.heldId) : dayItems;
+        if (!useDailyCards) return { selectedItems: visibleItems, allDayCount: 0 };
+        const allDay = visibleItems.filter(item => item.allDay);
         return {
-            selectedItems: [...allDay, ...dayItems.filter(item => !item.allDay)],
+            selectedItems: [...allDay, ...visibleItems.filter(item => !item.allDay)],
             allDayCount: allDay.length,
         };
-    }, [items, selectedDay, useDailyCards]);
-    let nowLineIndex = -1;
-    if (showsNow && selectedDay === getTodayDateString(now) && allDayCount < selectedItems.length) {
-        const next = selectedItems.findIndex(item => !item.allDay && Date.parse(item.startAt) > now.getTime());
-        nowLineIndex = next < 0 ? selectedItems.length : next;
+    }, [dayItems, insertion.heldId, useDailyCards]);
+    const [selection, setSelection] = useState<{
+        date: string;
+        visit: number;
+        transition?: AgendaDayTransition;
+    }>({ date: selectedDay, visit: 0 });
+    const committedDay = useRef<AgendaDayContent>(null);
+    const transition = animateDayChanges ? selection.transition : undefined;
+    const entry = useMemo((): AgendaDayEntry | undefined => transition && ({
+        direction: transition.direction, progress: transition.progress, duration: transition.duration,
+    }), [transition]);
+    const currentDay = useMemo((): AgendaDayContent => ({
+        date: selectedDay, visit: selection.visit, items: selectedItems, allDayCount, loading, error, entry,
+    }), [selectedDay, selection.visit, selectedItems, allDayCount, loading, error, entry]);
+
+    // Keep the previous viewport mounted so it leaves from its actual scroll position.
+    if (selection.date !== selectedDay) {
+        const previousDay = committedDay.current;
+        const shouldAnimate = animateDayChanges && saveReturnVisible && !insertion.heldId && previousDay
+            && previousDay.date.slice(0, 7) === selectedDay.slice(0, 7);
+        setSelection({
+            date: selectedDay,
+            visit: selection.visit + 1,
+            transition: shouldAnimate ? {
+                direction: selectedDay > previousDay.date ? 1 : -1,
+                outgoing: previousDay.items.length > 0 && !previousDay.loading && !previousDay.error
+                    ? previousDay : undefined,
+                progress: new Animated.Value(0),
+                duration: getAgendaDateTransitionDuration(selectedItems.length),
+            } : undefined,
+        });
     }
+    useLayoutEffect(() => {
+        committedDay.current = currentDay;
+    }, [currentDay]);
+
+    useLayoutEffect(() => {
+        if (!selection.transition) return;
+        const clearTransition = () => setSelection(current => (
+            current === selection ? { date: current.date, visit: current.visit } : current
+        ));
+        if (!transition) {
+            clearTransition();
+            return;
+        }
+        const animation = Animated.timing(transition.progress, {
+            toValue: 1,
+            duration: transition.duration,
+            easing: Easing.linear,
+            useNativeDriver: true,
+            isInteraction: false,
+        });
+        animation.start(({ finished }) => { if (finished) clearTransition(); });
+        return () => animation.stop();
+    }, [selection, transition]);
+
     const selectedLabels = getCompactSectionLabels(selectedDay);
     const sheetStatus = error ? "불러오기 실패" : loading ? "불러오는 중" : `일정 ${selectedItems.length}개`;
     const heading = (
@@ -560,19 +615,6 @@ export function SelectedDayAgendaPanel({
                 : null}
         </View>
     );
-    const loadedOpacity = useLoadedAgendaOpacity(loading, !error && selectedItems.length > 0);
-    const scrollRef = useRef<ScrollView>(null);
-    const revealTarget = focusTarget ?? (savedItemId ? { id: savedItemId, run: `save-${savedItemId}` } : undefined);
-    const revealReady = (!sheetDisclosure || sheetDisclosure.expanded) && saveReturnVisible
-        && !loading && !error && selectedItems.some(item => item.id === revealTarget?.id);
-    const returnFocus = useAgendaReturnFocus(revealTarget, revealReady, scrollRef);
-    const savedRowHighlight = useAgendaEntryHighlight(
-        savedItemId,
-        revealReady && returnFocus.positionedRun === `save-${savedItemId}`,
-        reduceEntryMotion
-    );
-    const focusHighlight = useAgendaEntryHighlight(focusTarget?.run, revealReady, reduceEntryMotion);
-
     return (
         <View
             style={[
@@ -594,11 +636,156 @@ export function SelectedDayAgendaPanel({
                 onRequestViewMode={onRequestViewMode}
             />
             {!sheetDisclosure ? heading : null}
+            <View style={styles.dayMotionViewport}>
+                {transition?.outgoing && (
+                    <SelectedDayAgendaBody key={transition.outgoing.visit} {...props}
+                        day={transition.outgoing} useDailyCards={useDailyCards}
+                        transition={transition} outgoing />
+                )}
+                <SelectedDayAgendaBody key={currentDay.visit} {...props}
+                    day={currentDay} useDailyCards={useDailyCards} transition={transition}
+                    savedInsertionId={insertion.insertingId} savedReflow={Boolean(insertion.heldId || insertion.insertingId)} />
+            </View>
+        </View>
+    );
+}
+
+const AGENDA_ENTRY_STYLE_COUNT = 8;
+const AGENDA_DATE_EXIT_MS = 100;
+const AGENDA_DATE_ROW_START_MS = 92;
+const AGENDA_DATE_ROW_SPACING_MS = 52;
+const AGENDA_DATE_ROW_ENTER_MS = 156;
+
+export function getAgendaDateTransitionDuration(itemCount: number) {
+    const lastRow = Math.min(Math.max(itemCount - 1, 0), AGENDA_ENTRY_STYLE_COUNT - 1);
+    return AGENDA_DATE_ROW_START_MS + lastRow * AGENDA_DATE_ROW_SPACING_MS + AGENDA_DATE_ROW_ENTER_MS;
+}
+
+function getAgendaEntryStyle(entry: AgendaDayEntry, index: number) {
+    const lastStart = entry.duration - AGENDA_DATE_ROW_ENTER_MS;
+    const start = Math.min(AGENDA_DATE_ROW_START_MS + index * AGENDA_DATE_ROW_SPACING_MS, lastStart);
+    const progress = entry.progress.interpolate({
+        inputRange: [start, start + 56, start + AGENDA_DATE_ROW_ENTER_MS].map(ms => ms / entry.duration),
+        outputRange: [0, 0.60, 1],
+        extrapolate: "clamp",
+    });
+    return {
+        opacity: progress,
+        transform: [
+            { translateX: progress.interpolate({
+                inputRange: [0, 1], outputRange: [20 * entry.direction, 0],
+            }) },
+            { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [11, 0] }) },
+        ],
+    };
+}
+
+function SelectedDayAgendaBody({
+    day,
+    useDailyCards,
+    transition,
+    savedInsertionId,
+    savedReflow = false,
+    outgoing = false,
+    sheetDisclosure,
+    bottomInset,
+    onPressRetry,
+    onOpenSchedule,
+    getScheduleSwipeActions,
+    onRequestScheduleActions,
+    onOpenRouteSetup,
+    returnHighlight,
+    focusTarget,
+    savedItemId,
+    saveReturnVisible = true,
+    reduceEntryMotion = true,
+}: SelectedDayAgendaPanelProps & {
+    day: AgendaDayContent;
+    useDailyCards: boolean;
+    transition?: AgendaDayTransition;
+    savedInsertionId?: string;
+    savedReflow?: boolean;
+    outgoing?: boolean;
+}) {
+    const { colors } = useTheme();
+    const { date: selectedDay, items: selectedItems, allDayCount, loading, error } = day;
+    const clockEnabled = Boolean(sheetDisclosure && useDailyCards && !loading && !error);
+    const now = useCalendarMinute(clockEnabled && !outgoing);
+    const showsNow = clockEnabled && selectedDay === getTodayDateString(now);
+    const pinnedNow = showsNow && allDayCount === selectedItems.length;
+    const nextTimedRow = showsNow && !pinnedNow
+        ? selectedItems.findIndex(item => !item.allDay && Date.parse(item.startAt) > now.getTime())
+        : -1;
+    const nowLineIndex = showsNow && !pinnedNow
+        ? (nextTimedRow < 0 ? selectedItems.length : nextTimedRow) : -1;
+    const scrollRef = useRef<ScrollView>(null);
+    const viewport = useRef({ height: 0, y: 0 });
+    const collapsedClock = useCollapsedAgendaClock({
+        selectedDay, scrollRef, index: nowLineIndex,
+        enabled: !outgoing && nowLineIndex >= 0 && !sheetDisclosure?.expanded,
+    });
+    const clockLayout = savedReflow ? savedAgendaReflow
+        : !outgoing && nowLineIndex >= 0 ? agendaClockLayout : undefined;
+    const entry = day.entry;
+    const entryStyles = useMemo(() => entry && Array.from({ length: AGENDA_ENTRY_STYLE_COUNT },
+        (_, index) => getAgendaEntryStyle(entry, index)), [entry]);
+    const entryStyle = (index = 0) => entryStyles?.[Math.min(index, AGENDA_ENTRY_STYLE_COUNT - 1)];
+    const renderInlineClock = (before: boolean, after: boolean, index: number) => (
+        <Reanimated.View key="now" layout={clockLayout} onLayout={collapsedClock.onMarkerLayout}
+            style={[styles.nowMovingRow, { backgroundColor: colors.surface }]}>
+            {outgoing ? <View style={styles.nowRow} /> : <Animated.View style={entryStyle(index)}>
+                <AgendaNowLine now={now} before={before} after={after} />
+            </Animated.View>}
+        </Reanimated.View>
+    );
+    const loadedOpacity = useLoadedAgendaOpacity(loading, !error && selectedItems.length > 0);
+    const revealTarget = focusTarget ?? (savedItemId ? { id: savedItemId, run: `save-${savedItemId}` } : undefined);
+    const revealReady = !outgoing && (!sheetDisclosure || sheetDisclosure.expanded) && saveReturnVisible
+        && !loading && !error && selectedItems.some(item => item.id === revealTarget?.id);
+    const returnFocus = useAgendaReturnFocus(revealTarget, revealReady, scrollRef, undefined,
+        savedInsertionId ? viewport : undefined);
+    const savedRowHighlight = useAgendaEntryHighlight(
+        savedItemId,
+        revealReady && returnFocus.positionedRun === `save-${savedItemId}`,
+        reduceEntryMotion
+    );
+    const focusHighlight = useAgendaEntryHighlight(focusTarget?.run, revealReady, reduceEntryMotion);
+    const exitStyle = outgoing && transition ? {
+        opacity: transition.progress.interpolate({
+            inputRange: [0, AGENDA_DATE_EXIT_MS / transition.duration], outputRange: [1, 0], extrapolate: "clamp",
+        }),
+        transform: [{ translateX: transition.progress.interpolate({
+            inputRange: [0, AGENDA_DATE_EXIT_MS / transition.duration], outputRange: [0, -22 * transition.direction], extrapolate: "clamp",
+        }) }],
+    } : undefined;
+
+    return (
+        <Animated.View
+            style={[styles.dayMotionLayer, exitStyle]}
+            pointerEvents={outgoing ? "none" : "auto"}
+            accessibilityElementsHidden={outgoing}
+            importantForAccessibility={outgoing ? "no-hide-descendants" : "auto"}
+        >
+            {pinnedNow ? (
+                outgoing ? <View style={[styles.nowRow, styles.nowPinned]} /> : (
+                    <Animated.View style={entryStyle()}><AgendaNowLine now={now} pinned /></Animated.View>
+                )
+            ) : null}
 
             <ScrollView
                 key={sheetDisclosure ? selectedDay : undefined}
                 ref={scrollRef}
                 innerViewRef={returnFocus.contentRef as React.RefObject<View>}
+                onLayout={event => {
+                    viewport.current.height = event.nativeEvent.layout.height;
+                    collapsedClock.onViewportLayout(event);
+                }}
+                onScroll={event => {
+                    viewport.current.y = event.nativeEvent.contentOffset.y;
+                    collapsedClock.onScroll(event);
+                }}
+                onScrollBeginDrag={collapsedClock.onScrollBeginDrag}
+                scrollEventThrottle={32}
                 style={[
                     styles.scroll,
                     { marginBottom: getFloatingActionBarClearance(bottomInset) },
@@ -606,17 +793,17 @@ export function SelectedDayAgendaPanel({
                 contentContainerStyle={[
                     styles.selectedDayContent,
                     sheetDisclosure && styles.sheetScheduleContent,
+                    pinnedNow && styles.sheetScheduleAfterClock,
                     styles.floatingBarContentEnd,
                 ]}
                 showsVerticalScrollIndicator={false}
+                scrollEnabled={!outgoing}
             >
                 {loading || error || selectedItems.length === 0 ? (
-                    <AgendaInlineState
-                        loading={loading}
-                        error={error}
-                        emptyText="일정이 없어요"
-                        onPressRetry={onPressRetry}
-                    />
+                    <Animated.View style={!loading && !error ? entryStyle() : undefined}>
+                        <AgendaInlineState loading={loading} error={error}
+                            emptyText="일정이 없어요" onPressRetry={onPressRetry} />
+                    </Animated.View>
                 ) : (
                     <Animated.View
                         testID="selected-day-agenda-group"
@@ -625,12 +812,13 @@ export function SelectedDayAgendaPanel({
                             { opacity: loadedOpacity },
                         ]}
                     >
-                        {selectedItems.map((item, index) => (
-                            <React.Fragment key={item.id}>
-                                {index > 0 && (sheetDisclosure && useDailyCards
+                        {[
+                            ...selectedItems.flatMap((item, index) => [
+                                index > 0 && (sheetDisclosure && useDailyCards
                                     ? index <= allDayCount
                                     : !useDailyCards || index === allDayCount) ? (
                                     <View
+                                        key={`divider-${item.id}`}
                                         testID="selected-day-agenda-divider"
                                         style={[
                                             sheetDisclosure
@@ -639,38 +827,44 @@ export function SelectedDayAgendaPanel({
                                             { backgroundColor: colors.border },
                                         ]}
                                     />
-                                ) : null}
-                                {index === nowLineIndex ? <AgendaNowLine now={now} before={index > allDayCount} after /> : null}
-                                <ScheduleAgendaCard
-                                    item={item}
-                                    onOpenRouteSetup={onOpenRouteSetup ? () => onOpenRouteSetup(item.id) : undefined}
-                                    groupRow
-                                    daily={useDailyCards}
-                                    inAgendaSheet={Boolean(sheetDisclosure)}
-                                    agendaTimeline={sheetDisclosure && useDailyCards && !item.allDay ? {
-                                        above: index > allDayCount || index === nowLineIndex,
-                                        below: index < selectedItems.length - 1 || nowLineIndex === selectedItems.length,
-                                    } : undefined}
-                                    hideAllDayTime={useDailyCards && item.allDay && index > 0}
-                                    showMultiDaySummary
-                                    cardRef={revealTarget?.id === item.id ? returnFocus.cardRef : undefined}
-                                    returnHighlightOpacity={focusTarget?.id === item.id && !reduceEntryMotion ? focusHighlight
-                                        : returnHighlight?.id === item.id
-                                        ? returnHighlight.opacity
-                                        : savedItemId === item.id && !reduceEntryMotion ? savedRowHighlight : undefined}
-                                    onPress={restoreFocus => onOpenSchedule(item.id, restoreFocus)}
-                                    swipeActions={getScheduleSwipeActions?.(item)}
-                                    onLongPress={onRequestScheduleActions
-                                        ? () => onRequestScheduleActions(item)
-                                        : undefined}
-                                />
-                            </React.Fragment>
-                        ))}
-                        {nowLineIndex === selectedItems.length ? <AgendaNowLine now={now} before after={false} /> : null}
+                                ) : null,
+                                index === nowLineIndex ? renderInlineClock(index > allDayCount, true, index) : null,
+                                <Reanimated.View key={`event-${item.id}`}
+                                    layout={!item.allDay || savedReflow ? clockLayout : undefined}
+                                    entering={item.id === savedInsertionId ? savedAgendaRowEntry : undefined}>
+                                    <Animated.View style={entryStyle(index)}>
+                                    <ScheduleAgendaCard
+                                        item={item}
+                                        onOpenRouteSetup={onOpenRouteSetup ? () => onOpenRouteSetup(item.id) : undefined}
+                                        groupRow
+                                        daily={useDailyCards}
+                                        inAgendaSheet={Boolean(sheetDisclosure)}
+                                        agendaTimeline={sheetDisclosure && useDailyCards && !item.allDay ? {
+                                            above: index > allDayCount || index === nowLineIndex,
+                                            below: index < selectedItems.length - 1 || nowLineIndex === selectedItems.length,
+                                        } : undefined}
+                                        hideAllDayTime={useDailyCards && item.allDay && index > 0}
+                                        showMultiDaySummary
+                                        cardRef={revealTarget?.id === item.id ? returnFocus.cardRef : undefined}
+                                        returnHighlightOpacity={focusTarget?.id === item.id && !reduceEntryMotion ? focusHighlight
+                                            : returnHighlight?.id === item.id
+                                            ? returnHighlight.opacity
+                                            : savedItemId === item.id && !reduceEntryMotion ? savedRowHighlight : undefined}
+                                        onPress={restoreFocus => onOpenSchedule(item.id, restoreFocus)}
+                                        swipeActions={getScheduleSwipeActions?.(item)}
+                                        onLongPress={onRequestScheduleActions
+                                            ? () => onRequestScheduleActions(item)
+                                            : undefined}
+                                    />
+                                    </Animated.View>
+                                </Reanimated.View>,
+                            ]),
+                            nowLineIndex === selectedItems.length ? renderInlineClock(true, false, selectedItems.length) : null,
+                        ]}
                     </Animated.View>
                 )}
             </ScrollView>
-        </View>
+        </Animated.View>
     );
 }
 
@@ -740,12 +934,22 @@ export function MonthAgendaList({
         && categoryOptions.some((option) => option.id === selectedCategoryId)
         ? selectedCategoryId
         : null;
-    const filteredItems = useMemo(
+    const matchingItems = useMemo(
         () => activeCategoryId
             ? monthItems.filter((item) => item.category?.id === activeCategoryId)
             : monthItems,
         [activeCategoryId, monthItems]
     );
+    const insertion = useAgendaSavedInsertion({
+        id: savedEntry?.itemId,
+        visible: saveReturnVisible,
+        ready: !loading && !error && matchingItems.some(item => item.id === savedEntry?.itemId),
+        reduceMotion: reduceEntryMotion,
+    });
+    const filteredItems = useMemo(() => insertion.heldId
+        ? matchingItems.filter(item => item.id !== insertion.heldId)
+        : matchingItems, [matchingItems, insertion.heldId]);
+    const savedLayout = insertion.heldId || insertion.insertingId ? savedAgendaReflow : undefined;
     const { sections, entrySectionDate } = useMemo(() => {
         const monthSections = buildMonthAgendaSections(filteredItems, visibleMonth);
         if (!entryDate || loading || error) {
@@ -789,6 +993,7 @@ export function MonthAgendaList({
     const needsMeasuredEntry = Boolean(savedEntry || restoreAnchor ||
         (stickyDates && positioningDate && positioningDate !== sections[0]?.dateKey));
     const scrollRef = useRef<ScrollView>(null);
+    const viewport = useRef({ height: 0, y: 0 });
     const entryLayout = useRef({ viewportHeight: 0, contentHeight: 0, offset: null as number | null });
     const entryFrame = useRef<number | null>(null);
     const entryStarted = useRef(false);
@@ -808,7 +1013,7 @@ export function MonthAgendaList({
             if (entryFrame.current !== null) cancelAnimationFrame(entryFrame.current);
             entryFrame.current = null;
         };
-    }, [activeCategoryId, calendarScope, entryDate, handledSavedItem, positioningDate, stickyDates, visibleMonth]);
+    }, [activeCategoryId, calendarScope, entryDate, positioningDate, stickyDates, visibleMonth]);
     const positionEntry = useCallback(() => {
         if (entryLayoutTransitionActive || entryStarted.current || entryFrame.current !== null ||
             entryLayout.current.offset === null) return;
@@ -864,6 +1069,7 @@ export function MonthAgendaList({
     };
     const rememberVisibleDate = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
         const { y } = nativeEvent.contentOffset;
+        viewport.current.y = y;
         if (verifyEntryOffset.current && nativeEvent.layoutMeasurement && nativeEvent.contentSize) {
             verifyEntryOffset.current = false;
             const { offset } = entryLayout.current;
@@ -891,6 +1097,7 @@ export function MonthAgendaList({
         visibleAnchor.current = firstVisible && { date: firstVisible.date, offsetWithinSection: y - firstVisible.top };
     };
     const measureEntryViewport = useCallback((event: LayoutChangeEvent) => {
+        viewport.current.height = event.nativeEvent.layout.height;
         entryLayout.current.viewportHeight = event.nativeEvent.layout.height;
         positionEntry();
     }, [positionEntry]);
@@ -907,7 +1114,8 @@ export function MonthAgendaList({
     const getStickyClearance = useCallback(() => stickyDates && focusDate
         ? sectionParts.current.get(focusDate)?.headingHeight ?? styles.sectionHeader.minHeight
         : 0, [focusDate, stickyDates]);
-    const returnFocus = useAgendaReturnFocus(revealTarget, revealReady, scrollRef, getStickyClearance);
+    const returnFocus = useAgendaReturnFocus(revealTarget, revealReady, scrollRef, getStickyClearance,
+        insertion.insertingId ? viewport : undefined);
     const entryHighlight = useAgendaEntryHighlight(
         savedEntry?.itemId ?? entrySectionDate,
         entryPositioned && saveReturnVisible && (!savedEntry || returnFocus.positionedRun === savedRun),
@@ -923,7 +1131,7 @@ export function MonthAgendaList({
     const selectedCategoryTitle = categoryOptions.find(
         (option) => option.id === activeCategoryId
     )?.title ?? allCategoriesTitle;
-    const listIdentity = `${visibleMonth.slice(0, 7)}:${calendarScope}:${entryDate ?? ""}:${positioningDate ?? ""}:${activeCategoryId ?? "all"}:${handledSavedItem ?? ""}:${stickyDates}`;
+    const listIdentity = `${visibleMonth.slice(0, 7)}:${calendarScope}:${entryDate ?? ""}:${positioningDate ?? ""}:${activeCategoryId ?? "all"}:${stickyDates}`;
     const stickyHeaderIndices = stickyDates && !loading && !error
         ? sections.map((_, index) => 2 * index)
         : undefined;
@@ -1141,7 +1349,8 @@ export function MonthAgendaList({
                                 style={styles.selectedDayGroup}
                             >
                                 {section.items.map((item, index) => (
-                                  <React.Fragment key={item.id}>
+                                  <Reanimated.View key={item.id} layout={section.dateKey === entryDate ? savedLayout : undefined}
+                                    entering={item.id === insertion.insertingId ? savedAgendaRowEntry : undefined}>
                                     {index > 0 ? (
                                         <View
                                             testID="month-agenda-divider"
@@ -1165,7 +1374,7 @@ export function MonthAgendaList({
                                             ? () => onRequestScheduleActions(item)
                                             : undefined}
                                     />
-                                  </React.Fragment>
+                                  </Reanimated.View>
                                 ))}
                             </View>
                         );

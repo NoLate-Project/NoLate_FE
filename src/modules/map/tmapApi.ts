@@ -41,7 +41,7 @@ import {
 } from "./tmapPlaceSearch.ts";
 import {
     getBicycleAlternativesViaOpenStreetMap,
-    getTransitRouteViaPreferredProvider,
+    getTmapTransitRoutes,
     getDrivingAlternatives,
     getWalkingAlternatives,
 } from "./tmapRouteProviders.ts";
@@ -125,7 +125,7 @@ export async function getTransitRouteOptions(
 
     // 설정 누락/공급자 실패를 '검색 결과 없음'으로 바꾸지 않는다.
     // 호출자가 재시도 가능한 외부 오류와 실제 빈 경로 결과를 구분해야 한다.
-    return getTransitRouteViaPreferredProvider(origin, destination, options.departureAt);
+    return getTmapTransitRoutes(origin, destination, options.departureAt);
 }
 
 // 화면에서 쓰는 "대안 경로"의 메인 진입점.

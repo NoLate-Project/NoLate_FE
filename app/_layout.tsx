@@ -2,7 +2,7 @@ import { AuthFormDraftsProvider } from "../src/modules/auth/AuthFormDrafts";
 import { useSystemReduceMotion } from "../src/modules/performance/useSystemReduceMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Redirect, Stack, useRouter, useSegments } from "expo-router";
-import { Alert, AppState, InteractionManager, StatusBar, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, AppState, Easing, InteractionManager, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BrandedLoadingState } from "../src/ui/BrandedLoader";
@@ -21,6 +21,7 @@ import {
 import { useTheme } from "../src/modules/theme/ThemeContext";
 import NavigationPerformanceTracker from "../src/modules/performance/NavigationPerformanceTracker";
 import { ImmediateNavigationTransitionProvider } from "../src/modules/performance/ImmediateNavigationTransition";
+import { StartupCalendarReadyContext } from "../src/modules/performance/StartupCalendarReadyContext";
 import { ProfileScreen } from "./profile";
 import { ScheduleDetail } from "./schedule/[id]";
 import { useScheduleStore } from "../src/modules/schedule/store";
@@ -317,22 +318,53 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
     const routeSegments = segments as string[];
     const quickScheduleBenchmarkEnabled =
         __DEV__ || process.env.EXPO_PUBLIC_ENABLE_QUICK_SCHEDULE_BENCHMARK === "true";
+    const [startupFinished, setStartupFinished] = useState(Platform.OS !== "ios");
+    const [calendarReady, setCalendarReady] = useState(false);
+    const startupOpacity = useRef(new Animated.Value(1)).current;
+    const notifyStartupCalendarReady = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+        if (layout.width > 0 && layout.height > 0) setCalendarReady(true);
+    }, []);
+    const calendarEntry =
+        routeSegments.length === 0 ||
+        routeSegments[0] === "index" ||
+        (routeSegments[0] === "schedule" && (routeSegments.length === 1 || routeSegments[1] === "index"));
+    const awaitsCalendar = !startupFinished && isAuthenticated && isCurationCompleted && calendarEntry;
+    const showStartupCover = isLoading || awaitsCalendar;
+    const revealCalendar = !isLoading && awaitsCalendar && calendarReady;
 
-    if (isLoading) {
-        return (
-            <View style={[styles.bootstrap, { backgroundColor: colors.background }]}>
-                <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
-                <BrandedLoadingState
-                    fill
-                    size="full"
-                    startup
-                    accessibilityLabel="NoLate를 준비하고 있어요"
-                    title="NoLate를 준비하고 있어요"
-                />
-                <Text style={[styles.startupDataCredit, { color: colors.textSecondary }]}>철도 선로 © OpenStreetMap</Text>
-            </View>
-        );
-    }
+    useEffect(() => {
+        if (isLoading) {
+            startupOpacity.setValue(1);
+            return;
+        }
+        if (startupFinished) return;
+        if (!awaitsCalendar || (revealCalendar && reduceMotion)) {
+            setStartupFinished(true);
+            return;
+        }
+        if (!revealCalendar) {
+            // Release the app if the native screen never delivers a usable layout.
+            const recovery = setTimeout(() => setStartupFinished(true), 2500);
+            return () => clearTimeout(recovery);
+        }
+
+        const fade = Animated.timing(startupOpacity, {
+            toValue: 0,
+            duration: 240,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+            isInteraction: false,
+        });
+        const frame = requestAnimationFrame(() => {
+            fade.start(({ finished }) => {
+                if (finished) setStartupFinished(true);
+            });
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            fade.stop();
+        };
+    }, [awaitsCalendar, isLoading, reduceMotion, revealCalendar, startupFinished, startupOpacity]);
 
     const isPublicRoute =
         routeSegments[0] === "auth" ||
@@ -344,11 +376,10 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
             routeSegments[1] !== "safety" &&
             routeSegments[1] !== "reports");
 
-    if (!isAuthenticated && !isPublicRoute) {
-        return <Redirect href="/auth/login" />;
-    }
+    const renderNavigator = () => {
+        if (!isAuthenticated && !isPublicRoute) return <Redirect href="/auth/login" />;
 
-    return (
+        return (
         <Stack
             screenListeners={isAuthenticated
                 ? {
@@ -463,6 +494,36 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
                 />
             </Stack.Protected>
         </Stack>
+        );
+    };
+
+    return (
+        <View style={[styles.gestureRoot, { backgroundColor: colors.background }]}>
+            {!isLoading && (
+                <StartupCalendarReadyContext.Provider value={awaitsCalendar ? notifyStartupCalendarReady : null}>
+                    {renderNavigator()}
+                </StartupCalendarReadyContext.Provider>
+            )}
+            {showStartupCover && (
+                <Animated.View
+                    accessibilityViewIsModal={!revealCalendar}
+                    accessibilityElementsHidden={revealCalendar}
+                    pointerEvents={revealCalendar ? "none" : "auto"}
+                    style={[styles.startupCover, { backgroundColor: colors.background, opacity: startupOpacity }]}
+                >
+                    <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
+                    <BrandedLoadingState
+                        fill
+                        size="full"
+                        startup
+                        animateMark={Platform.OS !== "ios"}
+                        accessibilityLabel="NoLate를 준비하고 있어요"
+                        title="NoLate를 준비하고 있어요"
+                    />
+                    <Text style={[styles.startupDataCredit, { color: colors.textSecondary }]}>철도 선로 © OpenStreetMap</Text>
+                </Animated.View>
+            )}
+        </View>
     );
 }
 
@@ -476,7 +537,5 @@ const styles = StyleSheet.create({
     gestureRoot: {
         flex: 1,
     },
-    bootstrap: {
-        flex: 1,
-    },
+    startupCover: StyleSheet.absoluteFillObject,
 });

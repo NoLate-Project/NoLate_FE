@@ -13,6 +13,7 @@ import {
     getDepartureAlarmCapabilities,
     getNativeNoLateAlarmSoundPreference,
     getPendingNativeAlarmFireEvents,
+    presentNativeDepartureReminderWithBoundAccount,
     recordNativeAlarmNotificationResponseFire,
     removePendingNativeAlarmFireEvent,
     resetDepartureAlarmNativeModuleForTests,
@@ -39,6 +40,23 @@ describe("departure alarm native facade", () => {
             value: originalPlatform,
         });
     });
+
+    it.each([["ADVANCE_NOTICE", "false"], ["DEPART_NOW", "true"]])(
+        "passes the correct Android action flag for %s",
+        async (departureReminderDecision, departNow) => {
+            Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
+            const presentDepartureReminder = jest.fn().mockResolvedValue("PRESENTED");
+            mockOptionalNativeModule.mockReturnValue({ presentDepartureReminder });
+            const data = {
+                type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "41", recipientMemberId: "7",
+                departureReminderDecision, departNow, logicalEventKey: "key:" + "a".repeat(64),
+                etaEventExpiresAt: "2099-08-04T01:20:00Z", nolateNotificationTag: "a".repeat(64),
+                nolateNotificationTitle: "출발", nolateNotificationBody: "약속",
+            };
+            await expect(presentNativeDepartureReminderWithBoundAccount(data)).resolves.toBe("presented");
+            expect(presentDepartureReminder).toHaveBeenCalledWith(expect.objectContaining({ departNow }));
+        },
+    );
 
     it("routes upsert and cancel through distinct native methods", async () => {
         const upsertAlarm = jest.fn().mockResolvedValue({ applied: true, scheduled: true });
@@ -158,6 +176,32 @@ describe("departure alarm native facade", () => {
         }]);
         expect(cancelAlarm).toHaveBeenCalledTimes(2);
         expect(upsertAlarm).not.toHaveBeenCalled();
+    });
+
+    it.each(["ios", "android"] as const)("cancels all old preparation alarms before scheduling just M0 on %s", async platform => {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: platform });
+        const upsertAlarm = jest.fn().mockResolvedValue({ applied: true, scheduled: true });
+        const cancelAlarm = jest.fn().mockResolvedValue({ applied: true, scheduled: false });
+        mockOptionalNativeModule.mockReturnValue({ upsertAlarm, cancelAlarm });
+        const alarmId = "schedule:41:member:7";
+        const plan = {
+            operation: "UPSERT" as const, alarmId, scheduleId: "41", generation: 9,
+            recipientMemberId: 7, validationRevision: 0, planSchemaVersion: 2 as const,
+        };
+        const executions = await applyDepartureAlarmPlanCommand({
+            ...plan,
+            occurrences: [{
+                ...plan, occurrenceId: "M0", nativeAlarmId: alarmId + ":occurrence:M0",
+                triggerAt: "2099-08-04T01:20:00Z", title: "지금 출발하세요", body: "약속",
+                decision: "DEPART_NOW", minutesBeforeDeparture: 0, snoozeMinutes: 5,
+                actionEventKey: "key:" + "c".repeat(64),
+            }],
+        });
+        expect(cancelAlarm.mock.calls.map(([command]) => command.alarmId)).toEqual([
+            alarmId, ...["M15", "M10", "M5"].map(id => alarmId + ":occurrence:" + id),
+        ]);
+        expect(upsertAlarm).toHaveBeenCalledTimes(1);
+        expect(executions.map(execution => execution.command.occurrenceId)).toEqual(["M0"]);
     });
 
     it.each(["ios", "android"] as const)("reconciles elapsed v2 slots on %s and only upserts future occurrences", async platform => {

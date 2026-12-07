@@ -2,12 +2,6 @@ import { StyleSheet } from "react-native";
 
 /** NotificationSettingsCard 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
 const styles = StyleSheet.create({
-    container: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 14,
-    },
     flatContainer: {
         borderWidth: 0,
         borderRadius: 0,
@@ -19,23 +13,20 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        minHeight: 38,
+        minHeight: 52,
+        borderTopWidth: StyleSheet.hairlineWidth,
     },
-    flatHeader: {
-        minHeight: 44,
-        borderBottomWidth: 0,
-        paddingHorizontal: 0,
-        paddingBottom: 6,
-    },
-    headerText: { flex: 1, paddingRight: 12 },
-    title: { fontSize: 15, lineHeight: 20, fontWeight: "700" },
+    disclosure: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 12 },
+    currentMode: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
+    title: { marginRight: "auto", flexShrink: 1, fontSize: 15, fontWeight: "600" },
     compactSwitch: {
+        alignSelf: "center",
         transform: [{ scaleX: 0.88 }, { scaleY: 0.88 }],
     },
     notice: { marginTop: 10, fontSize: 12 },
-    settings: { marginTop: 8 },
+    settings: { gap: 4 },
     label: { marginBottom: 7, fontSize: 12, fontWeight: "600" },
-    description: { fontSize: 11, lineHeight: 16, fontWeight: "600" },
+    description: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
     modeSection: {
         marginTop: 16,
         paddingTop: 14,
@@ -46,59 +37,13 @@ const styles = StyleSheet.create({
         paddingTop: 0,
         borderTopWidth: 0,
     },
-    flatSummaryCard: {
+    modeCard: {
         borderWidth: StyleSheet.hairlineWidth,
         borderRadius: 16,
         overflow: "hidden",
     },
-    flatSummaryMain: {
-        minHeight: 82,
-        paddingHorizontal: 13,
-        paddingVertical: 10,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-    },
-    flatSummaryCopy: {
-        flex: 1,
-        minWidth: 0,
-    },
-    flatSummaryLabel: {
-        fontSize: 11,
-        lineHeight: 15,
-        fontWeight: "600",
-    },
-    flatSummaryTime: {
-        marginTop: 2,
-        fontSize: 21,
-        lineHeight: 27,
-        fontWeight: "800",
-        fontVariant: ["tabular-nums"],
-    },
-    flatSummaryArrival: {
-        marginTop: 2,
-        fontSize: 11,
-        lineHeight: 15,
-        fontWeight: "500",
-    },
-    flatDurationPill: {
-        minHeight: 28,
-        borderRadius: 999,
-        paddingHorizontal: 9,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    flatDurationText: {
-        fontSize: 10.5,
-        lineHeight: 15,
-        fontWeight: "700",
-    },
-    flatSummaryDivider: {
-        height: StyleSheet.hairlineWidth,
-        marginHorizontal: 13,
-    },
     flatModeControl: {
-        minHeight: 40,
+        minHeight: 48,
         margin: 8,
         borderRadius: 10,
         padding: 2,
@@ -109,7 +54,7 @@ const styles = StyleSheet.create({
     compactModeButton: {
         flex: 1,
         minWidth: 0,
-        minHeight: 36,
+        minHeight: 44,
         borderRadius: 8,
         alignItems: "center",
         justifyContent: "center",
@@ -243,19 +188,10 @@ const styles = StyleSheet.create({
         lineHeight: 19,
         fontWeight: "800",
     },
-    modeFootnote: {
-        minHeight: 38,
-        paddingHorizontal: 4,
-        paddingTop: 10,
-        flexDirection: "row",
-        alignItems: "flex-start",
-        gap: 7,
-    },
     modeFootnoteText: {
-        flex: 1,
-        fontSize: 11,
-        lineHeight: 16,
-        fontWeight: "600",
+        fontSize: 13,
+        lineHeight: 18,
+        fontWeight: "500",
     },
     pushActionPanel: {
         borderWidth: 1,
@@ -497,62 +433,6 @@ const styles = StyleSheet.create({
         fontSize: 11,
         lineHeight: 16,
         fontWeight: "600",
-    },
-    recommendationCard: {
-        borderWidth: 1,
-        borderRadius: 14,
-        padding: 13,
-        flexDirection: "row",
-        gap: 14,
-    },
-    flatRecommendationCard: {
-        borderWidth: 0,
-        borderRadius: 0,
-        padding: 0,
-        gap: 10,
-        backgroundColor: "transparent",
-    },
-    recommendationCol: {
-        flex: 1,
-    },
-    flatRecommendationField: {
-        minHeight: 76,
-        borderWidth: 1,
-        borderRadius: 16,
-        paddingHorizontal: 13,
-        paddingVertical: 11,
-        justifyContent: "center",
-    },
-    recommendationValue: {
-        fontSize: 17,
-        lineHeight: 22,
-        fontWeight: "800",
-    },
-    recommendationDivider: {
-        width: StyleSheet.hairlineWidth,
-    },
-    reminderMetaRow: {
-        marginTop: 10,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 10,
-    },
-    reminderMetaText: {
-        flex: 1,
-        minWidth: 0,
-    },
-    useButton: {
-        minHeight: 44,
-        borderWidth: 1,
-        borderRadius: 999,
-        paddingVertical: 6,
-        paddingHorizontal: 10,
-        justifyContent: "center",
-    },
-    useButtonText: {
-        fontSize: 11,
-        fontWeight: "800",
     },
 });
 

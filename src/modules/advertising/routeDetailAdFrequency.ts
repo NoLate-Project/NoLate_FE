@@ -1,6 +1,6 @@
 export const ROUTE_DETAIL_AD_ENTRY_INTERVAL = 3;
 export const ROUTE_DETAIL_AD_DAILY_LIMIT = 2;
-export const ROUTE_DETAIL_AD_COOLDOWN_MS = 30 * 60 * 1000;
+export const ROUTE_DETAIL_AD_COOLDOWN_MS = 60 * 60 * 1000;
 
 export type RouteDetailAdFrequencyState = {
     dayKey: string;

@@ -468,19 +468,20 @@ describe("schedule push navigation payload", () => {
     });
 
     test.each([
-        { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "42", departNow: "false" },
         { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "42", departNow: "true" },
     ])("출발 리마인더에는 알림 액션 카테고리를 붙인다: %p", (data) => {
         expect(getNotificationActionCategoryFromData(data)).toBe(SCHEDULE_DEPARTURE_ACTION_CATEGORY);
     });
 
     test.each([
+        { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "42", departNow: "false" },
+        { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "42", departureReminderDecision: "ADVANCE_NOTICE" },
         { type: "SCHEDULE_TRAFFIC", scheduleId: "42" },
         { type: "SCHEDULE_PARTICIPANT_DEPARTED", scheduleId: "42" },
         { type: "SCHEDULE_DEPARTURE_NUDGE", scheduleId: "42" },
         { type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "0" },
         { type: "SCHEDULE_DEPARTURE_REMINDER" },
-    ])("출발 리마인더가 아니면 알림 액션 카테고리를 붙이지 않는다: %p", (data) => {
+    ])("지도 확인 푸시와 일반 알림에 출발 완료 액션을 붙이지 않는다: %p", (data) => {
         expect(getNotificationActionCategoryFromData(data)).toBeUndefined();
     });
 });

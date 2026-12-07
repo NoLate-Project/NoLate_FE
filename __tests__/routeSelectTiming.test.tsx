@@ -1,16 +1,13 @@
 import React from "react";
-import { Alert, Animated } from "react-native";
+import { Animated } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import { RouteSearchError, type RouteAlternativeOption } from "../src/modules/map/routingService";
-import { parseTransitOptionsFromOdsay } from "../src/modules/map/odsayApi";
+import { parseTransitOptionsFromOdsay } from "../test-support/legacyTransitFixture";
 import { consumeRoutePlannerResult, getRouteCandidateListSnapshot, setRouteCandidateListSnapshot, setRoutePlannerInitial } from "../src/modules/schedule/routePlannerSession";
 import { buildRouteDropdownSummaryItems, buildRouteMetricChips, formatRouteTimeFare, sharesTransitDurationEstimate } from "../src/routeSupport/schedule/routeSelectRouteModel";
 import { useRouteSelectRouteController } from "../src/routeSupport/schedule/useRouteSelectRouteController";
 import { showRouteDetailInterstitialIfEligible } from "../src/modules/advertising/routeDetailInterstitial";
-import { buildOdsayTimetablePreviewInput, getOdsayTimetablePreview } from "../src/api/transitTimetablePreview";
-import { getRouteInfoFromRoute } from "../src/modules/schedule/routeInfo";
-import { useRoutePlannerPresentation } from "../src/modules/schedule/routePlanner/useRoutePlannerPresentation";
 
 const mockGetRoutes = jest.fn();
 const mockTimetablePreview = jest.fn();
@@ -121,92 +118,6 @@ beforeEach(() => {
 });
 
 afterEach(() => jest.useRealTimers());
-
-test("다음 운행일의 출발 또는 도착 목표에 ODsay 정차역 순서를 함께 보낸다", () => {
-    const option = odsaySubway();
-    const tomorrow = "2026-10-05T08:00:00+09:00";
-    expect(buildOdsayTimetablePreviewInput(option, { requestedDepartureAt: tomorrow }, nowon, destination))
-        .toMatchObject({ requestedDepartureAt: tomorrow, orderedStops: [["노원", "창동", "사당"]] });
-    expect(buildOdsayTimetablePreviewInput(option, { targetArrivalAt: tomorrow }, nowon, destination))
-        .toMatchObject({ targetArrivalAt: tomorrow, orderedStops: [["노원", "창동", "사당"]] });
-});
-
-test("모든 승차와 환승 여유가 확인된 ODsay 시간표만 채택한다", async () => {
-    const departureAt = "2026-10-03T16:29:30Z";
-    const arrivalAt = "2026-10-03T17:41:00Z";
-    const firstRide = { boardingAt: "2026-10-03T16:34:00Z", arrivalAt: "2026-10-03T17:28:00Z" };
-    const secondRide = { boardingAt: "2026-10-03T17:31:37Z", arrivalAt: "2026-10-03T17:40:00Z" };
-    const transfer = {
-        previousArrivalAt: firstRide.arrivalAt, boardingAt: secondRide.boardingAt,
-        walkingSeconds: 157, requiredMarginSeconds: 60,
-    };
-    const valid = { departureAt, arrivalAt, rides: [firstRide, secondRide], transferTimings: [transfer] };
-    const input = buildOdsayTimetablePreviewInput(odsaySubway(), { targetArrivalAt: arrivalAt }, nowon, destination)!;
-    const lookup = (preview: unknown) => {
-        mockTimetablePreview.mockResolvedValueOnce({ data: { success: true, data: { preview } } });
-        return getOdsayTimetablePreview({ ...input, nextStops: ["창동", "낙성대"] }).then(result => result.preview);
-    };
-    await expect(lookup(valid)).resolves.toEqual(valid);
-    await expect(lookup({ ...valid, rides: [firstRide] })).resolves.toBeUndefined();
-    await expect(lookup({ ...valid, transferTimings: undefined })).resolves.toBeUndefined();
-    await expect(lookup({ ...valid, transferTimings: [{ ...transfer, requiredMarginSeconds: undefined }] })).resolves.toBeUndefined();
-    await expect(lookup({ ...valid, transferTimings: [{ ...transfer, walkingSeconds: 158 }] })).resolves.toBeUndefined();
-});
-
-test("지도에서 출발 시각을 바꾸면 이전 시각 대신 새 ODsay 시간표를 표시하고 저장에 사용한다", async () => {
-    const option = odsaySubway();
-    const targetArrivalAt = new Date(arrival).toISOString();
-    const oldDeparture = "2026-10-03T16:29:30.000Z";
-    const explicitDeparture = "2026-10-03T16:32:00.000Z";
-    const explicitDepartureDate = new Date(explicitDeparture);
-    const newArrival = "2026-10-03T17:48:58.000Z";
-    const ride = { boardingAt: "2026-10-03T16:38:00.000Z", arrivalAt: "2026-10-03T17:44:00.000Z" };
-    const response = (preview: Record<string, unknown>) => ({ data: { success: true, data: { preview } } });
-    let resolveNewPreview!: (value: ReturnType<typeof response>) => void;
-    mockTimetablePreview
-        .mockResolvedValueOnce(response(singleRideTimetable(oldDeparture, targetArrivalAt)))
-        .mockReturnValueOnce(new Promise(resolve => { resolveNewPreview = resolve; }));
-    let presentation!: ReturnType<typeof useRoutePlannerPresentation>;
-    const setFocusedRouteStepId = jest.fn();
-    function MapHarness({ explicit }: { explicit: boolean }) {
-        presentation = useRoutePlannerPresentation({
-            destinationAddress: "", destinationDisplay: "신림역", destinationLat: destination.lat,
-            destinationLng: destination.lng, etaLoading: false, hasDestinationCoords: true, hasOriginCoords: true,
-            hasRouteReady: true, initial: { origin: nowon, destination, targetArrivalAt, travelMode: "TRANSIT" },
-            initialRouteDepartureAt: explicit ? explicitDepartureDate : previousDeparture,
-            hasExplicitDeparture: explicit, isBottomSheetHidden: false, isTransitMode: true, mapZoom: 12,
-            originAddress: "", originDisplay: "노원역", originLat: nowon.lat, originLng: nowon.lng,
-            qaLayerMode: "ALL", routeAlternatives: [option], routeSubmitPending: false,
-            selectedAlternativeId: option.id, sessionId: "map-preview", setFocusedRouteStepId,
-            transitRouteFilter: "ALL", transitWalkDetailOverlays: [], travelMode: "TRANSIT",
-        });
-        return null;
-    }
-
-    let renderer!: ReactTestRenderer;
-    await act(async () => { renderer = TestRenderer.create(<MapHarness explicit={false} />); });
-    expect(presentation.selectedRouteInfo?.departureTime).toBe(oldDeparture);
-    expect(presentation.canSubmitRoute).toBe(true);
-
-    await act(async () => { renderer.update(<MapHarness explicit />); });
-    expect(presentation.canSubmitRoute).toBe(false);
-    expect(presentation.selectedAlternative?.odsayTimetablePreview).toBeUndefined();
-    expect(mockTimetablePreview.mock.calls.map(([, body]) => [body.targetArrivalAt, body.requestedDepartureAt]))
-        .toEqual([[targetArrivalAt, undefined], [undefined, explicitDeparture]]);
-
-    await act(async () => { resolveNewPreview(response({ departureAt: explicitDeparture, arrivalAt: newArrival, rides: [ride], transferTimings: [] })); });
-    expect(presentation.canSubmitRoute).toBe(true);
-    expect(presentation.selectedTransitMeta?.combinedText).toContain("목적지 도착 (시간표 기준)");
-    expect(presentation.selectedTransitMeta?.arrivalText).toBe("오전 2:49");
-    expect(presentation.selectedCollapsedRouteSummary?.arrivalText).toContain("오전 2:49");
-    const restored = getRouteInfoFromRoute({ routeInfo: presentation.selectedRouteInfo });
-    expect(restored).toMatchObject({
-        provider: "odsay", timeBasis: "provider_schedule", providerTimeBasis: "timetable",
-        departureTime: explicitDeparture, arrivalTime: newArrival, totalDurationMinutes: 77, totalDurationSeconds: 4618,
-    });
-    expect(restored?.steps.find(step => step.type === "SUBWAY")?.scheduledRide).toEqual(ride);
-    act(() => renderer.unmount());
-});
 
 describe("route candidate timing", () => {
     test("ODsay 목적지 도착만 가장 가까운 분으로 표시한다", () => {
@@ -513,7 +424,7 @@ describe("route search departure context", () => {
         expect(current!.routeTargetArrivalAt).toBeUndefined();
     });
 
-    test("지도 전환을 기다리는 중 필터가 바뀌면 이전 후보로 이동하지 않는다", async () => {
+    test("필터 변경 전의 지도 열기는 무시하고 현재 후보는 전면 광고 없이 바로 연다", async () => {
         const subway = route(14);
         const bus: RouteAlternativeOption = {
             ...route(24),
@@ -523,24 +434,18 @@ describe("route search departure context", () => {
             alternatives: [subway, bus], selectedRouteId: subway.id, transitFilter: "ALL",
             scrollY: 0, departureAt: previousDeparture,
         });
-        let resolveAd!: (outcome: "skipped") => void;
-        jest.mocked(showRouteDetailInterstitialIfEligible).mockReturnValueOnce(
-            new Promise(resolve => { resolveAd = resolve; }),
-        );
+        jest.mocked(showRouteDetailInterstitialIfEligible).mockClear();
         mockRouter.replace.mockClear();
         await act(async () => { renderer = TestRenderer.create(<Harness returnFromMap showResults />); });
 
-        let pendingNavigation!: Promise<void>;
-        act(() => { pendingNavigation = current.openMapForOption(subway, 24); });
-        expect(current.routeMapPending).toBe(true);
+        const openPreviousCandidate = current.openMapForOption;
         act(() => { current.selectTransitFilter("BUS"); });
+        await act(async () => { await openPreviousCandidate(subway, 24); });
+        expect(mockRouter.replace).not.toHaveBeenCalled();
         expect(current.routeMapPending).toBe(false);
         await act(async () => { await current.openMapForOption(bus, 60); });
-        await act(async () => {
-            resolveAd("skipped");
-            await pendingNavigation;
-        });
 
+        expect(showRouteDetailInterstitialIfEligible).not.toHaveBeenCalled();
         expect(current.routeMapPending).toBe(false);
         expect(mockRouter.replace).toHaveBeenCalledTimes(1);
         expect(mockRouter.replace).toHaveBeenCalledWith(expect.objectContaining({
@@ -621,20 +526,20 @@ describe("route search departure context", () => {
         expect(result?.departureAt).toBe(new Date("2026-10-04T01:40:00+09:00").toISOString());
     });
 
-    test("ODsay 추정 경로는 다른 시각으로 재검색하지 않고 선택한 소요시간으로 일정을 저장한다", async () => {
-        const odsayRoute: RouteAlternativeOption = {
+    test.each(["tmap", "odsay"] as const)("%s 추정 경로는 다른 시각으로 재검색하지 않고 선택한 소요시간으로 일정을 저장한다", async provider => {
+        const estimatedRoute: RouteAlternativeOption = {
             ...route(),
-            provider: "odsay",
+            provider,
             providerTimeBasis: "route_estimate",
             transitServiceState: "unknown",
         };
-        mockGetRoutes.mockResolvedValue([odsayRoute]);
+        mockGetRoutes.mockResolvedValue([estimatedRoute]);
         await act(async () => { renderer = TestRenderer.create(<Harness origin={nowon} />); });
         expect(mockGetRoutes).toHaveBeenCalledTimes(1);
         expect(current.routeDepartureAt.toISOString())
             .toBe(new Date("2026-10-04T01:45:00+09:00").toISOString());
 
-        act(() => current.saveRouteOption(odsayRoute, 0));
+        act(() => current.saveRouteOption(estimatedRoute, 0));
         const result = consumeRoutePlannerResult("timing-regression");
         expect(result?.departureAt).toBe(new Date("2026-10-04T01:40:00+09:00").toISOString());
         expect(result?.route).toMatchObject({
@@ -642,78 +547,11 @@ describe("route search departure context", () => {
         });
     });
 
-    test("시간표 없이 검증된 접근 도보를 목록과 저장에 같은 추정값으로 사용한다", async () => {
-        const candidate = odsaySubway();
-        const [ride] = candidate.transitLegs!;
-        mockGetRoutes.mockResolvedValue([{ ...candidate, minutes: 5, transitLegs: [
-            { ...ride, durationMinutes: 3 }, { kind: "WALK", label: "목적지 도보", durationMinutes: 2 },
-        ] }]);
-        mockTimetablePreview.mockResolvedValue({ data: { success: true,
-            data: { preview: null, missingEntranceWalk: { seconds: 103, distanceMeters: 112 } } } });
-        await act(async () => { renderer = TestRenderer.create(<Harness origin={nowon} showResults />); });
-        const [option] = current.visibleRouteAlternatives;
-        expect(option.minutes).toBe(7);
-        expect(option.odsayTimetablePreview).toBeUndefined();
-        expect(option.transitLegs?.[0]).toMatchObject({ kind: "WALK", durationSeconds: 103 });
-        act(() => current.saveRouteOption(option, 0));
-        expect(consumeRoutePlannerResult("timing-regression")).toMatchObject({
-            departureAt: new Date("2026-10-04T02:38:17+09:00").toISOString(), travelMinutes: 7,
-            route: { routeInfo: { timeBasis: "estimated", totalDurationSeconds: 403 } },
-        });
-    });
-
-    test.each([false, true])("ODsay 선택 화면과 저장이 같은 시간표를 사용한다 (출발 시각 지정 %s)", async (fixedDeparture) => {
-        const odsayRoute = odsaySubway();
-        const departureAt = "2026-10-03T16:29:30.000Z";
-        const arrivalAt = "2026-10-03T17:41:00.000Z";
-        mockGetRoutes.mockResolvedValue([odsayRoute]);
-        mockTimetablePreview.mockResolvedValue({ data: { success: true, data: { preview: singleRideTimetable(departureAt, arrivalAt) } } });
-        const requestedDepartureAt = fixedDeparture ? departureAt : undefined;
-        await act(async () => { renderer = TestRenderer.create(
-            <Harness origin={fixedDeparture ? originalOrigin : nowon} requestedDepartureAt={requestedDepartureAt} showResults />,
-        ); });
-
-        const [option] = current.visibleRouteAlternatives;
-        expect(mockTimetablePreview).toHaveBeenCalledTimes(1);
-        expect(mockTimetablePreview).toHaveBeenCalledWith("/api/routes/transit/timetable-preview",
-            expect.objectContaining({ nextStops: ["창동"], ...(fixedDeparture
-                ? { requestedDepartureAt: departureAt } : { targetArrivalAt: new Date(arrival).toISOString() }) }),
-            expect.objectContaining({ signal: expect.anything() }));
-        expect(formatRouteTimeFare(option, current.routeDepartureAt)).toContain("예상 도착 (목적지)");
-        act(() => current.saveRouteOption(option, 0));
-        expect(consumeRoutePlannerResult("timing-regression")).toMatchObject({
-            departureAt, travelMinutes: 72,
-            route: { routeInfo: { departureTime: departureAt, arrivalTime: arrivalAt,
-                timeBasis: "provider_schedule", totalDurationSeconds: 4290 } },
-        });
-    });
-
-    test("목록을 열어 둔 사이 시간표의 출발 시각이 지나면 추정 시각으로 바꿔 저장하지 않는다", async () => {
-        const departureAt = "2026-10-03T16:29:30.000Z";
-        const arrivalAt = "2026-10-03T17:41:00.000Z";
+    test("이전 저장 경로를 선택해도 시간표와 도보 미리보기를 추가 요청하지 않는다", async () => {
         mockGetRoutes.mockResolvedValue([odsaySubway()]);
-        mockTimetablePreview.mockResolvedValue({ data: { success: true, data: { preview: singleRideTimetable(departureAt, arrivalAt) } } });
         await act(async () => { renderer = TestRenderer.create(<Harness origin={nowon} showResults />); });
-        const [option] = current.visibleRouteAlternatives;
-        expect(option.odsayTimetablePreview?.departureAt).toBe(departureAt);
-
-        const clock = jest.spyOn(Date, "now").mockReturnValue(Date.parse(departureAt));
-        const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-        try {
-            act(() => current.saveRouteOption(option, 0));
-            expect(consumeRoutePlannerResult("timing-regression")).toBeUndefined();
-            expect(alert).toHaveBeenCalledWith("출발 시각이 지났어요", expect.any(String), expect.any(Array));
-            const refreshedDeparture = "2026-10-03T16:33:00.000Z";
-            mockTimetablePreview.mockResolvedValue({ data: { success: true, data: { preview: singleRideTimetable(refreshedDeparture, arrivalAt) } } });
-            await act(async () => { alert.mock.lastCall?.[2]?.find(button => button.text === "다시 검색")?.onPress?.(); });
-            const [refreshedOption] = current.visibleRouteAlternatives;
-            expect(refreshedOption.odsayTimetablePreview?.departureAt).toBe(refreshedDeparture);
-            act(() => current.saveRouteOption(refreshedOption, 0));
-            expect(consumeRoutePlannerResult("timing-regression")?.departureAt).toBe(refreshedDeparture);
-        } finally {
-            alert.mockRestore();
-            clock.mockRestore();
-        }
+        expect(mockGetRoutes).toHaveBeenCalled();
+        expect(mockTimetablePreview).not.toHaveBeenCalled();
     });
 
     test("수단 변경 후 돌아오면 새 응답으로 출발 기준을 다시 보정한다", async () => {

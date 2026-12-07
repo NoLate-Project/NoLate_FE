@@ -242,6 +242,17 @@ describe("day timeline layout", () => {
         expect(item.departAt).toBe(savedDeparture);
     });
 
+    test.each(["CAR", "TRANSIT"] as const)("TMAP %s 출발시각은 이동시간으로 다시 계산하지 않는다", travelMode => {
+        const start = "2026-12-14T14:00:00+09:00";
+        const clock = "2026-12-14T13:10:17+09:00";
+        const now = Date.parse("2026-12-07T11:00:00+09:00");
+        const item = makeItem("1207", start, start, { travelMode, departAt: clock, travelMinutes: 40,
+            notificationEnabled: true, route: { departureAlarmOnly: true, arrivalLeadMinutes: 10, departureProvider: "TMAP" } });
+        expect(getDayTimelineEventMetadata(item).departureAt).toBe(new Date(clock).toISOString());
+        expect(getCalendarDepartureLabel(item, clock, 1, true, now).departureLabel).toContain("예상 출발");
+        expect(getCalendarDepartureLabel(item, "2026-12-14T13:00:00+09:00", 1, true, now).departureLabel).toContain("예상 출발");
+    });
+
     test("달력에는 본인이 확인한 출발을 표시하고 공유자의 출발은 본인 추천을 덮어쓰지 않는다", () => {
         const start = "2026-12-04T00:45:00+09:00";
         const plan = "2026-12-03T23:28:00+09:00";
@@ -252,7 +263,7 @@ describe("day timeline layout", () => {
         expect(own.departureLabel).toBe(`실제 출발 ${formatDayTimelineDeparture(actual)}`);
         expect(own.recommendsDeparture).toBe(false);
         expect(getCalendarDepartureLabel(item, plan, 498, true, now).departureLabel)
-            .toBe(`${formatDayTimelineDeparture(plan)} 출발 권장`);
+            .toBe(`${formatDayTimelineDeparture(plan)} 예상 출발`);
         expect(getCalendarDepartureLabel({ ...item, myDepartedAt: actual }, plan, 498, true, now)).toEqual(own);
         expect(getDayTimelineEventMetadata(item).departureAt).toBe(new Date(plan).toISOString());
     });

@@ -1,5 +1,5 @@
 import type { RouteAlternativeOption } from "../src/modules/map/tmapApi";
-import { applyOdsayBusPreview, buildOdsayBusPreviewInput } from "../src/api/transitTimetablePreview";
+import { applyOdsayBusPreview, buildOdsayBusPreviewInput } from "../test-support/legacyBusPreviewFixture";
 import {
     buildRouteInfoFromAlternative,
     buildRouteSummaryMetrics,

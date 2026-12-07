@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { type ComponentProps, useEffect, useMemo, useRef } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 
+import { useSystemReduceMotion } from '../../modules/performance/useSystemReduceMotion';
 import { useTheme } from '../../modules/theme/ThemeContext';
 import { createCalendarImportStyles } from './calendarImportStyles';
 
@@ -11,6 +12,7 @@ import {
   CalendarConsentItem,
   CURATION_PROGRESS_SEGMENT_COUNT,
   OnboardingStep,
+  STEP_MOTION_DURATION_MS,
 } from './calendarImportModel';
 
 /** 캘린더 조회·일정 생성에 필요한 동의 항목을 표시하고 필수 동의 상태 변경을 상위 흐름에 전달합니다. */
@@ -156,6 +158,35 @@ export function CurationProgress({ step }: { step: OnboardingStep }) {
   const { colors, mode } = useTheme();
   const styles = createCalendarImportStyles(colors, mode);
   const current = curationProgressValue(step);
+  const reduceMotion = useSystemReduceMotion();
+  const previous = useRef(current);
+  const progress = useRef(new Animated.Value(current)).current;
+  const fills = useMemo(() => Array.from({ length: CURATION_PROGRESS_SEGMENT_COUNT }, (_, index) => (
+    progress.interpolate({
+      inputRange: [index, index + 1],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    })
+  )), [progress]);
+
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = current;
+    if (reduceMotion) {
+      progress.setValue(current);
+      return;
+    }
+    if (last === current) return;
+    const movement = Animated.timing(progress, {
+      toValue: current,
+      duration: STEP_MOTION_DURATION_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    movement.start();
+    return () => movement.stop();
+  }, [current, progress, reduceMotion]);
 
   return (
     <View
@@ -170,14 +201,13 @@ export function CurationProgress({ step }: { step: OnboardingStep }) {
       }}
       style={styles.curationProgress}
     >
-      {Array.from({ length: CURATION_PROGRESS_SEGMENT_COUNT }, (_, index) => (
-        <View
-          key={index}
-          style={[
-            styles.curationProgressSegment,
-            index < current && styles.curationProgressSegmentActive,
-          ]}
-        />
+      {fills.map((fill, index) => (
+        <View key={index} style={styles.curationProgressSegment}>
+          <Animated.View style={[
+            styles.curationProgressSegmentActive,
+            { transform: [{ scaleX: reduceMotion ? Number(index < current) : fill }] },
+          ]} />
+        </View>
       ))}
       <Text style={styles.curationProgressCount}>
         {current}/{CURATION_PROGRESS_SEGMENT_COUNT}

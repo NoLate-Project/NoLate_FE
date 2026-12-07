@@ -5,17 +5,17 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 
 import { formatRouteClock, formatRouteDuration, isOdsayTimetableRouteInfo, roundRouteArrivalMinute } from "../../routeInfo";
-import { SCHEDULE_ALERT_MODE_PRESENTATION } from "../../scheduleAlertMode";
+import { MAP_CHECK_HINT, SCHEDULE_ALERT_MODE_PRESENTATION } from "../../scheduleAlertMode";
 import type { ScheduleAlertMode } from "../../types";
 import { getQuickSchedulePreviewRouteInfo, hasQuickScheduleLocationChanged, type QuickSchedulePreviewDraft as PreviewDraft, type QuickSchedulePreviewField as PreviewField } from "../../quickScheduleDraft";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
+import ScheduleStartArrival from "./ScheduleStartArrival";
 import AlarmSoundSettings from "./AlarmSoundSettings";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import {
   BLUE,
   EXPANDED_CARD_RADIUS,
   FIELD_LABEL,
-  NOTIFICATION_OPTIONS,
   dateFromDraftTime,
   dateFromYmd,
   formatKoreanTime,
@@ -33,6 +33,9 @@ type EditColors = {
 
 type QuickScheduleEditStepProps = {
   colors: EditColors;
+  editingLead: number;
+  editingAppointment?: Date;
+  onChangeLead: (minutes: number) => void;
   editingAlertMode: ScheduleAlertMode;
   editingField: PreviewField;
   editingValue: string;
@@ -51,7 +54,6 @@ type QuickScheduleEditStepProps = {
   setEditingValue: Dispatch<SetStateAction<string>>;
   setTimeEditMode: Dispatch<SetStateAction<TimeEditMode>>;
   timeEditMode: TimeEditMode;
-  warningBackground: string;
   warningTextColor: string;
 };
 
@@ -67,6 +69,9 @@ function formatNotificationRouteClock(value: string | undefined, scheduleDay: st
 /** 미리보기에서 선택한 필드의 날짜·시간·장소·알림 편집 UI와 확인 동작을 표시한다. */
 export function QuickScheduleEditStep({
   colors,
+  editingLead,
+  editingAppointment,
+  onChangeLead,
   editingAlertMode,
   editingField,
   editingValue,
@@ -85,7 +90,6 @@ export function QuickScheduleEditStep({
   setEditingValue,
   setTimeEditMode,
   timeEditMode,
-  warningBackground,
   warningTextColor,
 }: QuickScheduleEditStepProps) {
   const largeText = useWindowDimensions().fontScale > 1.35;
@@ -168,39 +172,45 @@ export function QuickScheduleEditStep({
           )}
         </View>
       )}
-      {editingField === "time" && (
-        <View style={[styles.editSegmented, { backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.045)" }]}>
-          {(["picker", "manual"] as const).map(item => {
-            const selected = timeEditMode === item;
-            return (
-              <Pressable key={item} onPress={() => setTimeEditMode(item)} accessibilityRole="radio" accessibilityLabel={item === "picker" ? "시간 선택" : "직접 입력"} accessibilityState={{ selected }} style={[styles.editSegment, selected && { backgroundColor: mode === "dark" ? "rgba(255,255,255,0.14)" : "#FFFFFF" }]}>
-                <Text style={[styles.editSegmentText, { color: selected ? BLUE : colors.textSecondary }]}>{item === "picker" ? "시간 선택" : "직접 입력"}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-      {(editingField === "date" || (editingField === "time" && timeEditMode === "picker")) && (
-        <View style={[styles.pickerPanel, { backgroundColor: inputBackground, borderColor: previewDividerColor }]}>
-          <DateTimePicker value={pickerDateValue} mode={editingField === "date" ? "date" : "time"} display={Platform.OS === "ios" ? "spinner" : "default"} onChange={handlePickerChange} locale="ko-KR" style={styles.dateTimePicker} />
+      {(editingField === "date" || editingField === "time") && (
+        <ScrollView
+          testID="quick-date-time-scroll"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.dateTimeContent}
+          showsVerticalScrollIndicator={false}
+        >
           {editingField === "time" && (
-            <View style={[styles.aiHint, { backgroundColor: warningBackground }]}>
-              <Ionicons accessible={false} name="information-circle-outline" size={15} color={warningTextColor} />
-              <Text style={[styles.aiHintText, { color: warningTextColor }]}>현재 선택: {formatKoreanTime(previewDraft.time)}</Text>
+            <View style={[styles.editSegmented, { backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.045)" }]}>
+              {(["picker", "manual"] as const).map(item => {
+                const selected = timeEditMode === item;
+                return (
+                  <Pressable key={item} onPress={() => setTimeEditMode(item)} accessibilityRole="radio" accessibilityLabel={item === "picker" ? "시간 선택" : "직접 입력"} accessibilityState={{ selected }} style={[styles.editSegment, selected && { backgroundColor: mode === "dark" ? "rgba(255,255,255,0.14)" : "#FFFFFF" }]}>
+                    <Text style={[styles.editSegmentText, { color: selected ? BLUE : colors.textSecondary }]}>{item === "picker" ? "시간 선택" : "직접 입력"}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           )}
-        </View>
-      )}
-      {editingField === "time" && timeEditMode === "manual" && (
-        <TextInput
-          value={editingValue}
-          onChangeText={setEditingValue}
-          autoFocus
-          placeholder="예) 오후 7:00"
-          placeholderTextColor={colors.inputPlaceholder}
-          selectionColor={BLUE}
-          style={[styles.editInput, { color: colors.textPrimary, backgroundColor: inputBackground, borderColor: previewDividerColor }]}
-        />
+          {(editingField === "date" || (editingField === "time" && timeEditMode === "picker")) && (
+            <View style={[styles.pickerPanel, { backgroundColor: inputBackground, borderColor: previewDividerColor }]}>
+              <DateTimePicker value={pickerDateValue} mode={editingField === "date" ? "date" : "time"} display={Platform.OS === "ios" ? "spinner" : "default"} onChange={handlePickerChange} locale="ko-KR" style={styles.dateTimePicker} />
+            </View>
+          )}
+          {editingField === "time" && timeEditMode === "manual" && (
+            <TextInput
+              value={editingValue}
+              onChangeText={setEditingValue}
+              autoFocus
+              placeholder="예) 오후 7:00"
+              placeholderTextColor={colors.inputPlaceholder}
+              selectionColor={BLUE}
+              style={[styles.editInput, { color: colors.textPrimary, backgroundColor: inputBackground, borderColor: previewDividerColor }]}
+            />
+          )}
+          {editingField === "time" && notificationRouteReady && editingAppointment && (
+            <ScheduleStartArrival appointment={editingAppointment} minutes={editingLead} onChange={onChangeLead} />
+          )}
+        </ScrollView>
       )}
       {notificationNeedsRoute && (
         <ScrollView
@@ -263,23 +273,10 @@ export function QuickScheduleEditStep({
           <View style={[styles.notificationControlCard, { backgroundColor: inputBackground, borderColor: previewDividerColor }]}>
             <View style={styles.notificationToggleRow}>
               <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationToggleTitle, { color: colors.textPrimary }]}>출발 알림</Text>
-              <Switch accessibilityLabel="출발 알림 받기" accessibilityHint="실시간 교통 기반 출발 알림을 켜거나 끕니다" value={notificationEnabled} onValueChange={enabled => setEditingValue(enabled ? String(previewDraft.notificationLeadMinutes ?? 60) : "none")} trackColor={{ false: colors.border, true: BLUE }} ios_backgroundColor={colors.border} thumbColor="#FFFFFF" />
+              <Switch accessibilityLabel="출발 알림 받기" accessibilityHint="지도 확인과 출발 알림을 켜거나 꺼요." value={notificationEnabled} onValueChange={enabled => setEditingValue(enabled ? String(previewDraft.notificationLeadMinutes ?? 60) : "none")} trackColor={{ false: colors.border, true: BLUE }} ios_backgroundColor={colors.border} thumbColor="#FFFFFF" />
             </View>
             {notificationEnabled ? (
               <Animated.View entering={notificationOptionsEntry}>
-                <View style={[styles.notificationLeadSection, { borderTopColor: previewDividerColor }]}>
-                  <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>출발 전 확인 시점</Text>
-                  <View accessibilityRole="radiogroup" accessibilityLabel="교통 확인 시작 시점" style={[styles.notificationOptions, largeText && styles.notificationOptionsLarge]}>
-                    {NOTIFICATION_OPTIONS.map(option => {
-                      const selected = editingValue === option.value;
-                      return (
-                        <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={`출발 ${option.label} 전부터 교통 확인`} accessibilityState={{ checked: selected }} onPress={() => setEditingValue(option.value)} style={({ pressed }) => [styles.notificationChip, largeText && styles.notificationChipLarge, { backgroundColor: selected ? selectedModeBackground : "transparent", borderColor: selected ? BLUE : previewDividerColor, opacity: pressed ? 0.72 : 1 }]}>
-                          {selected && <Ionicons accessible={false} name="checkmark-circle-outline" size={15} color={BLUE} />}
-                          <Text style={[styles.notificationChipText, { color: selected ? BLUE : colors.textPrimary }]}>{option.label}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
                   <View style={[styles.notificationModeSection, { borderTopColor: previewDividerColor }]}>
                     <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>알림 방식</Text>
                     <View accessibilityRole="radiogroup" accessibilityLabel="출발 알림 방식" style={styles.notificationModeOptions}>
@@ -295,14 +292,11 @@ export function QuickScheduleEditStep({
                         );
                       })}
                     </View>
-                    {editingAlertMode === "ALARM" && (
-                      <View accessible accessibilityLabel="교통 상황이 바뀌면 푸시 알림을 보내요" style={styles.notificationModeNote}><Ionicons accessible={false} name="notifications-outline" size={16} color={BLUE} /><Text style={[styles.notificationModeNoteText, { color: colors.textSecondary }]}>교통 상황이 바뀌면 푸시 알림을 보내요.</Text></View>
-                    )}
+                    <Text style={[styles.notificationModeNoteText, { color: colors.textSecondary }]}>{MAP_CHECK_HINT}</Text>
                     {(Platform.OS === "ios" || Platform.OS === "android") && (
                       <AlarmSoundSettings available={editingAlertMode === "ALARM"} flat />
                     )}
                   </View>
-                </View>
               </Animated.View>
             ) : null}
           </View>

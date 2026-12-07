@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import {
     getMySubscriptionPolicy,
     type SubscriptionPolicy,
 } from "../../api/subscription";
 import { getEnv } from "../../api/env";
-import { resolveProductionRouteDetailAdUnitId } from "./adMobAdUnits";
+import { resolveProductionRouteDetailAdUnitId, resolveProductionBannerAdUnitId } from "./adMobAdUnits";
 import { ensureAppTrackingTransparencyResolved } from "../privacy/trackingTransparency";
 import {
     parseRouteDetailAdFrequencyState,
@@ -15,7 +15,7 @@ import {
     type RouteDetailAdFrequencyState,
 } from "./routeDetailAdFrequency";
 
-const FREQUENCY_STORAGE_KEY = "@nolate/advertising/route-detail-frequency-v1";
+const FREQUENCY_STORAGE_KEY = "@nolate/advertising/schedule-save-frequency-v2";
 const POLICY_FRESHNESS_MS = 60 * 1000;
 const AD_RELOAD_DELAY_MS = 60 * 1000;
 const SHOW_COMPLETION_TIMEOUT_MS = 60 * 1000;
@@ -49,6 +49,22 @@ type GoogleMobileAdsModule = {
 };
 
 export type RouteDetailInterstitialOutcome = "shown" | "skipped";
+
+const advertisingListeners = new Set<() => void>();
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+function notifyAdvertising() { advertisingListeners.forEach(listener => listener()); }
+export function subscribeAdvertising(listener: () => void) {
+    advertisingListeners.add(listener);
+    return () => { advertisingListeners.delete(listener); };
+}
+export function canRequestAdvertising(): boolean {
+    return policyEnabled && sdkReady && !showInFlight && Date.now() - policyLoadedAtMs < POLICY_FRESHNESS_MS;
+}
+export function productionBannerAdUnitId() {
+    return resolveProductionBannerAdUnitId(Platform.OS,
+        getEnv("EXPO_PUBLIC_ADMOB_IOS_SCHEDULE_BANNER_ID"),
+        getEnv("EXPO_PUBLIC_ADMOB_ANDROID_SCHEDULE_BANNER_ID"));
+}
 
 let policyEnabled = false;
 let policyLoadedAtMs = 0;
@@ -102,12 +118,15 @@ function releaseInterstitial() {
 }
 
 function invalidateAdvertisingPolicy() {
+    if (expiryTimer) clearTimeout(expiryTimer);
+    expiryTimer = undefined;
     policyGeneration += 1;
     policyEnabled = false;
     policyLoadedAtMs = 0;
     policyRequest = undefined;
     sdkRequest = undefined;
     releaseInterstitial();
+    notifyAdvertising();
 }
 
 function scheduleReload() {
@@ -126,10 +145,12 @@ async function updateFrequencyState<T>(
 ): Promise<T> {
     const run = storageQueue.then(async () => {
         const nowMs = Date.now();
-        const state = parseRouteDetailAdFrequencyState(
-            await AsyncStorage.getItem(FREQUENCY_STORAGE_KEY),
-            nowMs,
-        );
+        const stored = await AsyncStorage.getItem(FREQUENCY_STORAGE_KEY);
+        // Carry daily impressions/cooldown across upgrades; route entries are not completed saves.
+        const legacy = stored === null
+            ? await AsyncStorage.getItem("@nolate/advertising/route-detail-frequency-v1") : null;
+        const state = parseRouteDetailAdFrequencyState(stored ?? legacy, nowMs);
+        if (stored === null) state.entriesSinceLastAd = 0;
         const next = operation(state, nowMs);
         await AsyncStorage.setItem(FREQUENCY_STORAGE_KEY, JSON.stringify(next.state));
         return next.result;
@@ -186,7 +207,7 @@ async function initializeAdSdk() {
         await createAndLoadInterstitial();
         return;
     }
-    if (!__DEV__ && !productionAdUnitId()) return;
+    if (!__DEV__ && !productionAdUnitId() && !productionBannerAdUnitId()) return;
 
     const requestGeneration = policyGeneration;
     const request = (async () => {
@@ -212,6 +233,7 @@ async function initializeAdSdk() {
         await ads.default().initialize();
         if (!policyEnabled || requestGeneration !== policyGeneration) return;
         sdkReady = true;
+        notifyAdvertising();
         await createAndLoadInterstitial();
     })().catch(() => undefined).finally(() => {
         if (sdkRequest === request) sdkRequest = undefined;
@@ -224,11 +246,11 @@ async function initializeAdSdk() {
  * Refreshes the backend kill switch and preloads a test/production interstitial without blocking
  * navigation. A failed or stale policy always disables ads.
  */
-export async function primeRouteDetailAdvertising(force = false): Promise<void> {
+export async function primeRouteDetailAdvertising(force = false, maxAgeMs = POLICY_FRESHNESS_MS): Promise<void> {
     if (force) invalidateAdvertisingPolicy();
 
     const nowMs = Date.now();
-    if (!force && policyLoadedAtMs > 0 && nowMs - policyLoadedAtMs < POLICY_FRESHNESS_MS) {
+    if (!force && policyLoadedAtMs > 0 && nowMs - policyLoadedAtMs < Math.min(maxAgeMs, POLICY_FRESHNESS_MS)) {
         if (policyEnabled) initializeAdSdk().catch(() => undefined);
         return;
     }
@@ -240,6 +262,9 @@ export async function primeRouteDetailAdvertising(force = false): Promise<void> 
             if (requestGeneration !== policyGeneration) return;
             policyEnabled = shouldEnableRouteDetailAdvertising(policy);
             policyLoadedAtMs = Date.now();
+            if (expiryTimer) clearTimeout(expiryTimer);
+            expiryTimer = setTimeout(notifyAdvertising, POLICY_FRESHNESS_MS);
+            notifyAdvertising();
             if (!policyEnabled) {
                 releaseInterstitial();
                 return;
@@ -250,6 +275,7 @@ export async function primeRouteDetailAdvertising(force = false): Promise<void> 
             if (requestGeneration !== policyGeneration) return;
             policyEnabled = false;
             policyLoadedAtMs = Date.now();
+            notifyAdvertising();
             releaseInterstitial();
         })
         .finally(() => {
@@ -274,12 +300,12 @@ export function disableRouteDetailAdvertising() {
 
 /**
  * Attempts an ad only when the cached backend policy is fresh and the frequency cap allows it.
- * Every failure path resolves as skipped so route navigation can continue immediately.
+ * Failed/unready inventory is skipped; no ad load is awaited at the completion point.
  */
-export async function showRouteDetailInterstitialIfEligible(
-    options: { suppress?: boolean } = {},
+async function showInterstitialAtCompletion(
+    options: { suppress?: boolean; isStillEligible?: () => boolean } = {},
 ): Promise<RouteDetailInterstitialOutcome> {
-    if (options.suppress) return "skipped";
+    if (options.suppress || AppState.currentState !== "active" || options.isStillEligible?.() === false) return "skipped";
 
     const nowMs = Date.now();
     if (!policyEnabled || nowMs - policyLoadedAtMs >= POLICY_FRESHNESS_MS) {
@@ -292,7 +318,8 @@ export async function showRouteDetailInterstitialIfEligible(
         return { state: decision.state, result: decision.eligible };
     }).catch(() => false);
     if (
-        !policyEnabled ||
+        !policyEnabled || Date.now() - policyLoadedAtMs >= POLICY_FRESHNESS_MS ||
+        AppState.currentState !== "active" || options.isStillEligible?.() === false ||
         !eligible ||
         showInFlight ||
         !interstitialLoaded ||
@@ -303,6 +330,7 @@ export async function showRouteDetailInterstitialIfEligible(
     }
 
     showInFlight = true;
+    notifyAdvertising();
     showOpened = false;
     const completion = new Promise<boolean>((resolve) => {
         showCompletion = resolve;
@@ -316,8 +344,8 @@ export async function showRouteDetailInterstitialIfEligible(
     });
 
     try {
-        await interstitial.show();
-        const opened = await Promise.race([completion, timeout]);
+        const showing = interstitial.show().then(() => completion);
+        const opened = await Promise.race([completion, showing, timeout]);
         return opened ? "shown" : "skipped";
     } catch {
         releaseInterstitial();
@@ -327,6 +355,7 @@ export async function showRouteDetailInterstitialIfEligible(
         if (completionTimeout) clearTimeout(completionTimeout);
         showInFlight = false;
         showCompletion = undefined;
+        notifyAdvertising();
     }
 }
 
@@ -343,4 +372,29 @@ export function setRouteDetailAdsModuleLoaderForTests(
     loadGoogleMobileAds = loader
         ? async () => await loader() as GoogleMobileAdsModule
         : defaultGoogleMobileAdsLoader;
+}
+
+let opportunityInFlight = false;
+export async function showRouteDetailInterstitialIfEligible(
+    options: { suppress?: boolean; isStillEligible?: () => boolean } = {},
+): Promise<RouteDetailInterstitialOutcome> {
+    if (opportunityInFlight) return "skipped";
+    opportunityInFlight = true;
+    const generation = policyGeneration;
+    try {
+        return await showInterstitialAtCompletion({ ...options,
+            isStillEligible: () => generation === policyGeneration && options.isStillEligible?.() !== false,
+        });
+    } finally { opportunityInFlight = false; }
+}
+
+/** Only call at the end of a successfully saved schedule, after its editor closes. */
+export const showScheduleSavedInterstitialIfEligible = showRouteDetailInterstitialIfEligible;
+
+export async function loadBannerAdvertisingModule(): Promise<typeof import("react-native-google-mobile-ads") | undefined> {
+    if (!canRequestAdvertising() || Platform.OS === "web") return undefined;
+    const generation = policyGeneration;
+    const module = await loadGoogleMobileAds();
+    return generation === policyGeneration && canRequestAdvertising()
+        ? module as unknown as typeof import("react-native-google-mobile-ads") : undefined;
 }

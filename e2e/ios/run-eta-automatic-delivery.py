@@ -41,6 +41,9 @@ def verify_saved_route(saved, provider):
     assert (saved['originLat'], saved['originLng'], saved['destinationLat'], saved['destinationLng']) == (
         37.65636195, 127.06342739, 37.48426844, 126.92977778)
     route = json.loads(saved['routeJson'])
+    if route.get('departureAlarmOnly'):
+        assert route['departureProvider'].lower() == provider
+        return
     assert route['provider'] == provider
     rides = [leg for leg in route['transitLegs'] if leg['kind'] != 'WALK']
     assert len(rides) == 2 and all(leg['kind'] == 'SUBWAY' for leg in rides)
@@ -103,7 +106,7 @@ def main():
     fixture.add_argument('--copied-input', type=Path)
     fixture.add_argument('--public-nowon-sillim', action='store_true',
                          help='Create the route in the app from fixed public station coordinates in isolated H2')
-    parser.add_argument('--journey-provider', choices=('odsay', 'tmap'), default='odsay')
+    parser.add_argument('--journey-provider', choices=('tmap',), default='tmap')
     parser.add_argument('--target-lead-minutes', type=int, choices=(75, 80, 90), default=75)
     parser.add_argument('--arm-delay-seconds', type=int, default=0)
     parser.add_argument('--verify-postdeparture-cadence', action='store_true',
@@ -113,8 +116,6 @@ def main():
     assert 0 <= args.arm_delay_seconds <= 900
     assert not args.verify_postdeparture_cadence or args.arm_delay_seconds == 0
     if args.public_nowon_sillim:
-        if args.journey_provider != 'odsay':
-            parser.error('The public station fixture uses ODsay')
         fixture_input = '--public-nowon-sillim'
     else:
         copied = args.copied_input.resolve(strict=True)
@@ -249,7 +250,7 @@ def main():
         if args.public_nowon_sillim:
             assert prepared['publicStationFixture'] is True and prepared['copiedFromScheduleId'] is None
         target = dt.datetime.fromisoformat(prepared['targetArrivalAt']).astimezone(SEOUL).isoformat()
-        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=BASE, EXPO_PUBLIC_TRANSIT_PROVIDER=args.journey_provider,
+        env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=BASE,
                    NOLATE_E2E_METRO_CACHE_NAMESPACE=root.name,
                    REACT_NATIVE_PACKAGER_HOSTNAME='127.0.0.1', CI='1')
         with log('metro.log') as output:

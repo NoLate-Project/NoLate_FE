@@ -1,6 +1,8 @@
 import { StyleSheet } from "react-native";
 import { AGENDA_TIMELINE } from "./ScheduleAgendaCard.styles";
 
+export const AGENDA_SHEET_CONTENT_TOP = 4;
+
 /** ScheduleAgendaViews 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
 const styles = StyleSheet.create({
     agendaPanelSurface: {
@@ -28,14 +30,19 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
     },
     sheetScheduleContent: {
-        paddingTop: 4,
+        paddingTop: AGENDA_SHEET_CONTENT_TOP,
     },
     nowRow: { flexDirection: "row", alignItems: "center", gap: AGENDA_TIMELINE.gap, minHeight: 28 },
-    nowTime: { width: AGENDA_TIMELINE.timeWidth, fontVariant: ["tabular-nums"], fontSize: 12, lineHeight: 18, fontWeight: "700" },
+    nowPinned: { marginHorizontal: 16, marginTop: AGENDA_SHEET_CONTENT_TOP },
+    sheetScheduleAfterClock: { paddingTop: 0 },
+    nowTimeColumn: { width: AGENDA_TIMELINE.timeWidth, flexDirection: "row", alignItems: "center", gap: 4 },
+    nowClockClip: { flex: 1, overflow: "hidden" },
+    nowTime: { fontVariant: ["tabular-nums"], fontSize: 12, lineHeight: 18, fontWeight: "700" },
     nowRail: { width: AGENDA_TIMELINE.dotSize, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
     nowConnector: { position: "absolute", width: 1 },
     nowDot: { width: 8, height: 8, borderRadius: 4 },
     nowLine: { flex: 1, height: 1, opacity: 0.64 },
+    nowMovingRow: { zIndex: 1 },
     sheetWeekday: {
         fontSize: 13,
         lineHeight: 18,
@@ -68,6 +75,14 @@ const styles = StyleSheet.create({
     scroll: {
         flex: 1,
         minHeight: 0,
+    },
+    dayMotionViewport: {
+        flex: 1,
+        minHeight: 0,
+        overflow: "hidden",
+    },
+    dayMotionLayer: {
+        ...StyleSheet.absoluteFillObject,
     },
     floatingBarContentEnd: {
         paddingBottom: 24,

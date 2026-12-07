@@ -106,8 +106,8 @@ export function ScheduleDetailBackground({
     toggleParticipantsExpanded,
     topCardAccentText,
   } = presentation;
-  const externalRoute = !presentation.loadError && (presentation.authoritativeDetailLoaded || presentation.internalPreviewItem)
-    ? getExternalMapRoute(item, presentation.currentMemberId) : null;
+  const detailReady = !presentation.loadError && (presentation.authoritativeDetailLoaded || presentation.internalPreviewItem);
+  const externalRoute = detailReady ? getExternalMapRoute(item, presentation.currentMemberId) : null;
   const [chooser, setChooser] = React.useState<"alarm" | "manual" | null>(null);
   const mapChooserVisibleHere = presentation.scheduleScreenVisible || Boolean(presentation.internalPreviewItem);
   React.useEffect(() => {
@@ -121,7 +121,20 @@ export function ScheduleDetailBackground({
   const alarmEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled;
   const ownEstimate = !presentation.inspectedTravelPlan || presentation.inspectedTravelPlan.memberId === presentation.currentMemberId;
   const personalPlan = item.myTravelPlan ?? item;
-  const departureTime = alarmEnabled && ownEstimate && presentation.recommendedDepartureAt
+  const sharedDeparture = participantCount > 1;
+  const actualDeparture = formatRouteClock(presentation.currentMemberDepartedAt);
+  const canRecordDeparture = detailReady && presentation.currentMemberId != null &&
+    !presentation.inspectedTravelPlan && item.travelCollaborationEnabled !== false &&
+    item.shareContentMode !== "SCHEDULE_ONLY" && !item.allDay && !actualDeparture &&
+    (sharedDeparture || alarmEnabled) && !routeSavePending && !canRetryRouteSave &&
+    presentation.nowMs < Date.parse(item.hasEndTime && item.endAt ? item.endAt : item.startAt);
+  const departureAction = canRecordDeparture ? {
+    shared: sharedDeparture,
+    pending: presentation.departureActionPending,
+    failed: presentation.departureSubmissionStatus === 'failed',
+    onPress: presentation.recordDeparture,
+  } : undefined;
+  const departureTime = !actualDeparture && alarmEnabled && ownEstimate && presentation.recommendedDepartureAt
     ? formatRouteClock(presentation.recommendedDepartureAt) : undefined;
   const travelMinutes = getAlarmTravelMinutes(item, presentation.departureStatus, presentation.recommendedDepartureAt);
   const mapActionSurface = {
@@ -180,6 +193,7 @@ export function ScheduleDetailBackground({
   return (
     <>
       {chooser && mapChooserVisibleHere && externalRoute && <ExternalMapChooser route={externalRoute} fromAlarm={chooser === "alarm"}
+        departureAction={departureAction} actualDeparture={actualDeparture}
         onClose={() => setChooser(null)} />}
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       {shouldRenderMap ? (
@@ -211,6 +225,7 @@ export function ScheduleDetailBackground({
         </Reanimated.View>
       ) : isPlainSchedule ? (
         <PlainScheduleDetailView
+          advertisingEnabled={presentation.scheduleScreenVisible && !presentation.internalPreviewItem && !presentation.navigationMode && !presentation.departureAlarmTap && !presentation.liveActivityEntry && !editing}
           item={item}
           onAddMemo={presentation.canEditSchedule ? () => presentation.openScheduleEditor("memo") : undefined}
           contentTopInset={
@@ -228,17 +243,19 @@ export function ScheduleDetailBackground({
             externalRoute || canRetryRouteSave || routeSavePending || routeSaveConfirmed || item.routeSetupRequired === true ||
             participantCount > 1
               ? {
+                  departureAction: externalRoute ? undefined : departureAction,
                   mapSummary: externalRoute && !routeSavePending && !routeSaveConfirmed && !canRetryRouteSave ? {
                     mode: externalRoute.mode,
                     origin: mapPlaceLabel(externalRoute.origin),
                     destination: mapPlaceLabel(externalRoute.destination),
-                    notificationLabel: getDepartureAlertLabel(alarmEnabled, personalPlan.alertMode, personalPlan.notificationLeadMinutes),
+                    notificationLabel: getDepartureAlertLabel(alarmEnabled, personalPlan.alertMode),
                     minutes: departureTime ? travelMinutes : undefined,
                     departure: departureTime,
+                    actualDeparture,
                   } : undefined,
                   statusLabel: routeSavePending ? '저장 중' : canRetryRouteSave ? '저장하지 못했어요'
-                    : routeSaveConfirmed ? '저장했어요' : departureTime ? `${departureTime} 출발` : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
-                  actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '지도 앱 열기' : '출발 알림 설정',
+                    : routeSaveConfirmed ? '저장했어요' : actualDeparture ? `${actualDeparture} 출발` : departureTime ? `${departureTime} 출발` : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
+                  actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '길찾기' : '출발 알림 설정',
                   pending: routeSavePending,
                   confirmed: routeSaveConfirmed && !routeSavePending && !canRetryRouteSave,
                   onPress: canRetryRouteSave ? retryRouteSave : externalRoute ? () => setChooser("manual") : openCurrentRoutePlanner,

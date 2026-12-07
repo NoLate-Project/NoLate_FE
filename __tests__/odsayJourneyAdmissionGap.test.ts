@@ -1,4 +1,4 @@
-import { parseTransitOptionsFromOdsay } from '../src/modules/map/odsayApi';
+import { parseTransitOptionsFromOdsay } from '../test-support/legacyTransitFixture';
 import { resolveJourneyBusRouteMapping } from '../src/modules/journey/journeyBusRouteBinding';
 import { buildJourneyRouteInput } from '../src/modules/journey/journeyRouteInput';
 import { savedJourneyEntryIssue } from '../src/modules/journey/savedJourneyEntry';

@@ -150,6 +150,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  override func customize(_ rootView: UIView) {
+    super.customize(rootView)
+    if let cover = (rootView as? RCTSurfaceHostingProxyRootView)?.loadingView {
+      StartupLogoMotion.attach(to: cover)
+    }
+  }
+
   // Extension point for config-plugins
 
   override func sourceURL(for bridge: RCTBridge) -> URL? {

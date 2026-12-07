@@ -57,7 +57,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log("iOS journey TestFlight candidate flags verified; no build command was supplied.");
   } else {
     if (command[0] === "xcodebuild") {
-      for (const name of ["EXPO_PUBLIC_API_BASE_URL", "EXPO_PUBLIC_ODSAY_IOS_API_KEY",
+      for (const name of ["EXPO_PUBLIC_API_BASE_URL",
         "EXPO_PUBLIC_TMAP_APP_KEY"]) {
         if (!env[name] || env[name].startsWith("YOUR_")) {
           throw new Error(`${name} is required for a usable TestFlight archive`);

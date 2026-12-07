@@ -1,4 +1,5 @@
-import { newRouteArrivalLead } from "../../arrivalLeadPreference";
+import { useDraftArrivalLead } from './ScheduleStartArrival';
+import { savedArrivalLead } from "../../arrivalLead";
 import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -19,6 +20,7 @@ import { resolveScheduleAlertModePayload } from '../../scheduleAlertMode';
 import { getImportedTicket } from '../../importedTicket';
 import { getRouteInfoFromRoute, isSameScheduleDraftRoute } from '../../routeInfo';
 import {
+  endAfterStartTimeChange,
   getScheduleCalendarDateKey,
   getScheduleFormEndWhenMovingStartDate,
   normalizeScheduleFormRange,
@@ -28,8 +30,8 @@ import {
   buildScheduleFormLocationName,
   buildScheduleFormPlace,
 } from '../../scheduleFormPlace';
-import { hasPersistableScheduleRoute } from '../../scheduleRouteTiming';
-import { refreshOdsayScheduleTiming } from '../../refreshOdsayScheduleTiming';
+import { changeScheduleArrivalLead, hasPersistableScheduleRoute } from '../../scheduleRouteTiming';
+import { resolveDraftTiming } from '../../resolveDraftTiming';
 import CalendarGlassSurface from '../calendar/CalendarGlassSurface';
 
 import {
@@ -321,7 +323,7 @@ export function useScheduleAddModalController({
   ]);
 
   // 현재 입력한 장소와 일정 시작 시각을 경로 선택 화면에 그대로 전달한다.
-  const openRoutePlanner = useCallback(async (preferTransit = false) => {
+  const openRoutePlanner = useCallback((preferTransit = false) => {
     if (submitInFlightRef.current) return;
     // 파서 목적지를 좌표로 보강하던 느린 응답이 사용자가 경로 화면에서
     // 직접 고른 장소를 뒤늦게 덮지 못하도록 먼저 무효화한다.
@@ -354,19 +356,24 @@ export function useScheduleAddModalController({
     pendingRouteTimingTargetArrivalRef.current = targetArrivalAt.toISOString();
     setRoutePlannerInitial(
       sessionId,
-      { ...buildScheduleRoutePlannerInitial({
-        origin: nextOrigin,
-        destination: nextDestination,
-        travelMode: preferTransit && !route ? 'TRANSIT' : travelMode,
-        travelMinutes,
-        departureAt: departAt,
-        route,
-        locationName:
-          nextOrigin?.name && nextDestination?.name
-            ? `${nextOrigin.name} → ${nextDestination.name}`
-            : nextDestination?.name ?? nextOrigin?.name,
-        targetArrivalAt,
-      }), arrivalLeadMinutes: await newRouteArrivalLead(route), returnToScheduleDraft: true },
+      {
+        ...buildScheduleRoutePlannerInitial({
+          origin: nextOrigin,
+          destination: nextDestination,
+          travelMode: preferTransit && !route ? 'TRANSIT' : travelMode,
+          travelMinutes,
+          departureAt: departAt,
+          route,
+          locationName:
+            nextOrigin?.name && nextDestination?.name
+              ? `${nextOrigin.name} → ${nextDestination.name}`
+              : nextDestination?.name ?? nextOrigin?.name,
+          targetArrivalAt,
+        }),
+        calendarId: category?.calendarId,
+        inheritArrivalLead: savedArrivalLead(route) === undefined,
+        returnToScheduleDraft: true,
+      },
     );
 
     Keyboard.dismiss();
@@ -378,6 +385,7 @@ export function useScheduleAddModalController({
     closeSheet(undefined, { notifyCloseStart: false });
     router.push({ pathname: '/schedule/route-select', params: { sessionId } });
   }, [
+    category?.calendarId,
     closeSheet,
     destinationResolutionSequenceRef,
     allDay,
@@ -489,7 +497,7 @@ export function useScheduleAddModalController({
       submitInFlightRef.current = true;
       setSubmitting(true);
       setFormError(null);
-      const reconciledRouteTiming = await refreshOdsayScheduleTiming({
+      const reconciledRouteTiming = await resolveDraftTiming({
         departAt,
         route,
         travelMinutes,
@@ -552,6 +560,8 @@ export function useScheduleAddModalController({
     }
   };
 
+  const arrivalLead = useDraftArrivalLead(routeReady, route, category?.calendarId);
+
   // 캘린더에서 선택한 날짜를 시작/종료 날짜에 반영한다.
   const onDayPress = useCallback(
     (day: { dateString: string }) => {
@@ -598,8 +608,16 @@ export function useScheduleAddModalController({
     }
     if (!selected) return;
     markFormDirty();
-    if (picker === 'startTime') setStartTime(selected);
-    else if (picker === 'endTime') {
+    if (picker === 'startTime') {
+      const nextEnd = routeReady && endAfterStartTimeChange(
+        { startDay, startTime, endDay, endTime, allDay, hasEndTime }, selected,
+      );
+      if (nextEnd) {
+        setEndDay(startOfLocalScheduleDay(nextEnd));
+        setEndTime(nextEnd);
+      }
+      setStartTime(selected);
+    } else if (picker === 'endTime') {
       setHasEndTime(true);
       setEndTime(selected);
     }
@@ -776,6 +794,13 @@ export function useScheduleAddModalController({
     requestClose,
     routeInfo,
     routeReady,
+    arrivalLead,
+    onArrivalLeadChange(minutes: number) {
+      markFormDirty();
+      const timing = changeScheduleArrivalLead(route, minutes, mergeDateTime(startDay, startTime), travelMinutes);
+      setRoute(timing.route);
+      setDepartAt(timing.departAt);
+    },
     routePlannedArrivalAt: routeTimingTargetArrivalRef.current,
     saveBackgroundColor,
     saveDisabled,

@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { type Dispatch, type SetStateAction, useEffect, useRef, useState } from "react";
+import React, { type Dispatch, type SetStateAction, useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
@@ -12,11 +12,16 @@ import {
   type QuickSchedulePreviewDraft as PreviewDraft,
   type QuickSchedulePreviewField as PreviewField,
 } from "../../quickScheduleDraft";
+import { changeScheduleArrivalLead } from "../../scheduleRouteTiming";
+import { getRouteInfoFromRoute } from "../../routeInfo";
+import ScheduleTravelTimes from "./ScheduleTravelTimes";
+import { arrivalCaption } from "./ScheduleStartArrival";
 import CategoryPickerRow from "./CategorySelectBox";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
 import {
   BLUE,
+  dateFromDraftTime,
   EXPANDED_CARD_RADIUS,
   FIELD_LABEL,
   QUICK_ANALYSIS_MOTION,
@@ -30,9 +35,10 @@ type PreviewColors = {
 };
 
 type QuickSchedulePreviewStepProps = {
+  arrivalLead: number;
   animateDestinationNotice: boolean;
   colors: PreviewColors;
-  getPreviewValue: (draft: PreviewDraft, field: PreviewField) => string;
+  getPreviewValue: (draft: PreviewDraft, field: PreviewField, compact?: boolean) => string;
   initialScrollY: number;
   returnFocusField: PreviewField | null;
   mode: string;
@@ -57,6 +63,9 @@ type QuickSchedulePreviewStepProps = {
   restoreEndAfterSaveError: boolean;
   saveFailed: boolean;
   selectedCategory?: ScheduleCategory;
+  onArrivalEditorToggle: (open: boolean) => void;
+  selectingField: boolean;
+  setSelectingField: (open: boolean) => void;
   selectedCategoryId: string;
   setPreviewCategoryPickerOpen: Dispatch<SetStateAction<boolean>>;
   setPreviewDraft: Dispatch<SetStateAction<PreviewDraft | null>>;
@@ -74,6 +83,7 @@ const SAVE_ERROR_MESSAGE = "일정을 저장하지 못했어요.";
 
 /** 분석된 일정의 핵심 필드, 카테고리와 저장 전 검토 상태를 한 화면에 표시한다. */
 export function QuickSchedulePreviewStep({
+  arrivalLead,
   animateDestinationNotice,
   colors,
   getPreviewValue,
@@ -101,6 +111,9 @@ export function QuickSchedulePreviewStep({
   restoreEndAfterSaveError,
   saveFailed,
   selectedCategory,
+  onArrivalEditorToggle,
+  selectingField,
+  setSelectingField,
   selectedCategoryId,
   setPreviewCategoryPickerOpen,
   setPreviewDraft,
@@ -110,6 +123,11 @@ export function QuickSchedulePreviewStep({
   warningTextColor,
   writableCategories,
 }: QuickSchedulePreviewStepProps) {
+  const appointment = dateFromDraftTime(previewDraft.date, previewDraft.time);
+  const caption = arrivalCaption(appointment, arrivalLead);
+  const hasRoute = canUseRouteNotification(previewDraft);
+  const routeInfo = hasRoute ? getRouteInfoFromRoute(previewDraft.route, previewDraft) : undefined;
+  const muted = mode === "dark" ? "#AEAEB2" : colors.textSecondary;
   const initialContentOffset = useRef({ x: 0, y: initialScrollY }).current;
   const animateSourceReveal = useRef(false);
   const previewScroll = useRef<ScrollView>(null);
@@ -123,7 +141,6 @@ export function QuickSchedulePreviewStep({
   const editHeading = useRef<Text>(null);
   const editButton = useRef<View>(null);
   const editModeChanged = useRef(false);
-  const [selectingField, setSelectingField] = useState(false);
   const { fontScale, width } = useWindowDimensions();
   const largeText = fontScale > 1.35;
   const inlineDateTime = fontScale <= 1.15 && width >= 375;
@@ -173,7 +190,7 @@ export function QuickSchedulePreviewStep({
 
   /** 보조기기가 읽을 필드 값과 검토 배지를 하나의 문장으로 결합한다. */
   const getPreviewAccessibilityValue = (field: PreviewField) =>
-    [getPreviewValue(previewDraft, field), getPreviewBadge(field)]
+    [getPreviewValue(previewDraft, field), field === "time" && caption, getPreviewBadge(field)]
       .filter(Boolean)
       .join(", ");
 
@@ -304,7 +321,6 @@ export function QuickSchedulePreviewStep({
             </View>
           )}
           <View style={!largeText && styles.previewInfoCopy}>
-            {!largeText && <Text style={[styles.previewLabel, { color: previewLabelColor }]}>일시</Text>}
             <View testID="quick-schedule-preview-date-time" style={[styles.previewDateTimeValue, inlineDateTime && styles.previewDateTimeValueInline]}>
               {(["date", "time"] as const).map(field => (
                 <Pressable
@@ -326,8 +342,8 @@ export function QuickSchedulePreviewStep({
                   <View style={largeText ? styles.previewInfoCopy : styles.previewInlineCopy}>
                     {largeText && <Text style={[styles.previewLabel, { color: previewLabelColor }]}>{FIELD_LABEL[field]}</Text>}
                     <View style={styles.previewInlineContent}>
-                      <Text lineBreakStrategyIOS="hangul-word" style={[styles.previewInlineValue, { color: colors.textPrimary }]}>
-                        {getPreviewValue(previewDraft, field)}
+                      <Text lineBreakStrategyIOS="hangul-word" style={[styles.previewInlineValue, field === "time" && styles.previewClock, { color: colors.textPrimary }]}>
+                        {getPreviewValue(previewDraft, field, true)}
                       </Text>
                       {renderPreviewBadge(field)}
                     </View>
@@ -352,12 +368,24 @@ export function QuickSchedulePreviewStep({
         >
           <View style={[styles.previewInfoIcon, { backgroundColor: previewIconBackground }]}><Ionicons accessible={false} name="location-outline" size={16} color={BLUE} /></View>
           <View style={styles.previewInfoCopy}>
-            <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>장소 (선택)</Text>
-            <View style={styles.previewInfoValueRow}><Text numberOfLines={largeText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.previewInfoValue, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, "location")}</Text>{renderPreviewBadge("location")}</View>
+            {largeText && <Text style={[styles.previewLabel, { color: muted }]}>장소</Text>}
+            <View style={styles.previewInfoValueRow}><Text numberOfLines={largeText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.previewInfoValue, { color: colors.textPrimary }]}>{previewDraft.location === "장소 미정" ? "장소 추가" : getPreviewValue(previewDraft, "location")}</Text>{renderPreviewBadge("location")}</View>
           </View>
           {fieldChevron}
         </Pressable>
 
+        {hasRoute && (
+          <View style={[styles.travel, { backgroundColor: colors.surface2 }]}>
+            <ScheduleTravelTimes startAt={appointment} routeInfo={routeInfo}
+              arrivalLeadMinutes={arrivalLead} routePlannedArrivalAt={previewDraft.routeTimingPreviousArrivalAt}
+              onEditorToggle={onArrivalEditorToggle}
+              onArrivalLeadChange={submitting ? undefined : minutes => setPreviewDraft(current => {
+                if (!current) return current;
+                const start = dateFromDraftTime(current.date, current.time);
+                return { ...current, ...changeScheduleArrivalLead(current.route, minutes, start, current.travelMinutes) };
+              })} />
+          </View>
+        )}
         {destinationChanged && (
           <Reanimated.View entering={animateDestinationNotice ? previewDetailEntry : undefined} style={[styles.previewRouteReset, { backgroundColor: colors.surface2 }]}>
             <Text accessibilityLiveRegion="polite" lineBreakStrategyIOS="hangul-word" style={[styles.previewRouteResetText, { color: colors.textSecondary }]}>
@@ -392,14 +420,15 @@ export function QuickSchedulePreviewStep({
                 accessibilityLabel={`${FIELD_LABEL[field]} 수정`}
                 accessibilityValue={{ text: getPreviewAccessibilityValue(field) }}
                 accessibilityState={{ disabled: submitting }}
-                style={({ pressed }) => [styles.previewOptionalItem, field === "memo" && styles.previewOptionalItemTrailing, { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
+                style={({ pressed }) => [styles.previewOptionalItem, largeText && styles.optionalStack, field === "memo" && styles.previewOptionalItemTrailing, { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
               >
-                <View style={[styles.previewInfoIcon, { backgroundColor: largeText ? previewIconBackground : colors.surface2 }]}>
-                  <Ionicons accessible={false} name={field === "notification" ? "notifications-outline" : "document-text-outline"} size={16} color={largeText ? BLUE : colors.textSecondary} />
-                </View>
-                <View style={styles.previewOptionalCopy}>
-                  <Text style={[styles.previewLabel, { color: previewLabelColor }]}>{field === "notification" ? "출발 알림" : FIELD_LABEL[field]}</Text>
-                  <View style={styles.previewOptionalValueRow}><Text numberOfLines={field === "memo" ? 2 : 1} style={[styles.previewOptionalValue, { color: colors.textPrimary }]}>{getPreviewValue(previewDraft, field)}</Text>{renderPreviewBadge(field)}</View>
+                <Text style={[styles.optionalLabel, { color: muted }]}>{field === "notification" ? "출발 알림" : "메모"}</Text>
+                <View style={styles.previewOptionalValueRow}>
+                  <Text numberOfLines={largeText ? undefined : field === "memo" ? 2 : 1}
+                    style={[styles.previewOptionalValue, { color: colors.textPrimary }]}>
+                    {field === "memo" && previewDraft.memo === "메모 없음" ? "메모 추가" : getPreviewValue(previewDraft, field)}
+                  </Text>
+                  {renderPreviewBadge(field)}
                 </View>
                 {fieldChevron}
               </Pressable>

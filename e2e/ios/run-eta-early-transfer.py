@@ -631,8 +631,6 @@ def main():
             assert worker['effectiveSnapshot']['accepted'] is (phase not in ('transfer-first-unobserved', 'early-transfer-risk', 'unknown', 'late'))
             target = instant(worker['targetArrivalAt']).astimezone(SEOUL).isoformat()
         env = dict(os.environ, EXPO_PUBLIC_LOCAL_API_BASE_URL=base, EXPO_NO_DOTENV='1',
-                   EXPO_PUBLIC_ODSAY_IOS_API_KEY='', EXPO_PUBLIC_ODSAY_ANDROID_API_KEY='',
-                   EXPO_PUBLIC_ODSAY_ISOLATED_SIMULATOR_FIXTURE='1',
                    REACT_NATIVE_PACKAGER_HOSTNAME='127.0.0.1', CI='1')
         with log('metro.log') as output:
             metro = subprocess.Popen(['npx', 'expo', 'start', '--dev-client', '--localhost', '--port', '8086', '--max-workers', '2'],

@@ -105,20 +105,6 @@ export function createEditStyles(options: QuickScheduleModalStylesOptions) {
         alignSelf: "stretch",
         height: 180,
     },
-        aiHint: {
-        marginHorizontal: 12,
-        minHeight: 34,
-        borderRadius: 12,
-        paddingHorizontal: 10,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-    },
-        aiHintText: {
-        flex: 1,
-        fontSize: 11,
-        lineHeight: 16,
-        fontWeight: "600",
-    },
+        dateTimeContent: { gap: 12 },
     });
 }

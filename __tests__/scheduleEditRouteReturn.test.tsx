@@ -378,17 +378,25 @@ describe("ScheduleEditScreen route return", () => {
                     backgroundColor: "#F7F7F8",
                 });
             }
-            expect(dateTimeRow.findByProps({ name: "calendar-outline" }).props.accessible).toBe(false);
-            expect(dateTimeRow.findByProps({ name: "time-outline" }).props.accessible).toBe(false);
+            expect(dateTimeRow.findAllByProps({ name: "calendar-outline" })).toHaveLength(0);
+            expect(dateTimeRow.findAllByProps({ name: "time-outline" })).toHaveLength(0);
             const dateValue = dateTimeRow.findAllByType(Text).find(({ props }) =>
                 typeof props.children === "string" && /^\d{4}\./.test(props.children),
             );
-            expect(StyleSheet.flatten(dateValue?.props.style)).toMatchObject({
-                color: "#000000",
-                fontSize: 13,
-                fontVariant: ["tabular-nums"],
-            });
+            if (row === "start") {
+                expect(StyleSheet.flatten(dateValue?.props.style)).toMatchObject({
+                    color: "#000000", fontSize: 15, fontVariant: ["tabular-nums"],
+                });
+            } else {
+                expect(dateTimeRow.findByProps({ children: "같은 날" })).toBeTruthy();
+            }
         }
+        const calendar = renderer!.root.findByProps({ accessibilityLabel: "저장할 캘린더" });
+        expect(calendar.props.accessibilityState.expanded).toBe(false);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "공유 캘린더 관리" })).toBeTruthy();
+        await act(async () => calendar.props.onPress());
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "개인 일정 캘린더 선택" }).props.onPress());
+        expect(calendar.props.accessibilityState.expanded).toBe(false);
         const endToggle = renderer!.root.findByProps({ testID: "schedule-edit-end-toggle-row" });
         expect(endToggle.findByProps({ accessibilityLabel: "종료 시간" })).toBeTruthy();
         expect(renderer!.root.findByProps({ testID: "schedule-edit-end-row" })
@@ -408,15 +416,15 @@ describe("ScheduleEditScreen route return", () => {
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ accessibilityLabel: "일정 제목" }).props.style,
         )).toMatchObject({
-            fontSize: 16,
-            lineHeight: 22,
-            fontWeight: "600",
+            fontSize: 19,
+            lineHeight: 25,
+            fontWeight: "700",
         });
         expect(renderer!.root.findByProps({ accessibilityLabel: "일정 제목" }).props.placeholderTextColor)
             .toBe("rgba(60,60,67,0.56)");
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "schedule-edit-start-row" }).props.style,
-        )).toMatchObject({ minHeight: 58 });
+        )).toMatchObject({ minHeight: 52 });
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ accessibilityLabel: "일정 메모" }).props.style,
         )).toMatchObject({
@@ -429,7 +437,7 @@ describe("ScheduleEditScreen route return", () => {
             .toBe("rgba(60,60,67,0.56)");
         renderer!.root.findAllByType(Switch).forEach((toggle) => {
             expect(StyleSheet.flatten(toggle.props.style)).toMatchObject({
-                transform: [{ scaleX: 0.88 }, { scaleY: 0.88 }],
+                transform: [{ scale: 0.88 }],
             });
         });
         await act(async () => endToggle.findByProps({ accessibilityLabel: "종료 시간" }).props.onValueChange(false));
@@ -642,6 +650,7 @@ describe("ScheduleEditScreen route return", () => {
             params: { sessionId },
         });
         expect(getRoutePlannerInitial(sessionId)).toEqual({
+            calendarId: null,
             returnToScheduleDraft: true,
             origin: mockItem.origin,
             destination: mockItem.destination,
@@ -687,6 +696,91 @@ describe("ScheduleEditScreen route return", () => {
         });
         expect(remove).toHaveBeenCalledTimes(1);
         expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([true, false])("도착 목표를 직접 바꿀 때 일정과 이동 시간을 유지한다 (알림 %s)", async notificationEnabled => {
+        const item = { ...mockItem, travelMode: "CAR" as const, notificationEnabled,
+            startAt: new Date(2026, 11, 7, 21).toISOString(), endAt: new Date(2026, 11, 7, 22).toISOString(),
+            travelMinutes: 40, departAt: "2026-12-07T17:50:00+09:00",
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } };
+        mockState.itemsById["1"] = item;
+        mockGetSchedule.mockResolvedValue(item);
+        mockUpdateSchedule.mockImplementation(async (_id, payload) => ({ ...item, ...payload }));
+        await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen />); });
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        const travel = () => renderer!.root.findByType(NotificationSettingsCard).props;
+        expect(travel().arrivalLeadMinutes).toBe(150);
+        await act(async () => travel().onArrivalLeadChange(145));
+        expect(travel().arrivalLeadMinutes).toBe(145);
+        expect(travel().savedAlarmEstimate).toBeUndefined();
+        expect(travel().routeInfo.totalDurationMinutes).toBe(40);
+        await act(async () => travel().onArrivalLeadChange(150));
+        if (notificationEnabled) {
+            expect(travel().savedAlarmEstimate.departureAt).toBe("2026-12-07T08:50:00.000Z");
+        } else {
+            expect(travel().savedAlarmEstimate).toBeUndefined();
+            expect(travel().routeInfo.totalDurationMinutes).toBe(40);
+        }
+        await act(async () => travel().onArrivalLeadChange(145));
+        expect(renderer!.root.findAllByProps({ mode: "time" })).toHaveLength(0);
+        expect(button("시작 시간 오후 9:00").props.accessibilityValue.text).toBe("오후 6:35 도착 목표");
+        await act(async () => button("일정 수정 저장").props.onPress());
+        expect(mockUpdateSchedule).toHaveBeenCalledWith("1", expect.objectContaining({
+            startAt: item.startAt, endAt: item.endAt, route: expect.objectContaining({ arrivalLeadMinutes: 145 }),
+        }));
+    });
+
+    test("도착 목표를 바꾸면 일정 시작과 종료 시각은 그대로 유지한다", async () => {
+        const item = { ...mockItem, travelMode: "CAR" as const, notificationEnabled: true,
+            startAt: new Date(2026, 11, 7, 21).toISOString(), endAt: new Date(2026, 11, 7, 22).toISOString(),
+            travelMinutes: 40, departAt: new Date(2026, 11, 7, 17, 50).toISOString(),
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } };
+        mockState.itemsById["1"] = item;
+        mockGetSchedule.mockResolvedValue(item);
+        mockUpdateSchedule.mockImplementation(async (_id, payload) => ({ ...item, ...payload }));
+        await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen />); });
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "5분 줄이기" })).toHaveLength(0);
+        expect(button("시작 시간 오후 9:00").props.accessibilityValue.text).toBe("오후 6:30 도착 목표");
+        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9:00")).toHaveLength(1);
+        await act(async () => button("시작 시간 오후 9:00").props.onPress());
+        expect(renderer!.root.findByProps({ mode: "time" }).props.value).toEqual(new Date(item.startAt));
+        await act(async () => button("5분 줄이기").props.onPress());
+        expect(renderer!.root.findByProps({ mode: "time" }).props.value).toEqual(new Date(item.startAt));
+        expect(button("시작 시간 오후 9:00").props.accessibilityState.expanded).toBe(true);
+        expect(button("시작 시간 오후 9:00").props.accessibilityValue.text).toBe("오후 6:35 도착 목표");
+        expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "오후 9:00")).toHaveLength(1);
+        const card = renderer!.root.findByType(NotificationSettingsCard);
+        expect(card.props.savedAlarmEstimate).toBeUndefined();
+        expect(card.props.routeInfo.totalDurationMinutes).toBe(40);
+        await act(async () => button("일정 수정 저장").props.onPress());
+        expect(mockUpdateSchedule).toHaveBeenCalledWith("1", expect.objectContaining({
+            startAt: item.startAt, endAt: item.endAt, departAt: new Date(2026, 11, 7, 17, 55).toISOString(),
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 145 },
+        }));
+    });
+
+    test("실제 시작을 오후 9시에서 10시로 옮기면 도착과 종료도 한 시간씩 이동한다", async () => {
+        const item = { ...mockItem, travelMode: "CAR" as const, notificationEnabled: true,
+            startAt: new Date(2026, 11, 7, 21).toISOString(), endAt: new Date(2026, 11, 7, 22).toISOString(),
+            travelMinutes: 40, departAt: new Date(2026, 11, 7, 17, 50).toISOString(),
+            route: { departureAlarmOnly: true, arrivalLeadMinutes: 150 } };
+        mockState.itemsById["1"] = item;
+        mockGetSchedule.mockResolvedValue(item);
+        mockUpdateSchedule.mockImplementation(async (_id, payload) => ({ ...item, ...payload }));
+        await act(async () => { renderer = TestRenderer.create(<ScheduleEditScreen />); });
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        await act(async () => button("시작 시간 오후 9:00").props.onPress());
+        const picker = () => renderer!.root.findByProps({ mode: "time" });
+        expect(picker().props.value).toEqual(new Date(item.startAt));
+        await act(async () => picker().props.onChange({ type: "set" }, new Date(2026, 11, 7, 22)));
+        expect(button("시작 시간 오후 10:00").props.accessibilityValue.text).toBe("오후 7:30 도착 목표");
+        expect(button("종료 시간 오후 11:00")).toBeDefined();
+        await act(async () => button("일정 수정 저장").props.onPress());
+        expect(mockUpdateSchedule).toHaveBeenCalledWith("1", expect.objectContaining({
+            startAt: new Date(2026, 11, 7, 22).toISOString(), endAt: new Date(2026, 11, 7, 23).toISOString(),
+            departAt: new Date(2026, 11, 7, 18, 50).toISOString(), route: item.route,
+        }));
     });
 
     test("수정 화면은 재조회한 자차 출발시각을 표시하고 저장 경로는 편집 초안에 보존한다", async () => {

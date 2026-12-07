@@ -47,12 +47,16 @@ export function createCalendarImportStylesPart1(
       flex: 1,
       height: 4,
       borderRadius: 2,
+      overflow: 'hidden',
       backgroundColor: isDark
         ? 'rgba(255,255,255,0.12)'
         : 'rgba(15,23,42,0.10)',
     },
     curationProgressSegmentActive: {
+      ...StyleSheet.absoluteFillObject,
+      borderRadius: 2,
       backgroundColor: BRAND_BLUE,
+      transformOrigin: 'left center',
     },
     curationProgressCount: {
       color: colors.textSecondary,

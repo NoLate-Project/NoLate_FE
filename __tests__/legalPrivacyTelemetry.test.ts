@@ -6,6 +6,8 @@ describe("privacy policy fallback disclosure", () => {
     it("keeps the offline fallback aligned with telemetry and Google user data handling", () => {
         const body = PRIVACY_POLICY_FALLBACK.sections.flatMap((section) => section.body);
 
+        expect(body.join(" ")).toContain("TMAP Mobility");
+        expect(body.join(" ")).not.toMatch(/odsay/i);
         expect(PRIVACY_POLICY_FALLBACK.version).toBe("2026.08.24");
         expect(PRIVACY_POLICY_FALLBACK.effectiveDate).toBe("2026-08-24");
         expect(body.some((line) => line.includes("푸시 수신·표시·알람 예약"))).toBe(true);

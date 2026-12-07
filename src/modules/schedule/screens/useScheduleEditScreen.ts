@@ -1,3 +1,5 @@
+import { routeArrivalLead } from "../arrivalLead";
+import { changeScheduleArrivalLead } from "../scheduleRouteTiming";
 import { getScheduleAlarmEstimate, matchesAlarmAppointment, type ScheduleAlarmEstimate } from "../scheduleAlarmEstimate";
 import { expireSeoulBusDepartureStatus } from "../effectiveTransitRoutePresentation";
 import { hasAlarmPlaces, isDepartureAlarmRoute, supportsDepartureAlarm } from "../departureAlarmInputs";
@@ -60,6 +62,7 @@ import {
 
 import {
     getScheduleAllDayFormEndDay,
+    endAfterStartTimeChange,
     getScheduleCalendarDateKey,
     getScheduleFormEndWhenMovingStartDate,
     startOfLocalScheduleDay,
@@ -458,6 +461,7 @@ export function useScheduleEditScreen({
     }, [endDay, markFormDirty, setPicker, startDay, startTime]);
 
     const { openRoutePlanner, clearRoute, routeDraftChange, routeReturn } = useScheduleEditRoutePlanner({
+        calendarId,
         pathname,
         router,
         routePlannerSessionId,
@@ -511,14 +515,23 @@ export function useScheduleEditScreen({
         } as const;
     }
 
+    const arrivalLead = routeReady ? routeArrivalLead(route) : 0;
     const alarmOnly = isDepartureAlarmRoute(route);
     let savedAlarmEstimate: ScheduleAlarmEstimate | undefined;
     if (alarmOnly || (travelMode === "CAR" && !routeDraftChange)) {
-        const matchesSavedRoute = !routeDraftChange && travelMode === item.travelMode && departAt === item.departAt;
-        const sameAppointment = matchesAlarmAppointment(item.startAt, mergeDateTime(startDay, startTime));
-        savedAlarmEstimate = matchesSavedRoute && sameAppointment
-            ? getScheduleAlarmEstimate(item, expireSeoulBusDepartureStatus(departureStatus, Date.now()))
-            : { scheduleStartAt: item.startAt };
+        const sameTrip = !routeDraftChange && travelMode === item.travelMode;
+        const sameTiming = matchesAlarmAppointment(item.startAt, mergeDateTime(startDay, startTime))
+            && routeArrivalLead(route) === routeArrivalLead(item.route);
+        // An edited alarm-only trip can be estimated from its duration. Never reuse the old departure.
+        const estimateFromDuration = sameTrip && (!sameTiming || item.notificationEnabled === false) && alarmOnly && routeReady
+            && typeof travelMinutes === "number" && Number.isFinite(travelMinutes) && travelMinutes > 0;
+        const sameDeparture = departAt === item.departAt
+            || (departAt && item.departAt && Date.parse(departAt) === Date.parse(item.departAt));
+        if (sameTrip && sameTiming && sameDeparture && !estimateFromDuration) {
+            savedAlarmEstimate = getScheduleAlarmEstimate(item, expireSeoulBusDepartureStatus(departureStatus, Date.now()));
+        } else if (!estimateFromDuration) {
+            savedAlarmEstimate = { scheduleStartAt: item.startAt };
+        }
     }
     const displayedTravelMinutes = savedAlarmEstimate ? savedAlarmEstimate.travelMinutes : routeInfo?.totalDurationMinutes ?? travelMinutes;
 
@@ -551,8 +564,16 @@ export function useScheduleEditScreen({
         if (Platform.OS === "android" && event.type === "dismissed") { setPicker(null); return; }
         if (!selected) return;
         markFormDirty();
-        if (picker === "startTime") setStartTime(selected);
-        else if (picker === "endTime") {
+        if (picker === "startTime") {
+            const nextEnd = routeReady && endAfterStartTimeChange(
+                { startDay, startTime, endDay, endTime, allDay, hasEndTime }, selected,
+            );
+            if (nextEnd) {
+                setEndDay(startOfLocalScheduleDay(nextEnd));
+                setEndTime(nextEnd);
+            }
+            setStartTime(selected);
+        } else if (picker === "endTime") {
             setHasEndTime(true);
             setEndTime(selected);
         }
@@ -695,6 +716,13 @@ export function useScheduleEditScreen({
         category,
         routeInfo,
         routeReady,
+        arrivalLead,
+        onArrivalLeadChange(minutes: number) {
+            markFormDirty();
+            const timing = changeScheduleArrivalLead(route, minutes, mergeDateTime(startDay, startTime), travelMinutes);
+            setRoute(timing.route);
+            setDepartAt(timing.departAt);
+        },
         savedAlarmEstimate,
         displayedTravelMinutes,
         routePlannedArrivalAt: routeTimingTargetArrivalRef.current,

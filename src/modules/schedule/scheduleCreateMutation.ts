@@ -1,4 +1,5 @@
-import { arrivalDeadline } from "./arrivalLead";
+import { isDepartureAlarmRoute } from "./departureAlarmInputs";
+import { arrivalDeadline, savedArrivalLead } from "./arrivalLead";
 import { newRouteArrivalLead } from "./arrivalLeadPreference";
 import { reconcileScheduleRouteTiming } from "./scheduleRouteTiming";
 import {
@@ -16,10 +17,10 @@ export async function createScheduleForAddItem(
 ): Promise<ScheduleItem> {
     let registration = payload;
     const route = payload.route;
-    const scheduledTravel = !payload.allDay && !payload.routeSetupRequired && payload.travelMinutes &&
+    const scheduledTravel = !payload.allDay && !payload.routeSetupRequired && (payload.travelMinutes || isDepartureAlarmRoute(route)) &&
         (payload.travelMode === "CAR" || payload.travelMode === "TRANSIT");
-    if (scheduledTravel && (!route || (typeof route === "object" && !("arrivalLeadMinutes" in route)))) {
-        const lead = await newRouteArrivalLead(route);
+    if (scheduledTravel && (!route || typeof route === "object") && savedArrivalLead(route) === undefined) {
+        const lead = await newRouteArrivalLead(route, payload.calendarId ?? payload.category.calendarId);
         const timing = reconcileScheduleRouteTiming({
             route, travelMinutes: payload.travelMinutes, departAt: payload.departAt,
             plannedArrivalAt: payload.startAt, nextArrivalAt: arrivalDeadline(payload.startAt, lead),

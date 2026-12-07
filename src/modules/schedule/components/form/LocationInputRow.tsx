@@ -58,8 +58,8 @@ export default function LocationInputRow({
         ? `${modeText} · 약 ${formatRouteDuration(expectedMinutes)}`
         : modeText;
     return (
-        <View style={styles.section}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>이동 정보</Text>
+        <View style={hasRoute ? styles.routeSection : styles.section}>
+            <Text style={[styles.label, { color: colors.textPrimary }]}>이동 정보</Text>
             <View
                 testID="location-input-card"
                 style={[
@@ -149,13 +149,14 @@ export default function LocationInputRow({
 }
 
 const styles = StyleSheet.create({
+    routeSection: { marginBottom: 4 },
     section: {
         marginBottom: 14,
     },
     label: {
         marginBottom: 6,
-        fontSize: 12,
-        fontWeight: "600",
+        fontSize: 16,
+        fontWeight: "700",
     },
     card: {
         borderWidth: StyleSheet.hairlineWidth,
@@ -196,12 +197,12 @@ const styles = StyleSheet.create({
         minWidth: 0,
     },
     routeTitle: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: "600",
     },
     routeMeta: {
-        marginTop: 3,
-        fontSize: 12,
+        marginTop: 4,
+        fontSize: 14,
         fontWeight: "500",
     },
     chevronIcon: {

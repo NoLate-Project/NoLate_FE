@@ -60,7 +60,7 @@ test.each<["inline" | "compact" | "regular", number]>([["inline", 20], ["compact
     },
 );
 
-test("the full loading card lifts, rolls and releases accents around the logo", () => {
+test("the full loading card lifts above its shadow with a reflection clipped to the logo", () => {
     act(() => {
         renderer = TestRenderer.create(<BrandedLoader startup size="full" accessibilityLabel="NoLate 준비 중" />);
     });
@@ -68,12 +68,15 @@ test("the full loading card lifts, rolls and releases accents around the logo", 
     const card = renderer.root.findByProps({ testID: "nolate-loading-card" });
     expect(StyleSheet.flatten(card.props.style).transform.map((step: object) => Object.keys(step)[0]))
         .toEqual(["perspective", "translateY", "rotateY", "rotate", "scale"]);
-    expect(renderer.root.findByProps({ testID: "nolate-loading-burst" })).toBeDefined();
+    expect(renderer.root.findByProps({ testID: "nolate-loading-shadow" })).toBeDefined();
+    const reflection = card.findByProps({ testID: "nolate-loading-reflection" });
+    expect(StyleSheet.flatten(reflection.props.style).overflow).toBe("hidden");
 
     jest.mocked(useSystemReduceMotion).mockReturnValue(true);
     act(() => renderer.update(<BrandedLoader startup size="full" accessibilityLabel="NoLate 준비 중" />));
 
-    expect(renderer.root.findAllByProps({ testID: "nolate-loading-burst" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: "nolate-loading-shadow" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ testID: "nolate-loading-reflection" })).toHaveLength(0);
     expect(renderer.root.findAllByProps({ testID: "nolate-loading-ripple" })).toHaveLength(0);
     expect(renderer.root.findByType(Image).props.source).toBe(artwork);
 });
@@ -100,6 +103,15 @@ test("startup and the native launch screen use identical artwork", () => {
     expect(Animated.timing).toHaveBeenCalledTimes(1);
     expect(Animated.loop).toHaveBeenCalledTimes(1);
     expect(renderer.root.findByProps({ testID: "branded-loading-state-content" }).props.accessibilityElementsHidden).toBe(true);
+});
+
+test("the iOS startup handoff can show the same mark without restarting motion", () => {
+    act(() => {
+        renderer = TestRenderer.create(<BrandedLoadingState startup animateMark={false} accessibilityLabel="준비 중" />);
+    });
+    expect(renderer.root.findByType(Image).props.source).toBe(artwork);
+    expect(renderer.root.findAllByProps({ testID: "nolate-loading-reflection" })).toHaveLength(0);
+    expect(Animated.loop).not.toHaveBeenCalled();
 });
 
 test("enabling reduced motion stops the fade and keeps the mark visible", () => {

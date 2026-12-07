@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import type { ScheduleCalendar } from '../../../../api/scheduleCalendars';
+import { useSystemReduceMotion } from '../../../performance/useSystemReduceMotion';
 import type { CalendarScope } from '../../calendarScope';
 import { useTheme } from '../../../theme/ThemeContext';
 import { CALENDAR_SCOPE_FILTER_HEIGHT } from './viewMode';
+
+const selectedChipEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 
 type Props = {
   calendars: ScheduleCalendar[];
@@ -16,6 +20,10 @@ export default function CalendarScopeFilters({
 }: Props) {
   const { colors, mode } = useTheme();
   const dark = mode === 'dark';
+  const reduceMotion = useSystemReduceMotion();
+  const previousScope = useRef(value);
+  const animateSelection = !reduceMotion && value !== previousScope.current;
+  useEffect(() => { previousScope.current = value; }, [value]);
   const scroll = useRef<ScrollView>(null);
   const viewport = useRef(0);
   const offset = useRef(0);
@@ -74,7 +82,16 @@ export default function CalendarScopeFilters({
             onPress={() => onChange(key)}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
-            <View style={[styles.chip, { backgroundColor: selected ? selectedBackground : background }]}>
+            <View style={[styles.chip, { backgroundColor: background }]}>
+              {selected ? (
+                <Animated.View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  entering={animateSelection ? selectedChipEntry : undefined}
+                  style={[styles.selectionTint, { backgroundColor: selectedBackground }]}
+                />
+              ) : null}
               {color ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
               <Text
                 numberOfLines={1}
@@ -106,6 +123,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  selectionTint: { ...StyleSheet.absoluteFillObject, borderRadius: 15 },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   label: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
 });

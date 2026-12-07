@@ -1,5 +1,5 @@
 import { alarmRoute, supportsDepartureAlarm } from "../schedule/departureAlarmInputs";
-import { readArrivalLeadPreference } from "../schedule/arrivalLeadPreference";
+import { newRouteArrivalLead } from "../schedule/arrivalLeadPreference";
 import type { SchedulePayload } from "../../api/schedule";
 import type { RoutePathCoord } from "../map/routingService";
 import type { Place } from "../schedule/types";
@@ -133,7 +133,7 @@ export async function enrichCalendarCandidateWithRoute(
 
     return {
         payload: { ...fallbackPayload, origin, destination, locationName: destination.name, travelMode: settings.travelMode,
-            route: alarmRoute(await readArrivalLeadPreference()), travelMinutes: undefined, departAt: undefined, notificationEnabled: false },
+            route: alarmRoute(await newRouteArrivalLead(undefined, fallbackPayload.calendarId)), travelMinutes: undefined, departAt: undefined, notificationEnabled: false },
         routePrepared: true, hints,
     };
 }

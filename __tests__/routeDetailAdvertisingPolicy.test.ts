@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { getMySubscriptionPolicy, type SubscriptionPolicy } from "../src/api/subscription";
 import { ensureAppTrackingTransparencyResolved } from "../src/modules/privacy/trackingTransparency";
 import {
@@ -88,6 +89,7 @@ async function settleAdInitialization(): Promise<void> {
 describe("route detail advertising subscription policy", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        Object.defineProperty(AppState, "currentState", { configurable: true, value: "active" });
         mockStoredFrequency = null;
         mockAdEventListener = undefined;
         mockGatherConsent.mockResolvedValue({ canRequestAds: true });
@@ -215,4 +217,31 @@ describe("route detail advertising subscription policy", () => {
         expect(mockedGetMySubscriptionPolicy).toHaveBeenCalledTimes(2);
         expect(mockedEnsureAppTrackingTransparencyResolved).not.toHaveBeenCalled();
     });
+    it("never shows or counts a completion in the background", async () => {
+        mockedGetMySubscriptionPolicy.mockResolvedValue(policy("FREE", true));
+        await primeRouteDetailAdvertising();
+        await settleAdInitialization();
+        mockAdEventListener?.({ type: "loaded" });
+        Object.defineProperty(AppState, "currentState", { configurable: true, value: "background" });
+        await expect(showRouteDetailInterstitialIfEligible()).resolves.toBe("skipped");
+        expect(mockStoredFrequency).toBeNull();
+        expect(mockShowInterstitial).not.toHaveBeenCalled();
+    });
+
+    it("bounds an SDK show promise that never settles", async () => {
+        mockedGetMySubscriptionPolicy.mockResolvedValue(policy("FREE", true));
+        await primeRouteDetailAdvertising();
+        await settleAdInitialization();
+        mockAdEventListener?.({ type: "loaded" });
+        await showRouteDetailInterstitialIfEligible();
+        await showRouteDetailInterstitialIfEligible();
+        mockShowInterstitial.mockImplementationOnce(() => new Promise<void>(() => {}));
+        jest.useFakeTimers();
+        try {
+            const outcome = showRouteDetailInterstitialIfEligible();
+            await jest.advanceTimersByTimeAsync(60_000);
+            await expect(outcome).resolves.toBe("skipped");
+        } finally { jest.useRealTimers(); }
+    });
+
 });

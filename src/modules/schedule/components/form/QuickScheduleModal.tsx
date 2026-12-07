@@ -62,7 +62,6 @@ import {
     MODE_PILL_SPRING,
     PREWARM_PRESENTATION_OPACITY,
     QUICK_ANALYSIS_MOTION,
-    formatKoreanDate,
     type InputMode,
     type QuickScheduleInputRequest,
     type TabLayout,
@@ -227,6 +226,10 @@ export default function QuickScheduleModal({
         durationMillis: voiceDurationMillis,
     };
     const {
+        arrivalLead,
+        editingLead,
+        editingAppointment,
+        changeEditingLead,
         cancelEditField,
         confirmEditField,
         editingAlertMode,
@@ -345,6 +348,8 @@ export default function QuickScheduleModal({
     const previousFlowStep = useRef(flowStep);
     const previousEditingField = useRef<PreviewField | null>(null);
     const previewPosition = useRef({ y: 0, atEnd: false });
+    const [selectingField, setSelectingField] = useState(false);
+    const [editingArrival, setEditingArrival] = useState(false);
     const [previewSourceExpanded, setPreviewSourceExpanded] = useState(false);
     const returningFromField = flowStep === "preview" && previousFlowStep.current === "edit";
     const destinationChange = routeDraftChange?.kind === "destinationChanged" ? routeDraftChange : undefined;
@@ -352,6 +357,10 @@ export default function QuickScheduleModal({
     const showNewDestinationNotice = destinationChange !== displayedDestinationChange.current && Boolean(destinationChange);
     useEffect(() => {
         previousFlowStep.current = flowStep;
+        if (!visible || flowStep !== "preview") {
+            setSelectingField(false);
+            setEditingArrival(false);
+        }
         if (flowStep === "edit") previousEditingField.current = editingField;
         if (flowStep === "preview") displayedDestinationChange.current = destinationChange;
         if (!visible || flowStep === "input" || flowStep === "analyzing") {
@@ -390,6 +399,9 @@ export default function QuickScheduleModal({
     const sourceTop = insets.top + sourceTopOffset;
     const cardTop = sourceTop;
     const notificationRouteReady = canUseRouteNotification(previewDraft);
+    // Allow one row for the edit heading and one for a date/time pair that wraps with chevrons.
+    const previewExtraHeight = (notificationRouteReady ? 28 : 0) + (selectingField ? 88 : 0)
+        + (notificationRouteReady && editingArrival ? 88 : 0);
     const targetCardHeight = presentedStep === "input"
             ? inputMode === "photo" && (!selectedPhoto || isPhotoRecognizing)
                 ? selectedPhoto ? 512 : 244
@@ -397,14 +409,14 @@ export default function QuickScheduleModal({
             : presentedStep === "edit" && editingField
             ? editingField === "notification" && !notificationRouteReady
                 ? 344
-                : EDIT_CARD_HEIGHT_BY_FIELD[editingField]
-            : FLOW_CARD_HEIGHT_BY_STEP[presentedStep];
+                : EDIT_CARD_HEIGHT_BY_FIELD[editingField] + (editingField === "time" && notificationRouteReady ? 120 : 0)
+            : FLOW_CARD_HEIGHT_BY_STEP[presentedStep] + (presentedStep === "preview" ? previewExtraHeight : 0);
     const restingCardBottom = height - Math.max(insets.bottom, 16) - 12;
     const cardBottom = keyboardTop === undefined ? restingCardBottom : Math.min(restingCardBottom, keyboardTop - 8);
     const availableCardHeight = Math.max(1, cardBottom - cardTop);
     const keepLargeCard = largeText && (
         ["input", "analyzing", "analysisError", "preview", "saving", "saved"].includes(presentedStep)
-        || (presentedStep === "edit" && editingField === "notification")
+        || (presentedStep === "edit" && (editingField === "notification" || editingField === "time"))
     );
     const cardHeight = keepLargeCard ? availableCardHeight : Math.min(targetCardHeight, availableCardHeight);
     const expandedCardHeight = useSharedValue(cardHeight);
@@ -746,6 +758,10 @@ export default function QuickScheduleModal({
         if (!previewDraft) return null;
         return (
             <QuickSchedulePreviewStep
+                onArrivalEditorToggle={setEditingArrival}
+                selectingField={selectingField}
+                setSelectingField={setSelectingField}
+                arrivalLead={arrivalLead}
                 colors={colors}
                 getPreviewValue={getPreviewValue}
                 initialScrollY={previewPosition.current.y}
@@ -790,6 +806,9 @@ export default function QuickScheduleModal({
         if (!editingField || !previewDraft) return null;
         return (
             <QuickScheduleEditStep
+                editingLead={editingLead}
+                editingAppointment={editingAppointment}
+                onChangeLead={changeEditingLead}
                 colors={colors}
                 editingAlertMode={editingAlertMode}
                 editingField={editingField}
@@ -809,7 +828,6 @@ export default function QuickScheduleModal({
                 setEditingValue={setEditingValue}
                 setTimeEditMode={setTimeEditMode}
                 timeEditMode={timeEditMode}
-                warningBackground={warningBackground}
                 warningTextColor={warningTextColor}
             />
         );
@@ -819,7 +837,7 @@ export default function QuickScheduleModal({
     const renderSavedStep = () => (
         <QuickScheduleSavedStep
             colors={colors}
-            dateLabel={previewDraft ? formatKoreanDate(previewDraft.date) : undefined}
+            dateLabel={previewDraft ? getPreviewValue(previewDraft, "date") : undefined}
             onClose={requestClose}
             successColor={successColor}
             timeLabel={previewDraft ? getPreviewValue(previewDraft, "time") : undefined}

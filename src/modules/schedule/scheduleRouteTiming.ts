@@ -294,12 +294,14 @@ export function reconcileScheduleRouteTiming({
     route,
     travelMinutes,
     plannedArrivalAt,
+    leadChanged = false,
     nextArrivalAt,
 }: {
     departAt?: string;
     route: unknown;
     travelMinutes?: number;
     plannedArrivalAt?: string | Date;
+    leadChanged?: boolean;
     nextArrivalAt: string | Date;
 }): ReconciledScheduleRouteTiming {
     const plannedArrival = parseValidDate(plannedArrivalAt);
@@ -308,7 +310,7 @@ export function reconcileScheduleRouteTiming({
     if (
         !plannedArrival ||
         !nextArrival ||
-        plannedArrival.getTime() === nextAppointment?.getTime()
+        (!leadChanged && plannedArrival.getTime() === nextAppointment?.getTime())
     ) {
         return { departAt, route };
     }
@@ -382,4 +384,13 @@ export function reconcileScheduleRouteTiming({
     }
 
     return { departAt: nextDepartureAt, route };
+}
+
+/** Rebase the draft clocks without moving the appointment or persisting a calendar preference. */
+export function changeScheduleArrivalLead(route: unknown, minutes: number, start: Date, travelMinutes?: number) {
+    const updated = { ...(route && typeof route === "object" ? route : {}), arrivalLeadMinutes: minutes };
+    const timing = reconcileScheduleRouteTiming({
+        route: updated, travelMinutes, plannedArrivalAt: start, nextArrivalAt: start, leadChanged: true,
+    });
+    return { route: timing.route ?? updated, departAt: timing.departAt };
 }

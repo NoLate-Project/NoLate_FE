@@ -336,7 +336,6 @@ enum ShareTicketColors {
   static let separator = themed(light: 0xE1E7EF, dark: 0x3B4B62)
   static let accent = themed(light: 0x205DD1, dark: 0xA5C9FF)
   static let action = color(0x205DD1)
-  static let loading = themed(light: 0xEAF2FF, dark: 0x293F60)
   static let success = themed(light: 0x14754C, dark: 0xA2E6BF)
   static let successSurface = themed(light: 0xE5F6ED, dark: 0x1E3E35)
   static let warning = themed(light: 0x9B4C16, dark: 0xFFC291)
@@ -376,10 +375,9 @@ final class ShareViewController: UIViewController {
   private var saveTask: Task<Void, Never>?
   private enum PrimaryAction { case openApp, finish }
   private var primaryAction: PrimaryAction = .finish
-  private enum StatusPhase { case reading, reviewing, saving, finished }
-  private var statusPhase: StatusPhase = .reading
-  private var playedSavingMotion = false
-  private var savingMotionReady = false
+  private var hasFinished = false
+  private var hasAppeared = false
+  private var pendingSavedTitle: String?
   private var usesStandardLayout: Bool { !traitCollection.preferredContentSizeCategory.isAccessibilityCategory }
 
   private static let secondaryContent = UIColor { traits in
@@ -413,7 +411,6 @@ final class ShareViewController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     configureUI()
-    NotificationCenter.default.addObserver(self, selector: #selector(updateSavingMotion), name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     saveTask = Task { @MainActor [weak self] in
       await self?.saveSharedSchedule()
     }
@@ -421,92 +418,27 @@ final class ShareViewController: UIViewController {
 
   override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
-    updateSavingMotion()
-  }
-
-  override func viewDidDisappear(_ animated: Bool) {
-    super.viewDidDisappear(animated)
-    iconContainer.layer.removeAnimation(forKey: "nolate.saving.depth")
-  }
-
-  override func viewDidLayoutSubviews() {
-    super.viewDidLayoutSubviews()
-    iconContainer.layer.shadowPath = UIBezierPath(roundedRect: iconContainer.bounds, cornerRadius: 22).cgPath
-  }
-
-  deinit { NotificationCenter.default.removeObserver(self) }
-
-  @objc private func updateSavingMotion() {
-    if UIAccessibility.isReduceMotionEnabled {
-      iconContainer.layer.removeAnimation(forKey: "nolate.saving.depth")
+    hasAppeared = true
+    if let title = pendingSavedTitle {
+      pendingSavedTitle = nil
+      showSaved(title: title)
     }
-    guard statusPhase == .saving, savingMotionReady, !playedSavingMotion, view.window != nil else { return }
-    playedSavingMotion = true
-    playStatusMotion(duration: 0.36, saving: true)
-  }
-
-  private func playStatusMotion(duration: CFTimeInterval, saving: Bool) {
-    guard !UIAccessibility.isReduceMotionEnabled else { return }
-    let standard = usesStandardLayout
-    func pose(_ scale: CGFloat, _ xAngle: CGFloat, _ yAngle: CGFloat, _ depth: CGFloat) -> CATransform3D {
-      var transform = CATransform3DIdentity
-      transform.m34 = -1 / 650
-      if !standard { transform = CATransform3DScale(transform, scale, scale, 1) }
-      transform = CATransform3DRotate(transform, xAngle, 1, 0, 0)
-      transform = CATransform3DRotate(transform, yAngle, 0, 1, 0)
-      transform = CATransform3DTranslate(transform, 0, 0, depth)
-      return standard ? CATransform3DScale(transform, scale, scale, 1) : transform
-    }
-    let depth = CAKeyframeAnimation(keyPath: "transform")
-    depth.values = [NSValue(caTransform3D: pose(0.92, saving ? 0.35 : 0, saving ? -0.42 : 0, standard && saving ? -16 : 0)),
-                    NSValue(caTransform3D: pose(standard && !saving ? 1.03 : 1.02, saving ? -0.07 : 0, saving ? 0.09 : 0,
-                                                standard && saving ? 3 : 0)),
-                    NSValue(caTransform3D: CATransform3DIdentity)]
-    depth.keyTimes = [0, 0.72, 1]
-    depth.duration = duration
-    let easing = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
-    if standard {
-      let fade = CAKeyframeAnimation(keyPath: "opacity")
-      fade.values = [saving ? 0.65 : 0.6, 1, 1]
-      fade.keyTimes = depth.keyTimes
-      fade.duration = duration
-      let motion = CAAnimationGroup()
-      motion.animations = [depth, fade]
-      motion.duration = duration
-      motion.timingFunction = easing
-      iconContainer.layer.add(motion, forKey: "nolate.saving.depth")
-    } else {
-      depth.timingFunction = easing
-      iconContainer.layer.add(depth, forKey: "nolate.saving.depth")
-    }
-  }
-
-  private func stopSavingMotion() {
-    statusPhase = .finished
-    iconContainer.layer.removeAnimation(forKey: "nolate.saving.depth")
-    iconContainer.layer.shadowOpacity = 0
-    iconView.contentMode = .center
   }
 
   private func configureUI() {
     let standard = usesStandardLayout
     let sceneSize: CGFloat = standard ? 82 : 88
     let logoSize: CGFloat = standard ? 74 : sceneSize
-    view.backgroundColor = .systemGroupedBackground
+    view.backgroundColor = standard ? ShareTicketColors.background : .systemBackground
     view.tintColor = Self.brandColor
 
-    iconView.image = UIImage(named: "icon")
+    iconView.image = UIImage(named: "nolate-loading-mark")
     iconView.tintColor = Self.brandColor
-    iconContainer.backgroundColor = standard ? ShareTicketColors.loading : Self.brandColor.withAlphaComponent(0.12)
+    iconContainer.backgroundColor = .clear
     iconContainer.layer.cornerRadius = 22
-    iconView.contentMode = .scaleAspectFill
-    iconView.layer.cornerRadius = standard ? 18 : 22
-    iconView.clipsToBounds = true
+    iconView.contentMode = .scaleAspectFit
     iconView.translatesAutoresizingMaskIntoConstraints = false
     iconContainer.addSubview(iconView)
-    iconContainer.layer.shadowColor = UIColor.black.cgColor
-    iconContainer.layer.shadowOffset = CGSize(width: 0, height: 6)
-    iconContainer.layer.shadowRadius = 12
     NSLayoutConstraint.activate([
       iconContainer.widthAnchor.constraint(equalToConstant: sceneSize),
       iconContainer.heightAnchor.constraint(equalToConstant: sceneSize),
@@ -596,6 +528,11 @@ final class ShareViewController: UIViewController {
 
     let fitViewport = content.heightAnchor.constraint(equalTo: statusScroll.frameLayoutGuide.heightAnchor)
     fitViewport.priority = .defaultLow
+    // The result adds rows below the mark. Keep the landing point independent of those rows.
+    let markLane = UILayoutGuide()
+    content.addLayoutGuide(markLane)
+    let pinMark = iconContainer.centerYAnchor.constraint(equalTo: markLane.bottomAnchor)
+    pinMark.priority = .defaultHigh
     let actionHeights = [(primaryButton, CGFloat(standard ? 46 : 54)), (secondaryButton, CGFloat(44))].map { button, height in
       let constraint = button.heightAnchor.constraint(greaterThanOrEqualToConstant: height)
       constraint.priority = .defaultHigh
@@ -624,7 +561,11 @@ final class ShareViewController: UIViewController {
       closeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
       closeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
       closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-      stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+      markLane.topAnchor.constraint(equalTo: content.topAnchor),
+      markLane.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+      markLane.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+      markLane.heightAnchor.constraint(equalTo: statusScroll.frameLayoutGuide.heightAnchor, multiplier: 0.36),
+      pinMark,
       stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: statusPadding),
       stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -statusPadding),
       stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 28),
@@ -742,50 +683,59 @@ final class ShareViewController: UIViewController {
   }
 
   private func prepareSaving() {
-    statusPhase = .saving
-    savingMotionReady = false
     if usesStandardLayout { view.backgroundColor = ShareTicketColors.background }
     titleLabel.text = "일정을 저장하고 있어요"
     messageLabel.text = "완료되면 저장한 일정을 보여드릴게요."
     messageLabel.isHidden = false
-    playedSavingMotion = false
   }
 
   private func revealSaving() {
-    savingMotionReady = true
-    updateSavingMotion()
     showStatusHeading()
   }
 
   @MainActor
   private func showSaved(title: String) {
-    stopSavingMotion()
+    hasFinished = true
+    guard hasAppeared else {
+      pendingSavedTitle = title
+      return
+    }
     view.backgroundColor = usesStandardLayout ? ShareTicketColors.background : .systemBackground
     closeButton.isHidden = true
     secondaryButton.isHidden = true
-    // Ionicons checkmark-circle-outline.
-    iconView.image = Self.outlineIcon(61983, size: usesStandardLayout ? 46 : 34)
-    iconView.tintColor = usesStandardLayout ? ShareTicketColors.success : UIColor { traits in
-      traits.userInterfaceStyle == .dark ? UIColor(red: 69 / 255, green: 212 / 255, blue: 131 / 255, alpha: 1) : UIColor(red: 23 / 255, green: 134 / 255, blue: 73 / 255, alpha: 1)
-    }
-    iconContainer.backgroundColor = usesStandardLayout ? ShareTicketColors.successSurface : UIColor.systemGreen.withAlphaComponent(0.12)
     titleLabel.text = "일정을 저장했어요"
     savedNameLabel.text = title
     savedNameLabel.isHidden = false
     messageLabel.text = "이동 경로와 알림은 NoLate에서 설정할 수 있어요."
     messageLabel.isHidden = false
     setPrimaryAction(.finish, title: "완료")
-    playStatusMotion(duration: 0.18, saving: false)
     showStatusHeading()
+    let showCheck = {
+      // Ionicons checkmark-circle-outline.
+      self.iconView.contentMode = .center
+      self.iconView.image = Self.outlineIcon(61983, size: self.usesStandardLayout ? 46 : 34)
+      self.iconView.tintColor = self.usesStandardLayout ? ShareTicketColors.success : UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red: 69 / 255, green: 212 / 255, blue: 131 / 255, alpha: 1) : UIColor(red: 23 / 255, green: 134 / 255, blue: 73 / 255, alpha: 1)
+      }
+      self.iconContainer.backgroundColor = self.usesStandardLayout ? ShareTicketColors.successSurface : UIColor.systemGreen.withAlphaComponent(0.12)
+    }
+    if UIAccessibility.isReduceMotionEnabled || view.window == nil {
+      showCheck()
+    } else {
+      UIView.transition(with: iconContainer, duration: 0.24,
+                        options: [.transitionCrossDissolve, .beginFromCurrentState, .allowUserInteraction],
+                        animations: showCheck)
+    }
   }
 
   @MainActor
   private func showFailure(title: String, message: String, canOpenApp: Bool = false, appOpenFailed: Bool = false) {
-    stopSavingMotion()
+    hasFinished = true
     closeButton.isHidden = true
     secondaryButton.isHidden = !canOpenApp
     if appOpenFailed || usesStandardLayout { view.backgroundColor = usesStandardLayout ? ShareTicketColors.background : .systemBackground }
     // Ionicons close-outline and alert-circle-outline.
+    iconView.contentMode = .center
     iconView.image = Self.outlineIcon(usesStandardLayout || appOpenFailed ? 62030 : 61716, size: usesStandardLayout ? 46 : 34)
     iconView.tintColor = usesStandardLayout ? ShareTicketColors.warning : UIColor { traits in
       traits.userInterfaceStyle == .dark ? UIColor(red: 255 / 255, green: 181 / 255, blue: 101 / 255, alpha: 1) : UIColor(red: 143 / 255, green: 74 / 255, blue: 0, alpha: 1)
@@ -811,7 +761,6 @@ final class ShareViewController: UIViewController {
       throw ShareAPIError.server("승차권 정보는 개인 카테고리에 저장합니다. 앱에서 개인 카테고리를 먼저 만들어 주세요.")
     }
     try Task.checkCancellation()
-    statusPhase = .reviewing
     let preparesSavingDuringDismissal = usesStandardLayout
     let payload: [String: Any]? = await withCheckedContinuation { continuation in
       let review = TrainTicketReviewController(
@@ -1014,7 +963,7 @@ final class ShareViewController: UIViewController {
   }
 
   @objc private func closeStatus() {
-    if statusPhase == .finished {
+    if hasFinished {
       extensionContext?.completeRequest(returningItems: nil)
       return
     }

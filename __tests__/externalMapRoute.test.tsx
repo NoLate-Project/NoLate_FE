@@ -88,15 +88,22 @@ test('remembers a successful choice for one transport and allows opting out on t
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   let view!: ReactTestRenderer;
   const close = jest.fn();
+  const departure = { shared: true, pending: false, failed: false, onPress: jest.fn() };
   const preference = { accessibilityLabel: '출발 알림에서 이 앱 바로 열기' };
   const mount = async (alarm: boolean, mode: 'CAR' | 'TRANSIT') => {
-    await act(async () => { view = TestRenderer.create(<ExternalMapChooser route={{ ...route, mode }} fromAlarm={alarm} onClose={close} />); });
+    await act(async () => { view = TestRenderer.create(<ExternalMapChooser route={{ ...route, mode }}
+      departureAction={departure} fromAlarm={alarm} onClose={close} />); });
   };
   try {
     await mount(false, 'TRANSIT');
     act(() => view.root.findByProps(preference).props.onValueChange(true));
     await act(async () => view.root.findByProps({ accessibilityLabel: '네이버지도' }).props.onPress());
     expect(await AsyncStorage.getItem('nolate:alarm-map:TRANSIT')).toBe('naver');
+    act(() => view.unmount());
+    await mount(false, 'TRANSIT');
+    expect(view.root.findByProps({ accessibilityLabel: '참여자에게 출발 알리기' }).props.disabled).toBe(false);
+    expect(view.root.findByProps(preference).props.value).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
     act(() => view.unmount());
     await mount(true, 'CAR');
     expect(open).toHaveBeenCalledTimes(1);
@@ -111,6 +118,7 @@ test('remembers a successful choice for one transport and allows opting out on t
     expect(close).toHaveBeenCalledTimes(2);
     await act(async () => view.root.findByProps(preference).props.onValueChange(false));
     expect(await AsyncStorage.getItem('nolate:alarm-map:TRANSIT')).toBeNull();
+    expect(departure.onPress).not.toHaveBeenCalled();
   } finally {
     act(() => view?.unmount());
     open.mockRestore();

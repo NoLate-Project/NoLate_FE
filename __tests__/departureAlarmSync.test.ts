@@ -265,7 +265,7 @@ describe("departure alarm data-only synchronization", () => {
         );
     });
 
-    it("records each successful v2 occurrence and does not emit the legacy aggregate ACK", async () => {
+    it("replays a legacy plan without acknowledging any retired preparation alarms", async () => {
         mockedApplyPlan.mockImplementationOnce(async (plan) => plan.occurrences.map((command) => ({
             command,
             result: { applied: true, scheduled: true },
@@ -274,9 +274,9 @@ describe("departure alarm data-only synchronization", () => {
 
         await expect(handleDepartureAlarmSyncData(data)).resolves.toBe(true);
 
-        expect(mockedRecordReceipt).toHaveBeenCalledTimes(4);
+        expect(mockedRecordReceipt).toHaveBeenCalledTimes(1);
         expect(mockedRecordReceipt.mock.calls.map(([command]) => command.occurrenceId))
-            .toEqual(["M15", "M10", "M5", "M0"]);
+            .toEqual(["M0"]);
         expect(mockedRecordReceipt).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 alarmId: "schedule:41:member:7",
@@ -301,11 +301,11 @@ describe("departure alarm data-only synchronization", () => {
         await handleDepartureAlarmSyncData(v2SyncCommand({ alarmValidationRevision: "5" }));
 
         expect(mockedApplyPlan).toHaveBeenCalledTimes(2);
-        expect(mockedRecordReceipt).toHaveBeenCalledTimes(8);
+        expect(mockedRecordReceipt).toHaveBeenCalledTimes(2);
         const sequences = mockedRecordReceipt.mock.calls.map((call) => call[4] as number);
         expect(sequences.every((sequence) => Number.isSafeInteger(sequence) && sequence > 0))
             .toBe(true);
-        expect(Math.min(...sequences.slice(4))).toBeGreaterThan(Math.max(...sequences.slice(0, 4)));
+        expect(sequences[1]).toBeGreaterThan(sequences[0]);
     });
 
     it("silently ignores a lower validation revision in the same generation", async () => {

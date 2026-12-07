@@ -39,7 +39,8 @@ internal data class DepartureReminderPayload(
   val body: String,
   val providerTag: String,
   val notificationTag: String,
-  val expiresAtMillis: Long
+  val expiresAtMillis: Long,
+  val allowDepartureAction: Boolean
 ) {
   /** Fixed-length opaque journal identity; scheduleId itself may legally occupy 200 characters. */
   fun interactionAlarmId(): String = "push:$providerTag"
@@ -54,8 +55,10 @@ internal data class DepartureReminderPayload(
     .putExtra(EXTRA_PROVIDER_TAG, providerTag)
     .putExtra(EXTRA_NOTIFICATION_TAG, notificationTag)
     .putExtra(EXTRA_EXPIRES_AT, expiresAtMillis)
+    .putExtra(EXTRA_ALLOW_DEPARTURE, allowDepartureAction)
 
   companion object {
+    const val EXTRA_ALLOW_DEPARTURE = "nolateReminderAllowDeparture"
     const val EXTRA_SCHEDULE_ID = "nolateReminderScheduleId"
     const val EXTRA_RECIPIENT_MEMBER_ID = "nolateReminderRecipientMemberId"
     const val EXTRA_LOGICAL_EVENT_KEY = "nolateReminderLogicalEventKey"
@@ -106,7 +109,8 @@ internal data class DepartureReminderPayload(
         body = body,
         providerTag = providerTag,
         notificationTag = notificationTag(recipientMemberId, logicalEventKey),
-        expiresAtMillis = expiresAtMillis
+        expiresAtMillis = expiresAtMillis,
+        allowDepartureAction = data["departNow"] != "false" && data["departureReminderDecision"] != "ADVANCE_NOTICE"
       )
     }
 
@@ -149,7 +153,8 @@ internal data class DepartureReminderPayload(
         body,
         providerTag,
         notificationTag,
-        expiresAtMillis
+        expiresAtMillis,
+        intent.getBooleanExtra(EXTRA_ALLOW_DEPARTURE, true)
       )
     }
 
@@ -611,11 +616,15 @@ internal class AndroidDepartureReminderPresenter(private val context: Context) :
         // removes the posted row at the same boundary even when the user never interacts with it.
         .setTimeoutAfter(remainingMillis)
         .setContentIntent(interactionIntent(payload, DEPARTURE_REMINDER_ACTION_OPEN_ROUTE))
-        .addAction(
-          R.drawable.ic_nolate_alarm,
-          context.getString(R.string.nolate_departure_reminder_depart),
-          interactionIntent(payload, DEPARTURE_REMINDER_ACTION_DEPART)
-        )
+        .apply {
+          if (payload.allowDepartureAction) {
+            addAction(
+              R.drawable.ic_nolate_alarm,
+              context.getString(R.string.nolate_departure_reminder_depart),
+              interactionIntent(payload, DEPARTURE_REMINDER_ACTION_DEPART)
+            )
+          }
+        }
         .build()
     )
     return true
