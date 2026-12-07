@@ -1,4 +1,5 @@
 import BrandedLoader from "../../../../ui/BrandedLoader";
+import { ScheduleBannerAd } from '../../../advertising/ScheduleBannerAd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -391,6 +392,7 @@ export default function CalendarSearchResults({
               </Pressable>
               );
             })}
+            <ScheduleBannerAd placement="search" enabled={isFocused} />
           </ScrollView>
         </Reanimated.View>
       )}

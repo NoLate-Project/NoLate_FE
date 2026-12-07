@@ -1,4 +1,5 @@
 import styles from "../src/routeSupport/notifications.styles";
+import { ScheduleBannerAd } from '../src/modules/advertising/ScheduleBannerAd';
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused, useRoute } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -654,7 +655,8 @@ export function AppNotificationScreen() {
                                 <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{emptyTitle}</Text>
                             </View>
                         )}
-                        ListFooterComponent={nextCursor ? (
+                        ListFooterComponent={<>
+                          {nextCursor ? (
                             <View style={styles.loadMoreFooter}>
                                 {pageError ? (
                                     <Text accessibilityRole="alert" maxFontSizeMultiplier={2} style={[styles.loadMoreError, { color: colors.textSecondary }]}>
@@ -680,7 +682,9 @@ export function AppNotificationScreen() {
                                     ) : null}
                                 </Pressable>
                             </View>
-                        ) : null}
+                          ) : null}
+                          <ScheduleBannerAd placement="notifications" enabled={isFocused && !loading && !error && !failedRead && !markingAllRead} />
+                        </>}
                         // The empty placeholder is taller than a restored notification row.
                         maintainVisibleContentPosition={largeText || items.length > 1 ? { minIndexForVisible: 0 } : undefined}
                     />

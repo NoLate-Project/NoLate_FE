@@ -1,4 +1,5 @@
 import ProfileInquiries from "../src/modules/profile/ProfileInquiries";
+import { ScheduleBannerAd } from '../src/modules/advertising/ScheduleBannerAd';
 import ProfileAppSettings from "../src/modules/profile/ProfileAppSettings";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
@@ -771,6 +772,7 @@ export function ProfileScreen() {
                     </Pressable>
                 </ProfileSurface>
                 </ProfileAccountActions>
+                <ScheduleBannerAd placement="profile" enabled={profileVisible && !hasOpenModal && !loadingProfile && !profileError && !signingOut && !withdrawing} />
             </ScrollView>
             {passwordChanged && (
                 <View pointerEvents="none" style={[styles.accountNotice, { bottom: Math.max(insets.bottom, 16), backgroundColor: colors.surface2 }]}>

@@ -1,16 +1,22 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Keyboard, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
+import { getFloatingActionBarClearance } from '../schedule/components/shared/floatingActionBarLayout';
 import { canRequestAdvertising, loadBannerAdvertisingModule, primeRouteDetailAdvertising, productionBannerAdUnitId, subscribeAdvertising } from './routeDetailInterstitial';
 
 type AdsModule = typeof import('react-native-google-mobile-ads');
 
 /** Inline footer; never covers calendar controls, departure actions or the map. */
-export function ScheduleBannerAd({ enabled }: { enabled: boolean }) {
+export function ScheduleBannerAd({ enabled, placement = 'detail', bottomInset = 0 }: {
+    enabled: boolean;
+    placement?: 'detail' | 'calendar' | 'search' | 'notifications' | 'share' | 'profile';
+    bottomInset?: number;
+}) {
     const { colors } = useTheme();
     const { width: screenWidth } = useWindowDimensions();
     const allowed = useSyncExternalStore(subscribeAdvertising, canRequestAdvertising, () => false);
     const [active, setActive] = useState(AppState.currentState === 'active');
+    const [keyboardVisible, setKeyboardVisible] = useState(Keyboard.isVisible());
     const [ads, setAds] = useState<AdsModule>();
     const [failed, setFailed] = useState(false);
     const [width, setWidth] = useState(0);
@@ -20,6 +26,11 @@ export function ScheduleBannerAd({ enabled }: { enabled: boolean }) {
     useEffect(() => {
         const subscription = AppState.addEventListener('change', state => setActive(state === 'active'));
         return () => subscription.remove();
+    }, []);
+    useEffect(() => {
+        const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+        const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+        return () => { show.remove(); hide.remove(); };
     }, []);
     useEffect(() => {
         if (!enabled || !active || !configured || Platform.OS === 'web') return;
@@ -37,11 +48,16 @@ export function ScheduleBannerAd({ enabled }: { enabled: boolean }) {
         return () => { current = false; };
     }, [enabled, active, allowed, configured]);
 
-    if (screenWidth < 360 || !enabled || !active || !allowed || !configured || failed || !ads || !unitId || Platform.OS === 'web') return null;
+    if (screenWidth < 360 || keyboardVisible || !enabled || !active || !allowed || !configured || failed || !ads || !unitId || Platform.OS === 'web') return null;
     const Banner = ads.BannerAd;
     return (
-        <View testID="schedule-detail-banner" onLayout={event => setWidth(event.nativeEvent.layout.width)}
-            style={[styles.container, { borderTopColor: colors.border }]}>
+        <View testID={`schedule-${placement}-banner`} onLayout={event => setWidth(event.nativeEvent.layout.width)}
+            style={[styles.container, { borderTopColor: colors.border }, placement === 'calendar' && {
+                marginTop: 0,
+                paddingHorizontal: 16,
+                paddingBottom: getFloatingActionBarClearance(bottomInset) + 16,
+                backgroundColor: colors.calendarBackground,
+            }]}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>광고</Text>
             {/* Standard SDK banner stays within the measured content width, including small phones. */}
             {width >= 320 && <View style={styles.inventory}>

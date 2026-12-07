@@ -1037,6 +1037,14 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - Oh My Design(omd:apply)과 DESIGN.md로 기존 시스템 글꼴과 NoLate 마크, 파란 기본 동작을 유지했다. UI UX Pro Max와 Impeccable로 입력 라벨과 오류 안내를 검토했다. Lucian UX/UI #062와 Libraries.dev에서 로그인 피드백을 확인하고, 처리 중 중복 제출을 막는 기존 방식과 텍스트 오류 안내를 사용했다. 추가 애니메이션은 없다.
 - Playwright에서 [기존 로그인](qa/2026-12-07-admin/alias-before.png), [아이디 입력](qa/2026-12-07-admin/alias-login.png), [잘못된 비밀번호](qa/2026-12-07-admin/alias-retry.png)를 확인했다. [omd:designer-review와 omd:final-qa](qa/2026-12-07-admin/review.md)에 결과를 남겼다. 웹과 서버만 변경해 네이티브 시뮬레이터 진입 경로는 없다.
 
+## 2026-12-07 — 캘린더 배너 추가
+
+- 사용자 요청에 따라 실제 React Native 캘린더 `/schedule`의 월간·일간 콘텐츠 아래, 오늘/하단 내비게이션 위에 배너 영역을 추가했다. 기존 상세 배너는 유지한다. 신규 Figma 시안이나 화면 구조 교체는 하지 않았다.
+- 배너는 absolute overlay가 아닌 flex-flow 형제로 공간을 확보한다. 하단 안전영역과 버튼 clearance + 16pt를 비워 버튼과 분리한다. 연간, 작성/빠른 작성, 범위 선택, 공유, 화면 비활성에서는 숨긴다. FREE/adsEnabled/동의/no-fill 조건은 기존 공통 컴포넌트를 재사용한다.
+- omd:apply + DESIGN.md: 기존 날짜/일정 위계 및 Liquid Glass 조작부 보존. UI UX Pro Max: 검색 결과는 safe-area 문제에 직접 맞지 않아 기존 플랫폼 clearance 함수와 내장 터치/배치 기준을 사용. Impeccable: context 실행 권한 오류로 직접 DESIGN.md/craft-floor 확인; Operate 모드에서 광고 장식/새 모션 제외. Lucian UX/UI: banner 검색의 #073/#091/#225는 광고 SDK에 맞지 않아 이식하지 않음. Libraries.dev: 광고 강조 효과가 부적합해 추가 효과 미사용. omd:designer-review/final-qa: docs/qa/2026-12-07-calendar-advertising/.reviews/에 기록.
+- 테스트 9개 및 TypeScript 통과. 진입: 로그인 → 달력(/schedule) → 월간/일간, 작성·공유·범위 선택 열고 닫기, 일정 상세 진입/복귀. 개발은 Google 테스트 광고, 운영은 기존 iOS 배너 단위를 공유한다.
+- E76214D8-2CDA-4477-82B9-A2EACC3F64FE의 기존 달력 화면을 /tmp/nolate-calendar-before.png로 관찰했다. localhost:5522 미응답으로 인증된 변경 화면의 광고·라이트/다크·VoiceOver는 미검증. 기존 다른 작업의 시뮬레이터와 서버는 변경하지 않았다. native QA 통과나 TestFlight 반영을 의미하지 않는다.
+
 ## 2026-12-07 · 카테고리별 도착 여유시간과 일정 목록·상세
 
 - 같은 캘린더 안의 카테고리마다 내 기본값을 따로 저장한다. 위의 캘린더별 기본값 기록은 이 변경으로 대체한다. 새 일정은 직접 지정한 값, 카테고리, 앱 기본값 순으로 정한다. 0분도 직접 지정한 값이다. 계정과 카테고리 ID를 사용해 기기에 저장하므로 이름을 바꾸거나 다른 캘린더로 옮겨도 유지된다. 이전 캘린더 키는 읽거나 일괄 복사하지 않는다.
@@ -1045,6 +1053,14 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - **일정 확인과 편집**은 `/schedule` → 하단 달력 → 보기 설정 → [상세형](qa/2026-12-07-category-arrival/agenda-final.png) 또는 [목록형](qa/2026-12-07-category-arrival/list-final.png) → [공연 리허설](qa/2026-12-07-category-arrival/detail-final.png) → 상단 연필 → [시작](qa/2026-12-07-category-arrival/edit-time.png) 또는 [도착 목표](qa/2026-12-07-category-arrival/edit-override.png)에서 진행했다. 시작은 오후 9시이고, 40분 이동에 150분 일찍 도착하면 오후 5시 50분 출발이다. 이 일정에서만 5분 줄이면 출발은 오후 5시 55분, 도착 목표는 오후 6시 35분으로 바뀐다. [다른 표시 상태](qa/2026-12-07-category-arrival/states.png)와 [다크 모드](qa/2026-12-07-category-arrival/dark.png)도 확인했다.
 - **디자인 근거**로 Oh My Design의 omd:apply와 루트 DESIGN.md 14, 19–21, 29–30행을 적용했다. UI UX Pro Max의 터치 영역과 펼침 상태, Impeccable의 정보 위계와 중복 제거, Lucian UX/UI의 인라인 펼침과 증감 버튼을 대조했다. Libraries.dev의 피드백·모션 원칙을 참고해 기존 160ms 전환과 동작 줄이기, 저장 중 중복 입력 방지, 저장 후 초점 복귀를 사용했다. [omd:designer-review](qa/2026-12-07-category-arrival/.reviews/designer-review-round-1.md)와 [omd:final-qa](qa/2026-12-07-category-arrival/.reviews/final-qa-round-1.md)에 근거를 남겼다.
 - **검증 범위**는 실제 React Native 앱, 독립 iPhone 시뮬레이터 iOS 27.0 402 × 874pt, 일반 글자 크기, 한국어, 로컬 테스트 API다. Figma Starter 호출 제한으로 온라인 파일은 변경하지 않았다. Jest 389개 모음 4,397개 테스트와 TypeScript 통과, 변경 대상 ESLint 오류 0건과 경고 19건을 확인했다.
+
+### 2026-12-07 — 조회 화면 배너 확대
+
+- 사용자 선택: 검색 결과·알림함·공유함·내 정보. 실제 native 코드의 스크롤 콘텐츠 마지막에 공통 배너를 배치했다. 알림 더 보기와 기존 빈 상태/에러 복구를 유지한다. 검색은 결과가 있는 경우에만 배너를 제공한다.
+- 입력 중 오탭 방지를 위해 키보드 표시 시 공통 배너를 숨긴다. 화면 비활성, 공유/프로필 모달, 로딩·에러(각 화면 조건)도 제외한다. 기존 FREE/adsEnabled/ATT/UMP 조건, 개발 테스트 광고, no-fill 숨김을 재사용한다.
+- 스킬: omd:apply+DESIGN.md(기존 화면 보존), UI UX Pro Max(터치 간격·스크롤·안전영역), Impeccable(Operate; 직접 문서 확인, 장식·새 모션 제외), Lucian UX/UI(앞선 banner 검색은 광고 SDK에 적합한 후보 없어 이식하지 않음), Libraries.dev(광고에 시각 효과 불필요), omd:designer-review/final-qa(qa/2026-12-07-calendar-advertising/.reviews/expanded-placements-review.md).
+- 진입 경로: 달력 → 검색 → 2자 이상 검색 → 키보드 닫기 → 결과 하단; 달력 → 알림함 → 목록 하단; 달력 → 공유함 → 일정/캘린더 탭 하단; 달력 → 내 정보 → 하단. 각 화면에서 상세 진입/복귀, 모달 및 키보드 전환을 확인해야 한다.
+- 기존/관련 테스트 23개와 TypeScript 통과, 키보드 숨김 테스트 추가 검증. 실제 광고 SDK/VoiceOver/라이트·다크 시뮬레이터 화면 검증은 localhost:5522 미응답으로 미완료. Figma 아티팩트는 변경하지 않았다. TestFlight에는 새 빌드 배포가 필요하다.
 
 ## 2026-12-07 · 시작 시간과 도착 목표를 따로 편집
 

@@ -1,4 +1,5 @@
 import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSaveAdvertising";
+import { ScheduleBannerAd } from '../../../advertising/ScheduleBannerAd';
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
 import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
@@ -594,6 +595,13 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             </Animated.View>
           )}
         </View>
+        <ScheduleBannerAd
+          placement="calendar"
+          bottomInset={insets.bottom}
+          enabled={isFocused && !yearOverviewVisible && !modalVisible && !quickModalVisible
+            && !calendarOverlayOwnsAccessibility && !calendarScopeSelectorVisible
+            && !calendarShareTarget && !bottomBarHidden}
+        />
       </Animated.View>
 
       <Animated.View

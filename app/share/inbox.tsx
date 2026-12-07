@@ -1,5 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
+import { ScheduleBannerAd } from '../../src/modules/advertising/ScheduleBannerAd';
 import React, {
   useCallback,
   useEffect,
@@ -730,6 +731,7 @@ function ShareInboxScreen() {
         barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
       />
       <ShareInboxLibraryView
+        footer={<ScheduleBannerAd placement="share" enabled={inboxVisible && !hasModal && !loading && !error && Boolean(data)} />}
         colors={colors}
         accent={accent}
         topInset={insets.top}

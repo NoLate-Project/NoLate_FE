@@ -30,6 +30,7 @@ import {
 const tabContentEntry = FadeIn.duration(140).reduceMotion(ReduceMotion.System);
 
 type ShareInboxLibraryViewProps = {
+  footer?: React.ReactNode;
   colors: AppColors;
   accent: string;
   topInset: number;
@@ -73,6 +74,7 @@ type ShareInboxLibraryViewProps = {
  * 데이터 조회·변경 로직은 상위 화면에 남기고 표시와 사용자 이벤트 전달만 담당합니다.
  */
 export default function ShareInboxLibraryView({
+  footer,
   colors,
   accent,
   topInset,
@@ -497,6 +499,7 @@ export default function ShareInboxLibraryView({
             </View>
           )}
         </Animated.View>
+        {footer}
       </ScrollView>
       {pinnedError ? (
         <View pointerEvents="box-none" style={[styles.pinnedErrorPosition, { bottom: Math.max(bottomInset, 18) }]}>

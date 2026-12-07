@@ -1,5 +1,6 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { getFloatingActionBarClearance } from '../src/modules/schedule/components/shared/floatingActionBarLayout';
 import TestRenderer, { act } from 'react-test-renderer';
 import { ScheduleBannerAd } from '../src/modules/advertising/ScheduleBannerAd';
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
@@ -25,10 +26,15 @@ describe('schedule detail banner', () => {
         const { AppState } = require('react-native');
         Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
     });
-    afterEach(() => { act(() => tree?.unmount()); });
+    afterEach(() => { act(() => tree?.unmount()); jest.restoreAllMocks(); });
     async function mount(enabled = true) { await act(async () => { tree = TestRenderer.create(<ScheduleBannerAd enabled={enabled} />); }); }
     test('keeps preview and inactive placements empty', async () => {
         await mount(false);
+        expect(tree.toJSON()).toBeNull();
+    });
+    test('keeps ads away from the keyboard while searching or editing', async () => {
+        jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+        await mount();
         expect(tree.toJSON()).toBeNull();
     });
     test('does not render inventory without verified consent and policy', async () => {
@@ -49,6 +55,17 @@ describe('schedule detail banner', () => {
         const slot = tree.root.findAllByType(View).find(node => node.props.testID === 'schedule-detail-banner')!;
         act(() => slot.props.onLayout({ nativeEvent: { layout: { width: 350 } } }));
         act(() => mockBannerProps.onAdFailedToLoad());
+        expect(tree.toJSON()).toBeNull();
+    });
+    test('calendar reserves navigation clearance and removes inventory when an editor opens', async () => {
+        await act(async () => { tree = TestRenderer.create(<ScheduleBannerAd enabled placement="calendar" bottomInset={34} />); });
+        const slot = tree.root.findAllByType(View).find(node => node.props.testID === 'schedule-calendar-banner')!;
+        const style = StyleSheet.flatten(slot.props.style);
+        expect(style.position).toBeUndefined();
+        expect(style.paddingBottom).toBe(getFloatingActionBarClearance(34) + 16);
+        act(() => slot.props.onLayout({ nativeEvent: { layout: { width: 390 } } }));
+        expect(mockBannerProps.unitId).toBe('test-banner');
+        act(() => tree.update(<ScheduleBannerAd enabled={false} placement="calendar" bottomInset={34} />));
         expect(tree.toJSON()).toBeNull();
     });
 });
