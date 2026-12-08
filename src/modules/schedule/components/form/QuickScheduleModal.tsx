@@ -34,6 +34,7 @@ import {
 import { QuickScheduleInputStep } from "./QuickScheduleInputStep";
 import { QuickScheduleEditStep } from "./QuickScheduleEditStep";
 import { QuickSchedulePreviewStep } from "./QuickSchedulePreviewStep";
+import { useScheduleFormGroup } from "./ScheduleFormGroup";
 import { QuickScheduleModalShell } from "./QuickScheduleModalShell";
 import { useQuickScheduleResume } from "./useQuickScheduleResume";
 import {
@@ -61,6 +62,7 @@ import {
     FLOW_CARD_HEIGHT_BY_STEP,
     MODE_PILL_SPRING,
     PREWARM_PRESENTATION_OPACITY,
+    PREVIEW_TIME_HEIGHT,
     QUICK_ANALYSIS_MOTION,
     type InputMode,
     type QuickScheduleInputRequest,
@@ -87,6 +89,8 @@ type Props = {
     defaultDay: string;
     defaultCategory?: ScheduleCategory;
     categories?: ScheduleCategory[];
+    calendars?: import("../../../../api/scheduleCalendars").ScheduleCalendar[];
+    initialCalendarId?: number | null;
     categoryError?: string | null;
     onRetryCategories?: () => void;
     sourceTopOffset?: number;
@@ -116,6 +120,8 @@ export default function QuickScheduleModal({
     onFeedback,
     defaultDay,
     defaultCategory,
+    calendars,
+    initialCalendarId,
     categories,
     categoryError,
     onRetryCategories,
@@ -128,6 +134,7 @@ export default function QuickScheduleModal({
     morphPresenterRef,
 }: Props) {
     const { colors, mode } = useTheme();
+    const { page } = useScheduleFormGroup();
     const { width, height, fontScale } = useWindowDimensions();
     const largeText = fontScale > 1.35;
     const insets = useSafeAreaInsets();
@@ -141,7 +148,10 @@ export default function QuickScheduleModal({
         setPreviewCategoryPickerOpen,
         setSelectedCategoryId,
         writableCategories,
-    } = useQuickScheduleCategorySelection({ categories, defaultCategory, visible });
+        writableCalendars,
+        selectCalendar,
+        calendarId,
+    } = useQuickScheduleCategorySelection({ categories, calendars, initialCalendarId, defaultCategory, visible });
     const [rendered, setRendered] = useState(visible || prewarm);
     const [keyboardTop, setKeyboardTop] = useState<number>();
     useEffect(() => {
@@ -230,6 +240,7 @@ export default function QuickScheduleModal({
         cancelEditField,
         confirmEditField,
         editingAlertMode,
+        editingEnd,
         editingField,
         editingValue,
         flowStep,
@@ -244,6 +255,7 @@ export default function QuickScheduleModal({
         saveFailed,
         savePreview,
         setEditingAlertMode,
+        setEditingEnd,
         setEditingField,
         setEditingValue,
         setFlowStep,
@@ -301,10 +313,10 @@ export default function QuickScheduleModal({
             preview: previewDraft ?? undefined,
             categoryId: selectedCategory?.id,
             editing: flowStep === "edit" && editingField
-                ? { field: editingField, value: editingValue, alertMode: editingAlertMode }
+                ? { field: editingField, value: editingValue, alertMode: editingAlertMode, end: editingEnd || undefined }
                 : undefined,
         };
-    }, [editingAlertMode, editingField, editingValue, flowStep, previewDraft,
+    }, [editingAlertMode, editingEnd, editingField, editingValue, flowStep, previewDraft,
         previewSourceText, resumeSource, selectedCategory?.id]);
     const clearResumableDraft = useQuickScheduleResume({
         enabled: resumeDrafts,
@@ -321,6 +333,7 @@ export default function QuickScheduleModal({
             setFlowStep(draft.editing ? "edit" : "preview");
             if (draft.editing) {
                 setEditingField(draft.editing.field);
+                setEditingEnd(!!draft.editing.end);
                 setEditingValue(draft.editing.value);
                 setEditingAlertMode(draft.editing.alertMode);
             }
@@ -346,7 +359,7 @@ export default function QuickScheduleModal({
     const previousEditingField = useRef<PreviewField | null>(null);
     const previewPosition = useRef({ y: 0, atEnd: false });
     const [selectingField, setSelectingField] = useState(false);
-    const [editingArrival, setEditingArrival] = useState(false);
+    const [previewTimeHeight, setPreviewTimeHeight] = useState(PREVIEW_TIME_HEIGHT);
     const [previewSourceExpanded, setPreviewSourceExpanded] = useState(false);
     const returningFromField = flowStep === "preview" && previousFlowStep.current === "edit";
     const destinationChange = routeDraftChange?.kind === "destinationChanged" ? routeDraftChange : undefined;
@@ -356,7 +369,7 @@ export default function QuickScheduleModal({
         previousFlowStep.current = flowStep;
         if (!visible || flowStep !== "preview") {
             setSelectingField(false);
-            setEditingArrival(false);
+            setPreviewTimeHeight(PREVIEW_TIME_HEIGHT);
         }
         if (flowStep === "edit") previousEditingField.current = editingField;
         if (flowStep === "preview") displayedDestinationChange.current = destinationChange;
@@ -396,9 +409,8 @@ export default function QuickScheduleModal({
     const sourceTop = insets.top + sourceTopOffset;
     const cardTop = sourceTop;
     const notificationRouteReady = canUseRouteNotification(previewDraft);
-    // Allow one row for the edit heading and one for a date/time pair that wraps with chevrons.
-    const previewExtraHeight = (notificationRouteReady && !selectingField ? -24 : 0) + (selectingField ? 88 : 0)
-        + (notificationRouteReady && editingArrival ? 148 : 0);
+    // Include the measured time group so review badges, multi-day dates and arrival controls fit.
+    const previewExtraHeight = Math.max(0, previewTimeHeight - PREVIEW_TIME_HEIGHT) + (selectingField ? 44 : 0);
     const targetCardHeight = presentedStep === "input"
             ? inputMode === "photo" && (!selectedPhoto || isPhotoRecognizing)
                 ? selectedPhoto ? 512 : 244
@@ -626,7 +638,7 @@ export default function QuickScheduleModal({
     const cardBorderColor = colors.border;
     // Keep the scaled layer lightweight. A live native blur is re-rasterized
     // while the card grows and was producing visible 26-35ms frame gaps.
-    const cardSurfaceBackground = mode === "dark" ? "#1C1C1E" : "#FFFFFF";
+    const cardSurfaceBackground = presentedStep === "preview" ? page.backgroundColor : colors.surface;
     const segmentedBackground = colors.surface2;
     const selectedModeBackground = colors.surface;
     const inputBackground = colors.inputBackground;
@@ -642,8 +654,6 @@ export default function QuickScheduleModal({
         photoScanFrameStyle,
         previewChevronColor,
         previewDividerColor,
-        previewIconBackground,
-        previewLabelColor,
         successColor,
         voiceControlMeta,
         voiceControlTitle,
@@ -755,7 +765,7 @@ export default function QuickScheduleModal({
         if (!previewDraft) return null;
         return (
             <QuickSchedulePreviewStep
-                onArrivalEditorToggle={setEditingArrival}
+                onTimeGroupLayout={setPreviewTimeHeight}
                 selectingField={selectingField}
                 setSelectingField={setSelectingField}
                 arrivalLead={arrivalLead}
@@ -763,7 +773,6 @@ export default function QuickScheduleModal({
                 getPreviewValue={getPreviewValue}
                 initialScrollY={previewPosition.current.y}
                 returnFocusField={returningFromField ? previousEditingField.current : null}
-                mode={mode}
                 onEditSource={returnToEditInput}
                 onOpenEditField={openEditField}
                 onOpenRoutePlanner={openRoutePlannerFromPreview}
@@ -779,8 +788,6 @@ export default function QuickScheduleModal({
                 destinationChanged={destinationChange}
                 animateDestinationNotice={showNewDestinationNotice}
                 routeDraftChange={routeDraftChange?.kind === "destinationChanged" ? undefined : routeDraftChange}
-                previewIconBackground={previewIconBackground}
-                previewLabelColor={previewLabelColor}
                 previewSourceExpanded={previewSourceExpanded}
                 previewSourceText={previewSourceText}
                 restoreEndAfterSaveError={saveFailed && previewPosition.current.atEnd}
@@ -793,6 +800,9 @@ export default function QuickScheduleModal({
                 submitting={submitting}
                 warningBackground={warningBackground}
                 warningTextColor={warningTextColor}
+                calendars={calendars ? writableCalendars : undefined}
+                calendarId={calendarId}
+                onCalendarChange={selectCalendar}
                 writableCategories={writableCategories}
             />
         );
@@ -805,6 +815,7 @@ export default function QuickScheduleModal({
             <QuickScheduleEditStep
                 colors={colors}
                 editingAlertMode={editingAlertMode}
+                editingEnd={editingEnd}
                 editingField={editingField}
                 editingValue={editingValue}
                 inputBackground={inputBackground}
@@ -893,7 +904,7 @@ export default function QuickScheduleModal({
             currentStep={contentMounted ? renderCurrentStep() : null}
             flowStep={flowStep}
             presentedStep={presentedStep}
-            flowTitle={flowTitle}
+            flowTitle={editingEnd && presentedStep === "edit" ? `종료 ${flowTitle}` : flowTitle}
             inputModeDescription={inputModeDescription}
             isPrewarmOnly={isPrewarmOnly}
             mode={mode}

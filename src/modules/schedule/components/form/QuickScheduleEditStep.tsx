@@ -33,6 +33,7 @@ type EditColors = {
 type QuickScheduleEditStepProps = {
   colors: EditColors;
   editingAlertMode: ScheduleAlertMode;
+  editingEnd: boolean;
   editingField: PreviewField;
   editingValue: string;
   inputBackground: string;
@@ -66,6 +67,7 @@ function formatNotificationRouteClock(value: string | undefined, scheduleDay: st
 export function QuickScheduleEditStep({
   colors,
   editingAlertMode,
+  editingEnd,
   editingField,
   editingValue,
   inputBackground,
@@ -106,9 +108,11 @@ export function QuickScheduleEditStep({
     { label: "일정 시작", value: formatKoreanTime(previewDraft.time) },
     ...(hasDifferentArrival ? [{ label: "예상 도착", value: formatNotificationRouteClock(arrival, previewDraft.date) }] : []),
   ];
+  const pickerBase = editingEnd
+    ? new Date(scheduleStart.getTime() + previewDraft.durationMinutes * 60_000) : scheduleStart;
   const pickerDateValue = editingField === "date"
-    ? dateFromYmd(editingValue || previewDraft.date)
-    : dateFromDraftTime(previewDraft.date, editingValue || previewDraft.time);
+    ? dateFromYmd(editingValue || toYmd(pickerBase))
+    : dateFromDraftTime(toYmd(pickerBase), editingValue || toHm(pickerBase));
 
   /** 네이티브 날짜·시간 선택 결과를 현재 필드 형식의 문자열로 변환한다. */
   const handlePickerChange = (_event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -120,6 +124,7 @@ export function QuickScheduleEditStep({
     <View style={styles.editStep}>
       {isTextEdit && (
         <TextInput
+          key={mode}
           value={editingValue}
           onChangeText={setEditingValue}
           multiline={editingField === "memo"}

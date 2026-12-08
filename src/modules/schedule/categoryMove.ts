@@ -11,7 +11,11 @@ export function isOwnedPersonalScheduleCategory(
     );
 }
 
-/** 카테고리 공유 관리와 캘린더 이동은 개인 소유자 또는 소속 캘린더 OWNER만 수행합니다. */
+/** 공동 소유자는 카테고리를 옮길 수 있지만 직접 공유 권한은 부여받지 않는다. */
+export function canMoveScheduleCategory(category: ScheduleCategoryItem, role?: ScheduleCalendarRole | null) {
+    return (category.calendarId != null && role === "CO_OWNER") || canManageScheduleCategoryAudience(category, role);
+}
+
 export function canManageScheduleCategoryAudience(
     category?: ScheduleCategoryItem | null,
     calendarRole?: ScheduleCalendarRole | null,

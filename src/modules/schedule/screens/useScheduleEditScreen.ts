@@ -1,3 +1,4 @@
+import { hasStartReminderRoute } from "../startReminder/eligibility";
 import { routeArrivalLead } from "../arrivalLead";
 import { changeScheduleArrivalLead } from "../scheduleRouteTiming";
 import { getScheduleAlarmEstimate, matchesAlarmAppointment, type ScheduleAlarmEstimate } from "../scheduleAlarmEstimate";
@@ -87,7 +88,6 @@ import {
 } from "../../auth/authStorage";
 
 import {
-    SCHEDULE_EDIT_DARK_PAGE_BACKGROUND,
     mergeDateTime,
     type ScheduleEditScreenProps,
 } from "./scheduleEditPresentation";
@@ -126,10 +126,7 @@ export function useScheduleEditScreen({
     const formPlaceholderColor = mode === "dark"
         ? "rgba(235,235,245,0.50)"
         : "rgba(60,60,67,0.56)";
-    const editPageBackground = mode === "dark"
-        ? SCHEDULE_EDIT_DARK_PAGE_BACKGROUND
-        : colors.background;
-    const editPageBackgroundStyle = { backgroundColor: editPageBackground };
+    const editPageBackgroundStyle = { backgroundColor: colors.background };
 
     const item = id ? state.itemsById[id] : undefined;
     const developmentPreview = __DEV__ && preview === "1";
@@ -167,6 +164,7 @@ export function useScheduleEditScreen({
     const [route, setRoute]                     = useState<unknown>(item?.route);
     const [allDay, setAllDay]                   = useState(item?.allDay ?? false);
     const [hasEndTime, setHasEndTime]           = useState(item?.hasEndTime ?? true);
+    const [startReminderLead, setStartReminderLead] = useState<number | null>(null);
     const [notificationEnabled, setNotificationEnabled] = useState(item?.notificationEnabled ?? false);
     const [alertMode, setAlertMode] = useState<ScheduleAlertMode>(
         normalizeScheduleAlertMode(item?.alertMode),
@@ -314,6 +312,7 @@ export function useScheduleEditScreen({
         const currentCategory = item?.category
             ? { ...item.category, calendarId: item.calendarId ?? null }
             : undefined;
+        if (!canChangeCalendar && currentCategory) return [currentCategory];
         if (
             !currentCategory
             || currentCategory.calendarId !== calendarId
@@ -323,7 +322,7 @@ export function useScheduleEditScreen({
             return writableCategories;
         }
         return [currentCategory, ...writableCategories];
-    }, [calendarId, item?.calendarId, item?.category, state.categories]);
+    }, [calendarId, canChangeCalendar, item?.calendarId, item?.category, state.categories]);
     const writableCalendars = useMemo(
         () => getWritableScheduleCalendars(calendars),
         [calendars],
@@ -404,6 +403,7 @@ export function useScheduleEditScreen({
         pendingRouteTimingTargetArrivalRef.current = undefined;
         setAllDay(item.allDay ?? false);
         setHasEndTime(item.hasEndTime ?? fromISO(item.endAt).getTime() > fromISO(item.startAt).getTime());
+        setStartReminderLead(item.startReminder?.enabled ? item.startReminder.leadMinutes : null);
         setNotificationEnabled(item.notificationEnabled ?? false);
         setAlertMode(normalizeScheduleAlertMode(item.alertMode));
         setNotificationLeadMinutes(item.notificationLeadMinutes ?? 60);
@@ -603,6 +603,7 @@ export function useScheduleEditScreen({
         route,
         travelMinutes,
         routeTimingTargetArrivalRef,
+        startReminderLead,
         notificationEnabled,
         notificationLeadMinutes,
         notificationIntervalMinutes,
@@ -667,6 +668,10 @@ export function useScheduleEditScreen({
         travelMinutes,
         allDay,
         hasEndTime,
+        startReminderRoutePresent: hasStartReminderRoute({ route, travelMinutes, travelMode,
+            origin: { lat: originLat, lng: originLng }, destination: { lat: destinationLat, lng: destinationLng } }),
+        startReminderLead,
+        onStartReminderChange: (lead: number | null) => { markFormDirty(); setStartReminderLead(lead); },
         notificationEnabled,
         setNotificationEnabled,
         alertMode,

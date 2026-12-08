@@ -529,6 +529,7 @@ export async function createSchedule(payload: SchedulePayload): Promise<Schedule
     const item = normalizeSchedule(unwrapApiResponse(response));
     const cachedItem = { ...item, route: item.route ?? payload.route };
     upsertCalendarScheduleCacheItem(cachedItem);
+    await notifyStartReminderMutation(cachedItem);
     emitScheduleMutation();
     return cachedItem;
 }
@@ -581,6 +582,7 @@ export async function updateSchedule(scheduleId: string, payload: SchedulePayloa
     const item = normalizeSchedule(unwrapApiResponse(response));
     const cachedItem = { ...item, route: item.route ?? payload.route };
     upsertCalendarScheduleCacheItem(cachedItem);
+    await notifyStartReminderMutation(cachedItem);
     emitScheduleMutation();
     return cachedItem;
 }
@@ -588,8 +590,21 @@ export async function updateSchedule(scheduleId: string, payload: SchedulePayloa
 export async function deleteSchedule(scheduleId: string): Promise<void> {
     const response = await apiDelete<ApiEnvelope<unknown>>(`/api/schedules/${scheduleId}`);
     assertApiSuccess(response);
+    await notifyStartReminderMutation(scheduleId);
     removeCalendarScheduleCacheItem(scheduleId);
     emitScheduleMutation();
+}
+
+export async function updateMyStartReminder(item: ScheduleItem, leadMinutes: number | null): Promise<ScheduleItem> {
+    const response = await apiPut<ApiEnvelope<NonNullable<ScheduleItem['startReminder']>>>(
+        `/api/schedules/${encodeURIComponent(item.id)}/my-start-reminder`,
+        { enabled: leadMinutes !== null, leadMinutes: leadMinutes ?? 10 },
+    );
+    const saved = { ...item, startReminder: unwrapApiResponse(response) };
+    upsertCalendarScheduleCacheItem(saved);
+    await notifyStartReminderMutation(saved);
+    emitScheduleMutation();
+    return saved;
 }
 
 export async function markScheduleDeparted(
@@ -680,4 +695,15 @@ export async function snoozeScheduleDepartureReminder(
             `/api/schedules/${scheduleId}/departure-reminder/snooze`,
         );
     assertApiSuccess(response);
+}
+
+/** A local booking failure must not turn a committed server save into a duplicate-create retry. */
+async function notifyStartReminderMutation(item: ScheduleItem | string): Promise<void> {
+    try {
+        const { recordStartReminderMutation } = require('../modules/schedule/startReminder/runtime') as typeof import('../modules/schedule/startReminder/runtime');
+        await recordStartReminderMutation(item);
+    } catch {
+        const { Alert } = require('react-native') as typeof import('react-native');
+        Alert.alert('알림 예약을 확인하지 못했어요', '캘린더를 다시 열면 재시도해요.');
+    }
 }

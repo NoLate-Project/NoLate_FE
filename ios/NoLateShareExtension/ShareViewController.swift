@@ -23,6 +23,7 @@ private struct SharedPlace: Codable {
 
 private enum SharedContent {
   case schedule(String)
+  case korail(KorailSchedule)
   case ticket(TrainTicketDraft, source: String)
   case needsTicketContent
 }
@@ -67,11 +68,13 @@ private struct ScheduleCategory: Decodable {
   let color: String
   let shared: Bool?
   let sharePermission: String?
+  let calendarId: Int?
 
-  private enum CodingKeys: String, CodingKey { case id, title, color, shared, sharePermission }
+  private enum CodingKeys: String, CodingKey { case id, title, color, shared, sharePermission, calendarId }
 
   var canWrite: Bool {
-    shared != true || ["EDITOR", "OWNER"].contains(sharePermission?.uppercased() ?? "")
+    if let sharePermission { return ["EDITOR", "OWNER", "CO_OWNER"].contains(sharePermission.uppercased()) }
+    return shared != true
   }
 
   init(from decoder: Decoder) throws {
@@ -89,8 +92,158 @@ private struct ScheduleCategory: Decodable {
     }
     title = (try? container.decode(String.self, forKey: .title)) ?? "카테고리"
     color = (try? container.decode(String.self, forKey: .color)) ?? "#5A96FF"
+    calendarId = try container.decodeIfPresent(Int.self, forKey: .calendarId)
     shared = try? container.decode(Bool.self, forKey: .shared)
     sharePermission = try? container.decode(String.self, forKey: .sharePermission)
+  }
+}
+
+private struct ShareCalendar: Decodable {
+  let id: Int
+  let title: String
+  let status: String
+  let myRole: String
+  var color: String? = nil
+
+  var writable: Bool { status == "ACTIVE" && ["OWNER", "CO_OWNER", "EDITOR"].contains(myRole) }
+}
+
+// The share extension runs outside React Native. Match the app's type roles and respect Dynamic Type.
+private enum ShareTypography {
+  static func font(_ style: UIFont.TextStyle, _ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+    UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
+  }
+
+  static var label: UIFont { font(.subheadline, 14, .medium) }
+  static var value: UIFont { font(.body, 15, .semibold) }
+  static var body: UIFont { font(.body, 15, .medium) }
+  static var navigation: UIFont { font(.headline, 16, .bold) }
+  static var action: UIFont { font(.headline, 15, .bold) }
+}
+
+/// One accessible menu per row. The label and value share a baseline, including in ticket review.
+private final class DestinationRow: UIButton {
+  private let field = UILabel()
+  private let value = UILabel()
+  private let dot = UIView()
+
+  init(_ title: String) {
+    super.init(frame: .zero)
+    showsMenuAsPrimaryAction = true
+    accessibilityLabel = title
+    field.text = title
+    field.font = ShareTypography.label
+    field.textColor = ShareTicketColors.detail
+    field.setContentCompressionResistancePriority(.required, for: .horizontal)
+    value.font = ShareTypography.value
+    value.textColor = ShareTicketColors.text
+    value.textAlignment = .right
+    value.numberOfLines = 1
+    value.lineBreakMode = .byTruncatingTail
+    for label in [field, value] { label.adjustsFontForContentSizeCategory = true }
+    dot.layer.cornerRadius = 4.5
+    let arrow = UIImageView(image: ShareViewController.outlineIcon(62006, size: 16))
+    arrow.tintColor = ShareTicketColors.detail
+    arrow.contentMode = .center
+    let spacer = UIView()
+    let row = UIStackView(arrangedSubviews: [field, spacer, dot, value, arrow])
+    row.alignment = .center
+    row.spacing = 8
+    row.setCustomSpacing(0, after: spacer)
+    row.isUserInteractionEnabled = false
+    row.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(row)
+    NSLayoutConstraint.activate([
+      dot.widthAnchor.constraint(equalToConstant: 9), dot.heightAnchor.constraint(equalToConstant: 9),
+      arrow.widthAnchor.constraint(equalToConstant: 18),
+      heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
+      row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+      row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+      row.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+      row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
+    ])
+  }
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+  override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
+
+  func update(_ text: String, color: String?, choices: [UIAction]) {
+    value.text = text
+    accessibilityValue = text
+    dot.isHidden = color == nil
+    dot.backgroundColor = color.flatMap { hex in
+      guard hex.count == 7, hex.first == "#", let rgb = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+      return ShareTicketColors.color(rgb)
+    } ?? ShareTicketColors.accent
+    menu = UIMenu(title: accessibilityLabel ?? "", children: choices)
+  }
+}
+
+/// Both the review screen and the text share sheet submit this exact category/calendar pair.
+private final class ShareDestinationPicker: UIStackView {
+  private let calendars: [ShareCalendar]
+  private let categories: [ScheduleCategory]
+  private let calendarButton = DestinationRow("캘린더")
+  private let categoryButton = DestinationRow("카테고리")
+  private(set) var selected: ScheduleCategory
+  var location: String {
+    let title = calendars.first { $0.id == selected.calendarId }?.title ?? "개인 일정"
+    return "\(title) · \(selected.title)"
+  }
+
+  init(calendars: [ShareCalendar], categories: [ScheduleCategory]) throws {
+    let writable = calendars.filter { $0.writable }
+    let allowed = categories.filter { category in
+      category.canWrite && (category.calendarId.map { id in writable.contains { $0.id == id } } ?? true)
+    }
+    guard let first = allowed.first(where: { $0.calendarId == nil && $0.shared != true }) ?? allowed.first else {
+      throw ShareAPIError.server("저장할 카테고리가 없어요. NoLate에서 카테고리를 먼저 만들어 주세요.")
+    }
+    self.categories = allowed
+    self.calendars = writable.filter { cal in allowed.contains { $0.calendarId == cal.id } }
+    selected = first
+    super.init(frame: .zero)
+    axis = .vertical
+    backgroundColor = ShareTicketColors.surface
+    layer.cornerRadius = 16
+    layer.cornerCurve = .continuous
+    let divider = UIView()
+    let rule = UIView()
+    rule.backgroundColor = ShareTicketColors.separator
+    rule.translatesAutoresizingMaskIntoConstraints = false
+    divider.addSubview(rule)
+    NSLayoutConstraint.activate([
+      divider.heightAnchor.constraint(equalToConstant: 1 / max(traitCollection.displayScale, 1)),
+      rule.topAnchor.constraint(equalTo: divider.topAnchor), rule.bottomAnchor.constraint(equalTo: divider.bottomAnchor),
+      rule.leadingAnchor.constraint(equalTo: divider.leadingAnchor, constant: 16),
+      rule.trailingAnchor.constraint(equalTo: divider.trailingAnchor, constant: -16),
+    ])
+    addArrangedSubview(calendarButton)
+    addArrangedSubview(divider)
+    addArrangedSubview(categoryButton)
+    refresh()
+  }
+  required init(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  private func refresh() {
+    let calendarId = selected.calendarId
+    let calendar = calendars.first { $0.id == calendarId }
+    var options: [(Int?, String)] = calendars.map { ($0.id, $0.title) }
+    if categories.contains(where: { $0.calendarId == nil }) { options.insert((nil, "개인 일정"), at: 0) }
+    calendarButton.update(calendar?.title ?? "개인 일정", color: calendar?.color, choices: options.map { id, name in
+      UIAction(title: name, state: id == calendarId ? .on : .off) { [weak self] _ in
+        guard let self, id != self.selected.calendarId,
+              let category = self.categories.first(where: { $0.calendarId == id }) else { return }
+        self.selected = category
+        self.refresh()
+      }
+    })
+    let scoped = categories.filter { $0.calendarId == calendarId }
+    categoryButton.update(selected.title, color: selected.color, choices: scoped.map { category in
+      UIAction(title: category.title, state: category.id == selected.id ? .on : .off) { [weak self] _ in
+        self?.selected = category
+        self?.refresh()
+      }
+    })
   }
 }
 
@@ -112,6 +265,11 @@ private struct SavedSchedule: Decodable {
       id = String(try container.decode(Int.self, forKey: .id))
     }
   }
+}
+
+private struct ScheduleImportResult: Decodable {
+  let schedule: SavedSchedule
+  let created: Bool
 }
 
 private enum ShareAPIError: LocalizedError {
@@ -329,11 +487,13 @@ private final class ShareAPIClient {
 }
 
 enum ShareTicketColors {
-  static let background = themed(light: 0xFFFFFF, dark: 0x17202D)
-  static let text = themed(light: 0x172131, dark: 0xEDF4FF)
-  static let detail = themed(light: 0x526174, dark: 0xB5C2D6)
-  static let surface = themed(light: 0xF2F5F9, dark: 0x222F42)
-  static let separator = themed(light: 0xE1E7EF, dark: 0x3B4B62)
+  static let background = themed(light: 0xFFFFFF, dark: 0x16181D)
+  static let previewPage = themed(light: 0xF2F2F7, dark: 0x16181D)
+  static let previewCard = themed(light: 0xFFFFFF, dark: 0x24272E)
+  static let text = themed(light: 0x172131, dark: 0xF6F7FA)
+  static let detail = themed(light: 0x526174, dark: 0xBDC3CD)
+  static let surface = themed(light: 0xF2F5F9, dark: 0x24272E)
+  static let separator = themed(light: 0xE1E7EF, dark: 0x393E48)
   static let accent = themed(light: 0x205DD1, dark: 0xA5C9FF)
   static let action = color(0x205DD1)
   static let success = themed(light: 0x14754C, dark: 0xA2E6BF)
@@ -346,7 +506,7 @@ enum ShareTicketColors {
     UIColor { color($0.userInterfaceStyle == .dark ? dark : light) }
   }
 
-  private static func color(_ value: UInt32) -> UIColor {
+  fileprivate static func color(_ value: UInt32) -> UIColor {
     UIColor(red: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255,
             blue: CGFloat(value & 255) / 255, alpha: 1)
   }
@@ -374,10 +534,12 @@ final class ShareViewController: UIViewController {
   private var sharedText = ""
   private var saveTask: Task<Void, Never>?
   private enum PrimaryAction { case openApp, finish }
+  private var destinationContinuation: CheckedContinuation<ScheduleCategory?, Never>?
+  private var savedLocation: String?
   private var primaryAction: PrimaryAction = .finish
   private var hasFinished = false
   private var hasAppeared = false
-  private var pendingSavedTitle: String?
+  private var pendingSave: (title: String, created: Bool)?
   private var usesStandardLayout: Bool { !traitCollection.preferredContentSizeCategory.isAccessibilityCategory }
 
   private static let secondaryContent = UIColor { traits in
@@ -419,9 +581,9 @@ final class ShareViewController: UIViewController {
   override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
     hasAppeared = true
-    if let title = pendingSavedTitle {
-      pendingSavedTitle = nil
-      showSaved(title: title)
+    if let pendingSave {
+      self.pendingSave = nil
+      showSaved(title: pendingSave.title, created: pendingSave.created)
     }
   }
 
@@ -480,7 +642,7 @@ final class ShareViewController: UIViewController {
     primaryConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 24, bottom: 15, trailing: 24)
     primaryConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
-      attributes.font = .preferredFont(forTextStyle: .headline)
+      attributes.font = ShareTypography.action
       return attributes
     }
     primaryButton.configuration = primaryConfiguration
@@ -584,6 +746,18 @@ final class ShareViewController: UIViewController {
       switch try await extractSharedContent() {
       case let .schedule(text):
         sharedText = text
+      case let .korail(trip):
+        let picker = try await loadDestinations()
+        let category = try await confirmDestination(picker, title: trip.title, date: trip.start, end: trip.end)
+        try Task.checkCancellation()
+        beginSaving()
+        let result: ScheduleImportResult = try await api.post("api/schedules/import", json: trip.request(
+          category: ["id": category.id, "title": category.title, "color": category.color],
+          calendarId: category.calendarId
+        ))
+        try Task.checkCancellation()
+        showSaved(title: trip.title, created: result.created)
+        return
       case let .ticket(draft, source):
         try await importTrainTicket(draft: draft, source: source)
         return
@@ -609,17 +783,13 @@ final class ShareViewController: UIViewController {
         "referenceDate": referenceDateFormatter.string(from: Date()),
         "defaultDurationMinutes": 60,
       ])
-      async let categoryValues: [ScheduleCategory] = api.get("api/schedule-categories")
-      let (parsed, categories) = try await (parsedValue, categoryValues)
+      async let destinations = loadDestinations()
+      let (parsed, picker) = try await (parsedValue, destinations)
       try Task.checkCancellation()
       // 오전·오후 추정이나 상충하는 날짜·시각은 앱에서 확인한 뒤 저장해야 한다.
       guard parsed.needsReview != true else {
         throw ShareAPIError.server("일정의 날짜·시간·장소를 확인해야 해요. 앱에서 공유 내용을 확인한 뒤 일정을 추가해 주세요.")
       }
-      guard let category = categories.first(where: \.canWrite) else {
-        throw ShareAPIError.server("앱에서 일정을 저장할 수 있는 카테고리를 먼저 만들어 주세요.")
-      }
-
       let formatter = ISO8601DateFormatter()
       guard let startAt = parseAPIDate(parsed.startAt) else {
         throw ShareAPIError.server("날짜와 시간을 확인하지 못했어요. 앱에서 내용을 확인해 일정을 추가해 주세요.")
@@ -638,7 +808,10 @@ final class ShareViewController: UIViewController {
       let scheduleTitle = String(preferredTitle.prefix(120))
       let destination = parsed.destination.flatMap { placeJSON($0) }
 
+      let category = try await confirmDestination(picker, title: scheduleTitle, date: startAt, end: explicitEndAt,
+          place: normalizedText(parsed.destination?.name) ?? normalizedText(parsed.destination?.address), notes: sharedText)
       let payload = compactJSON([
+        "calendarId": category.calendarId,
         "title": scheduleTitle,
         "startAt": formatter.string(from: startAt),
         "endAt": formatter.string(from: explicitEndAt ?? startAt),
@@ -694,17 +867,17 @@ final class ShareViewController: UIViewController {
   }
 
   @MainActor
-  private func showSaved(title: String) {
+  private func showSaved(title: String, created: Bool = true) {
     hasFinished = true
     guard hasAppeared else {
-      pendingSavedTitle = title
+      pendingSave = (title, created)
       return
     }
     view.backgroundColor = usesStandardLayout ? ShareTicketColors.background : .systemBackground
     closeButton.isHidden = true
     secondaryButton.isHidden = true
-    titleLabel.text = "일정을 저장했어요"
-    savedNameLabel.text = title
+    titleLabel.text = created ? "일정을 저장했어요" : "이미 저장한 일정이에요"
+    savedNameLabel.text = created ? [title, savedLocation].compactMap { $0 }.joined(separator: "\n") : title
     savedNameLabel.isHidden = false
     messageLabel.text = "이동 경로와 알림은 NoLate에서 설정할 수 있어요."
     messageLabel.isHidden = false
@@ -755,16 +928,161 @@ final class ShareViewController: UIViewController {
   }
 
   @MainActor
-  private func importTrainTicket(draft: TrainTicketDraft, source: String) async throws {
-    let categories: [ScheduleCategory] = try await api.get("api/schedule-categories")
-    guard let category = categories.first(where: { $0.canWrite && $0.shared != true }) else {
-      throw ShareAPIError.server("승차권 정보는 개인 카테고리에 저장합니다. 앱에서 개인 카테고리를 먼저 만들어 주세요.")
+  private func loadDestinations() async throws -> ShareDestinationPicker {
+    async let categories: [ScheduleCategory] = api.get("api/schedule-categories")
+    async let calendars: [ShareCalendar] = api.get("api/schedule-calendars")
+    return try await ShareDestinationPicker(calendars: calendars, categories: categories)
+  }
+
+  private func confirmDestination(_ picker: ShareDestinationPicker, title: String, date: Date,
+                                  end: Date? = nil, place: String? = nil, notes: String? = nil) async throws -> ScheduleCategory {
+    try Task.checkCancellation()
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "ko_KR")
+    formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.calendar.timeZone = formatter.timeZone
+    func formatted(_ value: Date, _ pattern: String) -> String {
+      formatter.dateFormat = pattern
+      return formatter.string(from: value)
     }
+
+    func label(_ text: String, _ font: UIFont, ink: UIColor = ShareTicketColors.text) -> UILabel {
+      let result = UILabel()
+      result.font = font
+      result.adjustsFontForContentSizeCategory = true
+      result.numberOfLines = 0
+      result.textColor = ink
+      result.text = text
+      return result
+    }
+    func group(_ rows: [UIView], spacing: CGFloat = 8) -> UIStackView {
+      let card = UIStackView(arrangedSubviews: rows)
+      card.axis = .vertical
+      card.spacing = spacing
+      card.isLayoutMarginsRelativeArrangement = true
+      card.directionalLayoutMargins = .init(top: 16, leading: 16, bottom: 16, trailing: 16)
+      card.backgroundColor = ShareTicketColors.previewCard
+      card.layer.cornerRadius = 14
+      card.layer.cornerCurve = .continuous
+      return card
+    }
+    func detail(_ content: UIView, icon: UInt32) -> UIStackView {
+      let image = UIImageView(image: Self.outlineIcon(icon, size: 19))
+      image.tintColor = ShareTicketColors.accent
+      image.contentMode = .center
+      image.widthAnchor.constraint(equalToConstant: 20).isActive = true
+      let line = UIStackView(arrangedSubviews: [image, content])
+      line.alignment = .center
+      line.spacing = 10
+      return line
+    }
+    let heading = label("일정 미리보기", ShareTypography.navigation)
+    heading.accessibilityTraits = .header
+    heading.textAlignment = .center
+    let scroll = UIScrollView()
+    scroll.contentInsetAdjustmentBehavior = .never
+    let content = UIStackView()
+    content.axis = .vertical
+    content.spacing = 16
+    let name = label(title, ShareTypography.font(.headline, 18, .bold))
+    name.accessibilityTraits = .header
+    let when = UIStackView()
+    when.axis = .vertical
+    when.spacing = 4
+    func addDate(_ value: Date, prefix: String = "", until: Date? = nil) {
+      let day = prefix + formatted(value, "yyyy년 M월 d일 (E)")
+      let time = formatted(value, "a h:mm") + (until.map { " – " + formatted($0, "a h:mm") } ?? "")
+      when.addArrangedSubview(label(day, ShareTypography.label, ink: ShareTicketColors.detail))
+      let clock = label(time, ShareTypography.font(.headline, 18, .bold))
+      when.addArrangedSubview(clock)
+      when.setCustomSpacing(12, after: clock)
+    }
+    if let end, !formatter.calendar.isDate(date, inSameDayAs: end) {
+      addDate(date, prefix: "시작 · ")
+      addDate(end, prefix: "종료 · ")
+    } else {
+      addDate(date, until: end)
+    }
+    let summary = group([name, detail(when, icon: 61910)], spacing: 16)
+    if let place = normalizedText(place) {
+      summary.addArrangedSubview(detail(label(place, ShareTypography.value), icon: 62405))
+    }
+    content.addArrangedSubview(summary)
+    picker.backgroundColor = ShareTicketColors.previewCard
+    picker.layer.cornerRadius = 14
+    content.addArrangedSubview(picker)
+    if let notes = normalizedText(notes), notes != title {
+      let memoHeading = label("메모", ShareTypography.label, ink: ShareTicketColors.detail)
+      memoHeading.accessibilityTraits = .header
+      let memo = label(notes, ShareTypography.body)
+      let paragraph = NSMutableParagraphStyle()
+      paragraph.lineSpacing = max(0, UIFontMetrics(forTextStyle: .body).scaledValue(for: 22) - memo.font.lineHeight)
+      memo.attributedText = NSAttributedString(string: notes, attributes: [.paragraphStyle: paragraph])
+      content.addArrangedSubview(group([memoHeading, memo]))
+    }
+    let save = UIButton(type: .system)
+    save.configuration = primaryButton.configuration
+    save.configuration?.title = "일정 저장"
+    save.configuration?.cornerStyle = .fixed
+    save.configuration?.background.cornerRadius = 14
+    save.addAction(UIAction { [weak self, weak save] _ in
+      guard let self, let pending = self.destinationContinuation else { return }
+      self.destinationContinuation = nil
+      save?.isEnabled = false
+      pending.resume(returning: picker.selected)
+    }, for: .touchUpInside)
+
+    let safe = view.safeAreaLayoutGuide
+    let statusBackground = view.backgroundColor
+    view.backgroundColor = ShareTicketColors.previewPage
+    statusScroll.isHidden = true
+    for section in [heading, scroll, save] {
+      section.translatesAutoresizingMaskIntoConstraints = false
+      view.insertSubview(section, belowSubview: closeButton)
+    }
+    content.translatesAutoresizingMaskIntoConstraints = false
+    scroll.addSubview(content)
+    NSLayoutConstraint.activate([
+      heading.topAnchor.constraint(greaterThanOrEqualTo: safe.topAnchor, constant: 8),
+      heading.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
+      heading.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 64),
+      heading.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -64),
+      scroll.topAnchor.constraint(equalTo: closeButton.bottomAnchor, constant: 8),
+      scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+      content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
+      content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+      content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 16),
+      content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -16),
+      content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
+      save.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 12),
+      save.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+      save.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+      save.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -14),
+      save.heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
+    ])
+    view.layoutIfNeeded()
+    let previousSize = preferredContentSize
+    preferredContentSize = CGSize(width: view.bounds.width, height: min(640, content.bounds.height + save.bounds.height + 146))
+    UIAccessibility.post(notification: .screenChanged, argument: heading)
+    let selection = await withCheckedContinuation { destinationContinuation = $0 }
+    [heading, scroll, save].forEach { $0.removeFromSuperview() }
+    preferredContentSize = previousSize
+    view.backgroundColor = statusBackground
+    statusScroll.isHidden = false
+    guard let selection else { throw CancellationError() }
+    savedLocation = picker.location
+    return selection
+  }
+
+  @MainActor
+  private func importTrainTicket(draft: TrainTicketDraft, source: String) async throws {
+    let picker = try await loadDestinations()
     try Task.checkCancellation()
     let preparesSavingDuringDismissal = usesStandardLayout
-    let payload: [String: Any]? = await withCheckedContinuation { continuation in
+    let reviewedTicket: [String: Any]? = await withCheckedContinuation { continuation in
       let review = TrainTicketReviewController(
-        draft: draft, source: source, categoryName: category.title,
+        draft: draft, source: source, destinationPicker: picker,
         willSave: preparesSavingDuringDismissal ? { [weak self] in self?.prepareSaving() } : nil
       ) {
         continuation.resume(returning: $0)
@@ -772,7 +1090,9 @@ final class ShareViewController: UIViewController {
       present(review, animated: !UIAccessibility.isReduceMotionEnabled)
     }
     try Task.checkCancellation()
-    guard let ticket = payload else { extensionContext?.completeRequest(returningItems: nil); return }
+    guard let ticket = reviewedTicket else { extensionContext?.completeRequest(returningItems: nil); return }
+    let category = picker.selected
+    savedLocation = picker.location
     if preparesSavingDuringDismissal { revealSaving() }
     else { beginSaving() }
     let departure = ticket["departureName"] as? String ?? ""
@@ -781,14 +1101,16 @@ final class ShareViewController: UIViewController {
     let kindLabel = ticket["kind"] as? String == "TRAIN" ? "기차" : (ticket["kind"] as? String == "EXPRESS_BUS" ? "고속버스" : "시외버스")
     let scheduleTitle = "\(kindLabel) \(departure) → \(arrival)"
     let notes = "승차권 입력 정보 · 사용자 확인 · 예매 상태 미검증\n\(departure) → \(arrival)\n출발 \(ticket["departureAt"] ?? "")\n도착 \(arrivalAt)\n\(kindLabel) \(ticket["grade"] ?? "") \(ticket["trainNumber"] ?? "")\n실제 승차권은 예매처에서 확인하세요."
-    let _: SavedSchedule = try await api.post("api/schedules", json: [
+    var payload: [String: Any] = [
       "title": scheduleTitle, "startAt": arrivalAt, "endAt": arrivalAt,
       "hasEndTime": false, "allDay": false, "travelMode": "TRANSIT",
       "origin": ["name": departure], "destination": ["name": arrival], "locationName": "\(departure) → \(arrival)",
       "category": ["id": category.id, "title": category.title, "color": category.color],
       "notes": notes, "notificationEnabled": false, "routeSetupRequired": true,
       "route": ["schemaVersion": 3, "importedTicket": ticket],
-    ])
+    ]
+    payload["calendarId"] = category.calendarId
+    let _: SavedSchedule = try await api.post("api/schedules", json: payload)
     try Task.checkCancellation()
     showSaved(title: scheduleTitle)
   }
@@ -825,6 +1147,28 @@ final class ShareViewController: UIViewController {
     }
     let images = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
     guard images.count <= 1 else { throw ShareAPIError.server("한 번에 승차권 이미지 한 장만 공유해 주세요.") }
+    var texts: [[String]] = []
+    for provider in providers {
+      var alternatives: [String] = []
+      for type in [UTType.plainText.identifier, UTType.text.identifier, UTType.url.identifier]
+      where provider.hasItemConformingToTypeIdentifier(type) {
+        do {
+          let item = try await provider.loadItem(forTypeIdentifier: type)
+          let value: String?
+          if let string = item as? String { value = string }
+          else if let attributed = item as? NSAttributedString { value = attributed.string }
+          else if let url = item as? URL, ["http", "https"].contains(url.scheme?.lowercased() ?? "") || TicketBookingSource(url: url) != nil { value = url.absoluteString }
+          else if let data = item as? Data { value = String(data: data, encoding: .utf8) }
+          else { value = nil }
+          if let value, !alternatives.contains(value) { alternatives.append(value) }
+        } catch is CancellationError { throw CancellationError() }
+        catch { continue }
+      }
+      if !alternatives.isEmpty { texts.append(alternatives) }
+    }
+    let captions = items.flatMap { [$0.attributedTitle?.string, $0.attributedContentText?.string].compactMap { $0 } }
+    let shareTexts = texts.flatMap { $0 } + captions
+    try Task.checkCancellation()
     if let provider = images.first {
       let imageType = provider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true } ?? UTType.image.identifier
       let item = try await provider.loadItem(forTypeIdentifier: imageType)
@@ -848,6 +1192,7 @@ final class ShareViewController: UIViewController {
               ] as CFDictionary) else { throw ShareAPIError.server("이미지를 읽을 수 없어요. 다른 승차권 이미지를 공유해 주세요.") }
         return try recognizeTicket(in: image)
       }.value
+      if let trip = try KorailSchedule.resolve(texts: shareTexts, image: draft) { return .korail(trip) }
       return .ticket(draft, source: "IOS_SHARE_IMAGE")
     }
     // Safari supplies this property list only after running TicketWebPage.js.
@@ -867,26 +1212,7 @@ final class ShareViewController: UIViewController {
       }
     }
     guard ticketPages.count <= 1 else { throw ShareAPIError.server("한 번에 승차권 페이지 한 개만 공유해 주세요.") }
-    var texts: [[String]] = []
-    for provider in providers {
-      var alternatives: [String] = []
-      for type in [UTType.plainText.identifier, UTType.text.identifier, UTType.url.identifier]
-      where provider.hasItemConformingToTypeIdentifier(type) {
-        do {
-          let item = try await provider.loadItem(forTypeIdentifier: type)
-          let value: String?
-          if let string = item as? String { value = string }
-          else if let attributed = item as? NSAttributedString { value = attributed.string }
-          else if let url = item as? URL, ["http", "https"].contains(url.scheme?.lowercased() ?? "") || TicketBookingSource(url: url) != nil { value = url.absoluteString }
-          else if let data = item as? Data { value = String(data: data, encoding: .utf8) }
-          else { value = nil }
-          if let value, !alternatives.contains(value) { alternatives.append(value) }
-        } catch is CancellationError { throw CancellationError() }
-        catch { continue }
-      }
-      if !alternatives.isEmpty { texts.append(alternatives) }
-    }
-    let captions = items.flatMap { [$0.attributedTitle?.string, $0.attributedContentText?.string].compactMap { $0 } }
+    if ticketPages.isEmpty, let trip = try KorailSchedule.resolve(texts: shareTexts) { return .korail(trip) }
     switch try TrainTicketShareText.select(providers: texts, page: ticketPages.first?.text, pageSite: ticketPages.first?.site, captions: captions) {
     case let .schedule(text): return .schedule(text)
     case let .ticket(text): return .ticket(TrainTicketDraft.parse(text), source: "IOS_SHARE_TEXT")
@@ -968,6 +1294,8 @@ final class ShareViewController: UIViewController {
       return
     }
     saveTask?.cancel()
+    destinationContinuation?.resume(returning: nil)
+    destinationContinuation = nil
     saveTask = nil
     extensionContext?.cancelRequest(
       withError: NSError(domain: "NoLateShareExtension", code: NSUserCancelledError)

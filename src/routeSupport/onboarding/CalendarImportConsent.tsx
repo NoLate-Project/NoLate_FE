@@ -77,14 +77,14 @@ export function CalendarConsentChecklist({
                   <ConsentCheck checked={checked} compact />
                   <View style={styles.consentCopy}>
                     <View style={styles.consentTitleRow}>
-                      <Text numberOfLines={1} style={styles.consentItemTitle}>
+                      <Text style={styles.consentItemTitle}>
                         {item.title}
                       </Text>
                       {item.required ? (
                         <Text style={styles.consentRequired}>(필수)</Text>
                       ) : null}
                     </View>
-                    <Text numberOfLines={2} style={styles.consentDescription}>
+                    <Text style={styles.consentDescription}>
                       {item.summary}
                     </Text>
                   </View>

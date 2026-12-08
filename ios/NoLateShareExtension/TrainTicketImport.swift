@@ -229,6 +229,114 @@ enum TrainTicketShareText: Equatable {
   }
 }
 
+// 코레일톡 '일정공유'에는 열차번호가 없는 운행 요약이 온다. 발권된 표와 분리해
+// 한 편의 날짜·역·두 시각이 모두 명시된 경우에만 일반 일정으로 가져온다.
+struct KorailSchedule: Equatable {
+  let from: String
+  let to: String
+  let start: Date
+  let end: Date
+
+  var title: String { "기차 \(from) → \(to)" }
+  var station: String { from.hasSuffix("역") ? from : from + "역" }
+
+  private static let date = #"(20[0-9]{2})\s*[년.]\s*([0-9]{1,2})\s*[월.]\s*([0-9]{1,2})\s*일?\.?\s*(?:\(([월화수목금토일])\))?"#
+  private static let stationName = #"[가-힣]{1,20}"#
+  private static let time = #"(?:[01][0-9]|2[0-3]):[0-5][0-9]"#
+  private static let stop = "(\(stationName))\\s*\\((\(time))\\)\\s*"
+  private static let pattern = try! NSRegularExpression(
+    pattern: #"^\s*"# + date + #"\s+"# + stop + #"출발\s*(?:->|→)\s*"# + stop + #"도착\s*$"#
+  )
+
+  static func parse(_ text: String) -> Self? {
+    guard text.utf8.count <= 512,
+          let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+    func field(_ i: Int) -> String {
+      Range(match.range(at: i), in: text).map { String(text[$0]) } ?? ""
+    }
+    let from = field(5), to = field(7)
+    let controls = ["출발", "도착", "취소", "환불"]
+    guard let month = Int(field(2)), let day = Int(field(3)), from != to,
+          !controls.contains(from), !controls.contains(to) else { return nil }
+    let date = String(format: "%@-%02d-%02d", field(1), month, day)
+    let formatter = TrainTicketDraft.ticketTimeFormatter()
+    let first = date + " " + field(6), last = date + " " + field(8)
+    guard let start = formatter.date(from: first), formatter.string(from: start) == first,
+          let end = formatter.date(from: last), formatter.string(from: end) == last, start < end else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = formatter.timeZone
+    let weekday = ["일","월","화","수","목","금","토"][calendar.component(.weekday, from: start) - 1]
+    guard field(4).isEmpty || field(4) == weekday else { return nil }
+    return Self(from: from, to: to, start: start, end: end)
+  }
+
+  // Vision can return an entire column first. Match the two rows geometrically.
+  static func summaryImage(lines: [TicketImageRegion], words: [TicketImageRegion]) -> Self? {
+    let markers = lines.filter { $0.text.range(of: #"^\s*기차\s*승차권\s*1\s*매\s*$"#, options: .regularExpression) != nil }
+    guard markers.count == 1, let marker = markers.first else { return nil }
+    let header = lines.filter { $0.sharesRow(with: marker) }
+    guard header.count == 2, let date = header.first(where: { $0.bounds.maxX < marker.bounds.minX }) else { return nil }
+    let body = words.filter { $0.bounds.midY < marker.bounds.minY }
+    let names = body.filter { $0.text.range(of: "^\(stationName)$", options: .regularExpression) != nil }
+      .sorted { $0.bounds.midX < $1.bounds.midX }
+    let clocks = body.filter { $0.text.range(of: "^\(time)$", options: .regularExpression) != nil }
+      .sorted { $0.bounds.midX < $1.bounds.midX }
+    guard names.count == 2, clocks.count == 2,
+          names[0].sharesRow(with: names[1]), clocks[0].sharesRow(with: clocks[1]),
+          clocks[0].bounds.maxX < clocks[1].bounds.minX,
+          zip(names, clocks).allSatisfy({ name, clock in
+            name.bounds.minY > clock.bounds.maxY && abs(name.bounds.midX - clock.bounds.midX) < clock.bounds.width * 0.6
+          }) else { return nil }
+    // iOS Vision sometimes reads the small center arrow as a Korean vowel.
+    // Ignore at most one such mark, and only inside the gap between the columns.
+    let arrows = body.filter {
+      ["→", "->", ">", "➜", "ㅗ"].contains($0.text) &&
+        $0.bounds.minX > clocks[0].bounds.maxX && $0.bounds.maxX < clocks[1].bounds.minX &&
+        $0.bounds.midY > clocks[0].bounds.minY && $0.bounds.midY < names[0].bounds.midY
+    }
+    guard arrows.count <= 1, body.count == 4 + arrows.count else { return nil }
+    return parse("\(date.text)\n\(names[0].text)(\(clocks[0].text))출발 -> \(names[1].text)(\(clocks[1].text))도착")
+  }
+
+  // A provider may repeat the same content as a caption and as plain text.
+  // Never combine stations or times from different journeys.
+  static func resolve(texts: [String], image: TrainTicketDraft? = nil, now: Date = Date()) throws -> Self? {
+    let labels = ["코레일톡", "코레일", "일정공유", "기차 승차권 1매"]
+    let values = texts.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty && !labels.contains($0) }
+    let summaries = values.compactMap(parse)
+    let invalid = TrainTicketDraft.ValidationError(field: nil, errorDescription: "날짜와 출발·도착 정보가 보이는 기차 일정 한 편을 공유해 주세요.")
+    guard let candidate = summaries.first ?? image?.sharedSchedule else {
+      if values.contains(where: { $0.range(of: #"\(\d{1,2}:\d{2}\)\s*출발\s*(?:->|→)"#, options: .regularExpression) != nil && !TrainTicketDraft.isTicketText($0) }) {
+        throw invalid
+      }
+      return nil
+    }
+    guard image?.cancelled != true, summaries.count == values.count,
+          summaries.allSatisfy({ $0 == candidate }),
+          image.map({ $0.sharedSchedule == candidate }) ?? true
+    else { throw invalid }
+    guard candidate.start > now else {
+      throw TrainTicketDraft.ValidationError(field: nil, errorDescription: "출발 전인 기차 일정을 공유해 주세요.")
+    }
+    return candidate
+  }
+
+  func request(category: [String: String], calendarId: Int? = nil) -> [String: Any] {
+    let formatter = ISO8601DateFormatter()
+    let startAt = formatter.string(from: start), endAt = formatter.string(from: end)
+    var schedule: [String: Any] = [
+      "title": title, "startAt": startAt, "endAt": endAt, "hasEndTime": true, "allDay": false,
+      "locationName": station, "destination": ["name": station], "category": category,
+      "notificationEnabled": false, "routeSetupRequired": true,
+    ]
+    schedule["calendarId"] = calendarId
+    let source = ["provider": "KORAIL_SHARE", "calendarId": "rail",
+                  "eventId": "\(from)|\(to)|\(endAt)", "occurrenceStartAt": startAt]
+    return ["schedule": schedule, "source": source]
+  }
+}
+
 struct TrainTicketDraft {
   struct ValidationError: LocalizedError {
     enum Field: Int { case departure, arrival, departureTime, arrivalTime, trainNumber, grade }
@@ -237,6 +345,7 @@ struct TrainTicketDraft {
   }
 
   var kind = "TRAIN"
+  var sharedSchedule: KorailSchedule?
   var cancelled = false
   var departureName = ""
   var arrivalName = ""
@@ -388,6 +497,15 @@ struct TrainTicketDraft {
     var draft = parse(text)
     let markers = lines.filter { hasSmartTicketMarker($0.text) }
     if markers.isEmpty && !requiresSmartTicketLayout {
+      if !draft.cancelled, let schedule = KorailSchedule.summaryImage(lines: lines, words: words) {
+        draft.sharedSchedule = schedule
+        draft.departureName = schedule.from
+        draft.arrivalName = schedule.to
+        let formatter = ticketTimeFormatter()
+        draft.departureTime = formatter.string(from: schedule.start)
+        draft.arrivalTime = formatter.string(from: schedule.end)
+        return draft
+      }
       // Vision can read a printed route arrow as one or two chevrons.
       guard !draft.grade.isEmpty, !draft.departureTime.isEmpty,
             text.contains("승차권"), text.contains(">") else { return draft }

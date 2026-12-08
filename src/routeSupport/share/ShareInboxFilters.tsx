@@ -12,7 +12,7 @@ import {
 } from '../../modules/share/shareInboxPresentation';
 import { type AppColors } from '../../modules/theme/ThemeContext';
 
-import { DEFAULT_FILTER } from './shareInboxModel';
+import { BRAND_BLUE, DEFAULT_FILTER } from './shareInboxModel';
 
 /** 현재 탭에 적용할 상태·관계·정렬 필터를 편집하는 하단 시트입니다. */
 export function FilterSheet({
@@ -68,7 +68,7 @@ export function FilterSheet({
             style={[styles.sheetHandle, { backgroundColor: colors.border }]}
           />
           <View style={styles.sheetHeading}>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
+            <Text accessibilityRole="header" style={[styles.sheetTitle, { color: colors.textPrimary }]}>
               목록 필터
             </Text>
             <Pressable
@@ -166,12 +166,12 @@ export function FilterSheet({
             style={({ pressed }) => [
               styles.applyButton,
               {
-                backgroundColor: accent,
+                backgroundColor: BRAND_BLUE,
                 opacity: pressed ? 0.76 : 1,
               },
             ]}
           >
-            <Ionicons name="checkmark" size={19} color="#FFFFFF" />
+            <Ionicons accessible={false} name="checkmark-outline" size={19} color="#FFFFFF" />
             <Text style={styles.applyButtonText}>적용</Text>
           </Pressable>
         </View>
@@ -289,7 +289,7 @@ function SortOption({
         ]}
       >
         {selected ? (
-          <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+          <Ionicons accessible={false} name="checkmark-outline" size={14} color={colors.background} />
         ) : null}
       </View>
     </Pressable>

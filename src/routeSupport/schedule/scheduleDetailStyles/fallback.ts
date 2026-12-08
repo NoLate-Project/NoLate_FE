@@ -1,3 +1,4 @@
+import { typography } from "../../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 import { MAP_ACTION_BUTTON_HEIGHT } from "../ScheduleDetailChrome";
@@ -93,11 +94,9 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         fontWeight: "700",
     },
         scheduleOnlyNotes: {
+        ...typography.body,
         paddingTop: 13,
         borderTopWidth: StyleSheet.hairlineWidth,
-        fontSize: 13,
-        lineHeight: 20,
-        fontWeight: "600",
     },
         mapActionStack: {
         position: "absolute",

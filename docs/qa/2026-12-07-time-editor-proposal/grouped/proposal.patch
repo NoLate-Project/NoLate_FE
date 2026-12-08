@@ -1,0 +1,581 @@
+--- /dev/null
++++ b/src/modules/schedule/components/form/TimeEditorProposal.tsx
+@@ -0,0 +1,125 @@
++import {Ionicons} from "@expo/vector-icons";
++import React, {useState} from "react";
++import {Keyboard, Pressable, StyleSheet as S, Text, View} from "react-native";
++import {useTheme} from "../../../theme/ThemeContext";
++import {scheduleSummaryDay} from "../../scheduleFormDate";
++import {formatRouteClock, formatRouteDuration} from "../../routeInfo";
++import {hhmmText, type PickerType} from "./scheduleAddModalModel";
++import ArrivalLeadControl from "../ArrivalLeadControl";
++import type {ScheduleTravelTimeProps} from "./ScheduleTravelTimes";
++
++// Simulator proposal for the same-day car trip in the rehearsal fixture.
++type Props = {
++  appointment: Date; endTime: Date; hasEndTime: boolean;
++  picker: PickerType | null; togglePicker: (key: PickerType) => void;
++  arrivalLead: number; travel: ScheduleTravelTimeProps; categoryDefault: number;
++};
++
++export default function TimeEditorProposal({appointment, endTime, hasEndTime, picker, togglePicker, arrivalLead, travel, categoryDefault}: Props) {
++  const {colors:c, mode} = useTheme();
++  const [editing,setEditing] = useState(false);
++  const [leadOpen,setLeadOpen] = useState(false);
++  const ink = {color:c.textPrimary};
++  const muted = mode==="dark" ? "#AEAEB2" : c.textSecondary;
++  const blue = mode==="dark" ? "#9FC8FF" : "#185ACC";
++  const subtitle = {color:muted};
++  const accent = {color:blue};
++  const duration = travel.travelMinutes ?? travel.savedAlarmEstimate?.travelMinutes ?? travel.routeInfo?.totalDurationMinutes ?? 0;
++  const depart = new Date(+appointment - (duration + arrivalLead) * 60000);
++  const clock = (depart.toDateString() === appointment.toDateString() ? "" : "전날 ") + formatRouteClock(depart);
++  const date = scheduleSummaryDay(appointment);
++  const isDefault = arrivalLead===categoryDefault;
++  const leadValue = arrivalLead ? formatRouteDuration(arrivalLead) : "없음";
++  const divider = {height:S.hairlineWidth,backgroundColor:c.inputBorder};
++  function choose(key: PickerType) {
++    setLeadOpen(false);
++    togglePicker(key);
++  }
++  function timeRow(label:string, value: Date, key: PickerType) {
++    const selected = key===picker;
++    return <Pressable accessibilityRole="button" accessibilityLabel={label+" 시간 "+hhmmText(value)}
++        accessibilityState={{expanded:selected}} onPress={()=>choose(key)} style={({pressed})=>[s.row,pressed&&s.pressed]}>
++      <Text style={[s.label,subtitle]}>{label}</Text>
++      <Text style={[s.clock,selected?accent:ink]}>{hhmmText(value)}</Text>
++    </Pressable>;
++  }
++  if (!editing) return (
++    <Pressable accessibilityRole="button" accessibilityLabel="일정 시간 편집" accessibilityState={{expanded:false}}
++      accessibilityValue={{text:date+", "+clock+" 출발, "+hhmmText(appointment)+" 시작"}}
++      onPress={()=>{Keyboard.dismiss();setEditing(true)}}
++      style={({pressed})=>[s.closed,pressed&&s.pressed]}>
++      <View style={s.between}>
++        <Text style={[s.date,ink]}>{date}</Text>
++        <Ionicons name="chevron-down-outline" size={19} color={muted} accessible={false}/>
++      </View>
++      <View style={s.times}>
++        <Text style={[s.clock,accent]}>{clock}<Text style={s.role}> 출발</Text></Text>
++        <Ionicons name="arrow-forward-outline" size={16} color={muted} accessible={false}/>
++        <Text style={[s.clock,ink]}>{hhmmText(appointment)}<Text style={s.role}> 시작</Text></Text>
++      </View>
++    </Pressable>
++  );
++  return (
++    <View style={s.open}>
++      <View style={s.between}>
++        <Pressable accessibilityRole="button" accessibilityLabel="날짜 변경" onPress={()=>choose("startDate")}
++          style={({pressed})=>[s.dateButton,pressed&&s.pressed]}>
++          <Text style={[s.date,ink]}>{date}</Text>
++          <Ionicons name="calendar-outline" size={15} color={muted} accessible={false}/>
++        </Pressable>
++        <Pressable accessibilityRole="button" accessibilityLabel="일정 시간 접기" accessibilityState={{expanded:true}}
++          style={({pressed})=>[s.collapse,pressed&&s.pressed]} onPress={()=>{if(picker)togglePicker(picker);setLeadOpen(false);setEditing(false)}}>
++          <Ionicons name="chevron-up-outline" size={19} color={muted} accessible={false}/>
++        </Pressable>
++      </View>
++      {timeRow("시작",appointment,"startTime")}
++      {hasEndTime && timeRow("종료",endTime,"endTime")}
++      <Pressable accessibilityLabel="도착 여유" accessibilityRole="button" accessibilityState={{expanded:leadOpen}}
++        accessibilityValue={{text:(isDefault?"카테고리 기본값 ":"이 일정만 ")+leadValue}}
++        onPress={()=>{if(picker)togglePicker(picker);setLeadOpen(!leadOpen)}}
++        style={({pressed})=>[s.row,pressed&&s.pressed]}>
++        <Text style={[s.label,subtitle]}>도착 여유</Text>
++        <View style={s.valueGroup}>
++          <Text style={[s.source,subtitle]}>{isDefault?"카테고리 기본":"이 일정만"}</Text>
++          {!leadOpen && <Text style={[s.value,ink]}>{leadValue}</Text>}
++          <Ionicons name={leadOpen?"chevron-up-outline":"chevron-down-outline"} size={16} color={muted} accessible={false}/>
++        </View>
++      </Pressable>
++      {leadOpen && <View>
++        <ArrivalLeadControl variant="inline" minutes={arrivalLead}
++          onChange={value=>travel.onArrivalLeadChange?.(value)}/>
++        {!isDefault && <Pressable accessibilityRole="button" accessibilityLabel="기본값으로 복원"
++          onPress={()=>{travel.onArrivalLeadChange?.(categoryDefault);setLeadOpen(false)}}
++          style={({pressed})=>[s.restore,pressed&&s.pressed]}>
++          <Ionicons name="refresh-outline" size={15} color={blue} accessible={false}/>
++          <Text style={[s.restoreLabel,accent]}>기본값으로 복원</Text>
++        </Pressable>}
++      </View>}
++      <View style={[divider,leadOpen&&isDefault&&{marginTop:4}]}/>
++      <View style={s.row} accessible accessibilityLabel={"예상 출발 "+clock} accessibilityLiveRegion="polite">
++        <Text style={[s.label,subtitle]}>예상 출발</Text>
++        <Text style={[s.clock,accent]}>{clock}</Text>
++      </View>
++    </View>
++  );
++}
++
++const s=S.create({
++  closed:{paddingVertical:16,gap:10},
++  between:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
++  date:{fontSize:16,fontWeight:"600"},
++  times:{flexDirection:"row",gap:10,alignItems:"center",flexWrap:"wrap"},
++  clock:{fontSize:16,fontWeight:"600",fontVariant:["tabular-nums"]},
++  role:{fontSize:14,fontWeight:"500"},
++  open:{paddingVertical:4},
++  dateButton:{minHeight:44,flexDirection:"row",gap:6,alignItems:"center"},
++  collapse:{flex:1,minWidth:44,minHeight:44,alignItems:"flex-end",justifyContent:"center"},
++  pressed:{opacity:0.54},
++  row:{minHeight:46,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8},
++  label:{fontSize:15,fontWeight:"500"},
++  value:{fontSize:15,fontWeight:"600"},
++  valueGroup:{flexDirection:"row",alignItems:"center",gap:8,flexShrink:1},
++  source:{fontSize:13,fontWeight:"500"},
++  restore:{minHeight:44,alignItems:"center",justifyContent:"flex-end",gap:4,flexDirection:"row"},
++  restoreLabel:{fontSize:14,fontWeight:"500"},
++});
+--- a/src/modules/schedule/components/form/ScheduleDateTimeFields.tsx
++++ b/src/modules/schedule/components/form/ScheduleDateTimeFields.tsx
+@@ -1,3 +1,4 @@
++import TimeEditorProposal from "./TimeEditorProposal";
+ import { Ionicons } from "@expo/vector-icons";
+ import React, { useState } from "react";
+ import { Keyboard, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+@@ -35,6 +36,9 @@
+     const expanded = optionsOpen || Boolean(picker) || multipleDays;
+     const edit = variant === "edit";
+     const muted = mode === "dark" ? "#AEAEB2" : colors.textSecondary;
++    if (travel?.onArrivalLeadChange && !allDay && !multipleDays && edit) {
++        return <TimeEditorProposal {...{appointment, endTime, hasEndTime, picker, togglePicker, travel, arrivalLead}} categoryDefault={150} />;
++    }
+     const toggleProps = {
+         hitSlop: { top: 8, right: 6, bottom: 8, left: 6 },
+         trackColor: { false: mode === "dark" ? "#3A3A3C" : "#D1D1D6", true: FORM_ACCENT },
+--- a/src/modules/schedule/screens/ScheduleEditScreen.tsx
++++ b/src/modules/schedule/screens/ScheduleEditScreen.tsx
+@@ -128,6 +128,9 @@
+     }
+     const { colors, mode, state, initialScrollToEnd, id, title, setTitle, notes, setNotes, titleFocused, setTitleFocused, notesFocused, setNotesFocused, categoryId, setCategoryId, categoryPickerOpen, categoryPickerClosing, originText, destinationText, travelMode, allDay, hasEndTime, notificationEnabled, setNotificationEnabled, alertMode, setAlertMode, notificationLeadMinutes, setNotificationLeadMinutes, notificationIntervalMinutes, setNotificationIntervalMinutes, detailLoading, mutationPending, categoryLoading, categoryError, calendarId, setCalendarId, calendars, calendarLoading, calendarError, setCalendarRetryKey, startDay, endDay, startTime, endTime, picker, displayPicker, router, insets, fieldAccent, formPlaceholderColor, editPageBackgroundStyle, developmentPreview, canDeleteSchedule, canChangeCalendar, editScrollRef, initialScrollAppliedRef, markFormDirty, setCategoryPickerExpanded, closeCategoryPicker, toggleCategoryPicker, categoryPickerMarginBottom, categoryChevronRotation, requestCloseEditScreen, categoryOptions, writableCalendars, category, routeInfo, routeReady, retryCategoryLoad, handleEndTimeEnabledChange, handleAllDayChange, togglePicker, heightAnim, outerOpacity, contentFade, openRoutePlanner, clearRoute, onDayPress, onTimeChange, save, remove, calendarTheme, isDisplayDate, isDisplayTime, calendarSelected } = screen;
+     const appointment = mergeDateTime(startDay, startTime);
++    const groupedPage = mode === "dark" ? editPageBackgroundStyle : { backgroundColor: "#F2F2F7" };
++    const group = [styles.group, { backgroundColor: mode === "dark" ? colors.surface2 + "B3" : colors.surface }];
++    const rule = { height: StyleSheet.hairlineWidth, backgroundColor: colors.inputBorder };
+     const toggleCategoriesInForm = () => {
+         toggleCategoryPicker();
+         if (!largeText || categoryPickerOpen) return;
+@@ -142,13 +145,13 @@
+     return (
+         <View
+             testID="schedule-edit-root"
+-            style={[styles.editRoot, editPageBackgroundStyle]}
++            style={[styles.editRoot, groupedPage]}
+         >
+         <View
+             testID="schedule-edit-header"
+             style={[
+                 styles.topHeader,
+-                editPageBackgroundStyle,
++                groupedPage,
+                 {
+                     borderBottomColor: colors.border,
+                     paddingTop: insets.top + 6,
+@@ -254,16 +257,17 @@
+                 />
+             ) : null}
+ 
+-            <View style={styles.categorySection}>
++            <View style={[group, styles.categorySection]}>
++            <View>
+                 <View
+                     testID="schedule-edit-title-field"
+                     style={[
+                         styles.titleInputWrap,
+                         largeText && styles.titleInputWrapLarge,
+                         {
+-                            borderWidth: largeText ? 0 : titleFocused ? 1 : StyleSheet.hairlineWidth,
++                            borderBottomWidth: titleFocused ? 1 : 0,
+                             borderColor: titleFocused ? fieldAccent : colors.border,
+-                            backgroundColor: largeText ? "transparent" : titleFocused ? colors.surface : colors.surface2,
++                            backgroundColor: "transparent",
+                         },
+                     ]}
+                 >
+@@ -357,6 +361,7 @@
+                 </Animated.View>
+             </View>
+ 
++            <View style={rule} />
+             <ScheduleCalendarSelectBox
+                 calendars={writableCalendars}
+                 value={calendarId}
+@@ -378,6 +383,9 @@
+                 onManageCalendars={() => router.push("/schedule/calendars")}
+             />
+ 
++            </View>
++
++            <View style={group}>
+             <ScheduleDateTimeFields
+                 variant="edit"
+                 largeText={largeText}
+@@ -401,8 +409,8 @@
+             />
+ 
+             <Animated.View style={[styles.pickerContainer, {
+-                borderColor:  colors.border,
+-                backgroundColor: colors.surface2,
++                borderColor: "transparent",
++                backgroundColor: "transparent",
+                 maxHeight:    heightAnim,
+                 opacity:      outerOpacity,
+                 marginBottom: outerOpacity.interpolate({ inputRange: [0, 1], outputRange: [0, 14] }),
+@@ -442,7 +450,9 @@
+                 </Animated.View>
+             </Animated.View>
+ 
+-            <View ref={routeSectionRef} collapsable={false}>
++            </View>
++
++            <View style={group} ref={routeSectionRef} collapsable={false}>
+                 <LocationInputRow
+                     durationInTravelDetails={routeReady}
+                     originValue={originText}
+@@ -458,7 +468,6 @@
+                     wrapTitle={largeText}
+                     footer={<ScheduleRouteDraftNotice change={screen.routeDraftChange} color={colors.textSecondary} />}
+                 />
+-            </View>
+ 
+             {routeReady && (
+                 <NotificationSettingsCard
+@@ -476,7 +485,10 @@
+                 />
+             )}
+ 
+-            <Text style={[styles.label, { color: colors.textSecondary }]}>메모</Text>
++            </View>
++
++            <View style={[group, styles.memoGroup]}>
++            <Text style={[styles.label, { color: mode==="dark"?"#AEAEB2":colors.textSecondary }]}>메모</Text>
+             <TextInput
+                 ref={memoInputRef}
+                 value={notes}
+@@ -486,7 +498,7 @@
+                     markFormDirty();
+                     setNotes(value);
+                 }}
+-                accessibilityLabel="일정 메모"
++                key={mode} accessibilityLabel="일정 메모"
+                 multiline
+                 maxLength={2000}
+                 placeholder="메모 추가"
+@@ -495,13 +507,15 @@
+                     styles.input,
+                     styles.notesInput,
+                     {
+-                        borderWidth: notesFocused ? 1 : StyleSheet.hairlineWidth,
++                        borderBottomWidth: notesFocused ? 1 : 0,
+                         borderColor: notesFocused ? fieldAccent : colors.border,
+-                        backgroundColor: notesFocused ? colors.surface : colors.surface2,
++                        backgroundColor: "transparent",
+                         color: colors.textPrimary,
+                     },
+                 ]}
+             />
++
++            </View>
+ 
+             {canDeleteSchedule ? (
+                 <Pressable
+--- a/src/modules/schedule/screens/ScheduleEditScreen.styles.ts
++++ b/src/modules/schedule/screens/ScheduleEditScreen.styles.ts
+@@ -21,7 +21,7 @@
+         zIndex: 2,
+     },
+     scrollContent: {
+-        paddingHorizontal: 20,
++        paddingHorizontal: 16,
+         paddingBottom: 36,
+     },
+     pageContent: {
+@@ -30,7 +30,16 @@
+         alignSelf: "center",
+     },
+     formPageContent: {
+-        paddingTop: 6,
++        paddingTop: 16,
++    },
++    group: {
++        borderRadius: 14,
++        paddingHorizontal: 16,
++        marginBottom: 16,
++    },
++    memoGroup: {
++        paddingTop: 16,
++        paddingBottom: 4,
+     },
+     categoryDismissLayer: {
+         ...StyleSheet.absoluteFillObject,
+@@ -56,7 +65,7 @@
+     navigationTitle: {
+         flex: 1,
+         minWidth: 0,
+-        fontSize: 18,
++        fontSize: 16,
+         lineHeight: 24,
+         fontWeight: "700",
+         textAlign: "center",
+@@ -92,28 +101,24 @@
+         lineHeight: undefined,
+         textAlign: "right",
+     },
+-    label:        { marginBottom: 6, fontSize: 14, lineHeight: 17, fontWeight: "600" },
++    label:        { marginBottom: 4, fontSize: 14, lineHeight: 18, fontWeight: "500" },
+     pickerMonthTitle: {
+         fontSize: 16,
+         fontWeight: "700",
+     },
+     input: {
+-        borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 12, marginBottom: 14,
++        borderWidth: 0, paddingHorizontal: 0, paddingTop: 4, paddingBottom: 8, marginBottom: 0,
+     },
+     notesInput: {
+-        minHeight: 76,
++        minHeight: 48,
+         fontSize: 15,
+         lineHeight: 21,
+         fontWeight: "400",
+         textAlignVertical: "top",
+     },
+     titleInputWrap: {
+-        minHeight: 56,
+-        borderWidth: StyleSheet.hairlineWidth,
+-        borderRadius: 14,
+-        paddingLeft: 12,
+-        paddingRight: 8,
+-        marginBottom: 14,
++        minHeight: 52,
++        marginBottom: 0,
+         flexDirection: "row",
+         alignItems: "center",
+         gap: 8,
+@@ -122,7 +127,7 @@
+         flex: 1,
+         minWidth: 0,
+         paddingVertical: 12,
+-        fontSize: 19,
++        fontSize: 16,
+         lineHeight: 25,
+         fontWeight: "700",
+     },
+@@ -141,10 +146,8 @@
+     },
+     categoryInlineChip: {
+         maxWidth: 128,
+-        minHeight: 34,
+-        borderWidth: 1,
+-        borderRadius: 999,
+-        paddingHorizontal: 9,
++        minHeight: 44,
++        paddingHorizontal: 0,
+         paddingVertical: 5,
+         flexDirection: "row",
+         alignItems: "center",
+@@ -164,7 +167,7 @@
+     },
+     categoryInlineText: {
+         flexShrink: 1,
+-        fontSize: 12,
++        fontSize: 14,
+         fontWeight: "600",
+     },
+     categoryInlineChevron: {
+@@ -174,7 +177,7 @@
+         justifyContent: "center",
+     },
+     pickerContainer: {
+-        borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden",
++        overflow: "hidden",
+     },
+     deleteAction: {
+         minHeight: 48,
+--- a/src/modules/schedule/components/form/LocationInputRow.tsx
++++ b/src/modules/schedule/components/form/LocationInputRow.tsx
+@@ -61,16 +61,9 @@
+         : modeText;
+     return (
+         <View style={hasRoute ? styles.routeSection : styles.section}>
+-            <Text style={[styles.label, { color: colors.textPrimary }]}>이동 정보</Text>
+             <View
+                 testID="location-input-card"
+-                style={[
+-                    styles.card,
+-                    {
+-                        borderColor: isSavedRouteInEdit ? (mode === "dark" ? "#34465E" : "#D8E5F8") : colors.border,
+-                        backgroundColor: isSavedRouteInEdit ? colors.surface : colors.surface2,
+-                    },
+-                ]}
++                style={styles.card}
+             >
+                 {highlightOpacity && (
+                     <Animated.View
+@@ -99,18 +92,18 @@
+                         ]}
+                     >
+                         {(routeInfo || showEmptyRouteAccent) && (
+-                            <Ionicons accessible={false} name="navigate-outline" size={16} color={accent} />
++                            <Ionicons accessible={false} name="navigate-outline" size={16} color={mode==="dark"?"#9FC8FF":"#185ACC"} />
+                         )}
+                         <View style={styles.textGroup}>
+                             <Text numberOfLines={wrapTitle ? undefined : 2} lineBreakStrategyIOS="hangul-word" style={[styles.routeTitle, { color: colors.textPrimary }]}>
+                                 {routeText}
+                             </Text>
+                             {hasRoute ? (
+-                                <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
++                                <Text style={[styles.routeMeta, { color: mode==="dark"?"#AEAEB2":colors.textSecondary }]}>
+                                     {durationInTravelDetails ? modeText : routeMeta}
+                                 </Text>
+                             ) : (
+-                                <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
++                                <Text style={[styles.routeMeta, { color: mode==="dark"?"#AEAEB2":colors.textSecondary }]}>
+                                     이동수단 선택
+                                 </Text>
+                             )}
+@@ -118,9 +111,9 @@
+                         <View style={!hasRoute && !showEmptyRouteAccent && styles.chevronIcon}>
+                             <Ionicons
+                                 accessible={false}
+-                                name={hasRoute ? "pencil-outline" : "chevron-forward-outline"}
++                                name="chevron-forward-outline"
+                                 size={16}
+-                                color={hasRoute || showEmptyRouteAccent ? accent : colors.textSecondary}
++                                color={mode==="dark"?"#AEAEB2":colors.textSecondary}
+                             />
+                         </View>
+                     </Pressable>
+@@ -136,10 +129,10 @@
+                                 testID="location-input-clear-surface"
+                                 style={[
+                                     styles.clearIconSurface,
+-                                    { backgroundColor: colors.surface },
++                                    { backgroundColor: "transparent" },
+                                 ]}
+                             >
+-                                <Ionicons accessible={false} name="close-outline" size={14} color={colors.textSecondary} />
++                                <Ionicons accessible={false} name="close-outline" size={18} color={colors.textSecondary} />
+                             </View>
+                         </Pressable>
+                     ) : null}
+@@ -151,19 +144,18 @@
+ }
+ 
+ const styles = StyleSheet.create({
+-    routeSection: { marginBottom: 4 },
++    routeSection: { paddingVertical: 4 },
+     section: {
+-        marginBottom: 14,
++        paddingVertical: 4,
+     },
+     label: {
+-        marginBottom: 6,
+-        fontSize: 16,
+-        fontWeight: "700",
++        marginBottom: 2,
++        fontSize: 14,
++        fontWeight: "500",
+     },
+     card: {
+-        borderWidth: StyleSheet.hairlineWidth,
+-        borderRadius: 14,
+-        overflow: "hidden",
++        borderWidth: 0,
++        overflow: "visible",
+     },
+     highlightBorder: {
+         borderColor: FORM_ACCENT,
+@@ -181,8 +173,8 @@
+     routeButton: {
+         flex: 1,
+         minWidth: 0,
+-        minHeight: 58,
+-        paddingLeft: 12,
++        minHeight: 60,
++        paddingLeft: 0,
+         paddingVertical: 10,
+         flexDirection: "row",
+         alignItems: "center",
+@@ -213,7 +205,7 @@
+     clearButton: {
+         width: 44,
+         height: 44,
+-        marginRight: 6,
++        marginRight: -12,
+         borderRadius: 22,
+         alignItems: "center",
+         justifyContent: "center",
+--- a/src/modules/schedule/components/form/NotificationSettingsCard.styles.ts
++++ b/src/modules/schedule/components/form/NotificationSettingsCard.styles.ts
+@@ -6,7 +6,7 @@
+         borderWidth: 0,
+         borderRadius: 0,
+         padding: 0,
+-        marginBottom: 14,
++        marginBottom: 0,
+         backgroundColor: "transparent",
+     },
+     header: {
+--- a/src/modules/schedule/components/form/ScheduleCalendarSelectBox.tsx
++++ b/src/modules/schedule/components/form/ScheduleCalendarSelectBox.tsx
+@@ -60,7 +60,7 @@
+                     onPress={() => setExpanded(open => !open)}
+                     style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+                 >
+-                    <Text style={[styles.label, { color: colors.textSecondary }]}>캘린더</Text>
++                    <Text style={[styles.label, { color: mode === "dark" ? "#AEAEB2" : colors.textSecondary }]}>캘린더</Text>
+                     <View style={[styles.dot, { backgroundColor: currentColor }]} />
+                     <Text numberOfLines={optionWidth ? undefined : 1} style={[styles.value, { color: colors.textPrimary }]}>{currentTitle}</Text>
+                     <Ionicons accessible={false} name={locked ? "lock-closed-outline" : expanded ? "chevron-up-outline" : "chevron-down-outline"}
+@@ -168,7 +168,7 @@
+ 
+ const styles = StyleSheet.create({
+     root: {
+-        marginBottom: 10,
++        paddingVertical: 4,
+     },
+     header: {
+         minHeight: 24,
+@@ -180,7 +180,7 @@
+     pressed: { opacity: 0.6 },
+     label: { fontSize: 14, fontWeight: "500", marginRight: "auto" },
+     value: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
+-    manageButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
++    manageButton: { marginRight:-11, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+     optionRow: {
+         gap: 7,
+         paddingVertical: 2,
+--- a/src/modules/schedule/components/ArrivalLeadControl.tsx
++++ b/src/modules/schedule/components/ArrivalLeadControl.tsx
+@@ -8,11 +8,11 @@
+     minutes: number;
+     onChange: (minutes: number) => void;
+     disabled?: boolean;
+-    variant?: "category" | "schedule" | "preview";
++    variant?: "category" | "schedule" | "preview" | "inline";
+ };
+ 
+ export default function ArrivalLeadControl({ minutes, onChange, disabled, variant = "category" }: Props) {
+-    const { colors } = useTheme();
++    const { colors, mode } = useTheme();
+     const { fontScale, width } = useWindowDimensions();
+     const stacked = width < 360 || fontScale > 1.15;
+     const joined = variant !== "category" && !stacked;
+@@ -27,7 +27,7 @@
+                 disabled={unavailable} accessibilityState={{ disabled: unavailable }}
+                 onPress={() => onChange(next)}
+                 style={({ pressed }) => [styles.button, { opacity: unavailable ? 0.32 : pressed ? 0.55 : 1 }]}>
+-                <Ionicons accessible={false} name={delta < 0 ? "remove-outline" : "add-outline"} size={21} color={colors.textPrimary} />
++                <Ionicons accessible={false} name={delta < 0 ? "remove-outline" : "add-outline"} size={21} color={variant === "inline" ? (mode === "light" ? "#185ACC" : "#9FC8FF") : colors.textPrimary} />
+             </Pressable>
+         );
+     }
+@@ -35,7 +35,7 @@
+         <View style={[styles.controls, stacked && styles.stacked, joined && styles.joined]}>
+             {[60, 5].map(unit => (
+                 <View key={unit} style={[styles.group, !stacked && styles.inline, !joined && styles.separate,
+-                    { backgroundColor: variant === "preview" ? colors.surface : colors.surface2 }]}>
++                    { backgroundColor: variant === "inline" ? "transparent" : variant === "preview" ? colors.surface : colors.surface2 }]}>
+                     {joined && unit === 5 && <View style={[styles.divider, { backgroundColor: colors.inputBorder }]} />}
+                     {step(-unit)}
+                     <Text accessibilityLiveRegion="polite" style={[styles.value, { color: colors.textPrimary }]}>

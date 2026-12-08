@@ -30,6 +30,7 @@ export async function saveScheduleRouteAsMyTravelPlan(
     const payload = buildTravelPlanPayload(routeUpdate);
     const needsLocationResolution = dependencies.canResolveCommonDestination === true
         && !!item.destination && item.route == null
+        && !((item.sharePermission != null || item.calendarId != null) && item.destination.lat != null && item.destination.lng != null)
         && routeUpdate.route != null && !!routeUpdate.destination;
     const plan = await dependencies.upsertMyTravelPlan(
         item.id,

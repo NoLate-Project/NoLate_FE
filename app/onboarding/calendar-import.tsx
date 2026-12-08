@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import {
   Animated,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -38,6 +39,7 @@ import {
 import {
   BRAND_BLUE,
   CANDIDATE_PAGE_SIZE,
+  CURATION_APP_LOGO,
   TRAVEL_MODES,
 } from '../../src/routeSupport/onboarding/calendarImportModel';
 
@@ -104,7 +106,6 @@ export default function CalendarImportOnboarding() {
     originSearchResults,
     originSearching,
     preparedRouteCount,
-    providerCtaLabel,
     providerOptions,
     routeCandidateCount,
     routePreparationEnabled,
@@ -145,6 +146,7 @@ export default function CalendarImportOnboarding() {
     travelMode,
     visibleCandidateCount,
   } = useCalendarImportController();
+  const isFirstRunIntro = step === 'intro' && !isManagementEntry;
   const showBackSlot = step !== 'intro' || isManagementEntry;
   const categoryCreationTarget = expandedCategorySourceKey
     ? resolveCalendarImportCategoryAssignment(
@@ -182,7 +184,12 @@ export default function CalendarImportOnboarding() {
             <Ionicons accessible={false} importantForAccessibility="no" name="chevron-back-outline" size={22} color={colors.textPrimary} />
           </Pressable>
         )}
-        <CurationProgress step={step} />
+        {isFirstRunIntro ? (
+          <View style={styles.introBrand}>
+            <Image source={CURATION_APP_LOGO} accessible={false} style={styles.introBrandIcon} />
+            <Text style={styles.introBrandName}>NoLate</Text>
+          </View>
+        ) : <CurationProgress step={step} />}
       </View>
 
       <ScrollView
@@ -197,6 +204,7 @@ export default function CalendarImportOnboarding() {
           styles.content,
           step === 'scanning' && styles.scanContent,
           (step === 'select' || step === 'enrich') && styles.choicesContent,
+          step === 'complete' && styles.completionContent,
         ]}
       >
         <Animated.View style={[styles.stepMotion, stepMotionStyle]}>
@@ -224,7 +232,7 @@ export default function CalendarImportOnboarding() {
             <View style={styles.stepWrap}>
               <View style={styles.choicesHeading}>
                 <Text accessibilityRole="header" style={[styles.title, styles.choicesTitle]}>
-                  {candidates.length > 0 ? '가져올 일정을\n골라 주세요' : '가져올 일정이 없어요'}
+                  {candidates.length > 0 ? '가져올 일정을 골라 주세요' : '가져올 일정이 없어요'}
                 </Text>
               </View>
               {errorMessage ? (
@@ -582,15 +590,13 @@ export default function CalendarImportOnboarding() {
 
           {step === 'complete' && (
             <View style={styles.stepWrap}>
-              <View style={styles.centeredStatusHeader}>
-                <CalendarImportStatusMark partial={failedImportCount > 0} />
-              </View>
               <View style={styles.importResultHeading}>
+                <CalendarImportStatusMark partial={failedImportCount > 0} />
                 <Text accessibilityRole="header" style={[styles.title, styles.importResultTitle]}>
                   {failedImportCount > 0
                     ? '일부 일정을 가져오지 못했어요'
                     : importedCount > 0
-                    ? `${importedCount}개 일정을 가져왔어요`
+                    ? `일정 ${importedCount}개를 가져왔어요`
                     : '선택한 일정은 이미 NoLate에 있어요'}
                 </Text>
               </View>
@@ -644,7 +650,7 @@ export default function CalendarImportOnboarding() {
         {step === 'provider' && (
           <>
             <PrimaryButton
-              label={providerCtaLabel}
+              label="권한 안내 보기"
               disabled={selectedProviderIds.size === 0}
               onPress={() => goToStep('permission')}
             />
@@ -684,11 +690,7 @@ export default function CalendarImportOnboarding() {
             ) : (
               <PrimaryButton
                 buttonRef={candidateContinueButtonRef}
-                label={
-                  selectedIds.size > 0
-                    ? '저장할 카테고리 선택'
-                    : '가져올 일정을 선택해 주세요'
-                }
+                label="저장할 카테고리 선택"
                 disabled={selectedIds.size === 0}
                 onPress={() => goToStep('enrich')}
               />

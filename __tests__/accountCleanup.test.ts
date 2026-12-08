@@ -1,3 +1,4 @@
+jest.mock("../src/modules/schedule/startReminder/runtime", () => ({ clearStartRemindersForAccountCleanup: jest.fn().mockResolvedValue(undefined) }));
 import { clearAccountScopedLocalData } from "../src/modules/auth/accountCleanup";
 import { clearDepartureAlarmsForAccountCleanup } from "../src/modules/notification/departureAlarmSync";
 import {

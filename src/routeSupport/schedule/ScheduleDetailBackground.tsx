@@ -121,15 +121,19 @@ export function ScheduleDetailBackground({
   const alarmEnabled = item.myTravelPlan?.notificationEnabled ?? item.notificationEnabled;
   const ownEstimate = !presentation.inspectedTravelPlan || presentation.inspectedTravelPlan.memberId === presentation.currentMemberId;
   const personalPlan = item.myTravelPlan ?? item;
-  const sharedDeparture = participantCount > 1;
+  const privateRoute = item.shareContentMode === "SCHEDULE_ONLY" || item.travelCollaborationEnabled === false;
+  const sharedDeparture = !privateRoute && participantCount > 1;
+  const canSetPersonalRoute = detailReady && (privateRoute || item.calendarId != null) && item.personalTravelEnabled === true &&
+    !item.allDay && !!item.destination && (presentation.canEditSchedule ||
+      (item.destination.lat != null && item.destination.lng != null));
   const travelClock = getScheduleTravelClock(item,
     alarmEnabled && ownEstimate && presentation.recommendedDepartureAt && Number.isFinite(presentation.recommendedDepartureAt.getTime())
       ? presentation.recommendedDepartureAt.toISOString() : undefined,
     presentation.currentMemberDepartedAt);
   const actualDeparture = travelClock?.kind === 'actual' ? travelClock.clock : undefined;
   const canRecordDeparture = detailReady && presentation.currentMemberId != null &&
-    !presentation.inspectedTravelPlan && item.travelCollaborationEnabled !== false &&
-    item.shareContentMode !== "SCHEDULE_ONLY" && !item.allDay && !actualDeparture &&
+    !presentation.inspectedTravelPlan && (!privateRoute || item.personalTravelEnabled === true) &&
+    !item.allDay && !actualDeparture &&
     (sharedDeparture || alarmEnabled) && !routeSavePending && !canRetryRouteSave &&
     presentation.nowMs < Date.parse(item.hasEndTime && item.endAt ? item.endAt : item.startAt);
   const departureAction = canRecordDeparture ? {
@@ -236,7 +240,7 @@ export function ScheduleDetailBackground({
             plainHeaderHeight + PLAIN_SCHEDULE_DETAIL_CONTENT_GAP
           }
           contentBottomInset={Math.max(insets.bottom + 32, 48)}
-          participants={participantCount > 1 ? {
+          participants={sharedDeparture ? {
             count: participantCount,
             expanded: participantsExpanded,
             onToggle: toggleParticipantsExpanded,
@@ -245,7 +249,7 @@ export function ScheduleDetailBackground({
           } : undefined}
           travelPlan={
             externalRoute || canRetryRouteSave || routeSavePending || routeSaveConfirmed || item.routeSetupRequired === true ||
-            participantCount > 1
+            sharedDeparture || canSetPersonalRoute
               ? {
                   departureAction: externalRoute ? undefined : departureAction,
                   mapSummary: externalRoute && !routeSavePending && !routeSaveConfirmed && !canRetryRouteSave ? {

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ScheduleCalendar } from '../../../../api/scheduleCalendars';
 
 import { ADD_HANDOFF_MOTION } from '../../addHandoffMotion';
 import { formatScheduleFormDate } from '../../scheduleFormDate';
@@ -15,6 +16,8 @@ export type Props = {
   onClose: () => void;
   onSubmit: (payload: Omit<ScheduleItem, 'id'>) => void | Promise<void>;
   categories: ScheduleCategory[];
+  calendars?: ScheduleCalendar[];
+  initialCalendarId?: number | null;
   defaultDay: string;
   initialValues?: ScheduleParseResult | null;
   categoryError?: string | null;

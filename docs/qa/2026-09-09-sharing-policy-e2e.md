@@ -20,20 +20,20 @@
 
 | 영역 | 시나리오 | 결과 | 증빙 |
 | --- | --- | --- | --- |
-| 캘린더 직접 공유 | 소유자가 수신자를 보기 권한으로 공유 | PASS | [12](./2026-09-09-sharing-policy-e2e/12-local-owner-viewer-direct-share.png), [13](./2026-09-09-sharing-policy-e2e/13-local-receiver-calendar-inbox-viewer.png) |
-| 캘린더 보기 권한 | 수신자의 일정 생성 차단 | PASS | [14](./2026-09-09-sharing-policy-e2e/14-local-viewer-create-denied.png) |
-| 캘린더 편집 권한 | 소유자가 편집자로 변경하고 수신자가 일정·카테고리 생성 | PASS | [15](./2026-09-09-sharing-policy-e2e/15-local-owner-promoted-editor.png), [16](./2026-09-09-sharing-policy-e2e/16-local-editor-created-schedule.png), [17](./2026-09-09-sharing-policy-e2e/17-local-editor-category-boundary.png) |
-| 편집자 경계 | 캘린더 편집자는 일정·카테고리 내용 편집 가능, 공유·이동 등 소유자 기능은 미노출 | PASS | [17](./2026-09-09-sharing-policy-e2e/17-local-editor-category-boundary.png) |
-| 카테고리 이동 | 소유자가 공유 캘린더 A에서 B로 카테고리와 일정을 이동 | PASS | [18](./2026-09-09-sharing-policy-e2e/18-local-shared-to-shared-move-success.png), [19](./2026-09-09-sharing-policy-e2e/19-local-moved-category-present.png) |
-| 이동 영향 | 직접 공유 권한 보존과 캘린더 접근 상실 인원 안내 | PASS | [18](./2026-09-09-sharing-policy-e2e/18-local-shared-to-shared-move-success.png) |
-| 카테고리 직접 공유 | 이동된 카테고리를 편집 권한으로 받은 사용자가 일정 생성 | PASS | [27](./2026-09-09-sharing-policy-e2e/27-local-category-editor-boundary-fixed.png), [28](./2026-09-09-sharing-policy-e2e/28-local-category-editor-created-schedule-after-move.png) |
-| 카테고리 권한 경계 | 직접 공유 편집자는 일정 편집만 가능하고 카테고리 이름·색상·삭제·재공유·이동은 미노출 | PASS | [27](./2026-09-09-sharing-policy-e2e/27-local-category-editor-boundary-fixed.png) |
-| 일정 직접 공유 | 보기 권한에서 상세 편집·재공유 차단 | PASS | [23](./2026-09-09-sharing-policy-e2e/23-local-schedule-viewer-boundary.png) |
-| 일정 직접 공유 | 편집 권한으로 변경 후 수신자가 제목 수정 | PASS | [24](./2026-09-09-sharing-policy-e2e/24-local-schedule-editor-updated.png) |
-| 링크 초대 | 링크 생성, 수신자 앱 딥링크 열기, 수락 | PASS | [25](./2026-09-09-sharing-policy-e2e/25-local-link-invite-ready.png), [26](./2026-09-09-sharing-policy-e2e/26-local-link-invite-accepted.png) |
-| 링크 수락 후 이동 | 방금 수락한 캘린더를 선택한 상태로 관리 화면 열기 | PASS | [29](./2026-09-09-sharing-policy-e2e/29-local-invite-target-fixed.png) |
+| 캘린더 직접 공유 | 소유자가 수신자를 보기 권한으로 공유 | PASS | [12](2026-09-09-sharing-policy-e2e/12-local-owner-viewer-direct-share.png), [13](2026-09-09-sharing-policy-e2e/13-local-receiver-calendar-inbox-viewer.png) |
+| 캘린더 보기 권한 | 수신자의 일정 생성 차단 | PASS | [14](2026-09-09-sharing-policy-e2e/14-local-viewer-create-denied.png) |
+| 캘린더 편집 권한 | 소유자가 편집자로 변경하고 수신자가 일정·카테고리 생성 | PASS | [15](2026-09-09-sharing-policy-e2e/15-local-owner-promoted-editor.png), [16](2026-09-09-sharing-policy-e2e/16-local-editor-created-schedule.png), [17](2026-09-09-sharing-policy-e2e/17-local-editor-category-boundary.png) |
+| 편집자 경계 | 캘린더 편집자는 일정·카테고리 내용 편집 가능, 공유·이동 등 소유자 기능은 미노출 | PASS | [17](2026-09-09-sharing-policy-e2e/17-local-editor-category-boundary.png) |
+| 카테고리 이동 | 소유자가 공유 캘린더 A에서 B로 카테고리와 일정을 이동 | PASS | [18](2026-09-09-sharing-policy-e2e/18-local-shared-to-shared-move-success.png), [19](2026-09-09-sharing-policy-e2e/19-local-moved-category-present.png) |
+| 이동 영향 | 직접 공유 권한 보존과 캘린더 접근 상실 인원 안내 | PASS | [18](2026-09-09-sharing-policy-e2e/18-local-shared-to-shared-move-success.png) |
+| 카테고리 직접 공유 | 이동된 카테고리를 편집 권한으로 받은 사용자가 일정 생성 | PASS | [27](2026-09-09-sharing-policy-e2e/27-local-category-editor-boundary-fixed.png), [28](2026-09-09-sharing-policy-e2e/28-local-category-editor-created-schedule-after-move.png) |
+| 카테고리 권한 경계 | 직접 공유 편집자는 일정 편집만 가능하고 카테고리 이름·색상·삭제·재공유·이동은 미노출 | PASS | [27](2026-09-09-sharing-policy-e2e/27-local-category-editor-boundary-fixed.png) |
+| 일정 직접 공유 | 보기 권한에서 상세 편집·재공유 차단 | PASS | [23](2026-09-09-sharing-policy-e2e/23-local-schedule-viewer-boundary.png) |
+| 일정 직접 공유 | 편집 권한으로 변경 후 수신자가 제목 수정 | PASS | [24](2026-09-09-sharing-policy-e2e/24-local-schedule-editor-updated.png) |
+| 링크 초대 | 링크 생성, 수신자 앱 딥링크 열기, 수락 | PASS | [25](2026-09-09-sharing-policy-e2e/25-local-link-invite-ready.png), [26](2026-09-09-sharing-policy-e2e/26-local-link-invite-accepted.png) |
+| 링크 수락 후 이동 | 방금 수락한 캘린더를 선택한 상태로 관리 화면 열기 | PASS | [29](2026-09-09-sharing-policy-e2e/29-local-invite-target-fixed.png) |
 | 웹 링크 폴백 | `/share/{token}`이 JSON이 아닌 200 HTML과 `NoLate 앱에서 열기` CTA 제공 | PASS | 로컬 HTTP 응답 확인 |
-| 공유 알림 | 수신자의 앱 내 알림·공유함 배지 증가 및 공유 항목 노출 | PASS | [13](./2026-09-09-sharing-policy-e2e/13-local-receiver-calendar-inbox-viewer.png) |
+| 공유 알림 | 수신자의 앱 내 알림·공유함 배지 증가 및 공유 항목 노출 | PASS | [13](2026-09-09-sharing-policy-e2e/13-local-receiver-calendar-inbox-viewer.png) |
 
 ## E2E에서 발견하고 수정한 문제
 

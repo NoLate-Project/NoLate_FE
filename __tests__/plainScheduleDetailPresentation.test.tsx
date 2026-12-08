@@ -192,15 +192,19 @@ describe("PlainScheduleDetailView", () => {
                 </ThemeProvider>
             );
         });
-        expect(renderer!.root.findByProps({ accessibilityLabel: "받은 권한, 편집 가능 · 일정 + 각자 경로" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "받은 권한, 편집 가능 · 일정과 경로" })).toBeTruthy();
         expect(renderer!.root.findByProps({ accessibilityLabel: "공유자, owner@example.test" })).toBeTruthy();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "일시 2026년 7월 14일 (화) 오전 10:00 – 11:30" })).toBeTruthy();
-        expect(renderer!.root.findAllByProps({ testID: "plain-schedule-detail-info-group" })).toHaveLength(0);
+        // The time summary and the user's reminder remain separate accessibility targets.
+        const group = renderer!.root.findByProps({ testID: "plain-schedule-detail-info-group" });
+        expect(group.props.accessible).not.toBe(true);
+        expect(group.findByProps({ accessibilityLabel: "일시 2026년 7월 14일 (화) 오전 10:00 – 11:30" })).toBeTruthy();
+        expect(group.findByProps({ accessibilityLabel: "일정 알림, 없음", accessibilityRole: "button" })).toBeTruthy();
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "카테고리 개인" })).toHaveLength(0);
-        const location = renderer!.root.findByProps({ testID: "plain-schedule-detail-location", accessibilityLabel: "장소, 회의실 A" });
-        const memo = renderer!.root.findByProps({ testID: "plain-schedule-detail-memo", accessibilityLabel: "메모, 자료를 미리 준비하기" });
+        const location = renderer!.root.findByProps({ testID: "plain-schedule-detail-location", accessibilityLabel: "장소 회의실 A" });
+        const memo = renderer!.root.findByProps({ testID: "plain-schedule-detail-memo", accessibilityLabel: "메모 자료를 미리 준비하기" });
         expect(StyleSheet.flatten(location.props.style)).toMatchObject({ flexDirection: "row" });
-        expect(StyleSheet.flatten(memo.props.style)).toMatchObject({ flexDirection: "row" });
+        expect(StyleSheet.flatten(memo.findByProps({ children: "자료를 미리 준비하기" }).props.style))
+            .toMatchObject({ fontSize: 15, lineHeight: 22, fontWeight: "500" });
     });
 
     test("다른 일정의 공유자를 사용하지 않고 같은 받은 캘린더의 공유자를 찾는다", async () => {
@@ -453,8 +457,8 @@ describe("PlainScheduleDetailView", () => {
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ children: "자료를 미리 준비하기" }).props.style,
         )).toMatchObject({
-            fontSize: 14,
-            lineHeight: 21,
+            fontSize: 15,
+            lineHeight: 22,
             fontWeight: "500",
         });
         expect(renderer!.root.findAllByType(TextInput)).toHaveLength(0);

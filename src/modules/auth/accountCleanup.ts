@@ -1,3 +1,4 @@
+import { clearStartRemindersForAccountCleanup } from "../schedule/startReminder/runtime";
 import { clearPushRegistrationAfterLogout } from "../notification/pushRegistration";
 import { clearCalendarConnectionSnapshot } from "../onboarding/calendarConnectionStorage";
 import { clearStoredGoogleCalendarAccessToken } from "../onboarding/googleCalendarImport";
@@ -46,6 +47,7 @@ export async function clearAccountScopedLocalData(): Promise<void> {
     // Invalidate widget writes before the first await so an older account fetch cannot
     // republish private schedule data after cleanup has started. Native mutations are
     // serialized, making this clear run after any write that already crossed the bridge.
+    const reminderCleanup = clearStartRemindersForAccountCleanup();
     const widgetCleanup = clearNoLateWidgetSnapshot();
     const draftCleanup = clearQuickScheduleResume().catch(() => undefined);
     const quickCalendarCleanup = setQuickCalendarVisibility(false).catch(() => undefined);
@@ -55,6 +57,7 @@ export async function clearAccountScopedLocalData(): Promise<void> {
 
     // The widget is also a lock-screen privacy surface. Do not remove credentials or
     // journals until its account-owned snapshot has been removed successfully.
+    await reminderCleanup;
     await widgetCleanup;
     await draftCleanup;
     await quickCalendarCleanup;

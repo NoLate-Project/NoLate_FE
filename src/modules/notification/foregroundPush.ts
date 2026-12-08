@@ -415,6 +415,20 @@ export async function configurePushNavigation(
             return;
         }
 
+        if (data?.type === "SCHEDULE_START_REMINDER" && target.kind === "scheduleDetail") {
+            // Old-account notifications can remain in Notification Center after logout. Recheck both
+            // recipient and current server visibility before opening a shared schedule.
+            void (async () => {
+                const member = await getAuthMember();
+                if (!member?.id || String(member.id) !== data.recipientMemberId) return;
+                const { getSchedule } = require("../../api/schedule") as typeof import("../../api/schedule");
+                await getSchedule(target.scheduleId);
+                if ((await getAuthMember())?.id !== member.id) return;
+                lastOpenedMessageId = messageId;
+                openSchedule(target.scheduleId);
+            })().catch(() => undefined);
+            return;
+        }
         lastOpenedMessageId = messageId;
         if (target.kind === "scheduleDetail") {
             const tap = remoteBodyTap && remoteDepartureGuidanceTap(data, target.scheduleId);
@@ -603,6 +617,10 @@ export async function configurePushNavigation(
 
             const remoteBodyTap = request.trigger != null && "type" in request.trigger && request.trigger.type === "push" &&
                 response.actionIdentifier === "expo.modules.notifications.actions.DEFAULT";
+            if (request.content.data?.type === "SCHEDULE_START_REMINDER") {
+                const { openStartReminder } = require('../schedule/startReminder/navigation') as typeof import('../schedule/startReminder/navigation');
+                return openStartReminder(request.content.data, openSchedule);
+            }
             openFromData(request.content.data, request.identifier, remoteBodyTap);
             return true;
         };

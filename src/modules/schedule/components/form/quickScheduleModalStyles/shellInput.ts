@@ -1,3 +1,4 @@
+import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -105,19 +106,8 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         flowHeader: {
         marginBottom: 12,
     },
-        title: {
-        fontSize: 20,
-        lineHeight: 25,
-        fontWeight: "800",
-        letterSpacing: -0.3,
-    },
+        title: typography.navigation,
         titleLarge: { lineHeight: undefined },
-        flowHeaderTitle: {
-        fontSize: 19,
-        lineHeight: 24,
-        fontWeight: "700",
-        letterSpacing: -0.2,
-    },
         headerDescription: {
         marginTop: 6,
         fontSize: 13,

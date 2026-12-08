@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 /** ShareInvitationSheet 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -71,11 +72,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 6,
     },
-    modeOptionText: {
-        fontSize: 13,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    modeOptionText: typography.control,
     resourceIcon: {
         width: 44,
         height: 44,
@@ -93,16 +90,12 @@ const styles = StyleSheet.create({
         letterSpacing: 0,
     },
     title: {
+        ...typography.navigation,
         marginTop: 2,
-        fontSize: 16,
-        fontWeight: "800",
-        letterSpacing: 0,
     },
     subtitle: {
+        ...typography.caption,
         marginTop: 3,
-        fontSize: 13,
-        fontWeight: "600",
-        letterSpacing: 0,
     },
     closeButton: {
         width: 44,
@@ -125,11 +118,7 @@ const styles = StyleSheet.create({
     modeContent: {
         gap: 14,
     },
-    sectionTitle: {
-        fontSize: 14,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    sectionTitle: typography.value,
     segmentRow: {
         flexDirection: "row",
         gap: 8,
@@ -143,11 +132,7 @@ const styles = StyleSheet.create({
         paddingVertical: 11,
         justifyContent: "space-between",
     },
-    permissionLabel: {
-        fontSize: 14,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    permissionLabel: typography.control,
     schedulePermissionOption: {
         minHeight: 60,
         justifyContent: "center",
@@ -324,11 +309,8 @@ const styles = StyleSheet.create({
         letterSpacing: 0,
     },
     helperText: {
+        ...typography.caption,
         marginTop: 2,
-        fontSize: 12,
-        fontWeight: "600",
-        lineHeight: 17,
-        letterSpacing: 0,
     },
     primaryButton: {
         height: 50,
@@ -339,10 +321,8 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     primaryButtonText: {
+        ...typography.action,
         color: "#FFFFFF",
-        fontSize: 15,
-        fontWeight: "800",
-        letterSpacing: 0,
     },
 });
 

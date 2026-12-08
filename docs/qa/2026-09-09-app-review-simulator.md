@@ -87,31 +87,31 @@
 
 수정 후:
 
-- [데이터 초기화 없이 기존 정지 상태 복구](./2026-09-09-app-review-simulator/fixed-session-recovery.jpeg)
-- [복구 후 일반 로그인과 기존 일정](./2026-09-09-app-review-simulator/fixed-login.jpeg)
-- [로그아웃 완료](./2026-09-09-app-review-simulator/fixed-logout.jpeg)
-- [로그아웃 후 재실행](./2026-09-09-app-review-simulator/fixed-logout-relaunch.jpeg)
-- [재로그인 완료](./2026-09-09-app-review-simulator/fixed-relogin.jpeg)
-- [회원탈퇴 비밀번호 입력 후 최종 실행 대기](./2026-09-09-app-review-simulator/withdrawal-ready.jpeg)
-- [사용자 탈퇴 실행 후 로그인 화면](./2026-09-09-app-review-simulator/withdrawal-login-screen.jpeg)
-- [탈퇴 계정 로그인 거절](./2026-09-09-app-review-simulator/withdrawal-login-rejected.jpeg)
-- [탈퇴 후 재실행](./2026-09-09-app-review-simulator/withdrawal-relaunch.jpeg)
+- [데이터 초기화 없이 기존 정지 상태 복구](2026-09-09-app-review-simulator/fixed-session-recovery.jpeg)
+- [복구 후 일반 로그인과 기존 일정](2026-09-09-app-review-simulator/fixed-login.jpeg)
+- [로그아웃 완료](2026-09-09-app-review-simulator/fixed-logout.jpeg)
+- [로그아웃 후 재실행](2026-09-09-app-review-simulator/fixed-logout-relaunch.jpeg)
+- [재로그인 완료](2026-09-09-app-review-simulator/fixed-relogin.jpeg)
+- [회원탈퇴 비밀번호 입력 후 최종 실행 대기](2026-09-09-app-review-simulator/withdrawal-ready.jpeg)
+- [사용자 탈퇴 실행 후 로그인 화면](2026-09-09-app-review-simulator/withdrawal-login-screen.jpeg)
+- [탈퇴 계정 로그인 거절](2026-09-09-app-review-simulator/withdrawal-login-rejected.jpeg)
+- [탈퇴 후 재실행](2026-09-09-app-review-simulator/withdrawal-relaunch.jpeg)
 
 수정 전:
 
-- [ATT 팝업](./2026-09-09-app-review-simulator/att-prompt.jpeg)
-- [ATT 거부 후 재실행](./2026-09-09-app-review-simulator/att-denied-relaunch.jpeg)
-- [ATT 허용 후 재실행](./2026-09-09-app-review-simulator/att-allowed-relaunch.jpeg)
-- [서버 개인정보처리방침](./2026-09-09-app-review-simulator/privacy.jpeg)
-- [미등록 계정 로그인 거절](./2026-09-09-app-review-simulator/invalid-login.jpeg)
-- [최신 가입 약관과 활성화된 가입 버튼](./2026-09-09-app-review-simulator/signup-consent.jpeg)
-- [가입 완료 후 온보딩](./2026-09-09-app-review-simulator/signup-success.jpeg)
-- [테스트 일정 저장](./2026-09-09-app-review-simulator/schedule-saved.jpeg)
-- [제목·종일 설정 수정 결과](./2026-09-09-app-review-simulator/schedule-edited.jpeg)
-- [로그아웃 전 재실행 후 일정 유지](./2026-09-09-app-review-simulator/session-relaunch.jpeg)
-- [테스트 계정 식별](./2026-09-09-app-review-simulator/test-profile.jpeg)
-- [로그아웃 지연](./2026-09-09-app-review-simulator/logout-stuck.jpeg)
-- [로그아웃 지연 후 재실행 차단](./2026-09-09-app-review-simulator/post-logout-relaunch.jpeg)
+- [ATT 팝업](2026-09-09-app-review-simulator/att-prompt.jpeg)
+- [ATT 거부 후 재실행](2026-09-09-app-review-simulator/att-denied-relaunch.jpeg)
+- [ATT 허용 후 재실행](2026-09-09-app-review-simulator/att-allowed-relaunch.jpeg)
+- [서버 개인정보처리방침](2026-09-09-app-review-simulator/privacy.jpeg)
+- [미등록 계정 로그인 거절](2026-09-09-app-review-simulator/invalid-login.jpeg)
+- [최신 가입 약관과 활성화된 가입 버튼](2026-09-09-app-review-simulator/signup-consent.jpeg)
+- [가입 완료 후 온보딩](2026-09-09-app-review-simulator/signup-success.jpeg)
+- [테스트 일정 저장](2026-09-09-app-review-simulator/schedule-saved.jpeg)
+- [제목·종일 설정 수정 결과](2026-09-09-app-review-simulator/schedule-edited.jpeg)
+- [로그아웃 전 재실행 후 일정 유지](2026-09-09-app-review-simulator/session-relaunch.jpeg)
+- [테스트 계정 식별](2026-09-09-app-review-simulator/test-profile.jpeg)
+- [로그아웃 지연](2026-09-09-app-review-simulator/logout-stuck.jpeg)
+- [로그아웃 지연 후 재실행 차단](2026-09-09-app-review-simulator/post-logout-relaunch.jpeg)
 
 ## 수정 전 발견한 차단 문제 — 이력
 

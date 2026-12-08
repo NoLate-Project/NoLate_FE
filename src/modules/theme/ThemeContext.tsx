@@ -1,3 +1,4 @@
+import { darkSurfaces } from "./darkSurfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useColorScheme, type ColorSchemeName } from "react-native";
@@ -34,24 +35,21 @@ export const SYSTEM_SWITCH_ACTIVE_COLOR = "#34C759";
 export const THEME_PREFERENCE_STORAGE_KEY = "nolate_theme_preference";
 
 const dark: AppColors = {
-    background: "#000",
-    surface: "#1c1c1e",
-    surface2: "#2c2c2e",
-    border: "#2c2c2e",
-    textPrimary: "#fff",
-    textSecondary: "#8e8e93",
-    textDisabled: "#3a3a3c",
+    ...darkSurfaces,
+    textPrimary: "#F6F7FA",
+    textSecondary: "#BDC3CD",
+    textDisabled: "#858D9A",
     selectedDayBg: "#fff",
     selectedDayText: "#000",
     todayBorderColor: "#fff",
-    calendarBackground: "#000",
-    dayHeaderColor: "#555",
+    calendarBackground: darkSurfaces.background,
+    dayHeaderColor: "#BDC3CD",
     arrowColor: "#fff",
     monthTextColor: "#fff",
-    inputBackground: "rgba(10,11,14,0.72)",
+    inputBackground: "rgba(255,255,255,0.07)",
     inputBorder: "rgba(255,255,255,0.11)",
     inputBorderFocused: "rgba(255,255,255,0.32)",
-    inputPlaceholder: "rgba(235,235,245,0.34)",
+    inputPlaceholder: "#B8BEC9",
     switchActive: SYSTEM_SWITCH_ACTIVE_COLOR,
 };
 

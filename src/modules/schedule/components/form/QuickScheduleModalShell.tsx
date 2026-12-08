@@ -155,7 +155,7 @@ export function QuickScheduleModalShell({
                           <Ionicons accessible={false} name="chevron-back-outline" size={22} color={colors.textSecondary} />
                         </Pressable>
                       )}
-                      <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" maxFontSizeMultiplier={largeText ? 2.4 : undefined} style={[styles.title, usePreviewHeader && styles.flowHeaderTitle, largeText && styles.titleLarge, { color: colors.textPrimary }]}>{flowTitle}</Text>
+                      <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" maxFontSizeMultiplier={largeText ? 2.4 : undefined} style={[styles.title, largeText && styles.titleLarge, { color: colors.textPrimary }]}>{flowTitle}</Text>
                       {presentedStep === "input" && !largeText && inputModeDescription && <Text style={[styles.headerDescription, { color: colors.textSecondary }]}>{inputModeDescription}</Text>}
                     </View>
                     <View style={styles.handoffBody}>{currentStep}</View>

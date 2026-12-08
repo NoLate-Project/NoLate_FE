@@ -1,5 +1,57 @@
 # NoLate 디자인 원칙과 변경 기록
 
+## 2026-12-08 · 공유함과 설정의 차콜 확인
+
+- [공유함](qa/2026-12-08-inbox-theme/inbox.png), [알림](qa/2026-12-08-inbox-theme/notifications.png), [프로필](qa/2026-12-08-inbox-theme/profile.png), [내 장소](qa/2026-12-08-inbox-theme/places.png), [공유 캘린더 관리](qa/2026-12-08-inbox-theme/calendars.png)에서 배경색 `#16181D`를 확인했다. [필터](qa/2026-12-08-inbox-theme/filters.png)의 적용 버튼과 선택 표시 대비를 높였다. 화면을 떠나면 열린 필터를 닫는다. 공유 안전 관리, 차단한 사용자, 내 신고 내역의 제목을 중앙에 맞췄다.
+- Oh My Design의 omd:apply와 DESIGN.md 19, 30–31, 48행에 따라 기존 화면과 공통 색을 유지했다. UI UX Pro Max로 버튼 대비와 누름 영역을 점검했다. Impeccable로 개인 카테고리의 사각 배경을 없애고 설정 선택지에 14pt 모서리를 적용했다. Lucian UX/UI에서 참고한 단일 선택 표시는 글자색과 체크를 함께 쓴다. Libraries.dev의 피드백 원칙을 따라 선택과 초기화에 별도 애니메이션을 추가하지 않았다. [omd:designer-review와 omd:final-qa 기록](qa/2026-12-08-inbox-theme/review.md)
+- iPhone 17 시뮬레이터의 로컬 테스트 계정에서 공유함(`/share/inbox`) → 일정·캘린더 → 목록 필터, 공유 안전 관리(`/share/safety`) → 차단한 사용자·내 신고 내역(`/share/blocked`, `/share/reports`)을 열었다. 필터를 열고 알림 링크(`/notifications`)로 이동했다. 프로필(`/profile`) → 화면 테마·도착 여유시간·내 장소(`/settings/places`), 공유 캘린더 관리(`/schedule/calendars`), 개인 카테고리(`/schedule/categories`) → 도착 여유시간도 확인했다. 앱 코드를 수정했고 Figma에는 변경 사항이 없다.
+
+## 2026-12-08 · 차콜 밝기 조정과 일정 등록·상세·공유 미리보기
+
+- [기존 수정 화면](qa/2026-12-08-typography/edit.png)에서 밝게 느껴지던 차콜을 낮췄다. [월간 캘린더](qa/2026-12-08-schedule-tone/home.png)와 [일정 수정](qa/2026-12-08-schedule-tone/edit.png)의 배경은 `#16181D`, 카드는 `#24272E`, 카드 안의 선택지는 `#30343D`다.
+- [직접 입력](qa/2026-12-08-schedule-tone/add-chosen.png)에서도 저장할 캘린더와 카테고리를 고른다. [개인 일정](qa/2026-12-08-schedule-tone/personal.png)과 [공유받은 일정](qa/2026-12-08-schedule-tone/shared.png)은 일시, 장소, 메모를 같은 형식으로 보여 준다. [iOS 공유 미리보기](qa/2026-12-08-schedule-tone/ext-light.png)는 일정 정보, 저장 위치, 메모를 구분하고 긴 메모를 읽는 동안에도 저장 버튼을 유지한다.
+- Oh My Design의 omd:apply와 DESIGN.md 19–23, 30–31, 43, 48행에 따라 기존 화면에 14pt 모서리와 16pt 여백을 적용했다. UI UX Pro Max로 터치 영역과 대비를 점검했다. Impeccable로 제목을 중앙에 맞추고 메모를 본문 굵기로 통일했다. Lucian UX/UI의 단일 선택 방식에 따라 캘린더와 카테고리는 하나씩 펼친다. Libraries.dev의 피드백 원칙에 따라 선택값은 즉시 바꾸고 새 동작 효과는 추가하지 않았다. [omd:designer-review와 omd:final-qa 결과](qa/2026-12-08-schedule-tone/review.md)
+- iPhone 17 시뮬레이터에서 월간(`/schedule`) → 일정 추가 → 직접 입력 → 팀 일정 → 회의 → 저장을 로컬 API로 확인했다. 일정 상세는 공유(`/schedule/90`), 개인(`/schedule/92`), 이동 정보(`/schedule/93`), 빈 메모(`/schedule/91`)와 공유 일정 수정(`/schedule/90?mode=edit`)을 확인했다. iOS 공유 확장은 별도 UIKit 테스트 앱에서 일정 미리보기 → 팀 일정 → 회의 → 일정 저장 → 완료까지 예제 데이터로 실행했다. 기존 앱과 iOS 확장 코드를 수정했고 Figma에는 변경 사항이 없다.
+
+## 2026-12-08 · 캘린더와 일정의 글자 위계, 다크 모드 밝기
+
+- [월간 캘린더](qa/2026-12-08-typography/home.png)와 [일정 수정](qa/2026-12-08-typography/edit.png)에 같은 차콜 바탕을 적용했다. 카드와 카드 안 선택 영역의 밝기를 단계별로 높였다. [이전 수정 화면](qa/2026-12-08-typography/before-edit.png)과 달리 [공유받은 일정 상세](qa/2026-12-08-typography/detail.png), 등록, [빠른 일정](qa/2026-12-08-typography/quick.png)에서 같은 메모가 같은 15pt 중간 굵기와 22pt 줄 높이로 보인다. 상단 제목은 16pt 굵게, 필드명은 14pt 중간 굵기로 정리했다.
+- Oh My Design의 omd:apply와 DESIGN.md 19, 21–25, 30–32, 48행을 따라 기본 글꼴과 화면 구성을 유지했다. UI UX Pro Max로 글자 대비와 누름 영역을 확인하고 Impeccable로 제목 정렬과 메모 강조를 정리했다. Lucian UX/UI로 선택·비선택 배경을 비교하고 Libraries.dev를 참고해 짧은 선택 피드백과 동작 줄이기 설정을 유지했다. [omd:designer-review와 omd:final-qa 검토 기록](qa/2026-12-08-typography/review.md)에 전후 화면을 첨부했다.
+- iPhone 17 시뮬레이터와 로컬 예제 데이터를 사용했다. 월간 → 일정 → 상세 → 수정(`/schedule`, `/schedule/90`, `/schedule/90?mode=edit`), 빠른 일정 → 예시 넣기 → 미리보기 → 팀 일정 → 회의(`/schedule?quickAdd=1&quickMode=text`), 하단 알림·공유함·프로필(`/notifications`, `/share/inbox`, `/profile`), 프로필 → 내 장소(`/settings/places`), 공유 캘린더 관리와 개인 카테고리(`/schedule/calendars`, `/schedule/categories`)를 확인했다. iOS 공유 미리보기는 별도 UIKit 테스트 앱에서 확인했다. 기존 앱 스타일을 수정했으며 Figma에는 변경 사항이 없다.
+
+## 2026-12-08 · 공유 캘린더 권한과 일정 저장 위치
+
+- [기존 관리 화면](qa/2026-12-08-calendar-sharing/before.png)에서 캘린더 이름과 역할이 반복되고 초대와 멤버 관리가 떨어져 있었다. [편집 가능한 두 배치](qa/2026-12-08-calendar-sharing/comparison.svg)를 비교해 멤버가 먼저 나오는 A안을 앱에 적용했다. Figma Starter의 MCP 호출 한도로 Figma에는 변경 사항이 없다.
+- [공유 캘린더 관리](qa/2026-12-08-calendar-sharing/dark.png)는 캘린더 선택 → 멤버와 초대 → 경로 공개 범위 → 캘린더 설정 순이다. [역할 선택](qa/2026-12-08-calendar-sharing/roles-light.png)과 권한 저장을 구분했다. 일반 멤버 관리와 일정·카테고리 이동은 공동 소유자에게 열고, 소유권 이전·공동 소유자 지정·보관은 소유자에게 남겼다. 일정만 공유해도 각자 경로와 출발 알림을 저장한다.
+- [빠른 일정](qa/2026-12-08-calendar-sharing/chosen.png)과 [iOS 공유 미리보기](qa/2026-12-08-calendar-sharing/ext-selected.png)에서 캘린더별 카테고리를 선택한다. 공유 확장은 제목, 일시, 장소와 저장할 메모를 먼저 확인할 수 있도록 하고 저장 버튼을 아래에 고정했다. 캘린더 아래에 상시 설명을 붙이지 않는다. [편집자](qa/2026-12-08-calendar-sharing/edit-locked.png)는 자물쇠와 접근성 레이블로 이동 제한을 확인하고 [공동 소유자](qa/2026-12-08-calendar-sharing/co-owner.png)는 이동할 캘린더를 선택한다.
+- [일정 스와이프](qa/2026-12-08-calendar-sharing/swipe.png)는 마지막으로 민 행에만 수정·삭제를 노출한다. 시간 열이 사라져도 제목 앞이 잘리지 않도록 간격을 조절했다. 목록과 일간 타임라인의 복귀 강조는 카드 모서리에 맞췄다.
+- Oh My Design(omd:apply)과 프로젝트 DESIGN.md로 기존 월간 구조, 대표 동작 한 개와 Ionicons outline을 유지했다. UI UX Pro Max로 터치 영역과 대비를 확인했다. Impeccable로 선택값 아래 중복 설명을 덜어냈다. Lucian UX/UI의 단일 선택·접기 패턴과 Libraries.dev의 피드백 원칙을 검토해 펼침·선택 상태를 즉시 갱신하고 추가 모션을 줄였다. [omd:designer-review와 omd:final-qa 검토 기록](qa/2026-12-08-calendar-sharing/review.md)
+- iPhone 17 시뮬레이터에서 로컬 API로 확인했다. 캘린더 → 공유 캘린더 관리 → 멤버 → 공동 소유자 또는 멤버 초대(`/schedule/calendars`), 빠른 일정 → 예시 넣기 → 미리보기(`/schedule?quickAdd=1&quickMode=text`), 월간 → 12월 8일 → 두 행 연속 스와이프 및 일정 수정(`/schedule/90?mode=edit`) 경로다. iOS 공유는 별도 UIKit 테스트 앱에서 실제 공유 확장의 선택 화면과 완료 화면을 실행했다. 실제 타 앱의 공유 시트, 기기 알림 수신, 운영 서버 배포는 검증 범위 밖이다.
+
+## 2026-12-08 · 경로 없는 일정 전용 일반 알림 설계
+
+- 복구 보완: 사용자 제안대로 캘린더 진입·재진입 시 일반 알림의 서버/복구 사본과 OS 예약 목록을 대조하는 절차를 추가했다. 누락·변경된 미래 예약만 반영하고, 화면의 현재 월 목록을 전체 알림 목록으로 오인하지 않는다. 오프라인·동시 실행·부분 응답·지난 시각의 처리 기준을 기능 설계에 명시했다. 설계 변경이며 앱 동작을 구현한 것은 아니다.
+
+- 후속 선정: 사용자가 더 깔끔하다고 평가한 **A안**을 선택했다. 기존 날짜·시간 묶음 안에 일반 알림 행을 두고 네 묶음을 유지한다. B안은 비교 기록으로 보관한다. ‘경로 없는 일정 전용’과 ‘기기 로컬 예약’ 범위는 유지하며 신규 기본값·자동 복원은 이번 화면 선택으로 확정하지 않았다. 앱 구현 승인을 의미하지 않는다.
+
+- 일반 알림은 경로 없는 일정에만 표시하고, 경로가 있는 일정은 기존 출발 알림만 사용한다. 기기에 미리 예약하는 오프라인 방식으로 사용자와 범위를 확정했다. 일반 알림 설정·예약은 별도 모듈로 설계하고 경로 저장 성공 후 활성 조건을 맞춘다. [기능·데이터 설계](../../NoLate_BE/docs/schedule/route-free-start-reminder-design.md)
+- 기존 날짜·시간 묶음 아래에 두는 A안과 독립 묶음의 B안을 비교했다. A안을 추천하며 아직 화면 배치 승인은 아니다. Oh My Design·DESIGN.md로 기존 네 묶음·아이콘·테마·간격을 유지했다. UI UX Pro Max로 필드 라벨·실패 피드백을 정하고 Impeccable로 기존 네이티브 구조와 실제 예약 상태를 보존했다. Lucian UX/UI #023의 세부 설정 펼침 원칙을 참고했고 Libraries.dev 검토 후 추가 효과를 넣지 않았다. [시안·디자인 근거](design/schedule-start-reminder/README.md)
+- Figma는 Starter 플랜 MCP 호출 한도로 프레임을 생성하지 못했다. 로컬 SVG와 Quick Look 미리보기에서 라이트·다크, 경로 있음·없음, 선택 목록·권한 거절 상태를 검토했다. 앱 구현·시뮬레이터 캡처·실기기 예약·배포는 하지 않았다. 향후 캘린더 → 일반 등록 / 일정 상세 → 수정 / 빠른 일정 → 미리보기 진입 경로로 확인한다. [디자인 검토](design/schedule-start-reminder/.reviews/designer-review-round-1.md) · [최종 QA](design/schedule-start-reminder/.reviews/final-qa-round-1.md)
+
+## 2026-12-08 · 사진 일정의 시간 부재 표시
+
+- 사진에 시각이 없으면 초기값 오후 7시 대신 `시간 선택`을 표시한다. 기존 미확정 배지·선택기·저장 전 확인 흐름을 유지하고 접힌 요약, 펼친 시작 행, 접근성 값에 함께 적용했다. 메모는 서버에서 OCR 원문을 받는다.
+- Oh My Design·DESIGN.md로 기존 그룹과 토큰을 유지하고 UI UX Pro Max의 명시적 라벨·빈 상태 안내, Impeccable의 사실에 근거한 값 표시를 적용했다. Lucian UX/UI의 입력 상태·시간 선택 패턴을 참고했고 Libraries.dev 검토 후 추가 효과 없이 즉시 갱신한다. [디자인 검토](qa/2026-12-08-photo-calendar-parsing/.reviews/designer-review-round-1.md) · [최종 QA](qa/2026-12-08-photo-calendar-parsing/.reviews/final-qa-round-1.md)
+- 관련 Jest 158개, 타입 검사·변경 파일 린트 통과. iOS 빌드는 완료되지 않아 실제 화면 캡처는 미확인이다. 재현 경로 `nolate://internal/schedule-ui-preview?view=quick&example=photo-date-only`와 사용자 진입 경로·남은 확인 범위를 [검증 기록](qa/2026-12-08-photo-calendar-parsing/README.md)에 남겼다.
+- 제목 추가 수정: 회사명을 날짜로 바꾸기 전에 제목 원문을 분리했다. 업무 화면의 저신뢰도 제목에는 간섭 무늬 완화 OCR을 비교하고, 작은 원본의 재확대를 피한다. 추가 레이아웃·문구·아이콘·모션 변경은 없다. 같은 디자인 기준의 사실에 근거한 표시 원칙을 유지했다. Mac의 실제 사진 재현 → 서버 파싱에서 사용자가 정정한 제목 전체를 확인했고 iOS 네이티브 문법 검사·사진 추출 테스트 30개가 통과했다. iPhone 전체 흐름 검증은 미확인이다.
+- 추가 재검증: iOS 전체 빌드는 성공했다. 사용자가 원본에도 `주긴보고`라고 적혀 있음을 최종 확인해, 시뮬레이터 앱 OCR 결과 `오알켐 구미공장 주긴보고`는 원문 일치로 판정한다. Mac의 `주간보고` 결과를 정답으로 취급하지 않는다. 파서의 날짜 라벨·괄호 요일·두 줄 제목 처리도 보완했고 관련 자동 테스트 총 308개가 통과했다. 원문 오타 보존 회귀 테스트를 추가했다. 새 화면·스타일·모션 변경은 없고 사용자 조작 흐름의 화면 QA는 여전히 미확인이다. [최신 결과](qa/2026-12-08-photo-calendar-parsing/README.md)
+
+## 12월 8일 캘린더의 출발·종료 시각
+
+- 이동 일정의 왼쪽 시간 열에서 [‘예상 출발’ 문구](qa/2026-12-08-agenda-end-time/before.png)를 [일정 종료 시각](qa/2026-12-08-agenda-end-time/dark.png)으로 바꿨다. 이동시간과 도착 여유는 파란 출발 시각에만 반영한다. 종료를 지정하지 않으면 종료 줄을 비운다. 화면 읽기에서는 각 시각에 ‘예상 출발’과 ‘종료’를 붙인다.
+- Oh My Design과 DESIGN.md에 따라 기존 시간 열, 카테고리 점, 제목과 장소를 유지했다. Impeccable로 반복 문구를 줄이고 UI UX Pro Max로 두 테마의 대비와 접근성 이름을 확인했다. Lucian UX/UI의 일정 목록과 Libraries.dev의 즉시 갱신 원칙을 검토하고 기존 시트 전환과 동작 줄이기를 유지했다. [디자인 검토](qa/2026-12-08-agenda-end-time/.reviews/designer-review-round-1.md) · [최종 확인](qa/2026-12-08-agenda-end-time/.reviews/final-qa-round-1.md)
+- iPhone 17 Pro 시뮬레이터의 iOS 27.0, 기본 글자 크기에서 로컬 예시 일정으로 확인했다. 홈 → 12월 19일 → [접힌 시트](qa/2026-12-08-agenda-end-time/light.png) → 날짜 제목을 눌러 [펼친 시트](qa/2026-12-08-agenda-end-time/expanded.png)를 확인했다. 12월 20일에는 [종료 미설정과 다음 날 자정 종료](qa/2026-12-08-agenda-end-time/midnight.png), 21일에는 [전날 출발](qa/2026-12-08-agenda-end-time/yesterday.png)을 확인했다. 홈 → 하단 캘린더 → 보기 설정 → [목록형](qa/2026-12-08-agenda-end-time/list.png)에서 같은 일정을 비교했다.
+
 ## 12월 7일 지도 확인 푸시와 출발 알림
 
 일정의 도착 여유시간만 예상 출발 계산에 반영한다. 지도 확인은 그 출발시각의 5분 전에 일반 푸시로 한 번 안내한다. 출발 시각에는 사용자가 고른 푸시 또는 출발 알람을 사용한다. [계산 예시와 재조회 정책](../../NoLate_BE/docs/schedule/departure-eta-goal.md)
@@ -1172,3 +1224,95 @@ Oh My Design과 DESIGN.md, UI UX Pro Max, Impeccable의 기존 경로 시트·�
 - 같은 달에서 다른 주의 날짜를 누르면 선택 원이 행과 열을 함께 이동한다. 날짜 숫자는 제자리에 표시한다. 시트를 펼쳐 한 주에 초점이 맞으면 원은 해당 주 안에서 이동한다.
 - Oh My Design과 DESIGN.md 44행에 세로·대각선 동작을 추가했다. UI UX Pro Max와 Impeccable의 공간 연속성, [Lucian UX/UI #431](https://lucianlabs.dev/uxui-prompt/#431)의 두 축 선택 표시, Libraries.dev의 동작 줄이기 기준을 적용했다. [디자인 검수](../../output/calendar-vertical-selection-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/calendar-vertical-selection-20261207/.reviews/final-qa-round-1.md).
 - iPhone 17e 시뮬레이터의 `/schedule` → 월간 상세형에서 [접힌 화면](../../output/calendar-vertical-selection-20261207/collapsed-selection.mp4)의 12월 7일 → 8일 → 15일 → 8일 → 14일을 눌러 양방향 세로 이동과 대각선 이동을 확인했다. [펼친 화면](../../output/calendar-vertical-selection-20261207/expanded-selected-week.mp4)에서는 7일과 8일을 오가며 선택 주 한 줄을 확인했다. 관련 테스트 221개와 TypeScript 검사를 통과했다.
+
+## 2026-12-07 · 미리 도착 버튼
+
+- 출발 시각의 파란색만으로는 여유시간 편집 기능을 찾기 어려웠다. [변경 전후와 펼친 화면](qa/2026-12-07-arrival-control/flow.png)에서 날짜 옆의 일시 설정 화살표와 오른쪽 ‘미리 도착’ 버튼을 구분했다. 아래에는 출발과 시작을 한 줄로 유지했다. 기존 출발 시각을 눌러도 같은 설정이 열린다.
+- Oh My Design과 `DESIGN.md`로 기존 시각의 위계를 유지했다. UI UX Pro Max의 터치 영역과 대비 기준을 적용하고 Impeccable을 참고해 반복되던 ‘이 일정의 여유시간’ 문구를 덜었다. Lucian UX/UI의 펼침 상태 표시와 Libraries.dev의 누름 피드백을 참고해 버튼 안의 화살표 방향과 누르는 동안의 밝기를 바꿨다. [디자인 검토](qa/2026-12-07-arrival-control/.reviews/designer-review-round-1.md)와 [최종 검수](qa/2026-12-07-arrival-control/.reviews/final-qa-round-1.md)를 기록했다.
+- iOS 27.0 시뮬레이터에서 기본 글자 크기와 로컬 테스트 데이터를 사용했다. 다크 모드에서 `/schedule/88` → 일정 수정 → 미리 도착 → 5분 늘리기 → 파란 출발 시각 → 시작 시각 순으로 확인했다. [출발이 오전 9시 19분에서 9시 14분으로 바뀌고 시작은 오후 12시 30분으로 유지됐다.](qa/2026-12-07-arrival-control/change.png)
+- 라이트 모드에서 `/internal/schedule-ui-preview?view=create&example=arrival`로 등록을 열었다. 같은 경로에서 `view=edit`와 `view=quick`으로 수정과 미리보기를 열었다. [세 화면의 기본 상태](qa/2026-12-07-arrival-control/forms.png)와 [버튼을 누른 상태](qa/2026-12-07-arrival-control/expanded.png)를 비교했다. 첨부 사진의 개인정보는 사용하지 않았다.
+
+## 2026-12-07 · 첫 캘린더 가져오기와 App Store 이미지
+
+- 큐레이션 첫 화면에 현재 캘린더의 선택 주, 일정 카드와 예상 출발 시간 열을 예시로 보여 준다. 제공처 선택, 정보 사용 안내, 일정과 카테고리 선택이 각각 다음 행동으로 이어진다. 완료 화면의 결과를 가운데 배치하고 하단에서 캘린더를 연다.
+- iPhone 17e 시뮬레이터에서 첫 실행 `/onboarding/calendar-import` → Apple 캘린더 → 이용 동의 → 가져올 일정 → 카테고리 → 완료 → 캘린더를 확인했다. 기기 캘린더의 공휴일과 로컬 검수 계정을 사용했다. [실제 앱 큐레이션 흐름](../../output/onboarding-preview-20261207/curation-flow.png) · [권한 상세](../../output/onboarding-preview-20261207/after-permission-detail-light.png) · [다크 모드 첫 화면](../../output/onboarding-preview-20261207/after-intro-dark.png).
+- 출시용 한국어 이미지에 추천 출발 시각, 캘린더, 빠른 일정, 지도 앱 연결, 캘린더 가져오기를 담았다. 1206 × 2622 및 1320 × 2868 불투명 sRGB PNG 다섯 장씩을 제공한다. 일정 상세 → 길찾기 → 길안내 앱 선택도 기기에서 캡처했다. [스토어 시안과 편집 원본](../app-store-assets/1.4.1/ko-KR/README.md) · [업로드용 PNG](../../output/onboarding-preview-20261207/NoLate-1.4.1-App-Store-ko-KR.zip).
+- Oh My Design과 `DESIGN.md`로 최신 시간 열·카드와 브랜드 파랑을 적용했다. UI UX Pro Max로 터치 크기와 대비를 확인하고 Impeccable로 단계별 제목과 다음 동작을 정리했다. Lucian UX/UI #042의 단계 표시를 검토하고 Libraries.dev의 짧은 피드백과 동작 줄이기를 적용했다. Figma에서 기존 NoLate 스토어 시안을 확인했고, 보기 권한이어서 캡처와 텍스트를 따로 편집할 수 있는 SVG를 만들었다. [디자인 검수](../../output/onboarding-preview-20261207/.reviews/designer-review-round-1.md) · [최종 검수](../../output/onboarding-preview-20261207/.reviews/final-qa-round-1.md).
+- 관련 테스트 59개와 TypeScript 검사가 통과했다. 시뮬레이터에서 Apple 캘린더 가져오기를 검수했다. Google 계정 연동과 App Store Connect 업로드는 이번 검수에 포함되지 않았다.
+
+## 2026-12-07 · App Store 이미지 라이트 테마 통일
+
+- iPhone 시뮬레이터의 `/schedule` → 월간 상세형 → 12월 7일 → 일정 시트 펼침의 [라이트 모드 실캡처](../../output/calendar-neutral-blur-20261207/light-expanded.png)를 두 번째 이미지에 적용했다. 다섯 장의 배경과 기기 테두리를 같은 색으로 맞췄다. [전체 시안](../app-store-assets/1.4.1/ko-KR/overview.png) · [업로드용 PNG](../../output/onboarding-preview-20261207/NoLate-1.4.1-App-Store-ko-KR.zip).
+- Oh My Design과 `DESIGN.md`의 브랜드 파랑을 유지했다. UI UX Pro Max의 라이트 배경 대비와 Impeccable의 일관성 기준을 적용했다. Lucian UX/UI의 테마에 맞는 상태 표현과 Libraries.dev의 테마 일치 기준을 대조했다. 일정 미리보기와 지도 앱 시트의 회색 배경은 모달의 실제 상태다. [디자인 검수](../../output/onboarding-preview-20261207/.reviews/store-light-designer-review.md) · [최종 검수](../../output/onboarding-preview-20261207/.reviews/store-light-final-qa.md).
+
+## 2026-12-07 · 시간 편집을 한 곳에 모은 비교 시안
+
+- [iPhone 캡처](qa/2026-12-07-time-editor-proposal/flow.png)에서 날짜·출발·시작을 누르면 같은 편집 영역이 열린다. ‘도착 여유’에서 카테고리 기본값을 확인하고 [이 일정만 조절한 뒤 기본값으로 복원](qa/2026-12-07-time-editor-proposal/result.png)할 수 있다. 오후 12시 30분 시작과 오후 1시 30분 종료를 유지했다.
+- Oh My Design과 `DESIGN.md`로 출발과 시작의 순서, 글자 크기와 연필 아이콘을 맞췄다. UI UX Pro Max의 44pt 터치 기준을 적용하고 Impeccable을 참고해 접힌 화면의 중복 동작을 제거했다. Lucian UX/UI 023·044의 한 번에 한 항목만 펼치는 동작과 Libraries.dev의 모션 감소 원칙에 따라 선택 즉시 결과를 표시했다. [화면 검토](qa/2026-12-07-time-editor-proposal/.reviews/designer-review-round-1.md)와 [최종 확인](qa/2026-12-07-time-editor-proposal/.reviews/final-qa-round-1.md)을 남겼다.
+- 별도 React Native 복사본과 로컬 테스트 API를 사용했다. iOS 27.0 시뮬레이터 기본 글자 크기에서 `/schedule/88` → 일정 수정 → 시간 카드 → 도착 여유 → 1시간 줄이기 → 완료 → 시간 카드 → 도착 여유 → 기본값으로 복원 → 시작 순서로 확인했다. [라이트 모드](qa/2026-12-07-time-editor-proposal/light.png)는 테마를 바꾼 직후 메모 색이 남아 화면을 다시 열어 촬영했다.
+- 기존 NoLate Figma 파일에 편집 권한이 없어 [편집용 SVG](qa/2026-12-07-time-editor-proposal/NoLate-time-editor.svg)를 별도로 제작했다. [제안의 범위와 캡처](qa/2026-12-07-time-editor-proposal/README.md)를 참고한다. 이번 시안은 실제 앱 소스에 적용하지 않았다.
+
+## 2026-12-07 · 기존 App Store 시안의 구성 반영
+
+- Chrome의 NoLate 1.4.1 한국어 `앱 미리보기 및 스크린샷`에 있던 여섯 장을 확인했다. 이전 시안의 상단 로고, 밝은 바탕, 파란 두 번째 제목 줄과 기능별 화면 배치를 계승했다. 첫 장은 월간 캘린더와 확대된 출발 카드, 캘린더 장은 월간과 목록을 겹쳐 배치했다. [새로운 전체 시안](../app-store-assets/1.4.1/ko-KR/overview.png).
+- 실제 iPhone 앱의 일정 상세 → 길찾기 → 길안내 앱 선택, 월간 상세형과 목록형, 빠른 일정 → 예시 넣기 → 일정 미리보기, 첫 실행 → 캘린더 가져오기를 사용했다. [캡처와 편집 원본](../app-store-assets/1.4.1/ko-KR/README.md) · [두 크기의 제출 이미지](../../output/onboarding-preview-20261207/NoLate-1.4.1-App-Store-ko-KR.zip).
+- Oh My Design과 `DESIGN.md`의 색과 정보 위계, UI UX Pro Max의 대비 기준, Impeccable의 시각 검수를 적용했다. Lucian UX/UI와 Libraries.dev의 테마·상태 표현을 검토해 정적인 스크린샷에는 실제 앱 상태를 사용했다. [디자인 검수](../../output/onboarding-preview-20261207/.reviews/store-reference-designer-review.md) · [최종 검수](../../output/onboarding-preview-20261207/.reviews/store-reference-final-qa.md).
+
+## 2026-12-07 · App Store 제품 페이지 헤더와 검색 결과
+
+- 1.4.1 출시 시안과 같은 라이트 모드, NoLate 로고, 파란 제목으로 한국어 [제품 페이지 헤더](../app-store-assets/1.4.1/ko-KR/header-3840x1646.png)와 [검색 결과 이미지](../app-store-assets/1.4.1/ko-KR/search-3840x2560.png)를 만들었다. iPhone에서 월간 상세형을 열거나 캘린더 → 보기 설정 → 목록형으로 전환한 화면과 일정 상세의 추천 출발 카드 캡처를 사용했다.
+- Oh My Design과 `DESIGN.md`로 기존 위계를 유지하고 UI UX Pro Max로 문구 대비와 안전 영역을 확인했다. Impeccable로 두 이미지의 문구와 시각적 중심을 검수했다. Lucian UX/UI와 Libraries.dev의 테마 및 상태 표현을 대조해 실제 앱 화면을 사용했다. [전체 이미지](../../output/onboarding-preview-20261207/store-creatives/overview.png) · [안전 영역](../../output/onboarding-preview-20261207/store-creatives/safe-area.png) · [디자인 검수](../../output/onboarding-preview-20261207/store-creatives/.reviews/designer-review-round-1.md) · [최종 검수](../../output/onboarding-preview-20261207/store-creatives/.reviews/final-qa-round-1.md).
+- App Store Connect의 iOS 1.4.1 한국어 제출 초안에 중형·대형 iPhone 스크린샷을 각 6장씩 새 순서로 배치했다. 제품 페이지 헤더와 검색 결과 이미지도 각 1장을 배치했다. 공개 App Store Connect API에서 처리 완료와 저장된 배치를 다시 읽어 확인했다. [App Store Connect 1.4.1](https://appstoreconnect.apple.com/apps/6782259686/distribution/ios/version/inflight)
+
+## 2026-12-07 · 일정 수정 드롭다운과 입력 영역 정리 시안
+
+- [접힌 화면](qa/2026-12-07-time-editor-proposal/dropdown/summary.png)에서 연필을 아래 화살표로 바꿨다. [펼친 화면](qa/2026-12-07-time-editor-proposal/dropdown/comparison.png)에서 중첩된 배경을 제거하고 시작·종료를 오른쪽에 맞췄다. 도착 여유를 펼칠 때만 조절기 배경을 표시한다.
+- Oh My Design과 DESIGN.md로 출발의 강조색과 13–16pt 위계를 맞췄다. Impeccable로 반복되는 외곽을 정리하고 UI UX Pro Max로 44pt 터치 영역을 점검했다. Lucian UX/UI 023·044의 펼침 상태와 Libraries.dev의 모션 감소 원칙을 참고해 한 번에 한 입력만 열고 결과를 즉시 갱신했다. [디자인 검토](qa/2026-12-07-time-editor-proposal/dropdown/.reviews/designer-review-round-1.md) · [최종 확인](qa/2026-12-07-time-editor-proposal/dropdown/.reviews/final-qa-round-1.md)
+- 별도 React Native 복사본의 iOS 27.0 한국어 시뮬레이터에서 `nolate:///schedule/88` → 일정 수정 → 일정 시간 편집 → 도착 여유 → 1시간 줄이기 → 도착 여유 접기 → 일정 시간 접기 → 다시 펼치기 → 도착 여유 → 기본값으로 복원 → 시작 순서로 확인했다. [다크 모드](qa/2026-12-07-time-editor-proposal/dropdown/flow.png) · [라이트 모드](qa/2026-12-07-time-editor-proposal/dropdown/light.png)
+- 기존 Figma 파일의 편집 권한이 없어 [편집용 SVG](qa/2026-12-07-time-editor-proposal/dropdown/NoLate-time-dropdown.svg)와 [시안 자료](qa/2026-12-07-time-editor-proposal/dropdown/README.md)를 남겼다. 실제 앱 소스에는 적용하지 않았다.
+
+## 2026-12-07 · 다른 앱에서 공유해 일정 저장
+
+- App Store의 일곱 번째 이미지로 ‘공유한 약속을 일정으로 저장’을 구성했다. iPhone 17 Pro 라이트 모드에서 Safari의 약속 문장 → iOS 공유 메뉴 → NoLate → ‘일정을 저장했어요’의 [실제 녹화](../../output/external-share-logo-20261207/outside-share-light.mov)와 완료 캡처를 사용했다. [시안](../../output/onboarding-preview-20261207/share-to-schedule-preview.png).
+- Oh My Design과 `DESIGN.md`의 색·정보 위계, UI UX Pro Max의 행동 가시성과 대비, Impeccable의 화면 흐름 검수를 적용했다. Lucian UX/UI와 Libraries.dev의 상태 및 테마 기준을 대조해 시스템 공유 메뉴와 실제 저장 완료 화면을 순서대로 보여 준다. [디자인 검수](../../output/onboarding-preview-20261207/.reviews/store-share-designer-review.md) · [최종 검수](../../output/onboarding-preview-20261207/.reviews/store-share-final-qa.md).
+- 1206 × 2622와 1320 × 2868의 불투명 sRGB PNG를 만들었다. App Store Connect에 등록된 이전 6장과 같은 파일을 유지했고, 일곱 번째 이미지는 추가 시안이다.
+- 일곱 번째 이미지의 2차 시안은 날짜와 시간이 담긴 예시 → ‘공유 → NoLate 선택’ → 같은 일정의 저장 결과 순으로 정리했다. [더 읽기 쉬운 시안](../../output/onboarding-preview-20261207/share-to-schedule-clear-preview.png). 시스템 공유 메뉴에서 NoLate만 잘라 보여 주고 결과에서 일정 이름을 확인한다. 두 크기의 PNG와 앞선 여섯 장의 파일 일치를 재검수했다.
+
+## 2026-12-07 · 일정 수정에서 관련 항목을 네 묶음으로 구분한 시안
+
+- [구분선만 사용한 화면과 비교](qa/2026-12-07-time-editor-proposal/grouped/summary.png)해 제목·카테고리·캘린더, 날짜·시간, 이동 경로·출발 알림, 메모를 각각 한 배경에 놓았다. [드롭다운을 펼친 상태](qa/2026-12-07-time-editor-proposal/grouped/comparison.png)에서도 시간·분 조절기에 따로 상자를 넣지 않았다.
+- Oh My Design과 DESIGN.md로 NoLate의 파란 출발, 16pt 간격과 글자 위계를 유지했다. Impeccable로 중복된 이동 정보 제목을 정리하고 UI UX Pro Max로 터치 영역을 확인했다. Lucian UX/UI 023·044의 펼침 상태와 Libraries.dev의 모션 감소 원칙에 따라 한 번에 하나의 시간 입력만 열고 계산 결과를 바로 갱신했다. [디자인 검토](qa/2026-12-07-time-editor-proposal/grouped/.reviews/designer-review-round-1.md) · [최종 확인](qa/2026-12-07-time-editor-proposal/grouped/.reviews/final-qa-round-1.md)
+- 별도 React Native 복사본에서 iOS 27.0 시뮬레이터의 `nolate:///schedule/88` → 일정 수정 → 일정 시간 편집 → 도착 여유 → 1시간 줄이기 → 접기 → 다시 펼치기 → 기본값으로 복원 → 시작 순서로 [다크](qa/2026-12-07-time-editor-proposal/grouped/flow.png)와 [라이트](qa/2026-12-07-time-editor-proposal/grouped/light.png)를 확인했다. 기존 Figma 파일이 읽기 전용이어서 [편집용 SVG](qa/2026-12-07-time-editor-proposal/grouped/NoLate-time-grouped.svg)를 함께 보관했다. 실제 앱 소스에는 적용하지 않았다.
+- 공유를 시작하는 위치가 보이도록 07번을 다시 구성했다. 1번에 Safari 약속 화면의 실제 ‘공유’ 버튼을, 2번에 iOS 공유 메뉴 속 NoLate를 표시했다. 같은 약속의 저장 결과는 한 줄로 읽힌다. [수정 시안](../../output/onboarding-preview-20261207/share-to-schedule-context-preview.png)과 [Safari 캡처](../../output/onboarding-preview-20261207/share-context/source-safari.png)를 기록하고 두 제출 크기를 다시 검사했다.
+- 이해하기 쉬운 두 동작을 기존 App Store 이미지 스타일에 맞췄다. 기기 프레임에 Safari 약속 화면을 담고 iPhone 공유 메뉴를 앞에 겹쳐, ‘공유’와 NoLate 위치를 파란색으로 표시했다. 번호 대신 한 줄 부제를 사용했다. [App Store 스타일 시안](../../output/onboarding-preview-20261207/share-to-schedule-store-preview.png) · [전체 시안](../app-store-assets/1.4.1/ko-KR/overview.png).
+- 07번의 기울기와 공유 메뉴 높이를 소폭 조정하고 NoLate 선택 테두리의 여백을 넓혔다. 실제 Safari와 iPhone 공유 메뉴를 사용해 두 동작이 이어지는지 [마무리 시안](../../output/onboarding-preview-20261207/share-to-schedule-polished-preview.png)에서 확인했다.
+- 공유 07번의 기기와 iPhone 공유 메뉴를 키워 중간 여백을 줄였다. 하단에 같은 예시의 실제 ‘일정을 저장했어요’ 캡처를 작게 추가해 공유 → NoLate 선택 → 저장 결과 순으로 읽히게 했다. [여백을 조정한 시안](../../output/onboarding-preview-20261207/share-to-schedule-filled-preview.png).
+
+## 2026-12-07 · 일정 등록·수정·미리보기에 승인한 그룹형 입력 화면 적용
+
+- [기본 정보, 시간, 이동·알림, 메모](qa/2026-12-07-grouped-schedule-forms/dark-closed.png)를 네 묶음으로 정리했다. 세 화면에서 [시간 요약 전체를 눌러](qa/2026-12-07-grouped-schedule-forms/dark-open.png) 시작·종료와 도착 여유를 편집한다. 일정별 값을 복원하면 새 일정은 이후 바꾼 카테고리의 설정을 따른다. 미리보기에서 종료만 바꿀 수도 있다.
+- Oh My Design과 DESIGN.md로 색과 16pt 간격을 정하고 Impeccable로 겹친 바탕과 중복 문구를 덜었다. UI UX Pro Max로 터치 크기를 확인했다. Lucian UX/UI 023·044의 단일 펼침과 Libraries.dev의 동작 줄이기 원칙을 적용해 조절기와 시간 선택기가 번갈아 열리고 출발 결과는 바로 바뀐다. [디자인 검토](qa/2026-12-07-grouped-schedule-forms/.reviews/designer-review-round-1.md) · [최종 확인](qa/2026-12-07-grouped-schedule-forms/.reviews/final-qa-round-1.md)
+- 실제 앱의 iOS 27.0 시뮬레이터에서 `nolate://internal/schedule-ui-preview?view=create&example=arrival` → 시간 → 도착 여유 → 5분 늘리기 → 기본값으로 복원 → 접기를 진행했다. 같은 경로의 view를 edit, quick으로 바꿔 수정과 미리보기를 확인했다. [라이트 모드](qa/2026-12-07-grouped-schedule-forms/light-closed.png) · [추가 옵션](qa/2026-12-07-grouped-schedule-forms/options.png) · [전체 캡처와 검증 범위](qa/2026-12-07-grouped-schedule-forms/README.md)
+
+## 2026-12-08 · App Store 공유 이미지의 카톡 예시
+
+- 07번의 약속 예시를 ‘내일 저녁 7시에 강남역 3번 출구에서 우리 만나자~~’로 바꿨다. 로컬 공유 파서에서 오후 7시와 강남역 3번 출구가 확인 없이 인식되는 문장이다. 말풍선은 카톡 예시로 표시했고, iPhone 공유 메뉴와 저장 완료는 이전 외부 앱 공유 화면을 사용했다. 카톡에서 직접 NoLate 공유 메뉴까지의 연결은 검증하지 않았다. [카톡 예시 시안](../../output/onboarding-preview-20261207/share-kakao-gangnam-preview.png).
+- Oh My Design과 DESIGN.md의 기존 색과 위계, UI UX Pro Max의 글자 가독성, Impeccable의 화면 검수를 적용했다. Lucian UX/UI 및 Libraries.dev의 테마와 상태 기준을 참고해 실제 공유 및 성공 상태를 사용했다. [디자인 검수](../../output/onboarding-preview-20261207/.reviews/store-share-designer-review.md) · [최종 검수](../../output/onboarding-preview-20261207/.reviews/store-share-final-qa.md).
+- 07번의 말풍선 위 ‘카톡 메시지 예시’ 제목을 빼고 말풍선 꼬리를 넣었다. 대화 문장이 먼저 보이는지 [수정 시안](../../output/onboarding-preview-20261207/share-kakao-bubble-preview.png)에서 확인하고 두 제출 크기를 재검수했다.
+- 승인한 말풍선 시안을 App Store Connect 1.4.1 한국어 초안의 중형·대형 iPhone 슬롯에 각각 7번째로 등록했다. 두 슬롯에서 01–06번의 위치와 07번의 활성 상태를 확인했다.
+
+
+## 2026-12-08 · 경로 없는 일정의 일반 알림 구현
+
+- 사용자 구현 지시에 따라 선정된 A안을 네이티브 등록·수정·빠른 미리보기의 날짜·시간 묶음에 적용했다. 일반 일정 상세에는 개인 알림 설정을 제공해 공유 VIEWER도 본인 설정만 바꿀 수 있게 했다. 신규 기본값 없음, 단일 선택, 경로/종일 중 선호 보관, 시각 미확정 예약 금지로 구현했다. 출발 알림의 폼·필드·예약 namespace는 재사용하지 않는다.
+- **omd:apply + DESIGN.md**로 기존 네 묶음·NoLate 파랑·라이트/다크 불투명 표면을 유지했다. **UI UX Pro Max**는 48pt 선택 행·유동 높이·가독성에, **Impeccable**은 시작 시각 가까이 설정을 배치하고 반복 안내를 줄이는 데 적용했다. **Lucian UX/UI #023**의 현재 값/단일 선택/설정 확장 패턴을 네이티브 상태에 참고했다. **Libraries.dev** 검토 후 즉시 선택에는 별도 효과를 추가하지 않고 권한 처리 중 기존 파란 NoLate 로딩 마크를 사용했다. 새 아이콘은 Ionicons outline이다.
+- Figma는 기존 Starter MCP quota 소진으로 새 프레임을 만들지 못했다. 선정된 로컬 A안과 실제 앱을 수정한 작업이며 Figma 변경으로 보고하지 않는다. 운영 DB/운영 앱은 배포하지 않았다.
+- 실제 진입: `/schedule` → 추가 → 직접 입력 → 일정 알림 → 선택/복귀. `nolate://schedule/90` → 일정 알림으로 본인 PUT을 확인했다. iPhone 17 / iOS 27.0 시뮬레이터에서 라이트·다크 선택 목록, 상세, 예약 실패/재시도, 예약 전달을 검사했다. 앱·fixture API 종료 후 OS 알림 센터 표시와 API 중단 중 profile→schedule 재진입의 유실 예약 복구를 확인했다. 서버 fixture와 실제 BE H2 트랜잭션 검사는 구분했다.
+- [검증·출시 잔여 항목](qa/2026-12-08-start-reminders/README.md), [디자인 검토](qa/2026-12-08-start-reminders/.reviews/designer-review-round-1.md), [최종 QA](qa/2026-12-08-start-reminders/.reviews/final-qa-round-1.md). Android SDK/실기기 실행과 실제 재부팅·집중 모드·대량 예약은 미검증이다.
+
+## 2026-12-08 · 코레일톡 일정공유를 개인 일정으로 저장
+
+- 날짜와 두 역, 두 시각이 담긴 한 편은 열차번호를 입력하지 않고 개인 일정으로 저장한다. 저장 결과와 중복은 기존 상태 화면의 제목에서 구분하고, 정보가 서로 다르면 자동 저장을 멈춘다. iOS 공유 확장과 백엔드를 수정했다. Figma는 변경하지 않았다.
+- **omd:apply와 DESIGN.md**로 기존 로고와 완료 체크, 일정의 시작·종료 위계를 유지했다. **UI UX Pro Max**와 **Impeccable**은 다시 공유할 때 중복 여부와 복구 방법을 짧게 안내하는 데 적용했다. **Lucian UX/UI**와 **Libraries.dev**로 처리 중·완료 상태를 검토하고 기존 전환과 동작 줄이기 동작을 유지했다.
+- iPhone 17 Pro, iOS 27.0 시뮬레이터에서 테스트용 공유 앱 → iOS 공유 시트 → NoLate의 수정 전 확인 화면과 수정 후 저장·재공유·불일치 화면을 캡처했다. NoLate → 캘린더 → 운행 날짜 → 일정 상세에서 시간·장소·알림을 확인했다. 개인정보가 포함된 원본과 화면 캡처는 저장소에서 제외했다.
+- [검증 기록](qa/2026-12-08-korail-share/README.md) · [omd:designer-review](qa/2026-12-08-korail-share/.reviews/designer-review-round-1.md) · [omd:final-qa](qa/2026-12-08-korail-share/.reviews/final-qa-round-1.md)

@@ -36,6 +36,8 @@ type CalendarImportEarlyStepsProps = {
   scanStatusMessage: string;
 };
 
+const exampleWeek = ['일', '월', '화', '수', '목', '금', '토'];
+
 /** 소개부터 공급자 선택, 동의, 스캔까지의 초기 큐레이션 단계를 표시합니다. */
 export default function CalendarImportEarlySteps({
   step,
@@ -79,40 +81,56 @@ export default function CalendarImportEarlySteps({
       {step === 'intro' && !isManagementEntry && (
         <View style={styles.introPreviewWrap}>
           <View style={styles.introPreviewHeading}>
-            <Text accessibilityRole="header" style={styles.title}>
-              약속에 맞춰{'\n'}출발 알림을 받아요
+            <Text accessibilityRole="header" style={styles.introTitle}>
+              약속 시간에 맞춰{'\n'}출발해요
             </Text>
             <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
-              일정에 경로를 추가하면 출발 알림을 설정할 수 있어요.
+              캘린더에서 일정을 가져오고, 경로를 추가해 출발 알림을 받아요.
             </Text>
           </View>
 
           <View
+            testID="curation-calendar-example"
             accessible
-            accessibilityLabel="예시 일정. 친구와 약속, 오후 3시 강남역. 권장 출발 오후 2시 20분."
+            accessibilityLabel="예시 일정. 12월 12일 토요일, 친구와 점심. 오후 3시 강남역. 예상 출발 오후 2시 20분."
             style={styles.introExample}
           >
-            <Text style={styles.introExampleLabel}>예시 일정</Text>
-            <View style={styles.introExampleEvent}>
-              <Ionicons accessible={false} importantForAccessibility="no"
-                name="calendar-outline"
-                size={22}
-                color={colors.textPrimary}
-              />
-              <View style={styles.introExampleEventCopy}>
-                <Text style={styles.introExampleTitle}>친구와 약속</Text>
-                <Text style={styles.introExampleDetails}>오후 3:00 · 강남역</Text>
-              </View>
+            <View style={styles.introExampleWeek}>
+              {exampleWeek.map((weekday, index) => {
+                const selected = index === exampleWeek.length - 1;
+                return (
+                  <View key={weekday} style={styles.introExampleDay}>
+                    <Text maxFontSizeMultiplier={1.35} style={styles.introExampleWeekday}>{weekday}</Text>
+                    <View style={[styles.introExampleDate, selected && styles.introExampleDateSelected]}>
+                      <Text maxFontSizeMultiplier={1.35} style={[
+                        styles.introExampleDateText,
+                        selected && styles.introExampleDateTextSelected,
+                      ]}>{6 + index}</Text>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-            <View style={styles.introExampleDeparture}>
-              <Ionicons accessible={false} importantForAccessibility="no"
-                name="navigate-outline"
-                size={20}
-                color={styles.introExampleDepartureText.color}
-              />
-              <Text style={styles.introExampleDepartureText}>
-                권장 출발 <Text style={styles.introExampleDepartureTime}>오후 2:20</Text>
-              </Text>
+            <View style={styles.introExampleAgenda}>
+              <View style={styles.introExampleHeading}>
+                <Text style={styles.introExampleTitle}>12월 12일 토요일</Text>
+                <Text style={styles.introExampleLabel}>예시 일정</Text>
+              </View>
+              <View style={styles.introExampleEvent}>
+                <View style={styles.introExampleDeparture}>
+                  <Text style={styles.introExampleDepartureTime}>오후 2:20</Text>
+                  <Text style={styles.introExampleLabel}>예상 출발</Text>
+                </View>
+                <View style={styles.introExampleCategoryDot} />
+                <View style={styles.introExampleEventCopy}>
+                  <Text style={styles.introExampleEventTitle}>친구와 점심</Text>
+                  <View style={styles.introExampleLocationRow}>
+                    <Ionicons accessible={false} importantForAccessibility="no"
+                      name="location-outline" size={15} style={styles.introExampleLocationIcon} />
+                    <Text style={styles.introExampleDetails}>강남역 · 오후 3:00</Text>
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         </View>
@@ -120,9 +138,9 @@ export default function CalendarImportEarlySteps({
 
       {step === 'provider' && (
         <View style={styles.stepWrap}>
-          <Text accessibilityRole="header" style={styles.title}>어느 캘린더를{'\n'}가져올까요?</Text>
-          <Text style={styles.subtitle}>
-            두 캘린더를 모두 선택할 수 있어요.
+          <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={styles.title}>캘린더를 선택해 주세요</Text>
+          <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
+            여러 캘린더를 함께 선택할 수 있어요.
           </Text>
 
           <View style={styles.providerList}>
@@ -141,10 +159,10 @@ export default function CalendarImportEarlySteps({
       {step === 'permission' && (
         <View style={styles.stepWrap}>
           <Text accessibilityRole="header" style={styles.title}>
-            캘린더 가져오기 동의
+            캘린더 이용 동의
           </Text>
           <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
-            원본은 그대로 두고, 선택한 일정만 NoLate에 복사해요.
+            원본 일정은 그대로 남아요. 고른 일정만 NoLate에 추가돼요.
           </Text>
           {errorMessage ? (
             <View accessibilityLiveRegion="polite" style={styles.inlineNotice}>

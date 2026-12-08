@@ -5,7 +5,6 @@ import type { ScheduleItem } from "../types";
 export const DATE_H = 312;
 export const TIME_H = 216;
 export const CATEGORY_PICKER_MARGIN = 12;
-export const SCHEDULE_EDIT_DARK_PAGE_BACKGROUND = "#101217";
 export type PickerType = "startDate" | "endDate" | "startTime" | "endTime";
 export type ScheduleEditScreenProps = {
     departureStatus?: ScheduleDepartureStatus;

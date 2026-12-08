@@ -1,3 +1,4 @@
+import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -33,15 +34,8 @@ export function createActionsStyles(options: QuickScheduleModalStylesOptions) {
         gap: 5,
         marginVertical: 4,
     },
-        savedTitle: {
-        fontSize: 15,
-        fontWeight: "900",
-    },
-        savedMeta: {
-        fontSize: 12,
-        lineHeight: 17,
-        fontWeight: "700",
-    },
+        savedTitle: typography.listTitle,
+        savedMeta: typography.caption,
         submitButton: {
         height: 50,
         borderRadius: 13,
@@ -56,9 +50,8 @@ export function createActionsStyles(options: QuickScheduleModalStylesOptions) {
         shadowRadius: 8,
     },
         submitText: {
+        ...typography.action,
         color: "#fff",
-        fontSize: 15,
-        fontWeight: "800",
     },
         submitButtonLarge: { height: "auto", minHeight: 52, flexShrink: 0, paddingHorizontal: 8, paddingVertical: 8 },
     });

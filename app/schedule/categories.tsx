@@ -49,7 +49,7 @@ import {
     countOwnedScheduleCategories,
 } from "../../src/modules/schedule/categoryPermissions";
 import { getCategoryMoveDestinationCalendars } from "../../src/modules/schedule/calendarPermissions";
-import { canManageScheduleCategoryAudience } from "../../src/modules/schedule/categoryMove";
+import { canManageScheduleCategoryAudience, canMoveScheduleCategory } from "../../src/modules/schedule/categoryMove";
 import {
     getPersonalCategoryActionAtIndex,
     PERSONAL_CATEGORY_ACTION_CANCEL_INDEX,
@@ -292,7 +292,7 @@ export default function ScheduleCategoriesScreen() {
         if (
             controlsBusy
             || mutationPendingRef.current
-            || !canManageScheduleCategoryAudience(
+            || !canMoveScheduleCategory(
                 category,
                 category.calendarId == null ? null : calendarRoleById.get(category.calendarId),
             )
@@ -730,7 +730,7 @@ export default function ScheduleCategoriesScreen() {
                             style={[
                                 styles.categoryCard,
                                 !largeText && (editing ? styles.editCardStandard : styles.categoryCardStandard),
-                                { backgroundColor: colors.surface, borderColor: colors.border },
+                                { backgroundColor: largeText || editing ? colors.surface : colors.background, borderColor: colors.border },
                             ]}
                         >
                             {editing ? (
@@ -871,6 +871,13 @@ export default function ScheduleCategoriesScreen() {
                                             </Pressable>
                                         ) : metadataWritable ? (
                                             <>
+                                                {canMoveScheduleCategory(category, calendarRole) && (
+                                                    <Pressable accessibilityRole="button" accessibilityLabel={`${category.title} 다른 캘린더로 이동`}
+                                                        disabled={controlsBusy} accessibilityState={{ disabled: controlsBusy }}
+                                                        onPress={() => openMoveSheet(category)} style={styles.iconAction}>
+                                                        <Text style={[styles.moveLabel, { color: colors.textPrimary }]}>이동</Text>
+                                                    </Pressable>
+                                                )}
                                                 <Pressable
                                                     accessibilityRole="button"
                                                     accessibilityLabel={`${category.title} 수정`}

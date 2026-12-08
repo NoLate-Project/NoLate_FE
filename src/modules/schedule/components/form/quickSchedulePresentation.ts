@@ -2,6 +2,7 @@ import { getScheduleAlertModeLabel } from "../../scheduleAlertMode";
 import { scheduleSummaryDay, scheduleSummaryHours } from "../../scheduleFormDate";
 import {
   isQuickScheduleRouteReady as canUseRouteNotification,
+  isQuickScheduleTimeAbsent,
   type QuickSchedulePreviewDraft as PreviewDraft,
   type QuickSchedulePreviewField as PreviewField,
 } from "../../quickScheduleDraft";
@@ -130,12 +131,6 @@ export function buildQuickSchedulePresentation({
     previewDividerColor: isDark
       ? "rgba(84,84,88,0.65)"
       : "rgba(60,60,67,0.12)",
-    previewIconBackground: isDark
-      ? "rgba(36,107,254,0.14)"
-      : "rgba(36,107,254,0.09)",
-    previewLabelColor: isDark
-      ? "rgba(235,235,245,0.60)"
-      : "rgba(60,60,67,0.60)",
     successColor: "#22C55E",
     voiceControlMeta,
     voiceControlTitle,
@@ -156,6 +151,7 @@ export function getQuickSchedulePreviewValue(
     case "date":
       return compact ? scheduleSummaryDay(dateFromYmd(draft.date)) : formatKoreanDate(draft.date);
     case "time": {
+      if (isQuickScheduleTimeAbsent(draft)) return "시간 선택";
       const startAt = dateFromDraftTime(draft.date, draft.time);
       if (!draft.hasExplicitEndTime) return compact ? scheduleSummaryHours(startAt).start : formatKoreanTime(draft.time);
       const endAt = new Date(startAt.getTime() + draft.durationMinutes * 60_000);

@@ -1,3 +1,4 @@
+import type { StartReminder } from "./startReminder/model";
 
 export type ScheduleSharePermission = "VIEWER" | "COMMENTER" | "EDITOR" | "OWNER";
 export type ScheduleShareContentMode = "SCHEDULE_ONLY" | "SCHEDULE_AND_TRAVEL";
@@ -77,6 +78,7 @@ export type ScheduleParseResult = {
     travelMinutes?: number;
     travelMode?: TravelMode;
     route?: unknown;
+    startReminder?: StartReminder;
     notificationEnabled?: boolean;
     notificationLeadMinutes?: number;
     notificationIntervalMinutes?: number;
@@ -123,6 +125,7 @@ export type ScheduleTravelPlan = {
     origin?: Place | null;
     destination?: Place | null;
     route?: unknown;
+    startReminder?: StartReminder;
     notificationEnabled?: boolean;
     notificationLeadMinutes?: number | null;
     notificationIntervalMinutes?: number | null;
@@ -188,6 +191,7 @@ export type ScheduleItem = {
     /** 공유 확장에서 빠르게 저장되어 앱에서 이동 경로를 마저 설정해야 하는 일정 */
     routeSetupRequired?: boolean;
     route?: unknown;
+    startReminder?: StartReminder;
     notificationEnabled?: boolean;
     notificationLeadMinutes?: number;
     notificationIntervalMinutes?: number;
@@ -195,5 +199,7 @@ export type ScheduleItem = {
     sharePermission?: ScheduleSharePermission;
     shareContentMode?: ScheduleShareContentMode | null;
     travelCollaborationEnabled?: boolean | null;
+    personalTravelEnabled?: boolean | null;
+    canMoveSchedule?: boolean | null;
     updatedAt?: string;
 };

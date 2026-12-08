@@ -11,6 +11,7 @@ import {
     CATEGORY_MOVE_TRAVEL_VISIBILITY_NOTICE,
     CATEGORY_MOVE_VISIBILITY_NOTICE,
     canManageScheduleCategoryAudience,
+    canMoveScheduleCategory,
     getCategoryMoveAccessImpactLines,
     getCategoryMoveSummary,
     isOwnedPersonalScheduleCategory,
@@ -52,6 +53,14 @@ describe("category move presentation", () => {
             "DELETE",
             null,
         ]);
+    });
+
+    test("공동 소유자는 직접 공유 권한 없이 캘린더 카테고리를 이동한다", () => {
+        const category = { id: "1", title: "일정", color: "#007aff", calendarId: 21, canManageAudience: false };
+        expect(canMoveScheduleCategory(category, "CO_OWNER")).toBe(true);
+        expect(canManageScheduleCategoryAudience(category, "CO_OWNER")).toBe(false);
+        expect(canMoveScheduleCategory(category, "EDITOR")).toBe(false);
+        expect(canMoveScheduleCategory(category, "VIEWER")).toBe(false);
     });
 
     test("only an owned personal category exposes the move action", () => {

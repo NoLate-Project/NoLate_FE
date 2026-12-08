@@ -1,3 +1,4 @@
+import { typography } from "../../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { ScheduleDetailStylesOptions } from "../schedule-detail.styles";
@@ -35,7 +36,7 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         paddingBottom: 10,
     },
         compactRouteHeaderSurface: { minHeight: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 8 },
-        compactRouteHeaderTitle: { fontSize: 16, fontWeight: "600" },
+        compactRouteHeaderTitle: typography.navigation,
         compactRouteHeaderContext: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 4, minHeight: 28 },
         compactRouteHeaderDate: { flexShrink: 0, fontSize: 12, lineHeight: 17 },
         compactRouteHeaderDestination: { flex: 1, minWidth: 0 },
@@ -76,11 +77,9 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         justifyContent: "center",
     },
         topHeaderTitle: {
+        ...typography.navigation,
         flex: 1,
         minWidth: 0,
-        fontSize: 17,
-        fontWeight: "900",
-        letterSpacing: 0,
     },
         topHeaderTitleLarge: {
         flex: 0,

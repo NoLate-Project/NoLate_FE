@@ -1,6 +1,6 @@
 import { Animated, StyleSheet } from 'react-native';
 
-export default function DayEventReturnHighlight({ opacity, color, radius }: {
+export default function DayEventReturnHighlight({ opacity, color, radius = 9 }: {
   opacity: Animated.Value;
   color: string;
   radius?: number;

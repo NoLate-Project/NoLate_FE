@@ -378,7 +378,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             {[
                                 ["권한", editor ? "편집 가능" : "보기 전용"],
-                                ["공유 범위", shareScope === "SCHEDULE_AND_TRAVEL" ? "일정 + 각자 경로"
+                                ["공유 범위", shareScope === "SCHEDULE_AND_TRAVEL" ? "일정과 경로"
                                     : shareScope === "SCHEDULE_ONLY" ? "일정만" : null],
                             ].map(([label, value], index) => value && (
                                 <View key={label} style={[styles.summaryRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>

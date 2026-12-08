@@ -19,15 +19,16 @@ const editFormSource = readSources([
 ]);
 
 describe("schedule form calendar simplicity", () => {
-    test("new schedules start as private without a storage selector", () => {
-        expect(addFormSource).not.toContain("ScheduleCalendarSelectBox");
+    test("new schedules use the supplied writable calendars without fetching or managing them", () => {
+        expect(addFormSource).toContain("ScheduleCalendarSelectBox");
+        expect(addFormSource).toContain("calendars={writableCalendars}");
         expect(addFormSource).not.toContain("getScheduleCalendars");
         expect(addFormSource).not.toContain("onManageCalendars");
-        expect(addFormSource).toContain("calendarId: null");
+        expect(addFormSource).toContain("calendarId: category.calendarId ?? calendarId");
         expect(addFormSource).toContain("calendarContentModeOverride: null");
     });
 
-    test("editing lets only the original author move an event while keeping categories scoped", () => {
+    test("editing respects calendar move permissions and keeps categories scoped", () => {
         expect(editFormSource).toContain("ScheduleCalendarSelectBox");
         expect(editFormSource).toContain("getScheduleCalendars");
         expect(editFormSource).toContain("isCategoryInCalendarScope");

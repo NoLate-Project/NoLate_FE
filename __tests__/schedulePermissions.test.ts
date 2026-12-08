@@ -2,6 +2,7 @@ import {
     canChangePresentedScheduleCalendar,
     canDeletePresentedSchedule,
     canEditPresentedSchedule,
+    canManagePresentedSchedule,
 } from "../src/modules/schedule/schedulePermissions";
 import type { ScheduleItem, ScheduleSharePermission } from "../src/modules/schedule/types";
 
@@ -42,7 +43,14 @@ describe("schedule permissions", () => {
         expect(canDeletePresentedSchedule(legacyShared, 20)).toBe(true);
     });
 
-    test("공유 일정의 캘린더 이동은 서버가 제공한 현재 리소스 OWNER에게만 허용한다", () => {
+    test("공동 소유자의 일정 이동 권한은 직접 공유 관리 권한과 분리한다", () => {
+        const coOwner = { ...schedule("EDITOR"), calendarId: 21, canMoveSchedule: true };
+        expect(canChangePresentedScheduleCalendar(coOwner, 20)).toBe(true);
+        expect(canManagePresentedSchedule(coOwner, 20)).toBe(false);
+        expect(canChangePresentedScheduleCalendar({ ...coOwner, canMoveSchedule: false }, 20)).toBe(false);
+    });
+
+    test("이동 권한 필드가 없는 응답은 현재 리소스 OWNER에게만 이동을 허용한다", () => {
         expect(canChangePresentedScheduleCalendar(schedule("OWNER"), 10)).toBe(true);
         expect(canChangePresentedScheduleCalendar(schedule("EDITOR"), 10)).toBe(false);
         expect(canChangePresentedScheduleCalendar(schedule("OWNER"), 20)).toBe(false);

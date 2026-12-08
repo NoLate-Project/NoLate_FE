@@ -43,6 +43,7 @@ export type QuickSchedulePreviewDraft = {
     departAt?: string;
     /** Previous appointment time when the chosen route was rebased after a date/time edit. */
     routeTimingPreviousArrivalAt?: string;
+    startReminderLead?: number | null;
     notificationLeadMinutes?: number;
     alertMode: ScheduleAlertMode;
     memo: string;
@@ -64,6 +65,11 @@ export type QuickScheduleBlockingReviewField = "date" | "time" | "location" | "r
 
 const DEFAULT_DURATION_MINUTES = 60;
 const DEFAULT_UNCONFIRMED_TIME = "19:00";
+
+/** The picker seed is not an extracted clock until the user chooses or confirms it. */
+export function isQuickScheduleTimeAbsent(draft: QuickSchedulePreviewDraft): boolean {
+    return draft.badges.time === "시간 미확정";
+}
 
 function getUsableQuickScheduleConfidence(
     confidence: ScheduleParseResult["confidence"]
@@ -289,10 +295,10 @@ export function buildQuickSchedulePreviewDraft(
         badges.date = "날짜 미확정";
     }
 
-    if (timeMentioned) {
-        badges.time = "시간 확인 필요";
-    } else if (fields?.time?.status === "ABSENT" || (!parsedStartAt && !validParsedTime)) {
+    if (fields?.time?.status === "ABSENT" || (!parsedStartAt && !validParsedTime)) {
         badges.time = "시간 미확정";
+    } else if (timeMentioned) {
+        badges.time = "시간 확인 필요";
     }
 
     if (locationMentioned && (destinationText || fields?.destination?.status === "NEEDS_REVIEW")) {
@@ -721,6 +727,7 @@ export function buildQuickSchedulePayload(
         hasEndTime: draft.hasExplicitEndTime,
         allDay: false,
         category,
+        calendarId: category.calendarId ?? null,
         locationName: destinationName || undefined,
         destination,
         origin: routeReady ? draft.origin ?? draft.parsed?.origin : undefined,
@@ -735,6 +742,7 @@ export function buildQuickSchedulePayload(
             ? draft.travelMode ?? draft.parsed?.travelMode
             : undefined,
         route: routeReady ? draft.route ?? draft.parsed?.route : undefined,
+        startReminder: { enabled: !isQuickScheduleTimeAbsent(draft) && draft.startReminderLead != null, leadMinutes: draft.startReminderLead ?? 10 },
         notificationEnabled: hasNotification,
         notificationLeadMinutes: hasNotification ? draft.notificationLeadMinutes : undefined,
         notificationIntervalMinutes: hasNotification

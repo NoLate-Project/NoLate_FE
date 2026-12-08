@@ -14,6 +14,7 @@ jest.mock("../src/modules/notification/departureAlarmMutationRecovery", () => ({
         mockRecoverDepartureAlarmsAfterMutation(),
 }));
 
+import { changeScheduleArrivalLead } from "../src/modules/schedule/scheduleRouteTiming";
 import { createScheduleForAddItem } from "../src/modules/schedule/scheduleCreateMutation";
 import type { SchedulePayload } from "../src/api/schedule";
 import type { ScheduleItem } from "../src/modules/schedule/types";
@@ -131,5 +132,21 @@ test("a long lead can cross midnight and is applied only once", async () => {
     expect(mockCreateSchedule).toHaveBeenLastCalledWith(expect.objectContaining({
         startAt: "2099-07-29T01:00:00Z", departAt: "2099-07-28T22:10:00.000Z",
         route: { arrivalLeadMinutes: 150, departureCheckMode: "once" },
+    }));
+});
+
+test.each([0, 150])("restoring the default uses the final category at creation (%i min)", async lead => {
+    await AsyncStorage.clear();
+    await saveCategoryArrivalLead(5, payload.category.id, lead);
+    const start = new Date(payload.startAt);
+    const original = { departureAlarmOnly: true, arrivalLeadMinutes: 30 };
+    const restored = changeScheduleArrivalLead(original, undefined, start, 40);
+    expect(original.arrivalLeadMinutes).toBe(30);
+    expect(restored.route).not.toHaveProperty("arrivalLeadMinutes");
+    await createScheduleForAddItem({ ...payload, ...restored, travelMode: "CAR", travelMinutes: 40 });
+    expect(mockCreateSchedule).toHaveBeenLastCalledWith(expect.objectContaining({
+        startAt: payload.startAt,
+        departAt: new Date(start.getTime() - (lead + 40) * 60_000).toISOString(),
+        route: expect.objectContaining({ arrivalLeadMinutes: lead }),
     }));
 });

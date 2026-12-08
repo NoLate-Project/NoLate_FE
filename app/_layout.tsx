@@ -1,3 +1,4 @@
+import { useStartReminderLifecycle } from "../src/modules/schedule/startReminder/useStartReminders";
 import { AuthFormDraftsProvider } from "../src/modules/auth/AuthFormDrafts";
 import { useSystemReduceMotion } from "../src/modules/performance/useSystemReduceMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -65,6 +66,7 @@ import { subscribeAuthInvalidation } from '../src/modules/auth/authStorage';
 import {internalPreviewRoutes, isPublicInternalPreviewRoute} from '../src/modules/navigation/internalPreviewRoutes';
 
 export default function RootLayout() {
+    useStartReminderLifecycle();
     const router = useRouter();
     const { isAuthenticated, isCurationCompleted, isLoading: authLoading } = useAuth();
     const [calendarViewPreferenceReady, setCalendarViewPreferenceReady] = useState(

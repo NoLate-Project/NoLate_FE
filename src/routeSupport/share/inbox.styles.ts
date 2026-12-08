@@ -1,3 +1,4 @@
+import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** inbox 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -9,8 +10,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    minHeight: 70,
-    paddingHorizontal: 18,
+    minHeight: 60,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -32,15 +33,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  headerTitle: { ...typography.navigation, position: "absolute", left: 108, right: 108, textAlign: "center" },
   tabSurface: {
-    height: 50,
-    marginHorizontal: 18,
+    minHeight: 50,
+    marginTop: 8,
+    marginHorizontal: 16,
     borderRadius: 25,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
@@ -73,10 +70,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabLabel: {
+    ...typography.control,
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 0,
   },
   tabCount: {
     minWidth: 20,
@@ -117,13 +112,11 @@ const styles = StyleSheet.create({
   },
   searchFieldStandard: { borderWidth: 0, borderRadius: 12 },
   searchInput: {
+    ...typography.body,
     flex: 1,
     minWidth: 0,
     minHeight: 46,
     paddingVertical: 9,
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 0,
   },
   filterSurface: {
     width: 48,
@@ -155,10 +148,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   filterCountText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    lineHeight: 11,
-    fontWeight: '900',
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '700',
     letterSpacing: 0,
   },
   listToolbar: {
@@ -168,12 +160,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   listToolbarLarge: { alignItems: "flex-start", flexDirection: "column", gap: 8, paddingVertical: 8 },
-  resultLabel: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  resultLabel: typography.caption,
   calendarManageAction: {
     minHeight: 44,
     paddingVertical: 6,
@@ -182,24 +169,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  calendarManageActionText: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  calendarManageActionText: typography.control,
   groupStack: {
     gap: 28,
   },
   listGroup: {
     gap: 12,
   },
-  groupTitle: {
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  groupTitle: typography.heading,
   calendarShareOpenButton: {
     paddingVertical: 15,
   },
@@ -215,11 +192,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   shareCardTitle: {
+    ...typography.listTitle,
     flexShrink: 1,
-    fontSize: 19,
-    lineHeight: 25,
-    fontWeight: '900',
-    letterSpacing: 0,
   },
   unreadDot: {
     width: 7,
@@ -245,8 +219,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   shareListRelation: {
-    fontSize: 12,
-    lineHeight: 17,
+    ...typography.caption,
     marginTop: 2,
   },
   scheduleTimeRange: {
@@ -355,56 +328,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sheetTitle: {
-    fontSize: 20,
-    lineHeight: 25,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  sheetTitle: typography.navigation,
   resetButton: {
-    height: 40,
+    minHeight: 44,
     paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  resetButtonText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  resetButtonText: typography.control,
   filterGroup: {
     marginTop: 18,
     gap: 9,
   },
-  filterGroupTitle: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  filterGroupTitle: typography.control,
   segmentControl: {
-    height: 45,
+    minHeight: 50,
     padding: 3,
-    borderRadius: 8,
+    borderRadius: 14,
     flexDirection: 'row',
     gap: 3,
   },
   segmentOption: {
     flex: 1,
+    minHeight: 44,
     minWidth: 0,
     borderWidth: 1,
     borderColor: 'transparent',
-    borderRadius: 6,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentOptionText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  segmentOptionText: typography.control,
   sortOption: {
     minHeight: 56,
     flexDirection: 'row',
@@ -415,12 +369,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  sortTitle: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  sortTitle: typography.body,
   radioCircle: {
     width: 22,
     height: 22,
@@ -433,21 +382,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   applyButton: {
-    height: 50,
+    minHeight: 52,
     marginTop: 20,
-    borderRadius: 8,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
   },
-  applyButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
+  applyButtonText: { ...typography.action, color: '#FFFFFF' },
   manageHeader: {
     minHeight: 68,
     paddingHorizontal: 20,
@@ -675,11 +618,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
   },
   emptyTitle: {
+    ...typography.heading,
     marginTop: 14,
-    fontSize: 16,
-    lineHeight: 21,
-    fontWeight: '900',
-    letterSpacing: 0,
     textAlign: 'center',
   },
   standardEmptyText: { marginTop: 0, fontWeight: '700', lineHeight: 22 },

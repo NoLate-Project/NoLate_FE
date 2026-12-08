@@ -1,22 +1,30 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { savedArrivalLead } from "../../arrivalLead";
-import { arrivalLeadRevision, newRouteArrivalLead, subscribeArrivalLeadPreference } from "../../arrivalLeadPreference";
+import { arrivalLeadRevision, readArrivalLeadDefault, subscribeArrivalLeadPreference } from "../../arrivalLeadPreference";
 import { formatRouteClock } from "../../routeInfo";
+
+type LeadDefault = Awaited<ReturnType<typeof readArrivalLeadDefault>>;
+
+/** Ignore a previous category’s response if the user switches before storage resolves. */
+export function useArrivalLeadDefault(ready: boolean, categoryId: string | null = null) {
+    const revision = useSyncExternalStore(subscribeArrivalLeadPreference, arrivalLeadRevision);
+    const [preference, setPreference] = useState<{ categoryId: string | null; value: LeadDefault }>();
+    useEffect(() => {
+        if (!ready) return;
+        let active = true;
+        readArrivalLeadDefault(categoryId).then(value => {
+            if (active) setPreference({ categoryId, value });
+        });
+        return () => { active = false; };
+    }, [categoryId, ready, revision]);
+    return ready && preference?.categoryId === categoryId ? preference.value : undefined;
+}
 
 /** Resolve a category default without freezing it into the draft. */
 export function useDraftArrivalLead(ready: boolean, route: unknown, categoryId: string | null = null) {
     const saved = savedArrivalLead(route);
-    const revision = useSyncExternalStore(subscribeArrivalLeadPreference, arrivalLeadRevision);
-    const [preference, setPreference] = useState<{ categoryId: string | null; minutes: number }>();
-    useEffect(() => {
-        if (!ready || saved !== undefined) return;
-        let active = true;
-        newRouteArrivalLead(undefined, categoryId).then(minutes => {
-            if (active) setPreference({ categoryId, minutes });
-        });
-        return () => { active = false; };
-    }, [categoryId, ready, saved, revision]);
-    return ready ? saved ?? (preference?.categoryId === categoryId ? preference.minutes : 0) : 0;
+    const preference = useArrivalLeadDefault(ready && saved === undefined, categoryId);
+    return ready ? saved ?? preference?.minutes ?? 0 : 0;
 }
 
 export function arrivalCaption(appointment: Date, minutes: number) {

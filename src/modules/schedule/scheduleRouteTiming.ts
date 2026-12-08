@@ -386,9 +386,12 @@ export function reconcileScheduleRouteTiming({
     return { departAt: nextDepartureAt, route };
 }
 
-/** Rebase the draft clocks without moving the appointment or persisting a calendar preference. */
-export function changeScheduleArrivalLead(route: unknown, minutes: number, start: Date, travelMinutes?: number) {
-    const updated = { ...(route && typeof route === "object" ? route : {}), arrivalLeadMinutes: minutes };
+/** An undefined lead restores inheritance. Keep unadjusted draft clocks until creation
+ * applies the final category, including a category whose default is zero. */
+export function changeScheduleArrivalLead(route: unknown, minutes: number | undefined, start: Date, travelMinutes?: number) {
+    const updated: Record<string, unknown> = { ...(route && typeof route === "object" ? route : {}) };
+    if (minutes === undefined) delete updated.arrivalLeadMinutes;
+    else updated.arrivalLeadMinutes = minutes;
     const timing = reconcileScheduleRouteTiming({
         route: updated, travelMinutes, plannedArrivalAt: start, nextArrivalAt: start, leadChanged: true,
     });

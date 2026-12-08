@@ -30,8 +30,8 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
     const showHistory = !isSchedule || Boolean(loading || linkError || latestInvitation);
     const selectedInk = isSchedule && !isDark ? "#205CC6" : highlight;
     const shareActionLabel = shareMode === "direct" ? "공유하기" : "링크 만들고 공유";
-    const actionFill = isSchedule ? (isDark ? "#AACBFF" : "#205CC6") : highlight;
-    const actionInk = isSchedule && isDark ? "#102644" : "#FFFFFF";
+    const actionFill = isDark ? "#AACBFF" : "#205CC6";
+    const actionInk = isDark ? "#102644" : "#FFFFFF";
 
     const [panel, setPanel] = React.useState<"permission" | "scope" | "link" | null>(null);
     const muted = isDark ? "#AEAEB2" : "#595961";
@@ -91,7 +91,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                 },
                 {
                     value: "SCHEDULE_AND_TRAVEL" as const,
-                    label: "일정 + 각자 경로",
+                    label: "일정과 경로",
                     icon: "navigate-outline" as const,
                 },
             ]).map((option) => {
@@ -273,11 +273,11 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                             />
                         </View>
                         <View style={styles.headerText}>
-                            <Text style={[styles.eyebrow, { color: highlight }]}>{resourceLabel} 공유</Text>
+                            <Text style={[styles.eyebrow, { color: highlight }]}>{resourceType === "calendar" ? "멤버 초대" : `${resourceLabel} 공유`}</Text>
                             <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
                                 {title}
                             </Text>
-                            {!!subtitle && (
+                            {!!subtitle && (resourceType !== "calendar" || !props.onCalendarContentModeChange) && (
                                 <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
                                     {subtitle}
                                 </Text>
@@ -359,9 +359,12 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                                     {permissionChoices}
                                 </ScheduleOptionRow>
                                 <View style={[styles.rule, { backgroundColor: colors.border }]} />
-                                <ScheduleOptionRow label="공유 범위" value={contentMode === "SCHEDULE_ONLY" ? "일정만" : "일정 + 각자 경로"}
+                                <ScheduleOptionRow label="공유 범위" value={contentMode === "SCHEDULE_ONLY" ? "일정만" : "일정과 경로"}
                                     expanded={panel === "scope"} onToggle={() => toggle("scope")} disabled={submitting}>
                                     {scopeChoices}
+                                    <Text style={[styles.helperText, { color: muted }]}>
+                                        일정만 공유해도 각자 경로와 출발 알림을 설정할 수 있어요.
+                                    </Text>
                                 </ScheduleOptionRow>
                                 {shareMode === "link" && <>
                                     <View style={[styles.rule, { backgroundColor: colors.border }]} />
@@ -374,9 +377,14 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         ) : <>
                             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>권한</Text>
                             {permissionChoices}
-                            {resourceType !== "category" && <>
-                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>공유 범위</Text>
+                            {resourceType === "calendar" && props.onCalendarContentModeChange && <>
+                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>캘린더 전체 공유 범위</Text>
                                 {scopeChoices}
+                                <Text accessibilityLiveRegion="polite" style={[styles.helperText, { color: muted }]}>
+                                    {contentMode === "SCHEDULE_ONLY"
+                                        ? "각자 경로와 출발 알림을 설정해요. 내 경로는 나만 볼 수 있어요."
+                                        : "소유자, 공동 소유자, 편집자가 기존 멤버의 경로도 볼 수 있어요."}
+                                </Text>
                             </>}
                             {shareMode === "direct" && <Animated.View style={modeContentAnimatedStyle}>{recipient}</Animated.View>}
                         </>}

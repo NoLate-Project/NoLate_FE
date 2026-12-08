@@ -58,15 +58,15 @@ describe("LocationInputRow accessibility", () => {
         });
         expect(onPress).toHaveBeenCalledTimes(1);
         expect(onClear).toHaveBeenCalledTimes(1);
-        expect(renderer!.root.findByProps({ name: "pencil-outline" }).props.accessible).toBe(false);
-        expect(renderer!.root.findByProps({ name: "close-outline" }).props.size).toBe(14);
+        expect(editButton.findByProps({ name: "chevron-forward-outline" }).props.accessible).toBe(false);
+        expect(clearButton.findByProps({ name: "close-outline" }).props.size).toBe(18);
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "location-input-clear-surface" }).props.style,
         )).toMatchObject({
             width: 28,
             height: 28,
             borderRadius: 14,
-            backgroundColor: "#fff",
+            backgroundColor: "transparent",
         });
         expect(StyleSheet.flatten(clearButton.props.style)).toMatchObject({ width: 44, height: 44 });
     });
@@ -109,19 +109,11 @@ describe("LocationInputRow accessibility", () => {
         const routePressable = renderer!.root.findByProps({ testID: "location-input-pressable" });
         const pressableStyle = StyleSheet.flatten(routePressable.props.style({ pressed: false }));
         const pressedStyle = StyleSheet.flatten(routePressable.props.style({ pressed: true }));
-        const labelStyle = StyleSheet.flatten(
-            renderer!.root.findByProps({ children: "이동 정보" }).props.style,
-        );
-
-        expect(cardStyle).toMatchObject({
-            borderWidth: StyleSheet.hairlineWidth,
-            borderRadius: 14,
-            backgroundColor: "#f7f7f8",
-        });
-        expect(pressableStyle).toMatchObject({ minHeight: 58, paddingVertical: 10 });
-        expect(pressedStyle).toMatchObject({ backgroundColor: "#fff" });
-        expect(labelStyle).toMatchObject({ marginBottom: 6, fontSize: 16, fontWeight: "700" });
+        expect(renderer!.root.findAllByProps({ children: "이동 정보" })).toHaveLength(0);
+        expect(cardStyle).toMatchObject({ borderWidth: 0 });
+        expect(pressableStyle).toMatchObject({ minHeight: 60, paddingVertical: 10 });
+        expect(pressedStyle).toMatchObject({ opacity: 0.6 });
         const chevron = renderer!.root.findByProps({ name: "chevron-forward-outline" });
-        expect(chevron.props).toMatchObject({ size: 16, color: "#246BFE" });
+        expect(chevron.props).toMatchObject({ size: 16, color: "#6e6e73", accessible: false });
     });
 });

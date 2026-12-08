@@ -24,7 +24,7 @@ export type ShareInboxViewData = {
   loadedAt: Date;
 };
 
-export const BRAND_BLUE = '#2F80FF';
+export const BRAND_BLUE = '#205DD1';
 export const ROUTE_AMBER = '#D78400';
 export const DEPARTURE_GREEN = '#18A558';
 
@@ -66,7 +66,7 @@ export function permissionLabel(permission: ScheduleSharePermission) {
 
 /** 캘린더 공유 범위 값을 간결한 한국어 설명으로 변환합니다. */
 export function contentModeLabel(mode?: ScheduleShareContentMode) {
-  return mode === 'SCHEDULE_AND_TRAVEL' ? '일정 + 각자 경로' : '일정만';
+  return mode === 'SCHEDULE_AND_TRAVEL' ? '일정과 경로' : '일정만';
 }
 
 /** 공유 항목의 관계와 소유자 정보를 조합해 대표 소유자 이름을 반환합니다. */

@@ -21,6 +21,7 @@ import {
   type SharingReportStatus,
 } from '../../src/api/sharingSafety';
 import { useTheme } from '../../src/modules/theme/ThemeContext';
+import { typography } from '../../src/modules/theme/typography';
 import { useScreenFirstPaintPerformance } from '../../src/modules/performance/useScreenFirstPaintPerformance';
 import { useImmediateNavigationTransition } from '../../src/modules/performance/ImmediateNavigationTransition';
 import { usePreMountedSceneActivity } from '../../src/modules/performance/preMountedSceneActivity';
@@ -337,15 +338,15 @@ export default function SharingReportHistoryScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { minHeight: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: 21, lineHeight: 28, fontWeight: '700' },
-  content: { paddingHorizontal: 18, paddingTop: 10 },
+  title: { ...typography.navigation, flex: 1, textAlign: 'center' },
+  content: { paddingHorizontal: 16, paddingTop: 10 },
   state: { minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 10 },
   stateText: { fontSize: 14, lineHeight: 21, fontWeight: '500', textAlign: 'center' },
   notice: { minHeight: 0, paddingTop: 56, paddingBottom: 24, justifyContent: 'flex-start', gap: 12 },
-  noticeIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  noticeTitle: { fontWeight: '700' },
+  noticeIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  noticeTitle: typography.heading,
   retry: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   retryText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   noticeRetry: { borderRadius: 10, borderWidth: 1 },

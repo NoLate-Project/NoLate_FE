@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
@@ -55,7 +56,7 @@ export default function ScheduleSharingInformation({ item, inline = false }: {
     if (!sharePermission) return null;
     const ownerEmail = participantEmail
         || (owner?.scheduleId === id && owner.memberId === ownerMemberId ? owner.email : undefined);
-    const scope = shareContentMode === "SCHEDULE_AND_TRAVEL" ? "일정 + 각자 경로"
+    const scope = shareContentMode === "SCHEDULE_AND_TRAVEL" ? "일정과 경로"
         : shareContentMode === "SCHEDULE_ONLY" ? "일정만" : undefined;
     const permission = getCategorySharePermissionLabel(sharePermission);
     const fields: [label: string, value: string | undefined][] = showInline ? [
@@ -87,7 +88,7 @@ export default function ScheduleSharingInformation({ item, inline = false }: {
 const styles = StyleSheet.create({
     section: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 16, paddingTop: 14, gap: 8 },
     inlineSection: { gap: 4 },
-    heading: { fontSize: 15, fontWeight: "700", marginBottom: 2 },
+    heading: { ...typography.heading, marginBottom: 2 },
     field: { gap: 2 },
     inlineField: {
         minHeight: 42,
@@ -97,8 +98,8 @@ const styles = StyleSheet.create({
         gap: 10,
         borderTopWidth: StyleSheet.hairlineWidth,
     },
-    label: { fontSize: 12, fontWeight: "600" },
+    label: typography.label,
     inlineLabel: { width: 76 },
-    value: { fontSize: 14, fontWeight: "600" },
-    inlineValue: { flex: 1, minWidth: 0, lineHeight: 20 },
+    value: typography.body,
+    inlineValue: { flex: 1, minWidth: 0 },
 });

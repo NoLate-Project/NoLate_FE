@@ -21,7 +21,9 @@ import CategoryPickerRow from './CategorySelectBox';
 import LocationInputRow from './LocationInputRow';
 import NotificationSettingsCard from './NotificationSettingsCard';
 import { ScheduleRouteDraftNotice } from './ScheduleRouteDraftNotice';
+import ScheduleCalendarSelectBox from './ScheduleCalendarSelectBox';
 import ScheduleAddDateTimeSection from './ScheduleAddDateTimeSection';
+import { useScheduleFormGroup } from './ScheduleFormGroup';
 import { getScheduleRouteCardScrollOffset } from './scheduleRouteCardPosition';
 
 import {
@@ -47,6 +49,8 @@ export default function ScheduleNewModal({
   onClose,
   onSubmit,
   categories,
+  calendars,
+  initialCalendarId,
   defaultDay,
   initialValues,
   categoryError,
@@ -63,11 +67,15 @@ export default function ScheduleNewModal({
   onMorphReady,
   morphPresenterRef,
 }: Props) {
-  const largeText = useWindowDimensions().fontScale > 1.35;
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.35;
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const { group, page, muted, accent, divider } = useScheduleFormGroup();
   const reduceMotion = useReducedMotion();
   const formScrollRef = useRef<ScrollView>(null);
   const formSurfaceRef = useRef<View>(null);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const [memoFocused, setMemoFocused] = useState(false);
   const categoryTriggerRef = useRef<View>(null);
   const openCategoryManagement = useCategoryManagementReturn(categoryTriggerRef, visible);
   const routeButtonRef = useRef<React.ComponentRef<typeof Pressable>>(null);
@@ -86,6 +94,8 @@ export default function ScheduleNewModal({
     onClose,
     onSubmit,
     categories,
+    calendars,
+    initialCalendarId,
     defaultDay,
     initialValues,
     categoryError,
@@ -207,6 +217,8 @@ export default function ScheduleNewModal({
 
   useEffect(() => {
     if (!visible) {
+      setMemoFocused(false);
+      setCalendarOpen(false);
       routeReturnPending.current = undefined;
       routeOffsetRef.current = null;
       return;
@@ -223,6 +235,9 @@ export default function ScheduleNewModal({
     SheetSurfaceView,
     alertMode,
     category,
+    calendarId,
+    selectCalendar,
+    writableCalendars,
     categoryChevronRotation,
     categoryPickerMarginBottom,
     categoryPickerOpen,
@@ -262,7 +277,6 @@ export default function ScheduleNewModal({
     saveDisabled,
     saveTextColor,
     selectedCategoryId,
-    selectedFieldColor,
     setAlertMode,
     setCategoryPickerOpen,
     setFormError,
@@ -293,6 +307,7 @@ export default function ScheduleNewModal({
     handleMorphContentSizeChange(width, height + fixedHeight);
   };
   const toggleCategory = () => {
+    setCalendarOpen(false);
     setCategoryPickerOpen(current => !current);
     if (!largeText || categoryPickerOpen) return;
     formScrollRef.current?.getNativeScrollRef()?.measureInWindow((_x, top, _width, viewportHeight) => {
@@ -335,24 +350,13 @@ export default function ScheduleNewModal({
 
   const header = (
     <View style={styles.headerRow}>
-      <View style={styles.headerTitleGroup}>
-        <Ionicons
-          accessible={false}
-          name="pencil-outline"
-          size={20}
-          color={colors.textPrimary}
-        />
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={largeText ? 2.45 : undefined}
-          style={[
-            styles.headerTitle,
-            { color: colors.textPrimary },
-          ]}
-        >
-          새 일정
-        </Text>
-      </View>
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={largeText ? 2.45 : undefined}
+        style={[styles.headerTitle, largeText && styles.headerTitleLarge, { color: colors.textPrimary }]}
+      >
+        새 일정
+      </Text>
       <View>
         <Pressable
           accessibilityRole="button"
@@ -430,11 +434,7 @@ export default function ScheduleNewModal({
           style={[
             styles.sheet,
             isMorphPresentation && styles.morphSheet,
-            {
-              borderColor: colors.border,
-              backgroundColor: isMorphPresentation ? 'transparent' : undefined,
-              borderWidth: isMorphPresentation ? 0 : 1,
-            },
+            { borderColor: colors.border },
           ]}
         >
           <Reanimated.View
@@ -449,10 +449,8 @@ export default function ScheduleNewModal({
               isMorphPresentation && styles.morphDenseSurface,
               isMorphPresentation && morphDenseCloseStyle,
               isMorphPresentation && morphSurfaceRadiusStyle,
-              isMorphPresentation && {
-                backgroundColor: mode === 'dark' ? '#1C1C1E' : '#FFFFFF',
-                borderColor: colors.border,
-              },
+              page,
+              isMorphPresentation && { borderColor: colors.border },
             ]}
           >
             {(!isMorphPresentation || morphContentMounted) && (
@@ -523,274 +521,270 @@ export default function ScheduleNewModal({
                       largeText && styles.formBodyLarge,
                     ]}
                   >
-                    <View
-                      testID="schedule-add-title-field"
-                      style={[
-                        styles.titleInputWrap,
-                        largeText && styles.titleInputWrapLarge,
-                        !largeText && (titleFocused || titleError) &&
-                          styles.titleInputWrapEmphasized,
-                        {
-                          borderColor: largeText ? 'transparent' : titleBorderColor,
-                          backgroundColor: largeText ? 'transparent' : colors.surface2,
-                        },
-                      ]}
-                    >
-                      <TextInput
-                        testID="schedule-add-title-input"
-                        value={title}
-                        onChangeText={value => {
-                          markFormDirty();
-                          setTitle(value);
-                          if (value.trim()) setFormError(null);
-                        }}
-                        accessibilityLabel="일정 제목"
-                        maxLength={120}
-                        multiline={largeText}
-                        submitBehavior="blurAndSubmit"
-                        lineBreakStrategyIOS="hangul-word"
-                        placeholder="일정 제목"
-                        placeholderTextColor={formPlaceholderColor}
-                        onFocus={() => setTitleFocused(true)}
-                        onBlur={() => setTitleFocused(false)}
-                        style={[
-                          styles.titleInput,
-                          largeText && styles.titleInputLarge,
-                          largeText && {
-                            borderWidth: titleFocused || titleError ? 1 : StyleSheet.hairlineWidth,
-                            borderColor: titleBorderColor,
-                            backgroundColor: colors.surface2,
-                          },
-                          { color: colors.textPrimary },
-                        ]}
-                      />
-                      <Pressable
-                        ref={categoryTriggerRef}
-                        accessibilityRole="button"
-                        accessibilityLabel={`카테고리 선택, 현재 ${
-                          category?.title ?? '없음'
-                        }`}
-                        accessibilityState={{
-                          expanded: categoryPickerOpen,
-                          disabled: !canOpenCategories,
-                        }}
-                        onPress={toggleCategory}
-                        disabled={!canOpenCategories}
-                        hitSlop={{ top: 7, right: 4, bottom: 7, left: 4 }}
-                        style={({ pressed }) => [
-                          styles.categoryInlineChip,
-                          largeText && styles.categoryInlineChipLarge,
-                          {
-                            borderColor: categoryPickerOpen
-                              ? FORM_ACCENT
-                              : colors.border,
-                            backgroundColor: categoryPickerOpen
-                              ? selectedFieldColor
-                              : pressed
-                              ? pressedFieldColor
-                              : colors.surface,
-                          },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.categoryInlineDot,
-                            { backgroundColor: category?.color ?? '#8E8E93' },
-                          ]}
-                        />
-                        <Text
-                          numberOfLines={largeText ? undefined : 1}
-                          lineBreakStrategyIOS="hangul-word"
-                          style={[
-                            styles.categoryInlineText,
-                            largeText && styles.categoryInlineTextLarge,
-                            { color: colors.textPrimary },
-                          ]}
-                        >
-                          {largeText && category ? `카테고리 · ${category.title}` : category?.title ?? '카테고리'}
-                        </Text>
-                        <Animated.View
-                          testID="schedule-add-category-chevron"
-                          style={[
-                            styles.categoryInlineChevron,
-                            {
-                              transform: [{ rotate: categoryChevronRotation }],
-                            },
-                          ]}
-                        >
-                          <Ionicons
-                            accessible={false}
-                            name="chevron-down-outline"
-                            size={13}
-                            color={
-                              categoryPickerOpen
-                                ? FORM_ACCENT
-                                : colors.textSecondary
-                            }
-                          />
-                        </Animated.View>
-                      </Pressable>
-                    </View>
-
-                    {formError ? (
-                      <Text
-                        accessibilityLiveRegion="polite"
-                        style={[
-                          styles.formError,
-                          { color: mode === 'dark' ? '#FF453A' : '#D70015' },
-                        ]}
-                      >
-                        {formError}
-                      </Text>
-                    ) : null}
-
-                    <Animated.View
-                      testID="schedule-add-category-picker-slot"
-                      style={{ marginBottom: categoryPickerMarginBottom }}
-                    >
-                      <CategoryPickerRow
-                        categories={writableCategories}
-                        value={selectedCategoryId}
-                        expanded={categoryPickerOpen}
-                        hideTrigger
-                        onExpandedChange={setCategoryPickerOpen}
-                        onChange={nextCategoryId => {
-                          markFormDirty();
-                          setSelectedCategoryId(nextCategoryId);
-                          setCategoryPickerOpen(false);
-                        }}
-                        onManageCategories={onManageCategories
-                          ? () => openCategoryManagement(() => onManageCategories(category ? category.calendarId ?? null : undefined))
-                          : undefined}
-                      />
-                    </Animated.View>
-
-                    <ScheduleAddDateTimeSection controller={controller} largeText={largeText} />
-
-                    <View ref={routeSectionRef} collapsable={false}>
-                      <LocationInputRow
-                        durationInTravelDetails={routeReady}
-                        originValue={originText}
-                        destinationValue={destinationText}
-                        travelMode={travelMode}
-                        travelMinutes={travelMinutes}
-                        routeInfo={routeInfo}
-                        routeButtonRef={routeButtonRef}
-                        highlightOpacity={routeHighlightOpacity}
-                        onPress={() => {
-                          routeReturnPending.current = undefined;
-                          routeOffsetRef.current = formOffsetRef.current;
-                          openRoutePlanner(!largeText);
-                        }}
-                        onClear={routeReady || routeInfo ? clearRoute : undefined}
-                        wrapTitle={largeText}
-                        footer={routeDraftChange?.kind === "removed" && <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />}
-                      />
-                    </View>
-
-                    {routeReady && (
-                      <NotificationSettingsCard
-                        routeReady={routeReady}
-                        enabled={notificationEnabled}
-                        alertMode={alertMode}
-                        leadMinutes={notificationLeadMinutes}
-                        intervalMinutes={notificationIntervalMinutes}
-                        onEnabledChange={value => {
-                          markFormDirty();
-                          setNotificationEnabled(value);
-                        }}
-                        onAlertModeChange={value => {
-                          markFormDirty();
-                          setAlertMode(value);
-                        }}
-                        onLeadMinutesChange={value => {
-                          markFormDirty();
-                          setNotificationLeadMinutes(value);
-                        }}
-                        onIntervalMinutesChange={value => {
-                          markFormDirty();
-                          setNotificationIntervalMinutes(value);
-                        }}
-                      />
-                    )}
-
-                    {memoExpanded && <Text style={[styles.label, { color: colors.textSecondary }]}>메모</Text>}
-                    {memoExpanded ? (
+                    <View testID="schedule-add-identity-group" style={group}>
                       <View
-                        testID="schedule-add-memo-field"
+                        testID="schedule-add-title-field"
                         style={[
-                          styles.memoInputCard,
-                          {
-                            borderColor: colors.border,
-                            backgroundColor: colors.surface2,
-                          },
+                          styles.titleInputWrap,
+                          largeText && styles.titleInputWrapLarge,
+                          (titleFocused || titleError) && styles.titleInputWrapEmphasized,
+                          { borderColor: titleBorderColor },
                         ]}
                       >
                         <TextInput
-                          ref={memoInputRef}
-                          onFocus={() => {
-                            if (Platform.OS === 'ios') {
-                              requestAnimationFrame(() => revealFocusedMemo(Keyboard.metrics()?.screenY));
-                            }
-                          }}
-                          testID="schedule-add-memo-input"
-                          value={notes}
+                          testID="schedule-add-title-input"
+                          value={title}
                           onChangeText={value => {
                             markFormDirty();
-                            setNotes(value);
+                            setTitle(value);
+                            if (value.trim()) setFormError(null);
                           }}
-                          multiline
-                          maxLength={2000}
-                          accessibilityLabel="일정 메모"
-                          placeholder="메모 추가"
+                          accessibilityLabel="일정 제목"
+                          maxLength={120}
+                          multiline={largeText}
+                          submitBehavior="blurAndSubmit"
+                          lineBreakStrategyIOS="hangul-word"
+                          placeholder="일정 제목"
                           placeholderTextColor={formPlaceholderColor}
+                          onFocus={() => setTitleFocused(true)}
+                          onBlur={() => setTitleFocused(false)}
                           style={[
-                            styles.memoTextInput,
+                            styles.titleInput,
+                            largeText && styles.titleInputLarge,
                             { color: colors.textPrimary },
                           ]}
                         />
-                      </View>
-                    ) : (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="메모 추가"
-                        accessibilityHint="메모 입력란을 엽니다"
-                        testID="schedule-add-memo-collapsed"
-                        onPress={openMemo}
-                        style={({ pressed }) => [
-                          styles.memoCollapsedCard,
-                          largeText && styles.memoCollapsedCardLarge,
-                          {
-                            borderColor: colors.border,
-                            backgroundColor: pressed
-                              ? colors.surface2
-                              : colors.surface,
-                            opacity: pressed ? 0.82 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.memoCollapsedText,
-                            { color: formPlaceholderColor },
+                        <Pressable
+                          ref={categoryTriggerRef}
+                          accessibilityRole="button"
+                          accessibilityLabel={`카테고리 선택, 현재 ${
+                            category?.title ?? '없음'
+                          }`}
+                          accessibilityState={{
+                            expanded: categoryPickerOpen,
+                            disabled: !canOpenCategories,
+                          }}
+                          onPress={toggleCategory}
+                          disabled={!canOpenCategories}
+                          hitSlop={{ top: 7, right: 4, bottom: 7, left: 4 }}
+                          style={({ pressed }) => [
+                            styles.categoryInlineChip,
+                            largeText && styles.categoryInlineChipLarge,
+                            pressed && styles.pressed,
                           ]}
                         >
-                          메모 추가
+                          <View
+                            style={[
+                              styles.categoryInlineDot,
+                              { backgroundColor: category?.color ?? '#8E8E93' },
+                            ]}
+                          />
+                          <Text
+                            numberOfLines={largeText ? undefined : 1}
+                            lineBreakStrategyIOS="hangul-word"
+                            style={[
+                              styles.categoryInlineText,
+                              { color: colors.textPrimary },
+                            ]}
+                          >
+                            {largeText && category ? `카테고리 · ${category.title}` : category?.title ?? '카테고리'}
+                          </Text>
+                          <Animated.View
+                            testID="schedule-add-category-chevron"
+                            style={[
+                              styles.categoryInlineChevron,
+                              {
+                                transform: [{ rotate: categoryChevronRotation }],
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              accessible={false}
+                              name="chevron-down-outline"
+                              size={13}
+                              color={categoryPickerOpen ? FORM_ACCENT : muted}
+                            />
+                          </Animated.View>
+                        </Pressable>
+                      </View>
+
+                      {formError ? (
+                        <Text
+                          accessibilityLiveRegion="polite"
+                          style={[
+                            styles.formError,
+                            mode === 'dark' ? styles.formErrorDark : styles.formErrorLight,
+                          ]}
+                        >
+                          {formError}
                         </Text>
-                        <Ionicons
-                          accessible={false}
-                          name="pencil-outline"
-                          size={16}
-                          color={formPlaceholderColor}
+                      ) : null}
+
+                      <Animated.View
+                        testID="schedule-add-category-picker-slot"
+                        style={{ marginBottom: categoryPickerMarginBottom }}
+                      >
+                        <CategoryPickerRow
+                          categories={writableCategories}
+                          value={selectedCategoryId}
+                          expanded={categoryPickerOpen}
+                          hideTrigger
+                          onExpandedChange={setCategoryPickerOpen}
+                          onChange={nextCategoryId => {
+                            markFormDirty();
+                            setSelectedCategoryId(nextCategoryId);
+                            setCategoryPickerOpen(false);
+                          }}
+                          onManageCategories={onManageCategories
+                            ? () => openCategoryManagement(() => onManageCategories(category?.calendarId ?? calendarId))
+                            : undefined}
                         />
-                      </Pressable>
-                    )}
+                      </Animated.View>
+                      {calendars && (writableCalendars.length > 0 || calendarId != null) && (
+                        <View pointerEvents={submitting ? 'none' : 'auto'}>
+                          <View style={divider} />
+                          <ScheduleCalendarSelectBox
+                            calendars={writableCalendars}
+                            value={calendarId}
+                            optionWidth={largeText ? Math.max(160, windowWidth - 96) : undefined}
+                            directShare={calendarId == null && category?.shared}
+                            expanded={calendarOpen}
+                            onExpandedChange={open => {
+                              if (open) setCategoryPickerOpen(false);
+                              setCalendarOpen(open);
+                            }}
+                            onChange={id => {
+                              if (id === calendarId) return;
+                              markFormDirty();
+                              setFormError(null);
+                              selectCalendar(id);
+                            }}
+                          />
+                        </View>
+                      )}
+                    </View>
+
+                    <ScheduleAddDateTimeSection controller={controller} largeText={largeText} />
+
+                    <View testID="schedule-add-travel-group" style={group}>
+                      <View ref={routeSectionRef} collapsable={false}>
+                        <LocationInputRow
+                          durationInTravelDetails={routeReady}
+                          originValue={originText}
+                          destinationValue={destinationText}
+                          travelMode={travelMode}
+                          travelMinutes={travelMinutes}
+                          routeInfo={routeInfo}
+                          routeButtonRef={routeButtonRef}
+                          highlightOpacity={routeHighlightOpacity}
+                          onPress={() => {
+                            routeReturnPending.current = undefined;
+                            routeOffsetRef.current = formOffsetRef.current;
+                            openRoutePlanner(!largeText);
+                          }}
+                          onClear={routeReady || routeInfo ? clearRoute : undefined}
+                          wrapTitle={largeText}
+                          footer={routeDraftChange?.kind === "removed" && <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />}
+                        />
+                      </View>
+
+                      {routeReady && (
+                        <NotificationSettingsCard
+                          routeReady={routeReady}
+                          enabled={notificationEnabled}
+                          alertMode={alertMode}
+                          leadMinutes={notificationLeadMinutes}
+                          intervalMinutes={notificationIntervalMinutes}
+                          onEnabledChange={value => {
+                            markFormDirty();
+                            setNotificationEnabled(value);
+                          }}
+                          onAlertModeChange={value => {
+                            markFormDirty();
+                            setAlertMode(value);
+                          }}
+                          onLeadMinutesChange={value => {
+                            markFormDirty();
+                            setNotificationLeadMinutes(value);
+                          }}
+                          onIntervalMinutesChange={value => {
+                            markFormDirty();
+                            setNotificationIntervalMinutes(value);
+                          }}
+                        />
+                      )}
+                    </View>
+
+                    <View testID="schedule-add-memo-group" style={group}>
+                      {memoExpanded ? (
+                        <View testID="schedule-add-memo-field" style={styles.memoInputCard}>
+                          <Text style={[styles.label, { color: muted }]}>메모</Text>
+                          <TextInput
+                            key={mode}
+                            autoFocus={memoFocused}
+                            ref={memoInputRef}
+                            onBlur={() => setMemoFocused(false)}
+                            onFocus={() => {
+                              setMemoFocused(true);
+                              if (Platform.OS === 'ios') {
+                                requestAnimationFrame(() => revealFocusedMemo(Keyboard.metrics()?.screenY));
+                              }
+                            }}
+                            testID="schedule-add-memo-input"
+                            value={notes}
+                            onChangeText={value => {
+                              markFormDirty();
+                              setNotes(value);
+                            }}
+                            multiline
+                            maxLength={2000}
+                            accessibilityLabel="일정 메모"
+                            placeholder="메모 추가"
+                            placeholderTextColor={formPlaceholderColor}
+                            style={[
+                              styles.memoTextInput,
+                              memoFocused && styles.focusedMemo,
+                              { color: colors.textPrimary, borderColor: accent },
+                            ]}
+                          />
+                        </View>
+                      ) : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="메모 추가"
+                          accessibilityHint="메모 입력란을 엽니다"
+                          testID="schedule-add-memo-collapsed"
+                          onPress={openMemo}
+                          style={({ pressed }) => [
+                            styles.memoCollapsedCard,
+                            largeText && styles.memoCollapsedCardLarge,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.memoCollapsedText,
+                              { color: formPlaceholderColor },
+                            ]}
+                          >
+                            메모 추가
+                          </Text>
+                          <Ionicons
+                            accessible={false}
+                            name="pencil-outline"
+                            size={16}
+                            color={formPlaceholderColor}
+                          />
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
                 </ScrollView>
                 <View
                   style={[
                     styles.saveFooter,
-                    { borderTopColor: colors.border, backgroundColor: colors.surface, marginBottom: keyboardOverlap },
+                    page,
+                    { borderTopColor: colors.border, marginBottom: keyboardOverlap },
                   ]}
                   onLayout={({ nativeEvent: { layout } }) => {
                     saveFooterHeightRef.current = layout.height;
@@ -809,7 +803,7 @@ export default function ScheduleNewModal({
                 styles.morphContentRevealCurtain,
                 morphContentRevealCurtainStyle,
                 morphSurfaceRadiusStyle,
-                { backgroundColor: mode === 'dark' ? '#1C1C1E' : '#FFFFFF' },
+                page,
               ]}
             />
           )}

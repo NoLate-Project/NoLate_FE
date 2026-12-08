@@ -1,3 +1,4 @@
+import { hasStartReminderRoute } from "../../startReminder/eligibility";
 import { useDraftArrivalLead } from './useDraftArrivalLead';
 import { savedArrivalLead } from "../../arrivalLead";
 import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -56,6 +57,8 @@ export function useScheduleAddModalController({
   onClose,
   onSubmit,
   categories,
+  calendars,
+  initialCalendarId,
   defaultDay,
   initialValues,
   categoryError: _categoryError,
@@ -80,6 +83,9 @@ export function useScheduleAddModalController({
   const isMorphPresentation = presentation === 'morph';
   const {
     writableCategories,
+    calendarId,
+    selectCalendar,
+    writableCalendars,
     title,
     setTitle,
     notes,
@@ -117,6 +123,8 @@ export function useScheduleAddModalController({
     allDay,
     hasEndTime,
     setHasEndTime,
+    startReminderLead,
+    setStartReminderLead,
     notificationEnabled,
     setNotificationEnabled,
     alertMode,
@@ -178,6 +186,8 @@ export function useScheduleAddModalController({
     routeReady,
   } = useScheduleAddFormState({
     categories,
+    calendars,
+    initialCalendarId,
     defaultDay,
     initialValues,
     isMorphPresentation,
@@ -517,9 +527,7 @@ export function useScheduleAddModalController({
         hasEndTime: normalizedRange.hasEndTime,
         allDay: normalizedRange.allDay,
         category,
-        // 일반 일정 등록은 항상 개인 일정으로 시작한다.
-        // 공유는 저장 후 일정 상세의 공유 기능에서 명시적으로 선택한다.
-        calendarId: null,
+        calendarId: category.calendarId ?? calendarId,
         calendarContentModeOverride: null,
         travelMode: hasRoutePlan ? travelMode : importedTicket ? 'TRANSIT' : undefined,
         travelMinutes: hasRoutePlan ? finalTravelMinutes : undefined,
@@ -528,6 +536,7 @@ export function useScheduleAddModalController({
           ? { schemaVersion: 3, importedTicket }
           : undefined,
         routeSetupRequired: importedTicket ? !hasRoutePlan : undefined,
+        startReminder: { enabled: startReminderLead !== null, leadMinutes: startReminderLead ?? 10 },
         notificationEnabled: alarmEnabled,
         notificationLeadMinutes:
           alarmEnabled
@@ -561,6 +570,12 @@ export function useScheduleAddModalController({
   };
 
   const arrivalLead = useDraftArrivalLead(routeReady, route, category?.id);
+  function updateArrivalLead(minutes?: number) {
+    markFormDirty();
+    const timing = changeScheduleArrivalLead(route, minutes, mergeDateTime(startDay, startTime), travelMinutes);
+    setRoute(timing.route);
+    setDepartAt(timing.departAt);
+  }
 
   // 캘린더에서 선택한 날짜를 시작/종료 날짜에 반영한다.
   const onDayPress = useCallback(
@@ -659,7 +674,7 @@ export function useScheduleAddModalController({
   const saveDisabled = submitting || !title.trim() || !category;
   const saveBackgroundColor = saveDisabled && !submitting
     ? mode === 'dark'
-      ? '#2C2C2E'
+      ? colors.surface2
       : '#E9E9EE'
     : FORM_ACCENT;
   const saveTextColor = saveDisabled && !submitting
@@ -741,6 +756,9 @@ export function useScheduleAddModalController({
     alertMode,
     allDay,
     calendarSelected,
+    calendarId,
+    selectCalendar,
+    writableCalendars,
     calendarTheme,
     category,
     categoryChevronRotation,
@@ -779,6 +797,10 @@ export function useScheduleAddModalController({
     morphSheetRasterized,
     morphSurfaceRadiusStyle,
     notes,
+    startReminderRoutePresent: hasStartReminderRoute({ route, travelMinutes, travelMode,
+            origin: { lat: originLat, lng: originLng }, destination: { lat: destinationLat, lng: destinationLng } }),
+    startReminderLead,
+    onStartReminderChange: (lead: number | null) => { markFormDirty(); setStartReminderLead(lead); },
     notificationEnabled,
     notificationIntervalMinutes,
     notificationLeadMinutes,
@@ -795,12 +817,9 @@ export function useScheduleAddModalController({
     routeInfo,
     routeReady,
     arrivalLead,
-    onArrivalLeadChange(minutes: number) {
-      markFormDirty();
-      const timing = changeScheduleArrivalLead(route, minutes, mergeDateTime(startDay, startTime), travelMinutes);
-      setRoute(timing.route);
-      setDepartAt(timing.departAt);
-    },
+    arrivalLeadOverridden: savedArrivalLead(route) !== undefined,
+    onArrivalLeadChange: updateArrivalLead,
+    onArrivalLeadReset: () => updateArrivalLead(),
     routePlannedArrivalAt: routeTimingTargetArrivalRef.current,
     saveBackgroundColor,
     saveDisabled,

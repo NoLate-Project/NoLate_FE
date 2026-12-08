@@ -317,6 +317,7 @@ function ShareInboxScreen() {
       }
       return () => {
         task?.cancel();
+        setFilterSheetOpen(false);
         hasBlurredRef.current = true;
       };
     }, [loadShares]),
@@ -789,7 +790,7 @@ function ShareInboxScreen() {
       />
 
       <FilterSheet
-        visible={filterSheetOpen}
+        visible={inboxVisible && filterSheetOpen}
         tab={selectedTab}
         filter={selectedFilter}
         colors={colors}

@@ -52,10 +52,10 @@ export function canManagePresentedSchedule(
     return item.sharePermission == null;
 }
 
-/** 일정의 공유 범위를 바꾸는 캘린더 변경은 리소스 관리자에게만 허용합니다. */
+/** 이동 권한은 공유 관리와 구분한다. 이전 서버 응답은 소유자만 허용한다. */
 export function canChangePresentedScheduleCalendar(
     item: ScheduleItem | undefined,
     currentMemberId?: number | null,
 ): boolean {
-    return canManagePresentedSchedule(item, currentMemberId);
+    return item?.canMoveSchedule ?? canManagePresentedSchedule(item, currentMemberId);
 }

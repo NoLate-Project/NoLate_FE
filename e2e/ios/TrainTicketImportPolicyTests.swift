@@ -405,3 +405,65 @@ let ticketWithFooterTimestamp = TrainTicketDraft.parse(
 precondition(ticketWithFooterTimestamp.departureTime == "2026-12-03 06:43")
 precondition(ticketWithFooterTimestamp.arrivalTime == "2026-12-03 08:32")
 print("Screen footer timestamps stay separate from ticket departure and arrival")
+
+// A schedule share has neither a train number nor proof of booking.
+do {
+  let summary = "2026년 10월 13일\n 부산(11:20)출발 -> 대전(13:04)도착"
+  let variant = "2026.10.13 (화)\r\n부산 (11:20) 출발 → 대전 (13:04) 도착"
+  let trip = try KorailSchedule.resolve(texts: [summary, variant, "코레일톡"], now: now)!
+  precondition(trip.title == "기차 부산 → 대전" && trip.station == "부산역")
+  precondition(trip.end.timeIntervalSince(trip.start) == 104 * 60)
+  let request = trip.request(category: ["id": "private"])
+  let schedule = request["schedule"] as! [String: Any]
+  precondition(schedule["startAt"] as? String == "2026-10-13T02:20:00Z")
+  precondition(schedule["endAt"] as? String == "2026-10-13T04:04:00Z")
+  precondition(schedule["hasEndTime"] as? Bool == true && schedule["allDay"] as? Bool == false)
+  precondition(schedule["notificationEnabled"] as? Bool == false && schedule["routeSetupRequired"] as? Bool == true)
+  precondition((schedule["destination"] as? [String: String])?["name"] == "부산역")
+  precondition(schedule["notes"] == nil && schedule["rawText"] == nil && schedule["trainNumber"] == nil)
+  let source = request["source"] as! [String: String]
+  precondition(source["provider"] == "KORAIL_SHARE" && source["eventId"] == "부산|대전|2026-10-13T04:04:00Z")
+  func box(_ text: String, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat) -> TicketImageRegion {
+    TicketImageRegion(text: text, bounds: CGRect(x: x, y: y, width: w, height: 0.12))
+  }
+  // Vision often reads a full column before the next one.
+  let rows = [box("2026.10.13 (화)", 0.04, 0.79, 0.25), box("부산", 0.30, 0.37, 0.07),
+              box("11:20", 0.25, 0.12, 0.16), box("기차 승차권 1매", 0.73, 0.80, 0.23),
+              box("대전", 0.62, 0.37, 0.08), box("13:04", 0.59, 0.12, 0.15)]
+  let card = TrainTicketDraft.parseImage(lines: rows, words: rows)
+  let picture = try KorailSchedule.resolve(texts: [], image: card, now: now)
+  let combined = try KorailSchedule.resolve(texts: [summary], image: card, now: now)
+  precondition(picture == trip && combined == trip && card.trainNumber.isEmpty)
+  precondition(picture?.request(category: [:])["source"] as? [String: String] == source)
+  precondition((try? card.confirmedPayload(source: "IOS_SHARE_IMAGE", now: now)) == nil)
+  precondition(KorailSchedule.summaryImage(lines: rows, words: rows.dropLast()) == nil)
+  let withArrow = rows + [box("ㅗ", 0.47, 0.23, 0.055)]
+  precondition(KorailSchedule.summaryImage(lines: withArrow, words: withArrow) == trip)
+  precondition(KorailSchedule.summaryImage(lines: rows, words: rows + [box("ㅗ", 0.25, 0.23, 0.05)]) == nil)
+  precondition(KorailSchedule.summaryImage(lines: rows, words: rows + [box("15:30", 0.5, 0.1, 0.1)]) == nil)
+  precondition(KorailSchedule.summaryImage(lines: rows.filter { !$0.text.contains("승차권") }, words: rows) == nil)
+  let changed = summary.replacingOccurrences(of: "11:20", with: "11:10")
+  func rejects(_ texts: [String], image: TrainTicketDraft? = nil, at date: Date = now) {
+    do {
+      _ = try KorailSchedule.resolve(texts: texts, image: image, now: date)
+      preconditionFailure("An ambiguous or past summary must not fall through to automatic parsing")
+    } catch is TrainTicketDraft.ValidationError {}
+    catch { preconditionFailure("Unexpected error: \(error)") }
+  }
+  rejects([changed], image: card)
+  rejects([summary], image: draft)
+  rejects([summary, changed])
+  rejects([summary], at: trip.start)
+  rejects([variant.replacingOccurrences(of: "(화)", with: "(수)")])
+  rejects([summary.replacingOccurrences(of: "10월 13일", with: "2월 30일")])
+  rejects([summary.replacingOccurrences(of: "13:04", with: "00:04")])
+  rejects([summary.replacingOccurrences(of: "13:04", with: "25:04")])
+  rejects([summary + "\n예매 취소"])
+  var cancelled = card
+  cancelled.cancelled = true
+  rejects([summary], image: cancelled)
+  let other = try KorailSchedule.resolve(texts: [text], now: now)
+  let regular = try KorailSchedule.resolve(texts: ["내일 3시 회의"], now: now)
+  precondition(other == nil && regular == nil)
+  print("Korail itinerary text, image, mixed shares, deduplication and conflict safeguards passed")
+}

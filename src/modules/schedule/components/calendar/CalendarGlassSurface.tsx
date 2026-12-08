@@ -186,7 +186,7 @@ export default function CalendarGlassSurface({
         ? "rgba(8, 9, 14, 0.76)"
         : "rgba(255, 255, 255, 0.76)";
     const solidCardNativeTint = effectiveMode === "dark"
-        ? "rgba(9, 10, 13, 0.96)"
+        ? styles.solidCardSurfaceDark.backgroundColor
         : "rgba(255, 255, 255, 0.86)";
     const nativeTintColor = isSolidCardTone
         ? solidCardNativeTint

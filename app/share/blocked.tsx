@@ -25,6 +25,7 @@ import {
 import { recoverDepartureAlarmsAfterMutation } from '../../src/modules/notification/departureAlarmMutationRecovery';
 import { useSystemReduceMotion } from '../../src/modules/performance/useSystemReduceMotion';
 import { useTheme } from '../../src/modules/theme/ThemeContext';
+import { typography } from '../../src/modules/theme/typography';
 import { useScreenFirstPaintPerformance } from '../../src/modules/performance/useScreenFirstPaintPerformance';
 import { useImmediateNavigationTransition } from '../../src/modules/performance/ImmediateNavigationTransition';
 import { usePreMountedSceneActivity } from '../../src/modules/performance/preMountedSceneActivity';
@@ -384,23 +385,23 @@ export default function BlockedSharingMembersScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { minHeight: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
+  header: { minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   sectionRule: { borderBottomWidth: StyleSheet.hairlineWidth },
   sectionTopRule: { borderTopWidth: StyleSheet.hairlineWidth },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerSpacer: { width: 44 },
-  title: { flex: 1, fontSize: 21, lineHeight: 28, fontWeight: '700' },
-  content: { paddingHorizontal: 18, paddingTop: 10 },
-  description: { fontSize: 14, lineHeight: 21, fontWeight: '400' },
+  title: { ...typography.navigation, flex: 1, textAlign: 'center' },
+  content: { paddingHorizontal: 16, paddingTop: 10 },
+  description: typography.label,
   state: { minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 10 },
   stateText: { fontSize: 14, lineHeight: 21, fontWeight: '500', textAlign: 'center' },
   emptyState: { minHeight: 0, marginTop: 18, paddingTop: 42, justifyContent: 'flex-start', gap: 12 },
-  emptyTitle: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
+  emptyTitle: typography.heading,
   retryButton: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   retryText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   list: { marginTop: 18 },
   refreshError: { paddingVertical: 12, alignItems: 'center' },
-  count: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, fontWeight: '600' },
+  count: { minWidth: 44, textAlign: 'center', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 5, fontSize: 12, fontWeight: '600' },
   emptyIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: 76, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 11 },
   rowStandard: { minHeight: 70, paddingVertical: 10 },

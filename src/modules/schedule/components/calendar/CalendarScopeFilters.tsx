@@ -48,9 +48,9 @@ export default function CalendarScopeFilters({
       color: calendar.color,
     })),
   ];
-  const background = dark ? '#1C1C1E' : '#F2F4F6';
-  const selectedBackground = dark ? '#182B47' : '#E8F0FE';
-  const selectedColor = dark ? '#A8CBFF' : '#1758C8';
+  const background = dark ? colors.surface : '#F2F4F6';
+  const selectedBackground = dark ? '#273D5B' : '#E8F0FE';
+  const selectedColor = dark ? '#C0DCFF' : '#1758C8';
 
   return (
     <ScrollView

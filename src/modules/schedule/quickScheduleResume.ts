@@ -6,7 +6,7 @@ export type QuickScheduleResumeDraft = {
     source: string;
     preview?: QuickSchedulePreviewDraft;
     categoryId?: string;
-    editing?: { field: QuickSchedulePreviewField; value: string; alertMode: ScheduleAlertMode };
+    editing?: { field: QuickSchedulePreviewField; value: string; alertMode: ScheduleAlertMode; end?: boolean };
 };
 
 type NativeDraftStore = {

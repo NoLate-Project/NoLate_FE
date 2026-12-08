@@ -6,7 +6,7 @@ const styles = StyleSheet.create({
         borderWidth: 0,
         borderRadius: 0,
         padding: 0,
-        marginBottom: 14,
+        marginBottom: 0,
         backgroundColor: "transparent",
     },
     header: {

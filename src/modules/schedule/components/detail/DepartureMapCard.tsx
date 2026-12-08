@@ -66,13 +66,13 @@ export default function DepartureMapCard({ summary, actionLabel, children, onOpe
 }
 
 const styles = StyleSheet.create({
-    card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, overflow: "hidden" },
-    summary: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14, gap: 4 },
+    card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, overflow: "hidden" },
+    summary: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14, gap: 4 },
     labels: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
     label: { fontSize: 13, lineHeight: 19, fontWeight: "600", flexShrink: 1 },
     mode: { fontSize: 13, lineHeight: 19, fontWeight: "500", flexShrink: 1 },
     clock: { fontSize: 28, lineHeight: 36, fontWeight: "700", fontVariant: ["tabular-nums"] },
     route: { fontSize: 15, lineHeight: 22, fontWeight: "500" },
-    action: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 9 },
+    action: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 9 },
     actionText: { flex: 1, fontSize: 15, lineHeight: 22, fontWeight: "700" },
 });

@@ -1,3 +1,4 @@
+import { typography } from "../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** profile 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -6,17 +7,13 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     header: {
-        minHeight: 64,
+        minHeight: 60,
         paddingHorizontal: 16,
-        paddingBottom: 8,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
     },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: "900",
-    },
+    headerTitle: typography.navigation,
     backGlass: {
         width: 44,
         height: 44,
@@ -33,7 +30,7 @@ const styles = StyleSheet.create({
         height: 44,
     },
     content: {
-        paddingHorizontal: 18,
+        paddingHorizontal: 16,
         paddingTop: 12,
         gap: 22,
     },
@@ -191,9 +188,8 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     saveButtonText: {
+        ...typography.action,
         color: "#ffffff",
-        fontSize: 16,
-        fontWeight: "900",
     },
     accountNotice: {
         position: "absolute",
@@ -208,17 +204,17 @@ const styles = StyleSheet.create({
     accountNoticeText: { flex: 1, fontSize: 14, fontWeight: "700" },
     flatSurface: { borderWidth: 0, borderRadius: 0, padding: 0, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: "transparent", shadowOpacity: 0, elevation: 0, minHeight: 0 },
     compactProfileName: { fontSize: 20, fontWeight: "600" },
-    compactProfileMeta: { fontSize: 12, fontWeight: "400" },
+    compactProfileMeta: typography.caption,
     compactAccountRow: { minHeight: 50, paddingVertical: 10 },
     compactAccountRowMain: { flexDirection: "row", alignItems: "center", gap: 12 },
-    compactAccountLabel: { fontSize: 15, fontWeight: "400", flexShrink: 0 },
-    compactAccountValue: { flex: 1, marginTop: 0, fontSize: 12, lineHeight: 18, fontWeight: "400", textAlign: "right" },
+    compactAccountLabel: { ...typography.body, flexShrink: 0 },
+    compactAccountValue: { ...typography.caption, flex: 1, marginTop: 0, textAlign: "right" },
     compactCalendarEmpty: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
     compactCalendarEmptyText: { flex: 1, fontSize: 14 },
     compactImportText: { flex: 0, fontSize: 13, fontWeight: "500" },
     compactSettingsList: { gap: 0 },
     compactSettingRow: { minHeight: 52, paddingHorizontal: 0, borderBottomWidth: StyleSheet.hairlineWidth },
-    compactSettingTitle: { fontSize: 15, fontWeight: "400" },
+    compactSettingTitle: typography.body,
     compactAccountActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     compactAccountActionSurface: { marginTop: 0 },
     compactAccountActionButton: { minHeight: 44, paddingHorizontal: 2 },
@@ -228,9 +224,8 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     sectionTitle: {
+        ...typography.control,
         paddingHorizontal: 2,
-        fontSize: 12,
-        fontWeight: "900",
     },
     accountCard: {
         borderWidth: 1,
@@ -473,14 +468,10 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
-    settingTitle: {
-        fontSize: 16,
-        fontWeight: "900",
-    },
+    settingTitle: typography.body,
     settingHint: {
+        ...typography.caption,
         marginTop: 4,
-        fontSize: 12,
-        fontWeight: "700",
     },
     signOutButton: {
         minHeight: 52,

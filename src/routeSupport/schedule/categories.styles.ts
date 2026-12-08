@@ -1,3 +1,4 @@
+import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** categories 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -7,7 +8,7 @@ const styles = StyleSheet.create({
     },
     header: {
         minHeight: 60,
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
@@ -25,36 +26,28 @@ const styles = StyleSheet.create({
         height: 44,
     },
     headerTitle: {
+        ...typography.navigation,
         flex: 1,
         minWidth: 0,
         textAlign: "center",
-        fontSize: 16,
-        fontWeight: "800",
-        letterSpacing: 0,
     },
     calendarContext: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
-    calendarName: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: "800" },
+    calendarName: { ...typography.heading, flex: 1, minWidth: 0 },
     content: {
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
         gap: 16,
     },
     contentStandard: { gap: 0 },
     calendarContextStandard: { marginBottom: 16 },
     creator: { marginBottom: 20 },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    sectionTitle: typography.heading,
     input: {
+        ...typography.body,
         minHeight: 46,
         paddingVertical: 8,
         borderWidth: 1,
         borderRadius: 12,
         paddingHorizontal: 13,
-        fontSize: 15,
-        fontWeight: "600",
-        letterSpacing: 0,
     },
     colorRow: {
         flexDirection: "row",
@@ -83,11 +76,7 @@ const styles = StyleSheet.create({
     disabledControl: {
         opacity: 0.4,
     },
-    primaryButtonText: {
-        fontSize: 14,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    primaryButtonText: typography.control,
     listHeader: {
         minHeight: 28,
         flexDirection: "row",
@@ -98,7 +87,7 @@ const styles = StyleSheet.create({
     listCount: { fontSize: 12, fontWeight: "600" },
     arrivalBody: { gap: 8, paddingTop: 4, paddingBottom: 4 },
     arrivalBodyLarge: { paddingHorizontal: 16 },
-    arrivalTitle: { fontSize: 16, fontWeight: "600" },
+    arrivalTitle: typography.value,
     arrivalHint: { fontSize: 14, lineHeight: 21, marginBottom: 4 },
     categoryCard: {
         borderWidth: 1,
@@ -128,10 +117,8 @@ const styles = StyleSheet.create({
     },
     categoryDotStandard: { width: 10, height: 10, borderRadius: 5 },
     categoryTitle: {
+        ...typography.value,
         flex: 1,
-        fontSize: 16,
-        fontWeight: "700",
-        letterSpacing: 0,
     },
     categoryTitleLarge: { flex: 0 },
     categoryRowLarge: { paddingVertical: 8 },
@@ -146,11 +133,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     categoryTitleRowLarge: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
-    categoryAssist: {
-        fontSize: 12,
-        fontWeight: "600",
-        letterSpacing: 0,
-    },
+    categoryAssist: typography.caption,
     sharedBadge: {
         minHeight: 24,
         paddingVertical: 3,
@@ -171,6 +154,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         gap: 2,
     },
+    moveLabel: typography.control,
     iconAction: {
         width: 44,
         height: 44,

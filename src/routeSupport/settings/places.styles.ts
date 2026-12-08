@@ -1,12 +1,12 @@
+import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** places 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
 const styles = StyleSheet.create({
     root: { flex: 1 },
     header: {
-        minHeight: 76,
+        minHeight: 60,
         paddingHorizontal: 16,
-        paddingBottom: 10,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -14,11 +14,11 @@ const styles = StyleSheet.create({
     headerButtonGlass: { width: 44, height: 44, borderRadius: 22, borderWidth: 1 },
     headerButton: { flex: 1, alignItems: "center", justifyContent: "center" },
     headerTitleWrap: { flex: 1, minWidth: 0, alignItems: "center" },
-    headerTitle: { fontSize: 18, fontWeight: "900" },
-    content: { paddingHorizontal: 18, paddingTop: 10, gap: 26 },
+    headerTitle: typography.navigation,
+    content: { paddingHorizontal: 16, paddingTop: 10, gap: 26 },
     section: { gap: 10 },
     sectionHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-    sectionTitle: { paddingHorizontal: 2, fontSize: 12, fontWeight: "900" },
+    sectionTitle: { ...typography.control, paddingHorizontal: 2 },
     selectedCategoryTitle: { paddingHorizontal: 2, fontSize: 20, fontWeight: "900" },
     flexText: { flex: 1, minWidth: 0 },
     errorCard: { borderWidth: 1, borderRadius: 16, padding: 14, flexDirection: "row", alignItems: "center", gap: 11 },
@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
     categoryTab: { position: "relative", minHeight: 48, maxWidth: 232, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 7, overflow: "hidden" },
     categoryTabMark: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center" },
     categoryTabDot: { width: 10, height: 10, borderRadius: 5 },
-    categoryTabLabel: { flexShrink: 1, maxWidth: 136, fontSize: 13, fontWeight: "900" },
+    categoryTabLabel: { ...typography.control, flexShrink: 1, maxWidth: 136 },
     categoryTabCount: { minWidth: 22, minHeight: 22, paddingHorizontal: 5, borderRadius: 11, alignItems: "center", justifyContent: "center" },
     categoryTabCountText: { fontSize: 10, fontWeight: "900" },
     categoryTabIndicator: { position: "absolute", left: 10, right: 10, bottom: 2, height: 2, borderRadius: 999 },
@@ -38,8 +38,8 @@ const styles = StyleSheet.create({
     placeMainRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     placeIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
     defaultName: { flexShrink: 1, fontSize: 18, fontWeight: "900" },
-    cardTitle: { flexShrink: 1, fontSize: 15, fontWeight: "900" },
-    cardCaption: { marginTop: 3, fontSize: 12, lineHeight: 17, fontWeight: "700" },
+    cardTitle: { ...typography.listTitle, flexShrink: 1 },
+    cardCaption: { ...typography.caption, marginTop: 3 },
     badgeRow: { flexDirection: "row", alignItems: "center", gap: 7 },
     defaultBadge: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, backgroundColor: "rgba(37,99,235,0.13)" },
     defaultBadgeText: { color: "#2563EB", fontSize: 10, fontWeight: "900" },

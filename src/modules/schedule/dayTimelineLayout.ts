@@ -295,7 +295,7 @@ export function formatDayTimelineDeparture(value?: string) {
 }
 
 export function getCalendarActualDeparture(item: ScheduleItem, memberId: number | null) {
-    return item.travelCollaborationEnabled === false ? undefined : validDateString(item.myDepartedAt)
+    return (item.personalTravelEnabled ?? item.travelCollaborationEnabled) === false ? undefined : validDateString(item.myDepartedAt)
         ?? (canManagePresentedSchedule(item, memberId) ? validDateString(item.departedAt) : undefined);
 }
 

@@ -38,6 +38,8 @@ import {
   QUICK_TEXT_LIMIT,
   dateFromDraftTime,
   normalizeTimeInput,
+  toHm,
+  toYmd,
   type FlowStep,
   type InputMode,
   type TimeEditMode,
@@ -131,6 +133,7 @@ export function useQuickScheduleDraftController({
   const [previewSourceText, setPreviewSourceText] = useState("");
   const [saveFailed, setSaveFailed] = useState(false);
   const [editingField, setEditingField] = useState<PreviewField | null>(null);
+  const [editingEnd, setEditingEnd] = useState(false);
   const [editingValue, setEditingValue] = useState("");
   const [editingAlertMode, setEditingAlertMode] = useState<ScheduleAlertMode>("STANDARD");
   const [timeEditMode, setTimeEditMode] = useState<TimeEditMode>("picker");
@@ -156,7 +159,7 @@ export function useQuickScheduleDraftController({
   const resetDraftFlow = useCallback(() => {
     setFlowStep("input"); setPreviewDraft(null); setPreviewSourceText("");
     setSaveFailed(false);
-    setEditingField(null); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker");
+    setEditingField(null); setEditingEnd(false); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker");
     setRoutePlannerSessionId(undefined); setRoutePlannerHidden(false);
     setRouteDraftChange(undefined);
     saveInFlightRef.current = false; invalidatePendingAnalysis();
@@ -222,10 +225,15 @@ export function useQuickScheduleDraftController({
   }, []);
 
   /** 선택 필드의 현재 값을 편집 버퍼에 담고 편집 단계로 전환한다. */
-  const openEditField = useCallback((field: PreviewField) => {
+  const openEditField = useCallback((field: PreviewField, end = false) => {
     if (!previewDraft || submitting) return;
     setEditingField(field);
-    if (field === "notification") {
+    setEditingEnd(end);
+    if (end) {
+      const start = dateFromDraftTime(previewDraft.date, previewDraft.time);
+      const endAt = new Date(start.getTime() + previewDraft.durationMinutes * 60_000);
+      setEditingValue(field === "date" ? toYmd(endAt) : toHm(endAt));
+    } else if (field === "notification") {
       setEditingValue(String(previewDraft.notificationLeadMinutes ?? "none"));
     } else {
       const value = field === "memo" && previewDraft.memo === "메모 없음" ? "" : previewDraft[field];
@@ -244,7 +252,24 @@ export function useQuickScheduleDraftController({
   /** 편집 버퍼를 필드 규칙에 맞게 정규화해 초안에 반영하고 미리보기로 돌아간다. */
   const confirmEditField = useCallback(() => {
     if (!editingField) return;
-    if (editingField === "notification") {
+    if (editingEnd && previewDraft && (editingField === "date" || editingField === "time")) {
+      // Editing the end must not rebase the start, route, or the parser's start-time review.
+      const start = dateFromDraftTime(previewDraft.date, previewDraft.time);
+      const previous = new Date(start.getTime() + previewDraft.durationMinutes * 60_000);
+      const day = editingField === "date" ? editingValue : toYmd(previous);
+      const clock = editingField === "time" ? normalizeTimeInput(editingValue, toHm(previous)) : toHm(previous);
+      const end = dateFromDraftTime(day, clock);
+      if (editingField === "time" && end < start) end.setDate(end.getDate() + 1);
+      if (!Number.isFinite(end.getTime()) || end <= start) {
+        Alert.alert("종료 시간을 확인해 주세요", "시작 시간보다 늦게 설정해 주세요.");
+        return;
+      }
+      setPreviewDraft({
+        ...previewDraft,
+        durationMinutes: Math.round((end.getTime() - start.getTime()) / 60_000),
+        parsed: previewDraft.parsed && { ...previewDraft.parsed, endAt: end.toISOString() },
+      });
+    } else if (editingField === "notification") {
       const leadMinutes = editingValue === "none" ? undefined : Number(editingValue);
       setPreviewDraft(current => current ? applyQuickScheduleNotificationSettings(current, { leadMinutes, alertMode: editingAlertMode }) : current);
     } else {
@@ -256,12 +281,12 @@ export function useQuickScheduleDraftController({
       }
       updatePreviewField(editingField, nextValue);
     }
-    setEditingField(null); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker"); setFlowStep("preview");
-  }, [editingAlertMode, editingField, editingValue, previewDraft, updatePreviewField]);
+    setEditingField(null); setEditingEnd(false); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker"); setFlowStep("preview");
+  }, [editingAlertMode, editingEnd, editingField, editingValue, previewDraft, updatePreviewField]);
 
   /** 변경을 버리고 편집 버퍼를 비운 뒤 미리보기로 돌아간다. */
   const cancelEditField = useCallback(() => {
-    setEditingField(null); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker"); setFlowStep("preview");
+    setEditingField(null); setEditingEnd(false); setEditingValue(""); setEditingAlertMode("STANDARD"); setTimeEditMode("picker"); setFlowStep("preview");
   }, []);
 
   /** 현재 초안을 세션에 저장하고 경로 선택 화면으로 이동한다. */
@@ -379,6 +404,7 @@ export function useQuickScheduleDraftController({
     cancelEditField,
     confirmEditField,
     editingAlertMode,
+    editingEnd,
     editingField,
     editingValue,
     flowStep,
@@ -393,6 +419,7 @@ export function useQuickScheduleDraftController({
     saveFailed,
     savePreview,
     setEditingAlertMode,
+    setEditingEnd,
     setEditingField,
     setEditingValue,
     setFlowStep,

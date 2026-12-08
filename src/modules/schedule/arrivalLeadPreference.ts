@@ -66,8 +66,15 @@ export async function saveCategoryArrivalLead(memberId: number, categoryId: stri
 export async function newRouteArrivalLead(route: unknown, categoryId?: string | null) {
     const saved = savedArrivalLead(route);
     if (saved !== undefined) return saved;
+    return (await readArrivalLeadDefault(categoryId)).minutes;
+}
+
+export async function readArrivalLeadDefault(categoryId?: string | null) {
     const member = await getAuthMember().catch(() => null);
-    if (!member?.id) return defaultArrivalLead;
-    const custom = categoryId ? await readCategoryArrivalLead(member.id, categoryId).catch(() => undefined) : undefined;
-    return custom ?? readArrivalLeadPreference(member.id);
+    const custom = member?.id && categoryId
+        ? await readCategoryArrivalLead(member.id, categoryId).catch(() => undefined)
+        : undefined;
+    if (custom !== undefined) return { minutes: custom, source: "category" as const };
+    const minutes = member?.id ? await readArrivalLeadPreference(member.id) : defaultArrivalLead;
+    return { minutes, source: "app" as const };
 }

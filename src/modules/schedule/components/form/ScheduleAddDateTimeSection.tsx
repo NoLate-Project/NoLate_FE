@@ -1,10 +1,12 @@
+import ScheduleStartReminderRow from "./ScheduleStartReminderRow";
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React from 'react';
-import { Animated, Platform } from 'react-native';
+import { Animated, Platform, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
 import '../calendar/calendarKoreanLocale';
 
 import styles from './ScheduleAddModal.styles';
+import { useScheduleFormGroup } from './ScheduleFormGroup';
 import ScheduleDateTimeFields from './ScheduleDateTimeFields';
 import { mergeDateTime } from './scheduleAddModalModel';
 import type { ScheduleAddModalController } from './useScheduleAddModalController';
@@ -27,11 +29,13 @@ export default function ScheduleAddDateTimeSection({ controller, largeText = fal
     calendarSelected, calendarTheme, colors, contentFade, displayPicker, endTime,
     heightAnim, isDisplayDate, isDisplayTime, mode, onDayPress, onTimeChange, outerOpacity,
   } = controller;
+  const { group } = useScheduleFormGroup();
   const appointment = mergeDateTime(controller.startDay, controller.startTime);
   return (
-    <>
+    <View testID="schedule-add-time-group" style={group}>
       <ScheduleDateTimeFields
         variant="add"
+        categoryId={controller.category?.id}
         largeText={largeText}
         appointment={appointment}
         endDay={controller.endDay}
@@ -47,17 +51,19 @@ export default function ScheduleAddDateTimeSection({ controller, largeText = fal
           routePlannedArrivalAt: controller.routePlannedArrivalAt,
           travelMinutes: controller.travelMinutes,
           onArrivalLeadChange: controller.onArrivalLeadChange,
+          onArrivalLeadReset: controller.onArrivalLeadReset,
+          arrivalLeadOverridden: controller.arrivalLeadOverridden,
           arrivalDisabled: controller.submitting,
         } : undefined}
         arrivalLead={controller.arrivalLead}
       />
 
+      <ScheduleStartReminderRow visible={!controller.startReminderRoutePresent && !controller.allDay}
+        value={controller.startReminderLead} onChange={controller.onStartReminderChange} disabled={controller.submitting} />
       <Animated.View
         style={[
           styles.pickerContainer,
           {
-            borderColor: colors.border,
-            backgroundColor: colors.surface2,
             maxHeight: heightAnim,
             opacity: outerOpacity,
             marginBottom: outerOpacity.interpolate({
@@ -81,7 +87,7 @@ export default function ScheduleAddDateTimeSection({ controller, largeText = fal
                   selectedTextColor: colors.selectedDayText,
                 },
               }}
-              theme={calendarTheme}
+              theme={{ ...calendarTheme, calendarBackground: 'transparent' }}
             />
           )}
           {isDisplayTime && (
@@ -96,6 +102,6 @@ export default function ScheduleAddDateTimeSection({ controller, largeText = fal
           )}
         </Animated.View>
       </Animated.View>
-    </>
+    </View>
   );
 }

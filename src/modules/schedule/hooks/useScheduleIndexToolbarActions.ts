@@ -22,7 +22,7 @@ import {
   hasCalendarScheduleMonthCache,
   readCalendarScheduleCache,
 } from '../calendarScheduleCache';
-import { getScheduleCreationCalendarId, type CalendarScope } from '../calendarScope';
+import { getScheduleCreationCalendarId, normalizeCalendarScope, type CalendarScope } from '../calendarScope';
 import type { QuickScheduleMorphPresenter } from '../components/form/QuickScheduleModal';
 import type { ScheduleAddMorphPresenter } from '../components/form/ScheduleAddModal';
 import { scheduleFormCategoryManagerRoute } from '../components/form/useCategoryManagementReturn';
@@ -42,6 +42,7 @@ type SetValue<T> = Dispatch<SetStateAction<T>>;
 
 type Options = {
   activeCalendarScope: CalendarScope;
+  setActiveCalendarScope: SetValue<CalendarScope>;
   activeToolbarMenu: ToolbarMenu | null;
   applyScheduleItemsToStore: (items: ScheduleItem[]) => void;
   commitAddHandoffPresentation: (kind: 'manual' | 'quick') => void;
@@ -87,6 +88,7 @@ type Options = {
  */
 export function useScheduleIndexToolbarActions({
   activeCalendarScope,
+  setActiveCalendarScope,
   activeToolbarMenu,
   applyScheduleItemsToStore,
   commitAddHandoffPresentation,
@@ -151,11 +153,15 @@ export function useScheduleIndexToolbarActions({
     try {
       const item = await createScheduleForAddItem({
         ...payload,
-        calendarId: getScheduleCreationCalendarId(
-          activeCalendarScope,
-          payload.category,
-        ),
+        // Explicit personal selection must survive a shared calendar filter.
+        calendarId: payload.category.calendarId ?? (payload.calendarId === undefined
+          ? getScheduleCreationCalendarId(activeCalendarScope, payload.category)
+          : payload.calendarId),
       });
+      const destination = normalizeCalendarScope(item.calendarId ?? 'personal', scheduleCalendars);
+      if (activeCalendarScope !== 'all' && activeCalendarScope !== destination) {
+        setActiveCalendarScope(destination);
+      }
       dispatch({ type: 'ADD_ITEM', item });
       dispatch({ type: 'SET_LOADING', loading: false });
       // Existing month entries were updated optimistically by the API

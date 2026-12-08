@@ -4,6 +4,7 @@ import { AccessibilityInfo, Alert, Pressable, StyleSheet, Text, View, useWindowD
 import { arrivalLeadOptions } from "../schedule/arrivalLead";
 import { readArrivalLeadPreference, saveArrivalLeadPreference } from "../schedule/arrivalLeadPreference";
 import { useTheme, type ThemePreference } from "../theme/ThemeContext";
+import { typography } from "../theme/typography";
 
 type Setting = "arrival" | "theme";
 const themeNames = { system: "시스템", light: "라이트", dark: "다크" } satisfies Record<ThemePreference, string>;
@@ -42,7 +43,7 @@ function Choice({ label, checked, onPress, disabled }: { label: string; checked:
     const ink = checked ? (mode === "dark" ? "#ADCFFF" : "#174DAB") : colors.textPrimary;
     return <Pressable accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked, disabled }}
         onPress={onPress} disabled={disabled} style={({ pressed }) => [styles.choice, { opacity: pressed ? 0.65 : 1 }]}>
-        <Text style={[styles.choiceLabel, { color: ink, fontWeight: checked ? "700" : "400" }]}>{label}</Text>
+        <Text style={[styles.choiceLabel, checked && styles.checkedLabel, { color: ink }]}>{label}</Text>
         {checked && <Ionicons accessible={false} name="checkmark-outline" size={21} color={ink} />}
     </Pressable>;
 }
@@ -51,6 +52,7 @@ export default function ProfileAppSettings({ memberId, defaultOriginName, places
     memberId?: number; defaultOriginName?: string | null; placesRef: React.RefObject<View | null>; onOpenPlaces: () => void;
 }) {
     const { colors, mode, preference, setPreference } = useTheme();
+    const panelColor = mode === "dark" ? colors.surface : colors.surface2;
     const { fontScale } = useWindowDimensions();
     const [expanded, setExpanded] = useState<Setting>();
     const [lead, setLead] = useState<number>();
@@ -85,8 +87,8 @@ export default function ProfileAppSettings({ memberId, defaultOriginName, places
         {memberId ? <>
             <SettingRow title="도착 여유시간" value={lead === undefined ? undefined : leadName(lead)} buttonRef={arrivalRef}
                 expanded={expanded === "arrival"} disabled={saving || lead === undefined} onPress={() => setExpanded(expanded === "arrival" ? undefined : "arrival")} />
-            {expanded === "arrival" && <View style={[styles.panel, { backgroundColor: colors.surface2 }]}>
-                <Text style={[styles.hint, { color: mode === "dark" ? "#A1A1A6" : colors.textSecondary }]}>새 대중교통·자차 일정에 적용돼요.</Text>
+            {expanded === "arrival" && <View style={[styles.panel, { backgroundColor: panelColor }]}>
+                <Text style={[styles.hint, { color: colors.textSecondary }]}>새 대중교통·자차 일정에 적용돼요.</Text>
                 <View accessibilityRole="radiogroup" accessibilityLabel="도착 여유시간 선택">
                     {arrivalLeadOptions.map(minutes => <Choice key={minutes} label={leadName(minutes)} checked={minutes === lead}
                         disabled={saving} onPress={() => void selectLead(minutes)} />)}
@@ -98,7 +100,7 @@ export default function ProfileAppSettings({ memberId, defaultOriginName, places
         <SettingRow title="화면 테마" value={themeNames[preference]} buttonRef={themeRef} expanded={expanded === "theme"}
             disabled={saving} onPress={() => setExpanded(expanded === "theme" ? undefined : "theme")} />
         {expanded === "theme" && <View accessibilityRole="radiogroup" accessibilityLabel="화면 테마 선택"
-            style={[styles.panel, { backgroundColor: colors.surface2 }]}>
+            style={[styles.panel, { backgroundColor: panelColor }]}>
             {themeOptions.map(option => <Choice key={option} label={themeNames[option]} checked={preference === option}
                 onPress={() => { setPreference(option); closeSelection(themeRef); }} />)}
         </View>}
@@ -109,10 +111,11 @@ const styles = StyleSheet.create({
     row: { flexDirection: "row", gap: 10, alignItems: "center", minHeight: 52, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
     rowContent: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
     stacked: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
-    title: { fontSize: 16, fontWeight: "500", flexShrink: 1 },
-    value: { fontSize: 15, flexShrink: 1 },
-    panel: { paddingHorizontal: 16, paddingVertical: 4 },
-    hint: { fontSize: 13, marginTop: 10, marginBottom: 4 },
+    title: { ...typography.body, flexShrink: 1 },
+    value: { ...typography.body, flexShrink: 1 },
+    panel: { marginVertical: 8, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 4 },
+    hint: { ...typography.caption, marginTop: 10, marginBottom: 4 },
     choice: { minHeight: 48, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-    choiceLabel: { flexShrink: 1, fontSize: 16 },
+    choiceLabel: { ...typography.body, flexShrink: 1 },
+    checkedLabel: { fontWeight: "700" },
 });

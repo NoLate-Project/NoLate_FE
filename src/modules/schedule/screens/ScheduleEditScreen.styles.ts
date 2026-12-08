@@ -1,3 +1,4 @@
+import { typography } from "../../theme/typography";
 import { StyleSheet } from "react-native";
 
 /** ScheduleEditScreen 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -12,6 +13,9 @@ const styles = StyleSheet.create({
         flex: 1,
         padding: 20,
     },
+    errorTitle: { fontSize: 16, fontWeight: "700" },
+    errorActions: { flexDirection: "row", gap: 16, marginTop: 16 },
+    errorActionText: { fontWeight: "800" },
     editBody: {
         flex: 1,
     },
@@ -21,7 +25,7 @@ const styles = StyleSheet.create({
         zIndex: 2,
     },
     scrollContent: {
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
         paddingBottom: 36,
     },
     pageContent: {
@@ -30,7 +34,11 @@ const styles = StyleSheet.create({
         alignSelf: "center",
     },
     formPageContent: {
-        paddingTop: 6,
+        paddingTop: 16,
+    },
+    memoGroup: {
+        paddingTop: 16,
+        paddingBottom: 4,
     },
     categoryDismissLayer: {
         ...StyleSheet.absoluteFillObject,
@@ -54,11 +62,9 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     navigationTitle: {
+        ...typography.navigation,
         flex: 1,
         minWidth: 0,
-        fontSize: 18,
-        lineHeight: 24,
-        fontWeight: "700",
         textAlign: "center",
     },
     navigationSaveButton: {
@@ -70,10 +76,8 @@ const styles = StyleSheet.create({
     },
     navigationSaveTextDark: { color: "#9FC8FF" },
     navigationSaveText: {
+        ...typography.action,
         color: "#185ACC",
-        fontSize: 15,
-        lineHeight: 20,
-        fontWeight: "700",
     },
     navigationSaveButtonLarge: {
         width: "auto",
@@ -92,39 +96,34 @@ const styles = StyleSheet.create({
         lineHeight: undefined,
         textAlign: "right",
     },
-    label:        { marginBottom: 6, fontSize: 14, lineHeight: 17, fontWeight: "600" },
+    label: { ...typography.label, marginBottom: 4 },
     pickerMonthTitle: {
         fontSize: 16,
         fontWeight: "700",
     },
+    fieldFocused: { borderBottomWidth: 1 },
     input: {
-        borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 12, marginBottom: 14,
+        borderBottomWidth: 0,
+        backgroundColor: "transparent", paddingHorizontal: 0, paddingTop: 4, paddingBottom: 8,
     },
     notesInput: {
-        minHeight: 76,
-        fontSize: 15,
-        lineHeight: 21,
-        fontWeight: "400",
+        ...typography.body,
+        minHeight: 48,
         textAlignVertical: "top",
     },
     titleInputWrap: {
-        minHeight: 56,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 14,
-        paddingLeft: 12,
-        paddingRight: 8,
-        marginBottom: 14,
+        minHeight: 52,
+        borderBottomWidth: 0,
+        backgroundColor: "transparent",
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
     },
     titleInput: {
+        ...typography.eventTitle,
         flex: 1,
         minWidth: 0,
         paddingVertical: 12,
-        fontSize: 19,
-        lineHeight: 25,
-        fontWeight: "700",
     },
     titleInputWrapLarge: {
         paddingHorizontal: 0,
@@ -135,16 +134,12 @@ const styles = StyleSheet.create({
         flex: 0,
         minHeight: 52,
         maxHeight: 212,
-        paddingHorizontal: 12,
-        borderRadius: 14,
         textAlignVertical: "top",
     },
     categoryInlineChip: {
         maxWidth: 128,
-        minHeight: 34,
-        borderWidth: 1,
-        borderRadius: 999,
-        paddingHorizontal: 9,
+        minHeight: 44,
+        paddingHorizontal: 0,
         paddingVertical: 5,
         flexDirection: "row",
         alignItems: "center",
@@ -159,13 +154,11 @@ const styles = StyleSheet.create({
         alignSelf: "flex-start",
         minHeight: 44,
         maxWidth: "100%",
-        paddingHorizontal: 12,
         paddingVertical: 7,
     },
     categoryInlineText: {
+        ...typography.control,
         flexShrink: 1,
-        fontSize: 12,
-        fontWeight: "600",
     },
     categoryInlineChevron: {
         width: 13,
@@ -174,7 +167,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     pickerContainer: {
-        borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden",
+        overflow: "hidden",
     },
     deleteAction: {
         minHeight: 48,

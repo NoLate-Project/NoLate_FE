@@ -1,3 +1,4 @@
+import { darkSurfaces } from "../../../theme/darkSurfaces";
 import { StyleSheet } from "react-native";
 
 /** CalendarGlassSurface 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -15,7 +16,7 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(255, 255, 255, 0.79)",
     },
     solidCardSurfaceDark: {
-        backgroundColor: "rgba(9, 10, 13, 0.96)",
+        backgroundColor: darkSurfaces.surface,
     },
     solidCardSurfaceLight: {
         backgroundColor: "rgba(255, 255, 255, 0.84)",

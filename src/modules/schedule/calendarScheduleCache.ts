@@ -135,6 +135,8 @@ function toPersistedScheduleItem(schedule: ScheduleItem): ScheduleItem {
         sharePermission: item.sharePermission,
         shareContentMode: item.shareContentMode,
         travelCollaborationEnabled: item.travelCollaborationEnabled,
+        personalTravelEnabled: item.personalTravelEnabled,
+        canMoveSchedule: item.canMoveSchedule,
         updatedAt: item.updatedAt,
     };
 }

@@ -1,0 +1,133 @@
+import {Ionicons} from "@expo/vector-icons";
+import React, {useState} from "react";
+import {Keyboard, Pressable, StyleSheet as S, Text, View} from "react-native";
+import {useTheme} from "../../../theme/ThemeContext";
+import {scheduleSummaryDay} from "../../scheduleFormDate";
+import {formatRouteClock, formatRouteDuration} from "../../routeInfo";
+import {hhmmText, type PickerType} from "./scheduleAddModalModel";
+import ArrivalLeadControl from "../ArrivalLeadControl";
+import type {ScheduleTravelTimeProps} from "./ScheduleTravelTimes";
+
+// Simulator proposal for the same-day car trip in the rehearsal fixture.
+type Props = {
+  appointment: Date; endTime: Date; hasEndTime: boolean;
+  picker: PickerType | null; togglePicker: (key: PickerType) => void;
+  arrivalLead: number; travel: ScheduleTravelTimeProps; categoryDefault: number;
+};
+
+export default function TimeEditorProposal({appointment, endTime, hasEndTime, picker, togglePicker, arrivalLead, travel, categoryDefault}: Props) {
+  const {colors:c, mode} = useTheme();
+  const [editing,setEditing] = useState(false);
+  const [leadOpen,setLeadOpen] = useState(false);
+  const ink = {color:c.textPrimary};
+  const muted = mode==="dark" ? "#AEAEB2" : c.textSecondary;
+  const blue = mode==="dark" ? "#9FC8FF" : "#185ACC";
+  const subtitle = {color:muted};
+  const accent = {color:blue};
+  const duration = travel.travelMinutes ?? travel.savedAlarmEstimate?.travelMinutes ?? travel.routeInfo?.totalDurationMinutes ?? 0;
+  const depart = new Date(+appointment - (duration + arrivalLead) * 60000);
+  const clock = (depart.toDateString() === appointment.toDateString() ? "" : "전날 ") + formatRouteClock(depart);
+  const date = scheduleSummaryDay(appointment);
+  const isDefault = arrivalLead===categoryDefault;
+  const leadValue = arrivalLead ? formatRouteDuration(arrivalLead) : "없음";
+  const divider = {height:S.hairlineWidth,backgroundColor:c.inputBorder};
+  const surface = [s.wrap,{backgroundColor:c.surface2}];
+  function choose(key: PickerType) {
+    setLeadOpen(false);
+    togglePicker(key);
+  }
+  function timeRow(label:string, value: Date, key: PickerType) {
+    const selected = key===picker;
+    return <Pressable accessibilityRole="button" accessibilityLabel={label+" 시간 "+hhmmText(value)}
+        accessibilityState={{expanded:selected}} onPress={()=>choose(key)} style={({pressed})=>[s.row,pressed&&s.pressed]}>
+      <Text style={[s.label,ink]}>{label}</Text>
+      <View style={[s.field,{backgroundColor:selected ? (mode==="dark"?"#334257":"#EAF2FF") : c.surface}]}>
+        <Text style={[s.clock, selected?accent:ink]}>{hhmmText(value)}</Text>
+      </View>
+    </Pressable>;
+  }
+  if (!editing) return (
+    <Pressable accessibilityRole="button" accessibilityLabel="일정 시간 편집"
+      accessibilityValue={{text:date+", "+clock+" 출발, "+hhmmText(appointment)+" 시작"}}
+      onPress={()=>{Keyboard.dismiss();setEditing(true)}}
+      style={({pressed})=>[surface,s.closed,pressed&&s.pressed]}>
+      <View style={s.between}>
+        <Text style={[s.date,ink]}>{date}</Text>
+        <Ionicons name="pencil-outline" size={19} color={blue} accessible={false}/>
+      </View>
+      <View style={s.times}>
+        <Text style={[s.clock,accent]}>{clock}<Text style={s.role}> 출발</Text></Text>
+        <Ionicons name="arrow-forward-outline" size={16} color={muted} accessible={false}/>
+        <Text style={[s.clock,ink]}>{hhmmText(appointment)}<Text style={s.role}> 시작</Text></Text>
+      </View>
+    </Pressable>
+  );
+  return (
+    <View style={[surface,s.open]}>
+      <View style={s.between}>
+        <Pressable accessibilityRole="button" accessibilityLabel="날짜 변경" onPress={()=>choose("startDate")}
+          style={({pressed})=>[s.dateButton,pressed&&s.pressed]}>
+          <Text style={[s.date,ink]}>{date}</Text>
+          <Ionicons name="chevron-down-outline" size={15} color={muted} accessible={false}/>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="시간 편집 완료"
+          style={({pressed})=>[s.done,pressed&&s.pressed]} onPress={()=>{if(picker)togglePicker(picker);setLeadOpen(false);setEditing(false)}}>
+          <Text style={[s.action,accent]}>완료</Text>
+        </Pressable>
+      </View>
+      {timeRow("시작",appointment,"startTime")}
+      {hasEndTime && timeRow("종료",endTime,"endTime")}
+      <View style={[divider,s.rule]}/>
+      <Pressable accessibilityLabel="도착 여유" accessibilityRole="button" accessibilityState={{expanded:leadOpen}}
+        accessibilityValue={{text:(isDefault?"카테고리 기본값 ":"이 일정만 ")+leadValue}}
+        onPress={()=>{if(picker)togglePicker(picker);setLeadOpen(!leadOpen)}}
+        style={({pressed})=>[s.row,pressed&&s.pressed]}>
+        <Text style={[s.label,ink]}>도착 여유</Text>
+        <View style={s.valueGroup}>
+          <Text style={[s.source,subtitle]}>{isDefault?"카테고리 기본":"이 일정만"}</Text>
+          {!leadOpen && <Text style={[s.value,ink]}>{leadValue}</Text>}
+          <Ionicons name={leadOpen?"chevron-up-outline":"chevron-down-outline"} size={16} color={muted} accessible={false}/>
+        </View>
+      </Pressable>
+      {leadOpen && <View>
+        <ArrivalLeadControl variant="preview" minutes={arrivalLead}
+          onChange={value=>travel.onArrivalLeadChange?.(value)}/>
+        {!isDefault && <Pressable accessibilityRole="button" accessibilityLabel="기본값으로 복원"
+          onPress={()=>{travel.onArrivalLeadChange?.(categoryDefault);setLeadOpen(false)}}
+          style={({pressed})=>[s.restore,pressed&&s.pressed]}>
+          <Ionicons name="refresh-outline" size={15} color={blue} accessible={false}/>
+          <Text style={[s.restoreLabel,accent]}>기본값으로 복원</Text>
+        </Pressable>}
+      </View>}
+      <View style={[divider,leadOpen&&isDefault&&{marginTop:12}]}/>
+      <View style={s.row} accessible accessibilityLabel={"예상 출발 "+clock} accessibilityLiveRegion="polite">
+        <Text style={[s.label,subtitle]}>예상 출발</Text>
+        <Text style={[s.clock,accent]}>{clock}</Text>
+      </View>
+    </View>
+  );
+}
+
+const s=S.create({
+  wrap:{borderRadius:14,marginBottom:16,paddingHorizontal:16},
+  closed:{paddingVertical:16,gap:12},
+  between:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},
+  date:{fontSize:15,fontWeight:"600"},
+  times:{flexDirection:"row",gap:10,alignItems:"center",flexWrap:"wrap"},
+  clock:{fontSize:16,fontWeight:"600",fontVariant:["tabular-nums"]},
+  role:{fontSize:14,fontWeight:"500"},
+  open:{paddingTop:3,paddingBottom:2},
+  dateButton:{minHeight:44,flexDirection:"row",gap:6,alignItems:"center"},
+  done:{minWidth:44,minHeight:44,alignItems:"flex-end",justifyContent:"center"},
+  action:{fontSize:15,fontWeight:"600"},
+  pressed:{opacity:0.54},
+  row:{minHeight:48,flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8},
+  field:{minWidth:106,minHeight:34,borderRadius:9,paddingHorizontal:12,alignItems:"center",justifyContent:"center"},
+  label:{fontSize:15,fontWeight:"500"},
+  value:{fontSize:15,fontWeight:"600"},
+  rule:{marginTop:6},
+  valueGroup:{flexDirection:"row",alignItems:"center",gap:8,flexShrink:1},
+  source:{fontSize:13,fontWeight:"500"},
+  restore:{minHeight:44,alignItems:"center",justifyContent:"flex-end",gap:4,flexDirection:"row"},
+  restoreLabel:{fontSize:14,fontWeight:"500"},
+});

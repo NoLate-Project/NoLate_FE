@@ -84,7 +84,7 @@ jest.mock("../src/modules/theme/ThemeContext", () => ({
 jest.mock("../src/ui/BrandedLoader", () => "BrandedLoader");
 
 import ScheduleCalendarsScreen from "../app/schedule/calendars";
-import { createScheduleCalendar } from "../src/api/scheduleCalendars";
+import { createScheduleCalendar, updateScheduleCalendarMember } from "../src/api/scheduleCalendars";
 import type {
     ScheduleCalendar,
     ScheduleCalendarMember,
@@ -174,6 +174,50 @@ describe("schedule calendar departure-alarm recovery", () => {
         }
     }
 
+    async function openCalendarList() {
+        const selector = renderer!.root.findByProps({ accessibilityHint: "다른 캘린더를 선택하거나 새로 만들어요" });
+        expect(selector.props.disabled).toBe(false);
+        await act(async () => selector.props.onPress());
+    }
+
+    async function selectCalendar(title: string) {
+        await openCalendarList();
+        await act(async () => findPressableByText(renderer!.root, title).props.onPress());
+    }
+
+    it("소유자가 멤버의 역할을 고르고 저장해야 공동 소유자로 변경된다", async () => {
+        const editor = { ...familyMember, id: 72, role: "EDITOR" as const, name: "서연", memberId: 2 };
+        mockGetScheduleCalendarMembers.mockResolvedValue([familyMember, editor]);
+        jest.mocked(updateScheduleCalendarMember).mockResolvedValueOnce({ ...editor, role: "CO_OWNER" });
+        await renderScreen();
+        const root = renderer!.root;
+        await act(async () => root.findByProps({ accessibilityLabel: "서연, 편집, 권한 관리" }).props.onPress());
+        await act(async () => root.findByProps({ accessibilityLabel: "공동 소유자" }).props.onPress());
+        expect(updateScheduleCalendarMember).not.toHaveBeenCalled();
+        expect(getRenderedText(root)).toContain("소유권 이전");
+        await act(async () => findPressableByText(root, "권한 저장").props.onPress());
+        expect(updateScheduleCalendarMember).toHaveBeenCalledWith(7, 2, { role: "CO_OWNER" });
+        expect(root.findByProps({ accessibilityLabel: "서연, 공동 소유자, 권한 관리" }).props.accessibilityState.expanded).toBe(false);
+    });
+
+    it("공동 소유자는 일반 멤버만 관리할 수 있고 공개 범위와 소유권은 변경할 수 없다", async () => {
+        calendarResponse = [{ ...ownerCalendar, myRole: "CO_OWNER", defaultContentMode: "SCHEDULE_ONLY" }];
+        mockGetScheduleCalendarMembers.mockResolvedValue([familyMember,
+            { ...familyMember, id: 72, role: "EDITOR", name: "서연", memberId: 2 },
+            { ...familyMember, id: 73, role: "CO_OWNER", name: "지우", memberId: 3 }]);
+        await renderScreen();
+        const root = renderer!.root;
+        expect(root.findByProps({ accessibilityLabel: "지우, 공동 소유자" }).props.disabled).toBe(true);
+        expect(root.findByProps({ accessibilityLabel: "가족 멤버, 소유자" }).props.disabled).toBe(true);
+        expect(root.findByProps({ accessibilityLabel: "가족 멤버 초대" })).toBeDefined();
+        await act(async () => root.findByProps({ accessibilityLabel: "서연, 편집, 권한 관리" }).props.onPress());
+        expect(root.findAllByProps({ accessibilityLabel: "공동 소유자" })).toHaveLength(0);
+        expect(getRenderedText(root)).toContain("멤버 내보내기");
+        expect(getRenderedText(root)).toContain("내 경로는 나만 볼 수 있어요");
+        expect(getRenderedText(root)).not.toMatch(/소유권 이전|캘린더 보관|경로 미설정 알림/);
+        expect(root.findAllByProps({ accessibilityLabel: "일정과 경로" })).toHaveLength(0);
+    });
+
     it("새 캘린더는 색상과 공유 범위를 한 번에 하나씩 열고 선택한 값으로 한 번만 만든다", async () => {
         const creation = deferred<ScheduleCalendar>();
         jest.mocked(createScheduleCalendar).mockReturnValueOnce(creation.promise);
@@ -181,6 +225,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         const root = renderer!.root;
         const field = (accessibilityLabel: string) => root.findByProps({ accessibilityLabel });
         const press = async (label: string) => act(async () => field(label).props.onPress());
+        await openCalendarList();
         expect(field("새 캘린더 만들기").props.accessibilityState.expanded).toBe(false);
         expect(root.findAllByProps({ accessibilityLabel: "새 캘린더 이름" })).toHaveLength(0);
         await press("새 캘린더 만들기");
@@ -196,8 +241,8 @@ describe("schedule calendar departure-alarm recovery", () => {
         await press("공유 범위");
         expect(root.findAllByProps({ accessibilityLabel: "파랑 색상" })).toHaveLength(0);
         expect(field("일정만").props.accessibilityState.selected).toBe(true);
-        await press("일정 + 각자 경로");
-        expect(field("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        await press("일정과 경로");
+        expect(field("공유 범위").props.accessibilityValue.text).toBe("일정과 경로");
         await press("표시 색상");
         expect(root.findAllByProps({ accessibilityLabel: "일정만" })).toHaveLength(0);
         await press("보라 색상");
@@ -221,7 +266,7 @@ describe("schedule calendar departure-alarm recovery", () => {
             creation.resolve(secondOwnerCalendar);
             await creation.promise;
         });
-        expect(field("새 캘린더 만들기").props.accessibilityState.expanded).toBe(false);
+        expect(root.findAllByProps({ accessibilityLabel: "새 캘린더 만들기" })).toHaveLength(0);
         expect(root.findAllByProps({ accessibilityLabel: "새 캘린더 이름" })).toHaveLength(0);
         expect(field("업무, 소유자, 1명").props.accessibilityState.selected).toBe(true);
     });
@@ -305,7 +350,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         calendarResponse = [ownerCalendar, secondOwnerCalendar];
         await renderScreen();
         const root = renderer!.root;
-        await act(async () => findPressableByText(root, "업무").props.onPress());
+        await selectCalendar("업무");
         await act(async () => {
             root.findByProps({ accessibilityLabel: "업무 카테고리 관리" }).props.onPress();
         });
@@ -340,9 +385,9 @@ describe("schedule calendar departure-alarm recovery", () => {
         await act(async () => input().props.onChangeText("  가족 모임  "));
         expect(save().props.disabled).toBe(false);
 
-        await act(async () => findPressableByText(root, "업무").props.onPress());
+        await selectCalendar("업무");
         expect(root.findAllByProps({ accessibilityLabel: "캘린더 이름" })).toHaveLength(0);
-        await act(async () => findPressableByText(root, "가족").props.onPress());
+        await selectCalendar("가족");
         expect(input().props.value).toBe("  가족 모임  ");
         await act(async () => save().props.onPress());
         expect(mockUpdateScheduleCalendar).toHaveBeenCalledWith(7, { title: "가족 모임" });
@@ -505,7 +550,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         await act(async () => { action(); action(); });
         expect(chooseScope().props.accessibilityState).toMatchObject({ disabled: true, busy: true });
 
-        await act(async () => findPressableByText(renderer!.root, secondOwnerCalendar.title).props.onPress());
+        await selectCalendar(secondOwnerCalendar.title);
         await flushMicrotasks();
         await act(async () => {
             update.resolve({ ...ownerCalendar, defaultContentMode: "SCHEDULE_ONLY" });
@@ -514,7 +559,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         await flushMicrotasks();
         expect(chooseScope().props.accessibilityState.selected).toBe(false);
 
-        await act(async () => findPressableByText(renderer!.root, ownerCalendar.title).props.onPress());
+        await selectCalendar(ownerCalendar.title);
         await flushMicrotasks();
         expect(chooseScope().props.accessibilityState).toMatchObject({ selected: true, disabled: false });
         expect(mockUpdateScheduleCalendar).toHaveBeenCalledTimes(1);
@@ -529,7 +574,7 @@ describe("schedule calendar departure-alarm recovery", () => {
             .find(node => typeof node.props.onValueChange === "function")!;
         await act(async () => { void reminder().props.onValueChange(false); });
         expect(reminder().props.accessibilityState).toMatchObject({ disabled: true, busy: true });
-        await act(async () => findPressableByText(renderer!.root, secondOwnerCalendar.title).props.onPress());
+        await selectCalendar(secondOwnerCalendar.title);
         await flushMicrotasks();
         await act(async () => {
             update.resolve({ ...familyMember, routeReminderEnabled: false });
@@ -537,7 +582,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         });
         expect(reminder().props.value).toBe(true);
 
-        await act(async () => findPressableByText(renderer!.root, ownerCalendar.title).props.onPress());
+        await selectCalendar(ownerCalendar.title);
         await flushMicrotasks();
         expect(reminder().props.value).toBe(false);
         expect(mockUpdateMyScheduleCalendarPreferences).toHaveBeenCalledWith(ownerCalendar.id, false);
@@ -554,7 +599,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         const scheduleAndTravelOptions = renderer!.root.findAll((node) => (
             typeof node.props.onPress === "function"
             && node.props.accessibilityState?.selected === false
-            && getRenderedText(node).includes("일정 + 각자 경로")
+            && getRenderedText(node).includes("일정과 경로")
         ));
         const selectedCalendarOption = scheduleAndTravelOptions[scheduleAndTravelOptions.length - 1];
         expect(selectedCalendarOption).toBeDefined();
@@ -690,9 +735,7 @@ describe("schedule calendar departure-alarm recovery", () => {
         mockArchiveScheduleCalendar.mockResolvedValue(undefined);
         await renderScreen();
 
-        await act(async () => {
-            findPressableByText(renderer!.root, secondOwnerCalendar.title).props.onPress();
-        });
+        await selectCalendar(secondOwnerCalendar.title);
 
         expect(renderer!.root.findAll((node) => (
             typeof node.props.onPress === "function"
@@ -755,9 +798,7 @@ describe("schedule calendar departure-alarm recovery", () => {
             "일정만",
             (node) => node.props.accessibilityState?.selected === false,
         ).props.onPress;
-        await act(async () => {
-            findPressableByText(renderer!.root, secondOwnerCalendar.title).props.onPress();
-        });
+        await selectCalendar(secondOwnerCalendar.title);
         jest.mocked(Alert.alert).mockClear();
 
         await act(async () => {

@@ -48,7 +48,7 @@ import { useScreenFirstPaintPerformance } from "../../src/modules/performance/us
 import { useImmediateNavigationTransition } from "../../src/modules/performance/ImmediateNavigationTransition";
 import { useSystemReduceMotion } from "../../src/modules/performance/useSystemReduceMotion";
 import CalendarItemCreator from "../../src/routeSupport/schedule/CalendarItemCreator";
-import { CALENDAR_COLORS, ColorPicker, ContentModeControl, MemberRow, roleLabel } from "../../src/routeSupport/schedule/CalendarsSettingsComponents";
+import { CALENDAR_COLORS, ColorPicker, ContentModeControl, MemberRow, canManageMember, roleLabel } from "../../src/routeSupport/schedule/CalendarsSettingsComponents";
 
 const BRAND_BLUE = "#2F80FF";
 const settingsEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
@@ -62,7 +62,7 @@ function errorMessage(error: unknown) {
 
 /** 공유 콘텐츠 모드를 초대 시트 부제에 사용할 한글 문구로 변환합니다. */
 function contentModeLabel(mode: ScheduleShareContentMode) {
-    return mode === "SCHEDULE_AND_TRAVEL" ? "일정 + 각자 경로" : "일정만";
+    return mode === "SCHEDULE_AND_TRAVEL" ? "일정과 경로" : "일정만";
 }
 
 /** 공유 캘린더 생성·선택·멤버 관리 흐름을 조율하는 설정 화면입니다. */
@@ -78,6 +78,9 @@ export default function ScheduleCalendarsScreen() {
     const { colors, mode } = useTheme();
     const largeText = useWindowDimensions().fontScale > 1.35;
     const reduceMotion = useSystemReduceMotion();
+    const [choosing, setChoosing] = useState(false);
+    const [expandedMember, setExpandedMember] = useState<number | null>(null);
+    const changingRole = useRef(false);
     const [showCreateForm, setShowCreateForm] = useState(false);
     const requestedCalendarId = useMemo(() => {
         const requestedId = Number(params.id);
@@ -134,12 +137,15 @@ export default function ScheduleCalendarsScreen() {
         [calendars, selectedId],
     );
     const isOwner = selected?.myRole === "OWNER";
+    const canInvite = isOwner || selected?.myRole === "CO_OWNER";
     const editingTitle = selected ? titleDrafts[selected.id] : undefined;
     const canSaveTitle = editingTitle !== undefined && editingTitle.trim().length > 0
         && editingTitle.trim() !== selected?.title && !busy;
     const hasSelectedDetail = !!selected && detailCalendarId === selected.id;
     const detailReady = isFocused && calendarListVerified && hasSelectedDetail;
-    const accent = mode === "dark" ? "#8BB7FF" : BRAND_BLUE;
+    const accent = mode === "dark" ? "#8BB7FF" : "#205CC6";
+    const buttonInk = mode === "dark" ? "#08152B" : "#FFFFFF";
+    const detailInk = mode === "dark" ? "#AEAEB2" : "#595961";
     const subtleAccent = mode === "dark" ? "#26354A" : "#EFF4FC";
     const destructive = mode === "dark" ? "#FF6961" : "#D70015";
     const destructiveBorderStyle = { borderColor: destructive };
@@ -157,6 +163,7 @@ export default function ScheduleCalendarsScreen() {
         returnCategoryIdRef.current = null;
         detailCalendarIdRef.current = null;
         membersRequestIdRef.current += 1;
+        setExpandedMember(null);
         setSelectedId(calendarId);
         setDetailCalendarId(null);
         setDetailLoadError(null);
@@ -176,6 +183,7 @@ export default function ScheduleCalendarsScreen() {
     };
 
     const selectCalendarRow = (calendarId: number) => {
+        setChoosing(false);
         if (showCreateForm) {
             if (creatingCalendar.current) return;
             Keyboard.dismiss();
@@ -350,6 +358,7 @@ export default function ScheduleCalendarsScreen() {
                 defaultContentMode: newContentMode,
             });
             setCalendars((current) => [...current, created]);
+            setChoosing(false);
             selectCalendar(created.id);
             setShowCreateForm(false);
             setNewTitle("");
@@ -425,24 +434,30 @@ export default function ScheduleCalendarsScreen() {
 
     const changeMemberRole = useCallback(async (
         member: ScheduleCalendarMember,
-        role: "VIEWER" | "EDITOR",
+        role: "VIEWER" | "EDITOR" | "CO_OWNER",
     ) => {
         if (
             !selected
             || busy
+            || changingRole.current
+            || !canManageMember(selected.myRole, member.role)
+            || (role === "CO_OWNER" && selected.myRole !== "OWNER")
             || member.role === role
             || !isCurrentDetailTarget(selected.id)
         ) return;
         const targetId = selected.id;
+        changingRole.current = true;
         setBusy(true);
         try {
             const updated = await updateScheduleCalendarMember(targetId, member.memberId, { role });
             if (isCurrentDetailTarget(targetId)) {
+                setExpandedMember(null);
                 setMembers((current) => current.map((item) => item.id === updated.id ? updated : item));
             }
         } catch (error) {
             Alert.alert("권한 변경 실패", errorMessage(error));
         } finally {
+            changingRole.current = false;
             setBusy(false);
         }
     }, [busy, isCurrentDetailTarget, selected]);
@@ -451,7 +466,7 @@ export default function ScheduleCalendarsScreen() {
         if (
             !selected
             || busy
-            || selected.myRole !== "OWNER"
+            || !canManageMember(selected.myRole, member.role)
             || !isCurrentDetailTarget(selected.id)
             || pendingConfirmationRef.current !== null
         ) return;
@@ -460,7 +475,7 @@ export default function ScheduleCalendarsScreen() {
         const confirmationKey = `remove:${targetId}:${member.id}`;
         const runningKey = `${confirmationKey}:running`;
         pendingConfirmationRef.current = confirmationKey;
-        Alert.alert("멤버 제거", `${member.name || member.email || `회원 #${member.memberId}`}님을 제거할까요?`, [
+        Alert.alert("멤버 제거", `${member.name || member.email || `회원 #${member.memberId}`}님을 내보낼까요? 이 캘린더를 더 이상 볼 수 없어요.`, [
             {
                 text: "취소",
                 style: "cancel",
@@ -519,7 +534,7 @@ export default function ScheduleCalendarsScreen() {
         const confirmationKey = `transfer:${targetId}:${member.id}`;
         const runningKey = `${confirmationKey}:running`;
         pendingConfirmationRef.current = confirmationKey;
-        Alert.alert("소유권 이전", `${member.name || member.email || `회원 #${member.memberId}`}님에게 이전할까요?`, [
+        Alert.alert("소유권 이전", `${member.name || member.email || `회원 #${member.memberId}`}님에게 소유권을 넘길까요? 내 권한은 편집으로 바뀌어요.`, [
             {
                 text: "취소",
                 style: "cancel",
@@ -698,7 +713,26 @@ export default function ScheduleCalendarsScreen() {
                 scrollEventThrottle={16}
                 contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}
             >
-                {!focusedCalendarView && <>
+                {selected && (
+                    <Pressable accessibilityRole={focusedCalendarView ? "header" : "button"}
+                        accessibilityLabel={choosing ? "캘린더 목록 닫기" : `${selected.title}, ${roleLabel(selected.myRole)}, ${selected.memberCount}명`}
+                        accessibilityHint={focusedCalendarView ? undefined : "다른 캘린더를 선택하거나 새로 만들어요"}
+                        accessibilityState={{ expanded: choosing, selected: !choosing, disabled: creatingCalendar.current }}
+                        disabled={focusedCalendarView || creatingCalendar.current}
+                        onPress={() => { setChoosing(value => !value); setShowCreateForm(false); setExpandedMember(null); }}
+                        style={styles.calendarSelector}>
+                        <View style={[styles.calendarMark, { backgroundColor: selected.color }]} />
+                        <View style={styles.rowText}>
+                            <Animated.Text key={savedTitle?.calendarId === selected.id ? savedTitle.revision : 0}
+                                entering={savedTitle?.calendarId === selected.id ? calendarDetailEntry : undefined}
+                                style={[styles.detailTitle, { color: colors.textPrimary }]}>{selected.title}</Animated.Text>
+                            <Text style={[styles.rowMeta, { color: colors.textSecondary }]}>내 권한 · {roleLabel(selected.myRole)}</Text>
+                        </View>
+                        {!focusedCalendarView && <Ionicons accessible={false} name={choosing ? "chevron-up-outline" : "chevron-down-outline"}
+                            size={20} color={colors.textSecondary} />}
+                    </Pressable>
+                )}
+                {!focusedCalendarView && (choosing || showCreateForm || !selected) && <>
                 <CalendarItemCreator kind="캘린더" expanded={showCreateForm}
                     onToggle={() => setShowCreateForm(open => !open)}
                     title={newTitle} onTitleChange={setNewTitle}
@@ -772,41 +806,92 @@ export default function ScheduleCalendarsScreen() {
                         이 공유 캘린더를 열 수 없어요.
                     </Text>
                 ) : null}
-                {selected && (!showCreateForm || focusedCalendarView) ? (detailReady || (hasSelectedDetail && returnCategoryIdRef.current === selected.id)) ? (
+                {selected && ((!showCreateForm && !choosing) || focusedCalendarView) ? (detailReady || (hasSelectedDetail && returnCategoryIdRef.current === selected.id)) ? (
                     <Animated.View key={selected.id} entering={calendarDetailEntry}
                         onLayout={event => onSettingsLayout(selected.id, event)}
                         pointerEvents={detailReady ? "auto" : "none"}
                         accessibilityElementsHidden={!detailReady}
                         importantForAccessibility={detailReady ? "auto" : "no-hide-descendants"}
-                        style={[styles.detailBand, { borderTopColor: colors.border }]}>
+                        style={styles.detailBand}>
                         <View style={[styles.detailHeader, largeText && styles.detailHeaderStacked]}>
-                            <View style={styles.rowText}>
-                                <Animated.Text key={savedTitle?.calendarId === selected.id ? savedTitle.revision : 0}
-                                    entering={savedTitle?.calendarId === selected.id ? calendarDetailEntry : undefined}
-                                    accessibilityRole="header" maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
-                                    style={[styles.detailTitle, { color: colors.textPrimary }]}>{selected.title}</Animated.Text>
-                                <Text maxFontSizeMultiplier={1.8} style={[styles.detailRole, {
-                                    backgroundColor: isOwner ? subtleAccent : colors.surface2,
-                                    color: isOwner ? accent : colors.textSecondary,
-                                }]}>{!largeText && selected.myRole === "VIEWER" ? "보기 전용" : `${roleLabel(selected.myRole)} 권한`}</Text>
-                            </View>
-                            {isOwner ? (
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`${selected.title} 공유하기`}
+                            <Text accessibilityRole="header" style={[styles.sectionTitle, styles.rowText, { color: colors.textPrimary }]}>
+                                멤버 {members.length}명
+                            </Text>
+                            {canInvite && (
+                                <Pressable accessibilityRole="button" accessibilityLabel={`${selected.title} 멤버 초대`}
+                                    disabled={busy} accessibilityState={{ disabled: busy }}
                                     onPress={() => {
-                                        if (isCurrentDetailTarget(selected.id)) {
-                                            setSharingCalendarId(selected.id);
-                                        }
+                                        if (isCurrentDetailTarget(selected.id)) setSharingCalendarId(selected.id);
                                     }}
-                                    style={[styles.shareButton, { backgroundColor: accent }]}
-                                >
-                                    <Ionicons name="share-social-outline" size={17} color={mode === "dark" ? "#08152B" : "#FFFFFF"} />
-                                    <Text maxFontSizeMultiplier={1.8} style={[styles.shareButtonText, { color: mode === "dark" ? "#08152B" : "#FFFFFF" }]}>공유하기</Text>
+                                    style={[styles.shareButton, { backgroundColor: accent }]}>
+                                    <Ionicons accessible={false} name="person-add-outline" size={17} color={buttonInk} />
+                                    <Text style={[styles.shareButtonText, { color: buttonInk }]}>멤버 초대</Text>
                                 </Pressable>
-                            ) : null}
+                            )}
                         </View>
+                        {membersLoading && members.length === 0 ? (
+                            <View style={styles.loadingRow}><BrandedLoader accessibilityLabel="캘린더 멤버 불러오는 중" variant="share" /></View>
+                        ) : members.map((member) => (
+                            <MemberRow
+                                key={member.id}
+                                member={member}
+                                actor={selected.myRole}
+                                expanded={expandedMember === member.id}
+                                onToggle={() => setExpandedMember(current => current === member.id ? null : member.id)}
+                                busy={busy}
+                                onRoleChange={(role) => changeMemberRole(member, role)}
+                                onRemove={() => confirmRemoveMember(member)}
+                                onTransfer={() => confirmTransfer(member)}
+                            />
+                        ))}
 
+                        <Text maxFontSizeMultiplier={1.8} style={[styles.sectionHeading, { color: colors.textPrimary }]}>경로 공개 범위</Text>
+                        {isOwner ? (
+                            <ContentModeControl
+                                value={selected.defaultContentMode}
+                                onChange={(value) => {
+                                    if (!isOwner) return;
+                                    updateMode(value).catch((error) => Alert.alert("공유 범위 변경 실패", errorMessage(error)));
+                                }}
+                                disabled={busy}
+                                busy={savingScope}
+                            />
+                        ) : (
+                            <View style={[styles.scopeSummary, !largeText && styles.scopeSummaryStandard, { backgroundColor: colors.surface2 }]}>
+                                <Ionicons accessible={false} name={selected.defaultContentMode === "SCHEDULE_AND_TRAVEL" ? "navigate-outline" : "calendar-outline"} size={17} color={accent} />
+                                <Text maxFontSizeMultiplier={1.8} style={[styles.scopeSummaryText, { color: colors.textPrimary }]}>
+                                    {contentModeLabel(selected.defaultContentMode)}
+                                </Text>
+                            </View>
+                        )}
+
+                        <Text accessibilityLiveRegion="polite" style={[styles.explanation, { color: detailInk }]}>
+                            {selected.defaultContentMode === "SCHEDULE_ONLY"
+                                ? "각자 경로와 출발 알림을 설정해요. 내 경로는 나만 볼 수 있어요."
+                                : "소유자, 공동 소유자, 편집자가 멤버의 출발지와 경로를 볼 수 있어요."}
+                        </Text>
+
+                        {selected.defaultContentMode === "SCHEDULE_AND_TRAVEL" && <>
+                            <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.textPrimary }]}>내 알림</Text>
+                            <View style={styles.preferenceRow}>
+                                <View style={styles.rowText}>
+                                    <Text maxFontSizeMultiplier={1.8} style={[styles.preferenceTitle, { color: colors.textPrimary }]}>경로 미설정 알림</Text>
+                                    <Text maxFontSizeMultiplier={1.8} style={[styles.rowMeta, { color: colors.textSecondary }]}>경로를 정하지 않으면 일정 3일 전부터 알려드려요.</Text>
+                                </View>
+                                <Switch
+                                    accessibilityLabel="경로 미설정 알림"
+                                    accessibilityState={{ disabled: busy, busy }}
+                                    value={selected.routeReminderEnabled}
+                                    disabled={busy}
+                                    onValueChange={toggleMyReminder}
+                                    trackColor={{ false: colors.border, true: accent }}
+                                />
+                            </View>
+                        </>}
+
+                        {selected.myRole !== "VIEWER" && (
+                            <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.textPrimary }]}>캘린더 설정</Text>
+                        )}
                         {isOwner && editingTitle === undefined ? (
                             <Pressable accessibilityRole="button" accessibilityLabel="캘린더 이름 수정"
                                 accessibilityState={{ expanded: false, disabled: busy }} disabled={busy}
@@ -835,7 +920,7 @@ export default function ScheduleCalendarsScreen() {
                                     </Pressable>
                                     <Pressable accessibilityRole="button" accessibilityLabel="캘린더 이름 저장"
                                         disabled={!canSaveTitle} accessibilityState={{ disabled: !canSaveTitle }}
-                                        onPress={saveTitle} style={[styles.renameAction, { opacity: canSaveTitle ? 1 : 0.45 }]}>
+                                        onPress={saveTitle} style={[styles.renameAction, !canSaveTitle && styles.disabledAction]}>
                                         <Text style={[styles.preferenceTitle, { color: accent }]}>저장</Text>
                                     </Pressable>
                                 </View>
@@ -872,65 +957,10 @@ export default function ScheduleCalendarsScreen() {
                                 <Ionicons name="pricetags-outline" size={18} color={accent} />
                                 <View style={styles.rowText}>
                                     <Text maxFontSizeMultiplier={1.8} style={[styles.preferenceTitle, { color: colors.textPrimary }]}>카테고리 관리</Text>
-                                    <Text maxFontSizeMultiplier={1.8} style={[styles.rowMeta, { color: colors.textSecondary }]}>이 캘린더에서만 사용하는 카테고리</Text>
                                 </View>
                                 <Ionicons name="chevron-forward-outline" size={17} color={colors.textSecondary} />
                             </Pressable>
                         ) : null}
-
-                        <Text maxFontSizeMultiplier={1.8} style={[styles.fieldLabel, { color: colors.textSecondary }]}>공유 범위</Text>
-                        {isOwner ? (
-                            <ContentModeControl
-                                value={selected.defaultContentMode}
-                                onChange={(value) => {
-                                    if (!isOwner) return;
-                                    updateMode(value).catch((error) => Alert.alert("공유 범위 변경 실패", errorMessage(error)));
-                                }}
-                                disabled={busy}
-                                busy={savingScope}
-                            />
-                        ) : (
-                            <View style={[styles.scopeSummary, !largeText && styles.scopeSummaryStandard, { backgroundColor: colors.surface2 }]}>
-                                <Ionicons accessible={false} name={selected.defaultContentMode === "SCHEDULE_AND_TRAVEL" ? "navigate-outline" : "calendar-outline"} size={17} color={accent} />
-                                <Text maxFontSizeMultiplier={1.8} style={[styles.scopeSummaryText, { color: colors.textPrimary }]}>
-                                    {contentModeLabel(selected.defaultContentMode)}
-                                </Text>
-                            </View>
-                        )}
-
-                        <Text maxFontSizeMultiplier={1.8} style={[styles.fieldLabel, { color: colors.textSecondary }]}>내 알림</Text>
-                        <View style={styles.preferenceRow}>
-                            <View style={styles.rowText}>
-                                <Text maxFontSizeMultiplier={1.8} style={[styles.preferenceTitle, { color: colors.textPrimary }]}>경로 미설정 알림</Text>
-                                <Text maxFontSizeMultiplier={1.8} style={[styles.rowMeta, { color: colors.textSecondary }]}>일정 3일 전부터</Text>
-                            </View>
-                            <Switch
-                                accessibilityLabel="경로 미설정 알림"
-                                accessibilityState={{ disabled: busy, busy }}
-                                value={selected.routeReminderEnabled}
-                                disabled={busy}
-                                onValueChange={toggleMyReminder}
-                                trackColor={{ false: colors.border, true: accent }}
-                            />
-                        </View>
-
-                        <View style={[styles.memberHeader, !largeText && styles.memberHeaderStandard, { borderTopColor: colors.border }]}>
-                            <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.sectionTitle, { color: colors.textPrimary }]}>멤버</Text>
-                            <Text style={[styles.memberCount, { color: colors.textSecondary }]}>{members.length}명</Text>
-                        </View>
-                        {membersLoading && members.length === 0 ? (
-                            <View style={styles.loadingRow}><BrandedLoader accessibilityLabel="캘린더 멤버 불러오는 중" variant="share" /></View>
-                        ) : members.map((member) => (
-                            <MemberRow
-                                key={member.id}
-                                member={member}
-                                canManage={isOwner && member.role !== "OWNER"}
-                                busy={busy}
-                                onRoleChange={(role) => changeMemberRole(member, role)}
-                                onRemove={() => confirmRemoveMember(member)}
-                                onTransfer={() => confirmTransfer(member)}
-                            />
-                        ))}
 
                         <Pressable
                             accessibilityRole="button"
@@ -979,7 +1009,7 @@ export default function ScheduleCalendarsScreen() {
                 title={sharingCalendarId === selected?.id ? selected.title : "공유 캘린더"}
                 subtitle={sharingCalendarId === selected?.id ? contentModeLabel(selected.defaultContentMode) : undefined}
                 initialContentMode={sharingCalendarId === selected?.id ? selected.defaultContentMode : undefined}
-                onCalendarContentModeChange={updateMode}
+                onCalendarContentModeChange={isOwner ? updateMode : undefined}
                 onClose={() => {
                     const closedCalendarId = sharingCalendarId;
                     setSharingCalendarId(null);

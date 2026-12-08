@@ -196,6 +196,7 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(disclosure().props.accessibilityState.expanded).toBe(false);
         expect(root.findAllByProps({ accessibilityLabel: "출발 알림 방식" })).toHaveLength(0);
         expect(root.findByProps({ accessibilityLabel: "도착 목표 오전 9:30" })).toBeTruthy();
+        expect(root.findAllByProps({ accessibilityLabel: "미리 도착" })).toHaveLength(0);
         expect(root.findByProps({ accessibilityLabel: "예상 출발 오전 8:54" })).toBeTruthy();
         await press("출발 알림 설정");
         expect(root.findByProps({ accessibilityLabel: "출발 알림 방식" })).toBeTruthy();
@@ -203,25 +204,41 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(disclosure().props.accessibilityState.expanded).toBe(false);
     });
 
-    test("이동 요약에는 출발만 보이고 도착 목표를 열면 소요시간과 목표를 확인할 수 있다", async () => {
+    test("이동 요약에서 ‘미리 도착’ 버튼을 누르면 소요시간과 도착 목표가 보인다", async () => {
         await renderCard("STANDARD", "flat", { arrivalLeadMinutes: 150, onArrivalLeadChange: jest.fn() }, false);
         const root = renderer!.root;
         expect(root.findByProps({ children: "오전 8:54" })).toBeTruthy();
-        expect(root.findAllByProps({ children: "오전 9:30" })).toHaveLength(0);
+        const lead = () => root.findByProps({ accessibilityLabel: "미리 도착" });
+        expect(lead().findByProps({ children: "미리 도착" })).toBeTruthy();
+        expect(lead().props.accessibilityValue.text).toBe("도착 목표 오전 9:30");
+        expect(root.findAllByProps({ children: "도착 목표 오전 9:30" })).toHaveLength(0);
         expect(root.findAllByProps({ children: "이동 약 36분" })).toHaveLength(0);
-        await press("도착 목표 오전 9:30");
-        expect(root.findByProps({ children: "오전 9:30" })).toBeTruthy();
+        await press("미리 도착");
+        expect(lead().props.accessibilityState.expanded).toBe(true);
+        expect(root.findByProps({ children: "도착 목표 오전 9:30" })).toBeTruthy();
         expect(root.findByProps({ children: "이동 약 36분" })).toBeTruthy();
-        await press("도착 목표 오전 9:30");
-        expect(root.findAllByProps({ children: "오전 9:30" })).toHaveLength(0);
+        await press("미리 도착");
+        expect(lead().props.accessibilityState.expanded).toBe(false);
+        expect(root.findAllByProps({ children: "도착 목표 오전 9:30" })).toHaveLength(0);
     });
 
     test("출발을 계산할 수 없으면 도착 목표 한 개를 남긴다", async () => {
         await renderCard("STANDARD", "flat", {
             routeInfo: undefined, arrivalLeadMinutes: 150, onArrivalLeadChange: jest.fn(),
         }, false);
-        expect(renderer!.root.findByProps({ children: "오전 9:30" })).toBeTruthy();
+        expect(renderer!.root.findByProps({ children: "도착 목표 오전 9:30" })).toBeTruthy();
         expect(renderer!.root.findAllByProps({ children: "예상 출발" })).toHaveLength(0);
+        await press("미리 도착");
+        expect(renderer!.root.findByProps({ accessibilityLabel: "5분 늘리기" })).toBeTruthy();
+    });
+
+    test("조절이 비활성화되면 여유시간 버튼도 비활성 상태를 알린다", async () => {
+        await renderCard("STANDARD", "flat", {
+            arrivalDisabled: true, arrivalLeadMinutes: 150, onArrivalLeadChange: jest.fn(),
+        }, false);
+        const lead = renderer!.root.findByProps({ accessibilityLabel: "미리 도착" });
+        expect(lead.props.disabled).toBe(true);
+        expect(lead.props.accessibilityState).toMatchObject({ disabled: true, expanded: false });
     });
 
     test("알림이 꺼져 있어도 전날의 출발과 도착 목표를 구분한다", async () => {

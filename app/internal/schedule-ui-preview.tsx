@@ -278,6 +278,17 @@ const quickParseResult: ScheduleParseResult = {
     alertMode: "ALARM",
 };
 
+// 날짜만 있는 업무 일정 화면의 OCR 결과. 개인정보 없는 시뮬레이터 검증용 예시다.
+const photoCalendarSource = "일정\n2026.12.10 ~ 2026.12.10\n[할일/계획] 테스트제조 구미공장 중간보고\n[등록자] 담당가 부장 등록일: 2026.12.03\n[참여자] 담당나 주임";
+const photoCalendarParse: ScheduleParseResult = {
+    title: "테스트제조 구미공장 중간보고",
+    date: "2026-12-10",
+    notes: photoCalendarSource,
+    originSource: "REQUIRED", originRequired: false,
+    parseSource: "RULE", aiAttempted: false, needsReview: true,
+    warnings: [], missingFields: ["time"],
+};
+
 // 세 폼에서 같은 일정과 이동 계획을 비교하는 개발용 예시.
 const rehearsal: ScheduleItem = {
     ...previewItem,
@@ -459,7 +470,7 @@ function RouteInputPreview() {
 export default function ScheduleUiPreviewScreen() {
     const params = useLocalSearchParams<{
         view?: PreviewScreen;
-        example?: "arrival";
+        example?: "arrival" | "photo-date-only";
         editField?: "memo";
         transport?: "car";
         id?: string;
@@ -474,7 +485,8 @@ export default function ScheduleUiPreviewScreen() {
     const { dispatch } = useScheduleStore();
     const screen = params.view ?? "create";
     const arrivalExample = params.example === "arrival";
-    const parsed = arrivalExample ? rehearsalParse : quickParseResult;
+    const photoExample = params.example === "photo-date-only";
+    const parsed = photoExample ? photoCalendarParse : arrivalExample ? rehearsalParse : quickParseResult;
     const editItem = arrivalExample ? rehearsal : previewItem;
     const [visibleModalScreen, setVisibleModalScreen] = useState<"create" | "quick" | null>(null);
 
@@ -553,8 +565,8 @@ export default function ScheduleUiPreviewScreen() {
                 <PreviewBackdrop label="빠른 일정 · 실제 컴포넌트 QA" />
                 <QuickScheduleModal
                     visible={visibleModalScreen === "quick"}
-                    initialText={arrivalExample ? "12월 7일 오후 9시부터 10시까지 예술의전당 공연 리허설" : quickInitialText}
-                    initialRequestId={`schedule-ui-preview-request-${quickPreviewField ?? "preview"}`}
+                    initialText={photoExample ? photoCalendarSource : arrivalExample ? "12월 7일 오후 9시부터 10시까지 예술의전당 공연 리허설" : quickInitialText}
+                    initialRequestId={`schedule-ui-preview-request-${params.example ?? "standard"}-${quickPreviewField ?? "preview"}`}
                     initialPreviewField={quickPreviewField}
                     defaultDay={PREVIEW_DAY}
                     defaultCategory={previewCategory}

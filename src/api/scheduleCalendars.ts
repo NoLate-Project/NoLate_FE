@@ -13,7 +13,7 @@ import {
 export { clearScheduleCalendarMemoryCache, getCachedScheduleCalendars };
 
 export type ScheduleShareContentMode = "SCHEDULE_ONLY" | "SCHEDULE_AND_TRAVEL";
-export type ScheduleCalendarRole = "VIEWER" | "EDITOR" | "OWNER";
+export type ScheduleCalendarRole = "VIEWER" | "EDITOR" | "CO_OWNER" | "OWNER";
 export type ScheduleCalendarStatus = "ACTIVE" | "ARCHIVED";
 export type ScheduleCalendarMemberStatus = "ACTIVE" | "LEFT" | "REMOVED";
 

@@ -1,0 +1,108 @@
+[
+  {
+    "name": "01-departure-time",
+    "headline": ["약속을 적으면", "출발이 보여요"],
+    "description": "일정과 추천 출발 시각을 한곳에서 확인해요.",
+    "visuals": [
+      {
+        "capture": "calendar-month.png", "kind": "phone", "angle": -4,
+        "frame": {"x": 294, "y": 700, "width": 722, "height": 1572}
+      },
+      {
+        "capture": "departure.png", "kind": "card",
+        "crop": {"x": 0.047, "y": 0.238, "width": 0.906, "height": 0.231},
+        "frame": {"x": 67, "y": 1550, "width": 1072, "height": 595}
+      }
+    ]
+  },
+  {
+    "name": "02-quick-schedule",
+    "headline": ["생각난 약속은", "한 문장으로"],
+    "description": "날짜·시간·장소를 정리한 뒤 저장해요.",
+    "example": "“오늘 오후 9시 예술의전당에서 공연 리허설”",
+    "visuals": [
+      {
+        "capture": "quick-schedule.png", "kind": "phone", "angle": 3,
+        "frame": {"x": 203, "y": 854, "width": 802, "height": 1740}
+      }
+    ]
+  },
+  {
+    "name": "03-map-app",
+    "headline": ["가는 길은", "쓰던 지도 앱으로"],
+    "description": "일정이나 출발 알림에서 길찾기를 열어요.",
+    "visuals": [
+      {
+        "capture": "departure.png", "kind": "card",
+        "crop": {"x": 0.039, "y": 0.13, "width": 0.926, "height": 0.351},
+        "frame": {"x": 131, "y": 735, "width": 944, "height": 777}
+      },
+      {
+        "capture": "map-app.png", "kind": "card",
+        "crop": {"x": 0.026, "y": 0.599, "width": 0.948, "height": 0.374},
+        "frame": {"x": 59, "y": 1356, "width": 1088, "height": 929}
+      }
+    ]
+  },
+  {
+    "name": "04-calendar-and-list",
+    "headline": ["다가올 약속이", "한눈에 보여요"],
+    "description": "월간 캘린더와 일정 목록으로 확인해요.",
+    "visuals": [
+      {
+        "capture": "calendar.png", "kind": "phone", "angle": -5,
+        "frame": {"x": 57, "y": 743, "width": 694, "height": 1504}
+      },
+      {
+        "capture": "calendar-list.png", "kind": "phone", "angle": 4,
+        "frame": {"x": 485, "y": 1050, "width": 666, "height": 1448}
+      }
+    ]
+  },
+  {
+    "name": "05-quick-input",
+    "headline": ["적고, 찍고, 말하고", "편한 방식으로"],
+    "description": "텍스트·사진·음성으로 일정을 만들어요.",
+    "visuals": [
+      {
+        "capture": "quick-input.png", "kind": "card",
+        "crop": {"x": 0.046, "y": 0.060, "width": 0.908, "height": 0.471},
+        "frame": {"x": 67, "y": 816, "width": 1072, "height": 1214}
+      }
+    ]
+  },
+  {
+    "name": "06-calendar-import",
+    "headline": ["쓰던 캘린더의", "일정을 가져와요"],
+    "description": "캘린더를 고르고 필요한 일정만 가져와요.",
+    "visuals": [
+      {
+        "capture": "calendar-import.png", "kind": "phone",
+        "frame": {"x": 195, "y": 724, "width": 816, "height": 1771}
+      }
+    ]
+  },
+  {
+    "name": "07-share-to-schedule",
+    "headline": ["카톡에서 받은", "약속을 일정으로"],
+    "description": "약속 메시지를 공유할 때 NoLate를 선택해요.",
+    "visuals": [
+      {
+        "messageExample": ["내일 저녁 7시에", "강남역 3번 출구에서", "우리 만나자~~"],
+        "kind": "phone", "angle": -4,
+        "frame": {"x": 104, "y": 642, "width": 962, "height": 1600}
+      },
+      {
+        "capture": "share-sheet.png", "kind": "card",
+        "crop": {"x": 0.032, "y": 0.687, "width": 0.942, "height": 0.148},
+        "highlight": {"x": 0.275, "y": 0.138, "width": 0.213, "height": 0.751},
+        "frame": {"x": 142, "y": 1372, "width": 994, "height": 343}
+      },
+      {
+        "capture": "share-saved.png", "kind": "card",
+        "crop": {"x": 0.235, "y": 0.333, "width": 0.53, "height": 0.164},
+        "frame": {"x": 587, "y": 1896, "width": 517, "height": 348}
+      }
+    ]
+  }
+]

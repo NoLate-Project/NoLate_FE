@@ -1,7 +1,7 @@
 import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSaveAdvertising";
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
-import { Animated, StatusBar, type Text, View, useWindowDimensions } from 'react-native';
+import { Animated, StatusBar, StyleSheet, type Text, View, useWindowDimensions } from 'react-native';
 import Reanimated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
 import CalendarWrapper from '../calendar/CalendarWrapper';
 import CalendarYearOverviewModal from '../calendar/CalendarYearOverviewModal';
@@ -98,6 +98,12 @@ const MemoizedScheduleNewModal = React.memo(
       previous.prewarm && next.prewarm && !previous.visible && !next.visible,
     ),
 );
+
+const layerStyles = StyleSheet.create({
+  scopeFilters: { position: 'absolute', left: 0, right: 0 },
+  hidden: { opacity: 0 },
+  visible: { opacity: 1 },
+});
 
 const styles = createScheduleIndexStyles({
   CALENDAR_CONTEXT_HEIGHT,
@@ -351,7 +357,7 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         {showsCalendarScopeFilters && !isAnyDepthTransitionActive && (
           <View
             pointerEvents="box-none"
-            style={{ position: 'absolute', left: 0, right: 0, top: calendarScopeFilterTop }}
+            style={[layerStyles.scopeFilters, { top: calendarScopeFilterTop }]}
           >
             <CalendarScopeFilters
               calendars={scheduleCalendars}
@@ -405,9 +411,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             }
             style={[
               styles.monthDisplayLayer,
+              savedAgendaTarget?.stackPending ? layerStyles.hidden : layerStyles.visible,
               {
                 backgroundColor: colors.calendarBackground,
-                opacity: savedAgendaTarget?.stackPending ? 0 : 1,
                 transform: [{ translateX: monthDuringDayTranslateX }],
               },
             ]}
@@ -601,8 +607,8 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         )}
         style={[
           styles.yearOverviewLayer,
+          yearOverviewVisible ? layerStyles.visible : layerStyles.hidden,
           {
-            opacity: yearOverviewVisible ? 1 : 0,
             backgroundColor: colors.calendarBackground,
             transform: [{ translateX: yearOverviewTranslateX }],
           },
@@ -664,9 +670,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             resourceId={calendarShareTarget.id.toString()}
             title={calendarShareTarget.title}
             subtitle={calendarShareTarget.defaultContentMode === 'SCHEDULE_AND_TRAVEL'
-              ? '일정 + 각자 경로' : '일정만'}
+              ? '일정과 경로' : '일정만'}
             initialContentMode={calendarShareTarget.defaultContentMode}
-            onCalendarContentModeChange={updateSharedCalendarContentMode}
+            onCalendarContentModeChange={calendarShareTarget.myRole === 'OWNER' ? updateSharedCalendarContentMode : undefined}
             onClose={() => setCalendarShareTarget(null)}
           />
         ) : undefined}
@@ -687,7 +693,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         }}
         defaultDay={selectedDay}
         defaultCategory={writableCategories[0]}
-        categories={writableCategories}
+        categories={state.categories}
+        calendars={scheduleCalendars}
+        initialCalendarId={typeof activeCalendarScope === 'number' ? activeCalendarScope : null}
         categoryError={categoryError}
         onRetryCategories={retryCategoryLoad}
         sourceTopOffset={LIQUID_TOOLBAR_TOP_OFFSET}
@@ -709,7 +717,9 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
         onClose={closeManualWithAdvertising}
         onCloseStart={handleQuickModalCloseStart}
         onSubmit={saveWithAdvertising}
-        categories={writableCategories}
+        categories={state.categories}
+        calendars={scheduleCalendars}
+        initialCalendarId={typeof activeCalendarScope === 'number' ? activeCalendarScope : null}
         categoryError={categoryError}
         categoryLoading={categoryLoading}
         onRetryCategories={retryCategoryLoad}

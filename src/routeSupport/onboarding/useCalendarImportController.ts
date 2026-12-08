@@ -232,10 +232,6 @@ export function useCalendarImportController() {
   const allCalendarConsentsAccepted = calendarConsentItems.every(
     item => !item.required || acceptedCalendarConsentIds.has(item.id),
   );
-  const providerCtaLabel =
-    selectedProviderIds.size === 0
-      ? '캘린더를 선택해 주세요'
-      : '권한 안내 보기';
   const isManagementEntry = isCalendarImportManagementEntry({
     source,
     isCurationCompleted,
@@ -705,7 +701,6 @@ export function useCalendarImportController() {
     originSearchResults,
     originSearching,
     preparedRouteCount,
-    providerCtaLabel,
     providerOptions,
     routeCandidateCount,
     routePreparationEnabled,

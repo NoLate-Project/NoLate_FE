@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { runAfterScreenTransition } from '../../src/modules/performance/runAfterScreenTransition';
 import { useTheme } from '../../src/modules/theme/ThemeContext';
+import { typography } from '../../src/modules/theme/typography';
 
 const destinations = [
   { route: '/share/blocked', label: '차단한 사용자', icon: 'person-remove-outline' },
@@ -36,7 +37,7 @@ export default function ShareSafetyScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="공유함으로 돌아가기" style={styles.back}
+        <Pressable accessibilityRole="button" accessibilityLabel="공유함으로 돌아가기" style={({ pressed }) => [styles.back, pressed && styles.pressed]}
           onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace('/share/inbox');
@@ -66,10 +67,11 @@ export default function ShareSafetyScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  pressed: { opacity: 0.6 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: 21, fontWeight: '700' },
-  content: { paddingHorizontal: 18, paddingTop: 12 },
-  row: { minHeight: 60, paddingHorizontal: 6, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  label: { flex: 1, fontSize: 16, fontWeight: '600' },
+  title: { ...typography.navigation, flex: 1, textAlign: 'center', marginRight: 44 },
+  content: { paddingHorizontal: 16, paddingTop: 8 },
+  row: { minHeight: 60, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  label: { ...typography.value, flex: 1 },
 });

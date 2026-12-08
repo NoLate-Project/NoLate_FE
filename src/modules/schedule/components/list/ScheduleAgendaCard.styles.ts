@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { StyleSheet } from 'react-native';
 
 export const AGENDA_TIMELINE = { timeWidth: 72, gap: 8, dotSize: 7 } as const;
@@ -109,12 +110,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   title: {
+    ...typography.listTitle,
     flex: 1,
     minWidth: 0,
-    fontSize: 15,
-    lineHeight: 21,
-    fontWeight: '700',
-    letterSpacing: -0.15,
   },
   context: { gap: 4 },
   metadataRow: {

@@ -1,8 +1,10 @@
+import { typography } from "../../../theme/typography";
 import { ScheduleBannerAd } from "../../../advertising/ScheduleBannerAd";
+import PersonalStartReminderControl from '../form/PersonalStartReminderControl';
 import DepartureMapCard, { type DepartureMapSummary } from "./DepartureMapCard";
 import { DepartureButton, type DepartureAction } from "./DepartureButton";
 import { ImportedTicketDisclosure } from './ImportedTicketSummary';
-import ScheduleSharingInformation, { ScheduleDetailReadingRow } from './ScheduleSharingInformation';
+import ScheduleSharingInformation from './ScheduleSharingInformation';
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -129,7 +131,7 @@ function DetailInfoRow({
                     maxFontSizeMultiplier={1.8}
                     lineBreakStrategyIOS="hangul-word"
                     style={[
-                        styles.infoValue,
+                        featured ? styles.infoDate : styles.infoValue,
                         { color: featured ? colors.textSecondary : colors.textPrimary },
                     ]}
                 >
@@ -181,7 +183,7 @@ function ScheduleHero({ presentation, receivedReading, date }: {
     const largeText = useWindowDimensions().fontScale > 1.35;
 
     return (
-        <View style={[styles.hero, receivedReading && styles.receivedHero]}>
+        <View style={styles.hero}>
             <Text
                 accessibilityRole="header"
                 lineBreakStrategyIOS="hangul-word"
@@ -301,15 +303,13 @@ export default function PlainScheduleDetailView({
                     pointerEvents="none"
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
-                    style={[StyleSheet.absoluteFillObject, { backgroundColor: `${accent}26`, borderRadius: 12, opacity: glow }]}
+                    style={[styles.editHighlight, { backgroundColor: `${accent}26`, opacity: glow }]}
                 />
             )}
         </View>
     );
 
-    const memo = presentation.notes ? section("memo", receivedReading ? (
-        <ScheduleDetailReadingRow testID="plain-schedule-detail-memo" label="메모" value={presentation.notes} />
-    ) : (
+    const memo = presentation.notes ? section("memo", (
         <View testID="plain-schedule-detail-memo" accessible
             accessibilityLabel={`메모 ${presentation.notes}`} style={styles.memoSection}>
             <View style={[styles.memoDivider, { backgroundColor: colors.border }]} />
@@ -356,26 +356,19 @@ export default function PlainScheduleDetailView({
             <View ref={page} collapsable={false} testID="plain-schedule-detail-page" style={styles.pageContent}>
                 {section("title", <ScheduleHero presentation={presentation} receivedReading={receivedReading}
                     date={clockInMap && section("time", (
-                        <Text testID="plain-schedule-detail-date" style={[styles.receivedDate, { color: colors.textSecondary }]}>
+                        <Text testID="plain-schedule-detail-date" style={[typography.label, { color: colors.textSecondary }]}>
                             {presentation.dateLabel}
                         </Text>
                     ))}
                 />)}
 
-                {!clockInMap && section("time", receivedReading ? (
-                    <View testID="plain-schedule-detail-time" accessible
-                        accessibilityLabel={`일시 ${presentation.dateLabel} ${timeLabel}`}
-                        style={styles.receivedTime}>
-                        <Text style={[styles.receivedDate, { color: colors.textSecondary }]}>{presentation.dateLabel}</Text>
-                        <Text style={[styles.receivedTimeRange, { color: colors.textPrimary }]}>{timeLabel}</Text>
-                    </View>
-                ) : <View
+                {!clockInMap && section("time", <View
                     testID="plain-schedule-detail-info-group"
                     style={[
                         styles.infoGroup,
                         {
                             borderColor: colors.border,
-                            backgroundColor: colors.surface2,
+                            backgroundColor: colors.surface,
                         },
                     ]}
                 >
@@ -385,17 +378,16 @@ export default function PlainScheduleDetailView({
                         label="일시"
                         value={presentation.dateLabel}
                         secondaryValue={timeLabel}
-                        badge={travelClock ? undefined : presentation.durationLabel}
+                        badge={travelClock || receivedReading ? undefined : presentation.durationLabel}
                         featured
                         last
                     />
+                    <PersonalStartReminderControl item={item} />
                 </View>)}
                 {(separateLocation || participants || separateNotification) ? (
-                    <View style={!receivedReading && styles.additionalInfo}>
+                    <View style={styles.additionalInfo}>
                         {separateLocation ? (
-                            section("location", receivedReading ? (
-                                <ScheduleDetailReadingRow testID="plain-schedule-detail-location" label="장소" value={separateLocation} />
-                            ) : <DetailInfoRow
+                            section("location", <DetailInfoRow
                                 testID="plain-schedule-detail-location"
                                 icon="location-outline"
                                 label="장소"
@@ -414,12 +406,8 @@ export default function PlainScheduleDetailView({
                                     style={({ pressed }) => [styles.participantButton, pressed && { backgroundColor: colors.surface2 }]}
                                 >
                                     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                                        {receivedReading ? (
-                                            <ScheduleDetailReadingRow accessible={false} label="참여자" value={`${participants.count}명`} />
-                                        ) : (
-                                            <DetailInfoRow accessible={false} testID="plain-schedule-detail-participant-count" icon="people-outline"
-                                                label="참여자" value={`${participants.count}명`} last={!separateNotification || participants.expanded} />
-                                        )}
+                                        <DetailInfoRow accessible={false} testID="plain-schedule-detail-participant-count" icon="people-outline"
+                                            label="참여자" value={`${participants.count}명`} last={!separateNotification || participants.expanded} />
                                     </View>
                                     <Animated.View pointerEvents="none" style={[styles.participantChevron, participants.chevronStyle]}>
                                         <Ionicons name="chevron-down-outline" size={16} color={colors.textSecondary} />
@@ -429,9 +417,7 @@ export default function PlainScheduleDetailView({
                             </View>
                         )}
                         {separateNotification ? (
-                            section("notification", receivedReading ? (
-                                <ScheduleDetailReadingRow testID="plain-schedule-detail-notification" label="알림" value={presentation.notificationLabel} />
-                            ) : <DetailInfoRow
+                            section("notification", <DetailInfoRow
                                 testID="plain-schedule-detail-notification"
                                 icon="notifications-outline"
                                 label="알림"
@@ -442,7 +428,6 @@ export default function PlainScheduleDetailView({
                     </View>
                 ) : null}
 
-                {receivedReading && !travelPlan ? memo : null}
                 <ImportedTicketDisclosure key={item.id} route={item.route} showBooking />
 
                 {travelPlan ? (
@@ -510,7 +495,7 @@ export default function PlainScheduleDetailView({
                 ) : null}
 
 
-                {!receivedReading && !travelPlan ? memo : null}
+                {!travelPlan ? memo : null}
                 <ScheduleSharingInformation item={item} inline />
                 {advertisingEnabled && !editing && <ScheduleBannerAd enabled />}
             </View>
@@ -519,11 +504,12 @@ export default function PlainScheduleDetailView({
 }
 
 const styles = StyleSheet.create({
+    editHighlight: { ...StyleSheet.absoluteFillObject, borderRadius: 14 },
     root: {
         flex: 1,
     },
     content: {
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
     },
     pageContent: {
         width: "100%",
@@ -531,7 +517,7 @@ const styles = StyleSheet.create({
         alignSelf: "center",
     },
     hero: {
-        marginBottom: 18,
+        marginBottom: 16,
         gap: 8,
     },
     heroMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
@@ -541,15 +527,9 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         letterSpacing: -0.3,
     },
-    receivedHero: { marginBottom: 10 },
-    receivedTime: { gap: 4, marginBottom: 14 },
-    receivedDate: { fontSize: 14, lineHeight: 20, fontWeight: "500" },
-    receivedTimeRange: { fontSize: 18, lineHeight: 24, fontWeight: "600", fontVariant: ["tabular-nums"] },
     sectionTitle: {
+        ...typography.label,
         marginBottom: 8,
-        fontSize: 12,
-        lineHeight: 17,
-        fontWeight: "600",
     },
     categoryChip: {
         alignSelf: "flex-start",
@@ -627,17 +607,9 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
-    infoLabel: {
-        fontSize: 12,
-        lineHeight: 17,
-        fontWeight: "600",
-    },
-    infoValue: {
-        marginTop: 2,
-        fontSize: 14,
-        lineHeight: 19,
-        fontWeight: "600",
-    },
+    infoLabel: typography.label,
+    infoDate: typography.control,
+    infoValue: { ...typography.body, marginTop: 2 },
     infoSecondaryRow: {
         marginTop: 6,
         flexDirection: "row",
@@ -749,7 +721,7 @@ const styles = StyleSheet.create({
         paddingBottom: 12,
     },
     travelMemo: {
-        marginTop: 12,
+        marginTop: 16,
     },
     addMemoRow: {
         minHeight: 48,
@@ -761,17 +733,12 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     addMemoLabel: {
+        ...typography.body,
         flexShrink: 1,
-        fontSize: 15,
-        fontWeight: "500",
     },
     memoDivider: {
         height: StyleSheet.hairlineWidth,
         marginBottom: 12,
     },
-    notesText: {
-        fontSize: 14,
-        lineHeight: 21,
-        fontWeight: "500",
-    },
+    notesText: typography.body,
 });

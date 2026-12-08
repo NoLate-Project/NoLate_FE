@@ -40,6 +40,7 @@ type ScheduleEditMutationContext = {
     route: unknown;
     travelMinutes?: number;
     routeTimingTargetArrivalRef: MutableRefObject<string | undefined>;
+    startReminderLead: number | null;
     notificationEnabled: boolean;
     notificationLeadMinutes: number;
     notificationIntervalMinutes: number;
@@ -61,7 +62,7 @@ type ScheduleEditMutationContext = {
 
 /** 검증된 편집 폼을 저장하거나 현재 일정을 삭제하는 두 가지 서버 변경 작업을 구성합니다. */
 export function createScheduleEditMutations(context: ScheduleEditMutationContext) {
-    const { title, category, mutationPending, mutationPendingRef, startDay, startTime, endDay, endTime, allDay, hasEndTime, originText, originAddress, originLat, originLng, destinationText, destinationAddress, destinationLat, destinationLng, departAt, route, travelMinutes, routeTimingTargetArrivalRef, notificationEnabled, notificationLeadMinutes, notificationIntervalMinutes, alertMode, item, travelMode, canChangeCalendar, calendarId, notes, dispatch, markFormDirty, closeEditScreen, setMutationPending, discardChanges, allowNavigationRef, router } = context;
+    const { startReminderLead, title, category, mutationPending, mutationPendingRef, startDay, startTime, endDay, endTime, allDay, hasEndTime, originText, originAddress, originLat, originLng, destinationText, destinationAddress, destinationLat, destinationLng, departAt, route, travelMinutes, routeTimingTargetArrivalRef, notificationEnabled, notificationLeadMinutes, notificationIntervalMinutes, alertMode, item, travelMode, canChangeCalendar, calendarId, notes, dispatch, markFormDirty, closeEditScreen, setMutationPending, discardChanges, allowNavigationRef, router } = context;
     // 수정된 입력값을 백엔드에 저장한 뒤 일정 저장소에 반영한다.
     /** 편집 폼을 검증해 공용 일정과 개인 이동 계획을 저장하고 알람 계획을 복구 동기화합니다. */
     const save = async () => {
@@ -123,7 +124,7 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
             } : undefined;
             const updated = await updateSchedule(item.id, {
                 title: t,
-                category,
+                category: canChangeCalendar ? category : item.category,
                 calendarId: canChangeCalendar ? calendarId : item.calendarId ?? null,
                 calendarContentModeOverride: item.calendarContentModeOverride ?? null,
                 startAt: nextStartAt,
@@ -141,6 +142,7 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
                     ? { schemaVersion: 3, importedTicket }
                     : undefined,
                 routeSetupRequired: importedTicket ? !hasRoutePlan : undefined,
+                startReminder: { enabled: startReminderLead !== null, leadMinutes: startReminderLead ?? 10 },
                 notificationEnabled: resolvedNotificationEnabled,
                 notificationLeadMinutes: resolvedNotificationLeadMinutes,
                 notificationIntervalMinutes: resolvedNotificationIntervalMinutes,
@@ -150,7 +152,9 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
             let savedItem = updated;
             dispatch({ type: "UPDATE_ITEM", item: updated });
 
-            if (personalTravelPlanPayload) {
+            // New servers return the caller's own plan after committing the schedule and job
+            // together. Avoid a second PUT (and a false partial failure) for that response.
+            if (personalTravelPlanPayload && !(updated.personalTravelEnabled && updated.myTravelPlan)) {
                 try {
                     const plan = await upsertMyScheduleTravelPlan(
                         item.id,

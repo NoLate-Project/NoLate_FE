@@ -1,3 +1,4 @@
+import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -23,6 +24,7 @@ export function createEditStyles(options: QuickScheduleModalStylesOptions) {
         textAlignVertical: "top",
     },
         editInputMemo: {
+        ...typography.body,
         minHeight: 132,
     },
         locationEditInput: {

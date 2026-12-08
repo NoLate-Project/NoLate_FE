@@ -56,6 +56,7 @@ type CalendarOption = {
 
 function roleLabel(role: ScheduleCalendarRole) {
     if (role === "OWNER") return "소유자";
+    if (role === "CO_OWNER") return "공동 소유자";
     if (role === "EDITOR") return "편집 가능";
     return "보기 전용";
 }
@@ -339,7 +340,7 @@ export default function CalendarScopeSheet({
                                                         ) : null}
                                                     </View>
                                                 </Pressable>
-                                                {option.calendar?.myRole === "OWNER" ? (
+                                                {(option.calendar?.myRole === "OWNER" || option.calendar?.myRole === "CO_OWNER") ? (
                                                     <Pressable
                                                         ref={node => {
                                                             const id = option.calendar!.id;

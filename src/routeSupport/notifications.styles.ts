@@ -1,3 +1,4 @@
+import { typography } from "../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** notifications 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -6,9 +7,10 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     header: {
-        minHeight: 58,
+        minHeight: 60,
         paddingVertical: 6,
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
+        justifyContent: "space-between",
         borderBottomWidth: StyleSheet.hairlineWidth,
         flexDirection: "row",
         alignItems: "center",
@@ -20,19 +22,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    headerTitleGroup: {
-        minWidth: 0,
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-    },
-    headerTitle: {
-        fontSize: 22,
-        lineHeight: 28,
-        fontWeight: "800",
-        letterSpacing: 0,
-    },
+    headerTitle: { ...typography.navigation, position: "absolute", left: 108, right: 108, textAlign: "center" },
     markAllButton: {
         minWidth: 86,
         minHeight: 44,
@@ -47,18 +37,14 @@ const styles = StyleSheet.create({
         marginTop: 5,
         paddingVertical: 4,
     },
-    markAllText: {
-        fontSize: 14,
-        fontWeight: "700",
-        letterSpacing: 0,
-    },
+    markAllText: typography.control,
     pressed: {
         opacity: 0.54,
     },
     filterBar: {
         minHeight: 50,
         marginHorizontal: 16,
-        marginTop: 14,
+        marginTop: 8,
         marginBottom: 8,
         padding: 3,
         borderRadius: 8,
@@ -78,11 +64,7 @@ const styles = StyleSheet.create({
         gap: 7,
     },
     filterButtonStandard: { borderRadius: 11 },
-    filterText: {
-        fontSize: 14,
-        fontWeight: "700",
-        letterSpacing: 0,
-    },
+    filterText: typography.control,
     filterCount: { fontSize: 12, fontWeight: "800" },
     filterCountBadge: {
         minWidth: 21,
@@ -127,17 +109,13 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    rowTitle: { fontSize: 15, fontWeight: "700" },
-    rowTitleStandard: { fontSize: 16, lineHeight: 21 },
-    rowTitleUnread: { fontWeight: "800" },
+    rowTitle: typography.value,
+    rowTitleUnread: { fontWeight: "700" },
     rowBody: {
+        ...typography.label,
         marginTop: 4,
-        fontSize: 14,
-        lineHeight: 20,
-        fontWeight: "400",
-        letterSpacing: 0,
     },
-    rowBodyStandard: { fontSize: 13, lineHeight: 18, marginTop: 3 },
+    rowBodyStandard: { marginTop: 3 },
     rowTime: { marginTop: 2, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] },
     rowIndicators: { width: 20, gap: 3, alignItems: "center", flexShrink: 0 },
     unreadDot: { width: 6, height: 6, borderRadius: 3 },
@@ -203,11 +181,8 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     emptyTitle: {
-        fontSize: 17,
-        lineHeight: 23,
-        fontWeight: "800",
+        ...typography.heading,
         textAlign: "center",
-        letterSpacing: 0,
     },
     emptyCaption: {
         marginTop: 7,

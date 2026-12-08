@@ -229,7 +229,7 @@ export default function ShareInboxLibraryView({
             },
           ]}
         >
-          <Text style={styles.filterCountText}>
+          <Text style={[styles.filterCountText, { color: colors.background }]}>
             {activeFilterCount}
           </Text>
         </View>

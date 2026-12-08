@@ -536,6 +536,7 @@ export function useScheduleIndexController(
   }, [activeCalendarScope, guidanceReturnItem, guidanceReturnTarget, setActiveCalendarScope]);
   const toolbarActions = useScheduleIndexToolbarActions({
     activeCalendarScope,
+    setActiveCalendarScope,
     activeToolbarMenu,
     applyScheduleItemsToStore,
     commitAddHandoffPresentation,

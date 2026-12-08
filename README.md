@@ -1,5 +1,29 @@
 # NoLate FE
 
+React Native / Expo 기반 iOS·Android 앱이다. BE와 독립된 Git 저장소로 관리한다.
+
+## 개발·문서 시작점
+
+- [앱 문서 안내](docs/README.md) · [화면·입력 기준](docs/schedule-input-design.md)
+- [전체 기능 현황](../NoLate_BE/docs/product/feature-inventory.md) · [2차 개발 후보](../NoLate_BE/docs/product/phase-2-candidates.md)
+- [디자인 변경 기록](docs/design-changelog.md) · [iOS UI 검증 실행](e2e/ios/README.md)
+
+## 실행과 검사
+
+설치·네이티브 설정은 현재 브랜치의 잠금 파일, CI와 [네이티브 SDK 설치 스크립트](scripts/install-tmap-native-sdk.sh)를 따른다. 비밀키를 앱의 공개 환경변수에 넣지 않는다.
+
+```sh
+npm run ios:simulator
+npm run android
+npm run typecheck
+npm run lint
+npm test -- --runInBand --no-watchman
+```
+
+`npm run verify`에는 릴리스 구성과 산출물 검사도 포함된다. 로컬 JS·시뮬레이터 통과와 스토어 업로드·실기기 동작은 구분한다. 앱 버전과 빌드 번호는 `app.json` 및 네이티브 타깃에서 확인하고 README에 복제하지 않는다.
+
+아래 네이버 로그인 절차는 해당 서비스 검수용 안내이며 앱 전체 기능·출시 상태의 판정표가 아니다.
+
 ## 네이버 로그인 사전 검수 캡처 가이드
 
 ### 검수 전 확인

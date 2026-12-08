@@ -136,6 +136,10 @@ class NoLateAlarmModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NoLateAlarm")
 
+    AsyncFunction("getStartReminderExactAlarmAuthorized") {
+      ExactAlarmScheduler(requireContext()).canScheduleExactAlarms()
+    }
+
     AsyncFunction("getCapabilities") {
       val context = requireContext()
       AlarmNotificationFactory.ensureChannel(context)

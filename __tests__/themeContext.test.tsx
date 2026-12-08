@@ -34,6 +34,7 @@ function ThemeProbe() {
             <Pressable testID="theme-dark" onPress={() => setPreference("dark")} />
             <Text testID="theme-mode">{mode}</Text>
             <Text testID="theme-preference">{preference}</Text>
+            <Text testID="theme-backgrounds">{[colors.background, colors.calendarBackground, colors.surface, colors.surface2].join("/")}</Text>
             <Text testID="theme-switch-color">{colors.switchActive}</Text>
         </>
     );
@@ -87,6 +88,15 @@ describe("ThemeProvider", () => {
         expect(read(renderer, "theme-mode")).toBe("dark");
         expect(read(renderer, "theme-preference")).toBe("system");
         expect(read(renderer, "theme-switch-color")).toBe(SYSTEM_SWITCH_ACTIVE_COLOR);
+    });
+
+    it("uses the same charcoal behind the month and page, with two lighter surface levels", async () => {
+        jest.mocked(useColorScheme).mockReturnValue("dark");
+        const renderer = renderTheme();
+        await flushThemeHydration();
+        expect(read(renderer, "theme-backgrounds")).toBe("#16181D/#16181D/#24272E/#30343D");
+        act(() => renderer.root.findByProps({ testID: "theme-light" }).props.onPress());
+        expect(read(renderer, "theme-backgrounds")).toBe("#fff/#fff/#fff/#f7f7f8");
     });
 
     it("falls back to light while the system theme is unavailable", () => {

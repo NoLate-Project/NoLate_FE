@@ -170,8 +170,8 @@ describe("ShareInvitationSheet async resource state", () => {
         await press("공유 범위");
         expect(button("편집 권한, 이 일정 수정·삭제")).toBeUndefined();
         expect(button("일정만").props.accessibilityState.selected).toBe(true);
-        await press("일정 + 각자 경로");
-        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        await press("일정과 경로");
+        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정과 경로");
         expect(radios()).toHaveLength(0);
 
         await press("공유 권한");
@@ -182,7 +182,7 @@ describe("ShareInvitationSheet async resource state", () => {
         await press("링크 초대");
         expect(radios()).toHaveLength(0);
         expect(button("공유 권한").props.accessibilityValue.text).toBe("수정·삭제 가능");
-        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정 + 각자 경로");
+        expect(button("공유 범위").props.accessibilityValue.text).toBe("일정과 경로");
         expect(createScheduleShare).not.toHaveBeenCalled();
         expect(createScheduleShareInvitation).not.toHaveBeenCalled();
     });

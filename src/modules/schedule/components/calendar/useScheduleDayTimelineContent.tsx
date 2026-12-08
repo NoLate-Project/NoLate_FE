@@ -540,7 +540,7 @@ export function useScheduleDayTimelineContent(
                         ]}
                       >
                         {returnHighlight?.id === item.id && (
-                          <DayEventReturnHighlight opacity={returnHighlight.opacity} color={colors.textPrimary} />
+                          <DayEventReturnHighlight opacity={returnHighlight.opacity} color={colors.textPrimary} radius={8} />
                         )}
                         <View style={styles.multiDayEventHeading}>
                           <Text

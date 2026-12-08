@@ -16,6 +16,7 @@ import {
 import type { RouteInfo } from "../src/modules/schedule/routeInfo";
 import type { ScheduleParseResult } from "../src/modules/schedule/types";
 import { buildPlainScheduleDetailPresentation } from "../src/modules/schedule/plainScheduleDetailPresentation";
+import { getQuickSchedulePreviewValue } from "../src/modules/schedule/components/form/quickSchedulePresentation";
 
 const category = { id: "1", title: "업무", color: "#f00" };
 const origin = { name: "집", lat: 37.501, lng: 127.001 };
@@ -299,7 +300,7 @@ describe("quick schedule draft", () => {
         expect(getQuickScheduleBlockingReviewField(draft)).toBe("date");
     });
 
-    test("시간 누락은 기본값을 보여주되 확인 전 저장을 막는다", () => {
+    test("시간 누락은 선택기 초기값만 유지하고 확인 전 저장을 막는다", () => {
         const draft = buildQuickSchedulePreviewDraft(parseResult({
             title: "저녁 약속",
             date: "2026-07-20",
@@ -308,6 +309,12 @@ describe("quick schedule draft", () => {
         expect(draft.time).toBe("19:00");
         expect(draft.badges.time).toBe("시간 미확정");
         expect(getQuickScheduleBlockingReviewField(draft)).toBe("time");
+        expect(getQuickSchedulePreviewValue(draft, "time")).toBe("시간 선택");
+        expect(getQuickSchedulePreviewValue(draft, "time", true)).toBe("시간 선택");
+
+        const chosen = updateQuickSchedulePreviewDraft(draft, "time", "15:00");
+        expect(getQuickSchedulePreviewValue(chosen, "time")).toBe("오후 3:00");
+        expect(getQuickScheduleBlockingReviewField(chosen)).toBeNull();
     });
 
     test("오전·오후 모호성 경고를 시간 확인으로 분류한다", () => {
@@ -626,6 +633,14 @@ describe("quick schedule draft", () => {
         expect(payload.notificationEnabled).toBe(false);
         expect(payload.notificationLeadMinutes).toBeUndefined();
         expect(payload.alertMode).toBe("STANDARD");
+    });
+
+    test("경로 없는 빠른 일정의 일반 알림은 출발 알림과 독립적으로 저장한다", () => {
+        const draft = completeDraft({ route: undefined, travelMinutes: undefined, departAt: undefined, startReminderLead: 0 });
+        const payload = buildQuickSchedulePayload(draft, category);
+        expect(payload.startReminder).toEqual({ enabled: true, leadMinutes: 0 });
+        expect(payload.notificationEnabled).toBe(false);
+        expect(buildQuickSchedulePayload({ ...draft, badges: { time: "시간 미확정" } }, category).startReminder?.enabled).toBe(false);
     });
 
     test("경로 준비가 끝난 경우에만 route와 출발 알림을 저장한다", () => {

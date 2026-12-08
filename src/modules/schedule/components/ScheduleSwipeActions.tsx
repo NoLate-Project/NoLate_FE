@@ -1,5 +1,5 @@
 import ScheduleIcon from "./shared/ScheduleIcon";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Pressable,
     StyleSheet,
@@ -28,9 +28,11 @@ type Props = ScheduleSwipeActionCallbacks & {
     containerStyle?: StyleProp<ViewStyle>;
     childrenContainerStyle?: StyleProp<ViewStyle>;
     compact?: boolean;
+    dark?: boolean;
 };
 
-let openedSwipeable: SwipeableMethods | null = null;
+// The library recreates its imperative methods during renders. Track the row, not the handle.
+let activeRow: { dismiss: () => void } | null = null;
 
 /**
  * 일정 카드의 trailing swipe 영역을 통일한다.
@@ -44,35 +46,50 @@ export default function ScheduleSwipeActions({
     containerStyle,
     childrenContainerStyle,
     compact = false,
+    dark = false,
 }: Props) {
     const swipeableRef = useRef<SwipeableMethods>(null);
-    const [actionsVisibleToAccessibility, setActionsVisibleToAccessibility] = useState(false);
+    const [revealed, setRevealed] = useState(false);
+    const [opened, setOpened] = useState(false);
     const enabled = Boolean(onEdit || onDelete);
-
-    useEffect(
-        () => () => {
-            if (openedSwipeable === swipeableRef.current) {
-                openedSwipeable = null;
-            }
+    const editInk = dark ? "#A4CAFF" : "#1855B8";
+    const deleteInk = dark ? "#FFAAA3" : "#B42318";
+    const row = useMemo(() => ({
+        dismiss: () => {
+            swipeableRef.current?.reset();
+            setRevealed(false);
+            setOpened(false);
         },
-        [],
-    );
+    }), []);
+    useEffect(() => {
+        if (!enabled) row.dismiss();
+        return () => {
+            if (activeRow === row) activeRow = null;
+        };
+    }, [enabled, row]);
+
+    const beginDrag = useCallback(() => {
+        if (activeRow !== row) activeRow?.dismiss();
+        activeRow = row;
+        setRevealed(true);
+    }, [row]);
 
     const handleWillOpen = useCallback(() => {
-        const current = swipeableRef.current;
-        if (openedSwipeable && openedSwipeable !== current) {
-            openedSwipeable.close();
+        // An older drag can finish after the next row has already started.
+        if (activeRow && activeRow !== row) {
+            row.dismiss();
+            return;
         }
-        openedSwipeable = current;
-        setActionsVisibleToAccessibility(true);
-    }, []);
+        activeRow = row;
+        setRevealed(true);
+        setOpened(true);
+    }, [row]);
 
     const handleClose = useCallback(() => {
-        if (openedSwipeable === swipeableRef.current) {
-            openedSwipeable = null;
-        }
-        setActionsVisibleToAccessibility(false);
-    }, []);
+        if (activeRow === row) activeRow = null;
+        setOpened(false);
+        setRevealed(false);
+    }, [row]);
 
     const renderRightActions = useCallback(
         (
@@ -87,11 +104,12 @@ export default function ScheduleSwipeActions({
 
             return (
                 <View
-                    accessibilityElementsHidden={!actionsVisibleToAccessibility}
+                    accessibilityElementsHidden={!opened}
                     importantForAccessibility={
-                        actionsVisibleToAccessibility ? "auto" : "no-hide-descendants"
+                        opened ? "auto" : "no-hide-descendants"
                     }
-                    style={styles.actions}
+                    pointerEvents={opened ? "auto" : "none"}
+                    style={[styles.actions, compact && styles.actionsCompact, !revealed && styles.concealed]}
                 >
                     {onEdit ? (
                         <Pressable
@@ -102,16 +120,16 @@ export default function ScheduleSwipeActions({
                             style={({ pressed }) => [
                                 styles.action,
                                 compact && styles.actionCompact,
-                                styles.editAction,
+                                dark ? styles.editDark : styles.editLight,
                                 pressed && styles.actionPressed,
                             ]}
                         >
                             <ScheduleIcon
                                 name="edit"
                                 role="menu"
-                                color="#FFFFFF"
+                                color={editInk}
                             />
-                            <Text style={styles.actionLabel}>수정</Text>
+                            <Text maxFontSizeMultiplier={1.3} style={[styles.actionLabel, { color: editInk }]}>수정</Text>
                         </Pressable>
                     ) : null}
                     {onDelete ? (
@@ -123,22 +141,22 @@ export default function ScheduleSwipeActions({
                             style={({ pressed }) => [
                                 styles.action,
                                 compact && styles.actionCompact,
-                                styles.deleteAction,
+                                dark ? styles.deleteDark : styles.deleteLight,
                                 pressed && styles.actionPressed,
                             ]}
                         >
                             <ScheduleIcon
                                 name="delete"
                                 role="menu"
-                                color="#FFFFFF"
+                                color={deleteInk}
                             />
-                            <Text style={styles.actionLabel}>삭제</Text>
+                            <Text maxFontSizeMultiplier={1.3} style={[styles.actionLabel, { color: deleteInk }]}>삭제</Text>
                         </Pressable>
                     ) : null}
                 </View>
             );
         },
-        [actionsVisibleToAccessibility, compact, itemTitle, onDelete, onEdit],
+        [opened, revealed, dark, editInk, deleteInk, compact, itemTitle, onDelete, onEdit],
     );
 
     return (
@@ -151,6 +169,8 @@ export default function ScheduleSwipeActions({
             overshootRight={false}
             enableTrackpadTwoFingerGesture
             renderRightActions={enabled ? renderRightActions : undefined}
+            onSwipeableOpenStartDrag={beginDrag}
+            onSwipeableCloseStartDrag={beginDrag}
             onSwipeableWillOpen={handleWillOpen}
             onSwipeableClose={handleClose}
             containerStyle={[styles.container, containerStyle]}
@@ -168,30 +188,26 @@ const styles = StyleSheet.create({
     actions: {
         height: "100%",
         flexDirection: "row",
-        alignItems: "stretch",
+        alignItems: "center",
+        gap: 6,
+        paddingLeft: 8,
     },
+    concealed: { opacity: 0 },
     action: {
-        width: 62,
+        width: 58,
+        height: 54,
+        maxHeight: "100%",
+        borderRadius: 15,
         alignItems: "center",
         justifyContent: "center",
-        gap: 3,
+        gap: 2,
     },
-    actionCompact: {
-        width: 46,
-    },
-    editAction: {
-        backgroundColor: "#5E5CE6",
-    },
-    deleteAction: {
-        backgroundColor: "#FF3B30",
-    },
-    actionPressed: {
-        opacity: 0.72,
-    },
-    actionLabel: {
-        color: "#FFFFFF",
-        fontSize: 11,
-        lineHeight: 14,
-        fontWeight: "800",
-    },
+    actionsCompact: { paddingLeft: 0 },
+    actionCompact: { width: 44, height: 48, borderRadius: 14 },
+    editLight: { backgroundColor: "#E7F0FF" },
+    editDark: { backgroundColor: "#203654" },
+    deleteLight: { backgroundColor: "#FFE9E6" },
+    deleteDark: { backgroundColor: "#4A282A" },
+    actionPressed: { opacity: 0.68 },
+    actionLabel: { fontSize: 12, lineHeight: 15, fontWeight: "600" },
 });

@@ -5,7 +5,7 @@ import type { ScheduleRouteDraftChange } from './ScheduleRouteDraftNotice';
 import { Animated, Easing, TextInput } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { searchAddressByKeyword } from '../../../map/tmapApi';
-import { getWritableScheduleCategories } from '../../categoryPermissions';
+import { useScheduleCreationDestination } from './useScheduleCreationDestination';
 import { getRouteInfoFromRoute } from '../../routeInfo';
 import { getImportedTicket } from '../../importedTicket';
 import { normalizeScheduleAlertMode } from '../../scheduleAlertMode';
@@ -28,7 +28,7 @@ import {
 
 type Params = Pick<
   Props,
-  'categories' | 'defaultDay' | 'initialValues' | 'visible'
+  'categories' | 'calendars' | 'initialCalendarId' | 'defaultDay' | 'initialValues' | 'visible'
 > & {
   isMorphPresentation: boolean;
   prewarm: boolean;
@@ -40,21 +40,30 @@ type Params = Pick<
  */
 export function useScheduleAddFormState({
   categories,
+  calendars,
+  initialCalendarId,
   defaultDay,
   initialValues,
   isMorphPresentation,
   prewarm,
   visible,
 }: Params) {
-  const writableCategories = useMemo(
-    () => getWritableScheduleCategories(categories),
-    [categories],
-  );
+  const {
+    writableCategories,
+    selectedCategoryId,
+    setSelectedCategoryId,
+    selectedCategory: category,
+    calendarId,
+    selectCalendar,
+    writableCalendars,
+  } = useScheduleCreationDestination({
+    categories,
+    calendars,
+    initialCalendarId: initialCalendarId ?? null,
+    visible,
+  });
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState(
-    writableCategories[0]?.id ?? '',
-  );
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const categoryPickerSpacingAnim = useRef(new Animated.Value(0)).current;
@@ -75,6 +84,7 @@ export function useScheduleAddFormState({
   const [routeDraftChange, setRouteDraftChange] = useState<ScheduleRouteDraftChange>();
   const [allDay, setAllDay] = useState(false);
   const [hasEndTime, setHasEndTime] = useState(false);
+  const [startReminderLead, setStartReminderLead] = useState<number | null>(null);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
   const [alertMode, setAlertMode] = useState<ScheduleAlertMode>('STANDARD');
   const [notificationLeadMinutes, setNotificationLeadMinutes] = useState(60);
@@ -167,7 +177,7 @@ export function useScheduleAddFormState({
     setTitle('');
     setNotes('');
     setMemoExpanded(false);
-    setSelectedCategoryId(writableCategories[0]?.id ?? '');
+    setSelectedCategoryId('');
     setCategoryPickerOpen(false);
     setOriginText('');
     setDestinationText('');
@@ -186,6 +196,7 @@ export function useScheduleAddFormState({
     pendingRouteTimingTargetArrivalRef.current = undefined;
     setAllDay(false);
     setHasEndTime(false);
+    setStartReminderLead(null);
     setNotificationEnabled(false);
     setAlertMode('STANDARD');
     setNotificationLeadMinutes(60);
@@ -202,7 +213,7 @@ export function useScheduleAddFormState({
     setEndDay(new Date(defaultStart.startDay));
     setStartTime(defaultStart.startTime);
     setEndTime(new Date(defaultStart.startTime));
-  }, [defaultDay, discardDraft, writableCategories]);
+  }, [defaultDay, discardDraft, setSelectedCategoryId]);
 
   // 실제 선택값과 화면 표시값을 분리해 피커 전환 애니메이션을 안정화한다.
   const [picker, setPicker] = useState<PickerType | null>(null);
@@ -212,15 +223,6 @@ export function useScheduleAddFormState({
     setStartDay(prev => setYmd(prev, defaultDay));
     setEndDay(prev => setYmd(prev, defaultDay));
   }, [defaultDay]);
-
-  useEffect(() => {
-    if (writableCategories.length === 0) return;
-    setSelectedCategoryId(current =>
-      writableCategories.some(categoryItem => categoryItem.id === current)
-        ? current
-        : writableCategories[0].id,
-    );
-  }, [writableCategories]);
 
   useEffect(() => {
     if (hasEndTime || allDay) return;
@@ -302,6 +304,7 @@ export function useScheduleAddFormState({
     setDepartAt(undefined);
     setRoute(initialValues.route);
     setRouteDraftChange(undefined);
+    setStartReminderLead(initialValues.startReminder?.enabled ? initialValues.startReminder.leadMinutes : null);
     setNotificationEnabled(Boolean(initialValues.notificationEnabled));
     setAlertMode(normalizeScheduleAlertMode(initialValues.alertMode));
     if (typeof initialValues.notificationLeadMinutes === 'number') {
@@ -409,12 +412,6 @@ export function useScheduleAddFormState({
     visible,
   ]);
 
-  const category = useMemo(
-    () =>
-      writableCategories.find(c => c.id === selectedCategoryId) ??
-      writableCategories[0],
-    [selectedCategoryId, writableCategories],
-  );
   const routeInfo = useMemo(
     () =>
       getRouteInfoFromRoute(route, {
@@ -458,6 +455,9 @@ export function useScheduleAddFormState({
   const routeReady = !allDay && supportsDepartureAlarm(travelMode) && (!!routeInfo || (isDepartureAlarmRoute(route) && hasAlarmPlaces({name: originText, lat: originLat, lng: originLng}, {name: destinationText, lat: destinationLat, lng: destinationLng})));
   return {
     writableCategories,
+    calendarId,
+    selectCalendar,
+    writableCalendars,
     title,
     setTitle,
     notes,
@@ -495,6 +495,8 @@ export function useScheduleAddFormState({
     allDay,
     hasEndTime,
     setHasEndTime,
+    startReminderLead,
+    setStartReminderLead,
     notificationEnabled,
     setNotificationEnabled,
     alertMode,

@@ -25,7 +25,7 @@ export function canManageScheduleCategoryMetadata(
     // A missing runtime ID never grants metadata permission, even if the static type says string.
     if (typeof category?.id !== "string" || !category.id.trim()) return false;
     if (category.calendarId != null) {
-        const hasWritableCalendarRole = calendarRole === "OWNER" || calendarRole === "EDITOR";
+        const hasWritableCalendarRole = calendarRole === "OWNER" || calendarRole === "CO_OWNER" || calendarRole === "EDITOR";
         return hasWritableCalendarRole && category.canManageMetadata !== false;
     }
     if (category.shared === true) return false;

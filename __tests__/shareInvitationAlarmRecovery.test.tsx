@@ -290,7 +290,7 @@ describe("share invitation departure-alarm recovery", () => {
                 .props.onPress();
         });
         expect(renderer!.root.findAllByProps({ accessibilityRole: "header", children: "러닝 모임" }).length).toBeGreaterThan(0);
-        expect(renderer!.root.findAllByProps({ children: "일정 + 각자 경로" }).length).toBeGreaterThan(0);
+        expect(renderer!.root.findAllByProps({ children: "일정과 경로" }).length).toBeGreaterThan(0);
         expect(renderer!.root.findAllByProps({ children: "캘린더 정보 보기" }).length).toBeGreaterThan(0);
         await act(async () => {
             renderer!.root

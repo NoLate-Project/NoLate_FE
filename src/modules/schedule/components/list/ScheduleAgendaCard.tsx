@@ -1,6 +1,6 @@
 import styles from './ScheduleAgendaCard.styles';
 import React, { useMemo, useRef } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, Text, View, useWindowDimensions } from 'react-native';
 
 import { getScheduleShareBadgeLabel } from '../../../share/sharePermissionPresentation';
 import { useTheme } from '../../../theme/ThemeContext';
@@ -16,6 +16,7 @@ import type { ScheduleItem } from '../../types';
 import ScheduleSwipeActions, {
   type ScheduleSwipeActionCallbacks,
 } from '../ScheduleSwipeActions';
+import DayEventReturnHighlight from '../calendar/DayEventReturnHighlight';
 import ScheduleIcon from '../shared/ScheduleIcon';
 
 export type ScheduleAgendaCardProps = {
@@ -60,12 +61,14 @@ export default function ScheduleAgendaCard({
   const categoryColor = item.category?.color ?? '#8e8e93';
   const metadata = useMemo(() => getDayTimelineEventMetadata(item), [item]);
   const travelClock = getAgendaTravelClock(item, metadata);
+  const { startLabel, endLabel } = formatAgendaDetailTimeColumn(item);
+  const primaryTime = travelClock
+    ? [travelClock.day, travelClock.clock].filter(Boolean).join(' ')
+    : startLabel;
+  const travelStatus = travelClock && travelClock.kind !== 'departure' ? travelClock.label : undefined;
   const scheduleTime = travelClock
-    ? [travelClock.day, travelClock.clock, travelClock.label].filter(Boolean).join(' ')
+    ? [`${primaryTime} ${travelClock.label}`, endLabel && `${endLabel} 종료`].filter(Boolean).join(', ')
     : formatAgendaDetailScheduleTime(item);
-  const timeColumn = travelClock
-    ? { startLabel: travelClock.clock, endLabel: [travelClock.day, travelClock.label].filter(Boolean).join(' ') }
-    : formatAgendaDetailTimeColumn(item);
   const dateRange = useMemo(() => getAgendaMultiDaySummary(item), [item]);
   const multiDaySummary = showMultiDaySummary ? dateRange : null;
   const stayLabel = travelClock && multiDaySummary
@@ -100,13 +103,14 @@ export default function ScheduleAgendaCard({
     ? '길게 누르면 수정 또는 삭제 메뉴가 열립니다'
     : undefined;
   // Dates are retained for overnight and multi-day events; give those labels more room.
-  const hasDatedTime =
-    timeColumn.startLabel.length > 10 ||
-    (timeColumn.endLabel?.length ?? 0) > 10;
+  const hasDatedTime = Boolean(travelClock?.day) || primaryTime.length > 10 || (endLabel?.length ?? 0) > 10;
   const useFullWidthTime = fontScale > 1.35 && (Boolean(travelClock) || dateRange !== null || hasDatedTime);
   const timeFontLimit = useFullWidthTime ? 1.7 : 1.4;
   const maxTimeLines = agendaTimeline ? 3 : 2;
   const timeLineLimit = useFullWidthTime ? undefined : hasDatedTime ? maxTimeLines : 1;
+  // Keep the meridiem and its clock together when the date needs its own line.
+  const columnText = (label: string) =>
+    daily && !useFullWidthTime ? label.replace(/ (?=오[전후] )/, '\n') : label;
   const scheduleTimes = (
     <View
       testID="agenda-card-time-column"
@@ -120,7 +124,7 @@ export default function ScheduleAgendaCard({
             ]
       }
     >
-      {hideAllDayTime && item.allDay && !timeColumn.endLabel ? null : <Text
+      {hideAllDayTime && item.allDay && !endLabel ? null : <Text
         maxFontSizeMultiplier={timeFontLimit}
         numberOfLines={timeLineLimit}
         style={[
@@ -129,21 +133,22 @@ export default function ScheduleAgendaCard({
           { color: clockColor },
         ]}
       >
-        {timeColumn.startLabel}
+        {columnText(primaryTime)}
       </Text>}
-      {timeColumn.endLabel ? (
+      {[travelStatus, endLabel].map(label => label ? (
         <Text
+          key={label}
           maxFontSizeMultiplier={timeFontLimit}
-          numberOfLines={travelClock ? undefined : timeLineLimit}
+          numberOfLines={timeLineLimit}
           style={[
             styles.timeSecondary,
             useFullWidthTime && styles.inlineTimeLabel,
             { color: colors.textSecondary },
           ]}
         >
-          {timeColumn.endLabel}
+          {columnText(label)}
         </Text>
-      ) : null}
+      ) : null)}
     </View>
   );
 
@@ -156,6 +161,7 @@ export default function ScheduleAgendaCard({
 
   return (
     <ScheduleSwipeActions
+      dark={mode === "dark"}
       itemTitle={item.title}
       onEdit={swipeActions?.onEdit}
       onDelete={swipeActions?.onDelete}
@@ -205,7 +211,7 @@ export default function ScheduleAgendaCard({
           styles.card,
           groupRow && styles.groupRow,
           {
-            backgroundColor: pressed
+            backgroundColor: pressed && !groupRow
               ? mode === 'dark'
                 ? 'rgba(255,255,255,0.075)'
                 : 'rgba(0,0,0,0.045)'
@@ -219,16 +225,11 @@ export default function ScheduleAgendaCard({
           daily && styles.dailyRow,
           inAgendaSheet && styles.sheetEventContent,
           routeSetupAction && styles.sheetEventMain,
-          daily && pressed && { opacity: 0.72 },
+          (daily || groupRow) && pressed && { opacity: 0.72 },
         ]}
       >
         {!daily && returnHighlightOpacity ? (
-          <Animated.View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.textPrimary, opacity: returnHighlightOpacity }]}
-          />
+          <DayEventReturnHighlight opacity={returnHighlightOpacity} color={colors.textPrimary} radius={groupRow ? 12 : 16} />
         ) : null}
         {useFullWidthTime ? null : scheduleTimes}
         {agendaTimeline ? (
@@ -258,12 +259,7 @@ export default function ScheduleAgendaCard({
           ]}
         >
           {daily && returnHighlightOpacity ? (
-            <Animated.View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.textPrimary, opacity: returnHighlightOpacity }]}
-            />
+            <DayEventReturnHighlight opacity={returnHighlightOpacity} color={colors.textPrimary} radius={12} />
           ) : null}
           <View testID="agenda-card-title-row" style={styles.titleRow}>
             <Text

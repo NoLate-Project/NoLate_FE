@@ -1,6 +1,8 @@
+import { typography } from "../../../theme/typography";
 import React from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useScheduleFormGroup } from "./ScheduleFormGroup";
 import { useTheme } from "../../../theme/ThemeContext";
 import type { TravelMode } from "../../types";
 import { getTravelModeLabel } from "../../travelMode";
@@ -39,12 +41,11 @@ export default function LocationInputRow({
     wrapTitle = false,
     footer,
 }: Props) {
-    const { colors, mode } = useTheme();
+    const { colors } = useTheme();
+    const { accent, muted } = useScheduleFormGroup();
 
     const hasRoute = !!routeInfo || !!originValue || !!destinationValue;
     const showEmptyRouteAccent = !hasRoute && !wrapTitle;
-    const isSavedRouteInEdit = !!routeInfo && variant === "edit";
-    const accent = mode === "dark" ? "#4B9DFF" : FORM_ACCENT;
     const routeText =
         routeInfo
             ? `${routeInfo.originName} → ${routeInfo.destinationName}`
@@ -60,17 +61,10 @@ export default function LocationInputRow({
         ? `${modeText} · 약 ${formatRouteDuration(expectedMinutes)}`
         : modeText;
     return (
-        <View style={hasRoute ? styles.routeSection : styles.section}>
-            <Text style={[styles.label, { color: colors.textPrimary }]}>이동 정보</Text>
+        <View style={styles.section}>
             <View
                 testID="location-input-card"
-                style={[
-                    styles.card,
-                    {
-                        borderColor: isSavedRouteInEdit ? (mode === "dark" ? "#34465E" : "#D8E5F8") : colors.border,
-                        backgroundColor: isSavedRouteInEdit ? colors.surface : colors.surface2,
-                    },
-                ]}
+                style={styles.card}
             >
                 {highlightOpacity && (
                     <Animated.View
@@ -95,7 +89,7 @@ export default function LocationInputRow({
                             hasRoute && onClear
                                 ? styles.routeButtonWithClear
                                 : styles.routeButtonWithoutClear,
-                            pressed && { backgroundColor: isSavedRouteInEdit ? colors.surface2 : colors.surface },
+                            pressed && styles.pressed,
                         ]}
                     >
                         {(routeInfo || showEmptyRouteAccent) && (
@@ -106,11 +100,11 @@ export default function LocationInputRow({
                                 {routeText}
                             </Text>
                             {hasRoute ? (
-                                <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
+                                <Text style={[styles.routeMeta, { color: muted }]}>
                                     {durationInTravelDetails ? modeText : routeMeta}
                                 </Text>
                             ) : (
-                                <Text style={[styles.routeMeta, { color: colors.textSecondary }]}>
+                                <Text style={[styles.routeMeta, { color: muted }]}>
                                     이동수단 선택
                                 </Text>
                             )}
@@ -118,9 +112,9 @@ export default function LocationInputRow({
                         <View style={!hasRoute && !showEmptyRouteAccent && styles.chevronIcon}>
                             <Ionicons
                                 accessible={false}
-                                name={hasRoute ? "pencil-outline" : "chevron-forward-outline"}
+                                name="chevron-forward-outline"
                                 size={16}
-                                color={hasRoute || showEmptyRouteAccent ? accent : colors.textSecondary}
+                                color={muted}
                             />
                         </View>
                     </Pressable>
@@ -134,12 +128,9 @@ export default function LocationInputRow({
                         >
                             <View
                                 testID="location-input-clear-surface"
-                                style={[
-                                    styles.clearIconSurface,
-                                    { backgroundColor: colors.surface },
-                                ]}
+                                style={styles.clearIconSurface}
                             >
-                                <Ionicons accessible={false} name="close-outline" size={14} color={colors.textSecondary} />
+                                <Ionicons accessible={false} name="close-outline" size={18} color={muted} />
                             </View>
                         </Pressable>
                     ) : null}
@@ -151,19 +142,13 @@ export default function LocationInputRow({
 }
 
 const styles = StyleSheet.create({
-    routeSection: { marginBottom: 4 },
     section: {
-        marginBottom: 14,
+        paddingVertical: 4,
     },
-    label: {
-        marginBottom: 6,
-        fontSize: 16,
-        fontWeight: "700",
-    },
+    pressed: { opacity: 0.6 },
     card: {
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 14,
-        overflow: "hidden",
+        borderWidth: 0,
+        overflow: "visible",
     },
     highlightBorder: {
         borderColor: FORM_ACCENT,
@@ -171,6 +156,7 @@ const styles = StyleSheet.create({
         borderRadius: 14,
     },
     highlightFill: {
+        borderRadius: 10,
         backgroundColor: FORM_ACCENT,
     },
     contentRow: {
@@ -181,8 +167,8 @@ const styles = StyleSheet.create({
     routeButton: {
         flex: 1,
         minWidth: 0,
-        minHeight: 58,
-        paddingLeft: 12,
+        minHeight: 60,
+        paddingLeft: 0,
         paddingVertical: 10,
         flexDirection: "row",
         alignItems: "center",
@@ -198,14 +184,10 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
-    routeTitle: {
-        fontSize: 15,
-        fontWeight: "600",
-    },
+    routeTitle: typography.value,
     routeMeta: {
+        ...typography.label,
         marginTop: 4,
-        fontSize: 14,
-        fontWeight: "500",
     },
     chevronIcon: {
         opacity: 0.7,
@@ -213,13 +195,14 @@ const styles = StyleSheet.create({
     clearButton: {
         width: 44,
         height: 44,
-        marginRight: 6,
+        marginRight: -12,
         borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "transparent",
     },
     clearIconSurface: {
+        backgroundColor: "transparent",
         width: 28,
         height: 28,
         borderRadius: 14,

@@ -97,6 +97,7 @@ export default function DayTimelineEventCard({
 
     return (
         <ScheduleSwipeActions
+            dark={mode === "dark"}
             itemTitle={item.title}
             onEdit={swipeActions?.onEdit}
             onDelete={swipeActions?.onDelete}

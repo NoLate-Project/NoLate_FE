@@ -1,3 +1,4 @@
+import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -32,7 +33,6 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewEditAction: { flexDirection: "row", gap: 8 },
         previewSourceSection: {
         marginHorizontal: 2,
-        borderTopWidth: StyleSheet.hairlineWidth,
     },
         previewSourceToggle: {
         minHeight: 44,
@@ -49,9 +49,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         fontWeight: "600",
     },
         previewSourceBody: {
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
+        paddingVertical: 12,
         marginBottom: 6,
     },
         previewSourceValue: {
@@ -61,13 +59,6 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewTitleRow: {
         minHeight: 54,
         justifyContent: "center",
-        paddingHorizontal: 2,
-    },
-        previewLabel: {
-        fontSize: 11,
-        lineHeight: 15,
-        fontWeight: "500",
-        marginBottom: 2,
     },
         previewTitleValueRow: {
         flex: 1,
@@ -78,7 +69,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         flexWrap: "nowrap",
     },
         previewTitleMetaRow: {
-        marginBottom: 2,
+        paddingTop: 8,
         flexDirection: "row",
         alignItems: "center",
     },
@@ -98,11 +89,7 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         previewTitleActionLarge: { flex: 0 },
         previewCategoryInlineChip: {
         maxWidth: 128,
-        minHeight: 34,
-        borderWidth: 1,
-        borderRadius: 999,
-        paddingHorizontal: 9,
-        paddingVertical: 5,
+        minHeight: 44,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
@@ -116,13 +103,11 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
     },
         previewCategoryInlineChipLarge: { alignSelf: "flex-start", maxWidth: "100%", minHeight: 44, paddingVertical: 7 },
         previewCategoryInlineText: {
-        maxWidth: 72,
+        ...typography.control,
+        maxWidth: 112,
         flexShrink: 1,
-        fontSize: 12,
-        lineHeight: 16,
-        fontWeight: "600",
     },
-        previewCategoryInlineTextLarge: { maxWidth: undefined, lineHeight: undefined, fontSize: 11 },
+        previewCategoryInlineTextLarge: { maxWidth: undefined, lineHeight: undefined },
         previewCategoryInlineChevron: {
         width: 13,
         height: 16,
@@ -130,77 +115,21 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         justifyContent: "center",
     },
         previewTitleValue: {
+        ...typography.eventTitle,
         flex: 1,
         minWidth: 0,
-        fontSize: 21,
-        lineHeight: 27,
-        fontWeight: "700",
-        letterSpacing: -0.35,
     },
-        previewTitleValueLarge: { lineHeight: undefined, fontSize: 16 },
+        previewTitleValueLarge: { lineHeight: undefined },
         previewInfoRow: {
         minHeight: 54,
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        paddingHorizontal: 2,
-        paddingVertical: 6,
+        gap: 8,
+        paddingVertical: 12,
     },
-        previewPlaceRow: {
-        borderTopWidth: StyleSheet.hairlineWidth,
-    },
-        previewInfoIcon: {
-        width: 26,
-        height: 26,
-        borderRadius: 8,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-        previewInfoCopy: {
-        flex: 1,
-        minWidth: 0,
-    },
-        previewDateTimeValue: {
-        flexDirection: "column",
-    },
-        previewDateTimeValueInline: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        columnGap: 10,
-    },
-        previewInlineField: {
-        minWidth: 0,
-        minHeight: 44,
-        paddingVertical: 8,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-    },
-        previewInlineCopy: {
-        minWidth: 0,
-        flexShrink: 1,
-    },
-        previewInlineFieldCompact: { maxWidth: "100%", paddingVertical: 4 },
-        previewInlineContent: {
-        flexShrink: 1,
-        minWidth: 0,
-        flexDirection: "row",
-        alignItems: "center",
-        flexWrap: "wrap",
-        gap: 5,
-    },
-        previewInlineValue: {
-        fontSize: 14,
-        lineHeight: 19,
-        fontWeight: "600",
-        flexShrink: 1,
-    },
-        previewClock: { fontSize: 16, lineHeight: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
-        travel: { marginVertical: 8 },
-        timelineField: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center" },
-        timelineDate: { fontSize: 15, fontWeight: "500" },
-        timelineLabel: { fontSize: 14, fontWeight: "500" },
-        optionalLabel: { fontSize: 14, fontWeight: "500", minWidth: 64 },
+        previewInfoCopy: { flex: 1, minWidth: 0, gap: 4 },
+        previewRouteMode: typography.label,
+        optionalLabel: { ...typography.value, minWidth: 64 },
         optionalStack: { flexDirection: "column", alignItems: "stretch", gap: 4 },
         previewInfoValueRow: {
         flexDirection: "row",
@@ -209,18 +138,10 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         gap: 6,
     },
         previewInfoValue: {
-        fontSize: 16,
-        lineHeight: 20,
-        fontWeight: "600",
+        ...typography.value,
         flexShrink: 1,
     },
-        previewRouteReset: {
-        marginHorizontal: 2,
-        marginVertical: 6,
-        paddingHorizontal: 12,
-        paddingTop: 9,
-        borderRadius: 12,
-    },
+        previewRouteReset: { paddingTop: 4 },
         previewRouteResetText: {
         fontSize: 12,
     },
@@ -236,31 +157,19 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         fontSize: 13,
         fontWeight: "700",
     },
-        previewOptional: {
-        minHeight: 92,
-        marginHorizontal: 2,
-        marginTop: 2,
-        paddingTop: 2,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        flexDirection: "column",
-        alignItems: "stretch",
-    },
+        previewMemo: { minHeight: 88, paddingVertical: 16, gap: 8 },
+        previewMemoHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+        previewMemoLabel: { ...typography.label, flex: 1 },
+        previewMemoValue: typography.body,
         previewOptionalItem: {
         width: "100%",
         minWidth: 0,
-        minHeight: 44,
-        paddingVertical: 5,
+        minHeight: 52,
+        paddingVertical: 6,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: 10,
-    },
-        previewOptionalItemTrailing: {
-        minHeight: 48,
-    },
-        previewOptionalDivider: {
-        width: "100%",
-        height: StyleSheet.hairlineWidth,
     },
         previewOptionalValueRow: {
         flexShrink: 1,
@@ -282,8 +191,8 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         paddingVertical: 2.5,
     },
         warningBadgeText: {
-        fontSize: 9.5,
-        fontWeight: "900",
+        fontSize: 12,
+        fontWeight: "600",
     },
         previewSaveError: {
         paddingHorizontal: 12,

@@ -13,9 +13,8 @@ export function createCalendarImportStylesPart2(
   return StyleSheet.create({
     consentDescription: {
       color: colors.textSecondary,
-      fontSize: 12,
-      lineHeight: 18,
-      fontWeight: "500",
+      fontSize: 13,
+      lineHeight: 19,
     },
     consentChevron: {
       width: 44,

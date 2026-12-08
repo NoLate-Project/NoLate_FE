@@ -171,6 +171,7 @@ RCT_EXPORT_MODULE();
 
 - (CGImageRef)newOCRImageFromURL:(NSURL *)fileURL
                       orientation:(CGImagePropertyOrientation *)orientation
+                     maxPixelSize:(NSUInteger)maxPixelSize
                             error:(NSError **)error CF_RETURNS_RETAINED
 {
   CGImageSourceRef imageSource = CGImageSourceCreateWithURL((__bridge CFURLRef)fileURL, NULL);
@@ -200,16 +201,19 @@ RCT_EXPORT_MODULE();
   // 최근 iPhone의 48MP 사진을 네 방향 Accurate OCR로 그대로 처리하면 메모리와 지연이 크게
   // 늘어난다. 일정 메모의 획을 보존할 수 있는 3200px 상한으로 ImageIO에서 직접 다운샘플링해
   // 전체 원본을 먼저 디코딩하는 비용을 피한다. 작은 이미지는 확대하지 않는다.
+  NSUInteger sourceLongestSide = MAX([properties[(NSString *)kCGImagePropertyPixelWidth] unsignedIntegerValue],
+                                    [properties[(NSString *)kCGImagePropertyPixelHeight] unsignedIntegerValue]);
+  NSUInteger thumbnailSize = sourceLongestSide > 0 ? MIN(maxPixelSize, sourceLongestSide) : maxPixelSize;
   NSDictionary *thumbnailOptions = @{
     (NSString *)kCGImageSourceCreateThumbnailFromImageAlways: @YES,
     (NSString *)kCGImageSourceCreateThumbnailWithTransform: @NO,
-    (NSString *)kCGImageSourceThumbnailMaxPixelSize: @3200,
+    (NSString *)kCGImageSourceThumbnailMaxPixelSize: @(thumbnailSize),
     (NSString *)kCGImageSourceShouldCacheImmediately: @YES,
   };
-  CGImageRef image = CGImageSourceCreateThumbnailAtIndex(
-      imageSource,
-      0,
-      (__bridge CFDictionaryRef)thumbnailOptions);
+  CGImageRef image = sourceLongestSide > 0 && sourceLongestSide <= maxPixelSize
+      ? CGImageSourceCreateImageAtIndex(imageSource, 0,
+          (__bridge CFDictionaryRef)@{ (NSString *)kCGImageSourceShouldCacheImmediately: @YES })
+      : CGImageSourceCreateThumbnailAtIndex(imageSource, 0, (__bridge CFDictionaryRef)thumbnailOptions);
   CFRelease(imageSource);
 
   if (!image && error) {
@@ -246,6 +250,25 @@ RCT_EXPORT_MODULE();
   // 이미 선명한 스크린샷이 과도한 샤픈 때문에 나빠져도 최종 후보로 선택되지 않는다.
   CIContext *context = [CIContext contextWithOptions:nil];
   return [context createCGImage:output fromRect:input.extent];
+}
+
+- (CGImageRef)newDenoisedScreenOCRImageFromURL:(NSURL *)url CF_RETURNS_RETAINED
+{
+  // 모니터 촬영의 격자 무늬는 샤픈하면 더 강해진다. 제목이 불확실한 화면에서만
+  // 조금 더 큰 입력을 읽고 고주파 간섭을 완화한다. 일반 사진의 첫 요청은 3200px 그대로다.
+  CGImageRef source = [self newOCRImageFromURL:url orientation:NULL maxPixelSize:4096 error:NULL];
+  if (!source) return nil;
+  CIImage *input = [CIImage imageWithCGImage:source];
+  CGFloat longestSide = MAX(CGImageGetWidth(source), CGImageGetHeight(source));
+  CGFloat radius = MIN(2.4, MAX(0.6, longestSide * (2.2 / 3840.0)));
+  CIImage *gray = [input imageByApplyingFilter:@"CIColorControls"
+                         withInputParameters:@{ kCIInputSaturationKey: @0 }];
+  CIImage *output = [[gray imageByClampingToExtent] imageByApplyingFilter:@"CIGaussianBlur"
+                                                   withInputParameters:@{ kCIInputRadiusKey: @(radius) }];
+  CIContext *context = [CIContext contextWithOptions:nil];
+  CGImageRef result = output ? [context createCGImage:output fromRect:input.extent] : NULL;
+  CGImageRelease(source);
+  return result;
 }
 
 - (void)rejectOnMain:(RCTPromiseRejectBlock)reject
@@ -333,6 +356,9 @@ RCT_EXPORT_MODULE();
   score += [self matchCountForPattern:@"(?:20[0-9]{2}\\D*)?[0-9]{1,2}\\s*(?:월|[./-])\\s*[0-9]{1,2}\\s*일?" inText:text] * 12.0;
   score += [self matchCountForPattern:@"[가-힣A-Za-z0-9]+(?:역|터미널|공항|병원|학교|회사|카페|식당|센터|공원)" inText:text] * 4.0;
   score += [self matchCountForPattern:@"(?:에서|출발).+(?:까지|도착)" inText:text] * 20.0;
+  // 후보에 실제로 인식된 공통 업무 용어만 가점한다. 회사명이나 글자를 새로 만들지 않는다.
+  score += [self matchCountForPattern:@"(?:주간|월간|중간|최종)\\s*보고" inText:text] * 8.0;
+  score += [self matchCountForPattern:@"공장" inText:text] * 4.0;
 
   // 실제 화살표가 OCR에서 `>>`로 단순화되는 경우에는 강한 이동 문맥으로 본다. 반면 숫자
   // `3`은 화살표가 그렇게 오인된 사례를 복구하되 오탐 가능성이 있어 더 낮은 보너스만 준다.
@@ -355,6 +381,7 @@ RCT_EXPORT_MODULE();
 
 - (NSDictionary<NSString *, id> *)recognitionResultForCGImage:(CGImageRef)cgImage
                                                    orientation:(CGImagePropertyOrientation)orientation
+                                                screenDocument:(BOOL)screenDocument
                                                     generation:(NSUInteger)generation
                                                       requestId:(NSString *)requestId
                                                          error:(NSError **)error API_AVAILABLE(ios(13.0))
@@ -417,8 +444,16 @@ RCT_EXPORT_MODULE();
     @"오전", @"오후", @"아침", @"점심", @"저녁", @"새벽",
     @"출발지", @"도착지", @"출발", @"도착", @"일정", @"약속", @"회의", @"미팅",
     @"예약", @"회식", @"데이트", @"스터디", @"강남역", @"서울역", @"신촌역",
-    @"잠실역", @"홍대입구역"
+    @"잠실역", @"홍대입구역", @"할일", @"계획", @"공장", @"주간보고", @"월간보고",
+    @"중간보고", @"최종보고", @"등록자", @"참여자", @"등록일", @"파일첨부"
   ];
+  if (screenDocument) {
+    // 업무 화면의 재인식에는 역명·음성 명령 사전을 섞지 않고 문서 공통 용어만 쓴다.
+    request.customWords = @[
+      @"할일", @"계획", @"공장", @"주간보고", @"중간보고",
+      @"등록자", @"참여자", @"등록일", @"파일첨부"
+    ];
+  }
 
   VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:cgImage
                                                                       orientation:orientation
@@ -447,6 +482,14 @@ RCT_EXPORT_MODULE();
   NSString *text = @"";
   double score = -DBL_MAX;
   double confidence = 0;
+  double titleConfidence = 1.0;
+  for (VNRecognizedTextObservation *observation in sortedObservations) {
+    VNRecognizedText *candidate = [observation topCandidates:1].firstObject;
+    if ([self matchCountForPattern:@"(?:할\\s*일|일정|업무)\\s*/\\s*계획|^(?:제목|일정명)\\s*[:：]"
+                           inText:candidate.string] > 0) {
+      titleConfidence = MIN(titleConfidence, candidate.confidence);
+    }
+  }
 
   // 각 줄의 첫 후보만 이어 붙이면 `7시`가 `1시`로, 역명이 일반 명사로 인식된 순간 복구할
   // 방법이 없다. 상위 세 후보를 같은 순위끼리 조합한 뒤 일정 도메인 점수로 비교하면 Vision이
@@ -488,7 +531,8 @@ RCT_EXPORT_MODULE();
   return @{
     @"text": text,
     @"score": @(score),
-    @"confidence": @(confidence),
+    @"confidence": @(MIN(confidence, titleConfidence)),
+    @"titleConfidence": @(titleConfidence),
     @"alternatives": alternatives,
     @"lineCount": @([text componentsSeparatedByString:@"\n"].count),
     @"orientation": @(orientation),
@@ -564,6 +608,7 @@ RCT_EXPORT_MODULE();
       CGImagePropertyOrientation metadataOrientation = kCGImagePropertyOrientationUp;
       CGImageRef ocrImage = [self newOCRImageFromURL:fileURL
                                         orientation:&metadataOrientation
+                                       maxPixelSize:3200
                                               error:&imageError];
       if (!ocrImage) {
         if (![self claimOCRCompletionWithGeneration:generation requestId:normalizedRequestId]) {
@@ -597,6 +642,7 @@ RCT_EXPORT_MODULE();
         @autoreleasepool {
           result = [self recognitionResultForCGImage:image
                                          orientation:orientation
+                                      screenDocument:[kind isEqualToString:@"screen-denoised"]
                                           generation:generation
                                             requestId:normalizedRequestId
                                                error:&recognitionError];
@@ -626,15 +672,20 @@ RCT_EXPORT_MODULE();
       CGImagePropertyOrientation fallbackOrientation =
           [self fallbackOrientationForMetadataOrientation:metadataOrientation];
       CGImageRef enhancedImage = nil;
+      BOOL usedScreenDenoising = NO;
 
       if (![self isOCRResultSufficient:bestResult] &&
           [self isOCRRequestCurrent:generation requestId:normalizedRequestId]) {
         if (firstResultWasEmpty && fallbackOrientation != metadataOrientation) {
           performAttempt(ocrImage, fallbackOrientation, @"fallback-orientation");
         } else {
-          enhancedImage = [self newEnhancedOCRImageFromCGImage:ocrImage];
+          if ([bestResult[@"titleConfidence"] doubleValue] < NoLateQuickInputOCRConfidenceThreshold) {
+            enhancedImage = [self newDenoisedScreenOCRImageFromURL:fileURL];
+            usedScreenDenoising = enhancedImage != nil;
+          }
+          if (!enhancedImage) enhancedImage = [self newEnhancedOCRImageFromCGImage:ocrImage];
           if (enhancedImage) {
-            performAttempt(enhancedImage, metadataOrientation, @"enhanced");
+            performAttempt(enhancedImage, metadataOrientation, usedScreenDenoising ? @"screen-denoised" : @"enhanced");
           }
         }
       }
@@ -649,6 +700,11 @@ RCT_EXPORT_MODULE();
           if (enhancedImage) {
             performAttempt(enhancedImage, metadataOrientation, @"enhanced");
           }
+        } else if (usedScreenDenoising) {
+          // 읽을 수 있는 화면 제목 때문에 재시도했다면 임의 회전보다 원본 대비 보정을 비교한다.
+          if (enhancedImage) CGImageRelease(enhancedImage);
+          enhancedImage = [self newEnhancedOCRImageFromCGImage:ocrImage];
+          if (enhancedImage) performAttempt(enhancedImage, metadataOrientation, @"enhanced");
         } else if (fallbackOrientation != metadataOrientation) {
           performAttempt(ocrImage, fallbackOrientation, @"fallback-orientation");
         }

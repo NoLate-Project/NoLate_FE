@@ -61,7 +61,8 @@ export const CARD_HEIGHT_BY_MODE: Record<InputMode, number> = {
 export const LOW_RECOGNITION_CONFIDENCE = 0.78;
 export const LIVE_SPEECH_TOTAL_DURATION_MILLIS = 60_000;
 export const LIVE_SPEECH_MIN_SESSION_DURATION_MILLIS = 5_000;
-const PREVIEW_CARD_HEIGHT = 504;
+export const PREVIEW_TIME_HEIGHT = 80;
+const PREVIEW_CARD_HEIGHT = 504 + PREVIEW_TIME_HEIGHT;
 const STATUS_CARD_HEIGHT = 368;
 export const QUICK_ANALYSIS_MOTION = {
   waitAfterMs: 120,
@@ -74,7 +75,7 @@ export const FLOW_CARD_HEIGHT_BY_STEP: Record<
   number
 > = {
   analyzing: PREVIEW_CARD_HEIGHT,
-  analysisError: PREVIEW_CARD_HEIGHT,
+  analysisError: 504,
   preview: PREVIEW_CARD_HEIGHT,
   edit: 520,
   saving: STATUS_CARD_HEIGHT,

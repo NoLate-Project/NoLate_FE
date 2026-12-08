@@ -368,7 +368,7 @@ export function createCalendarImportStylesPart3(
       paddingTop: 12,
       paddingHorizontal: 22,
       gap: 4,
-      backgroundColor: isDark ? '#0F1115' : '#F8F9FB',
+      backgroundColor: colors.background,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
     },

@@ -8,11 +8,14 @@ type Props = {
     minutes: number;
     onChange: (minutes: number) => void;
     disabled?: boolean;
-    variant?: "category" | "schedule" | "preview";
+    variant?: "category" | "schedule" | "preview" | "inline";
 };
 
 export default function ArrivalLeadControl({ minutes, onChange, disabled, variant = "category" }: Props) {
-    const { colors } = useTheme();
+    const { colors, mode } = useTheme();
+    const inline = variant === "inline";
+    const buttonColor = inline ? (mode === "dark" ? "#9FC8FF" : "#185ACC") : colors.textPrimary;
+    const backgroundColor = inline ? "transparent" : variant === "preview" ? colors.surface : colors.surface2;
     const { fontScale, width } = useWindowDimensions();
     const stacked = width < 360 || fontScale > 1.15;
     const joined = variant !== "category" && !stacked;
@@ -27,7 +30,7 @@ export default function ArrivalLeadControl({ minutes, onChange, disabled, varian
                 disabled={unavailable} accessibilityState={{ disabled: unavailable }}
                 onPress={() => onChange(next)}
                 style={({ pressed }) => [styles.button, { opacity: unavailable ? 0.32 : pressed ? 0.55 : 1 }]}>
-                <Ionicons accessible={false} name={delta < 0 ? "remove-outline" : "add-outline"} size={21} color={colors.textPrimary} />
+                <Ionicons accessible={false} name={delta < 0 ? "remove-outline" : "add-outline"} size={21} color={buttonColor} />
             </Pressable>
         );
     }
@@ -35,7 +38,7 @@ export default function ArrivalLeadControl({ minutes, onChange, disabled, varian
         <View style={[styles.controls, stacked && styles.stacked, joined && styles.joined]}>
             {[60, 5].map(unit => (
                 <View key={unit} style={[styles.group, !stacked && styles.inline, !joined && styles.separate,
-                    { backgroundColor: variant === "preview" ? colors.surface : colors.surface2 }]}>
+                    { backgroundColor }]}>
                     {joined && unit === 5 && <View style={[styles.divider, { backgroundColor: colors.inputBorder }]} />}
                     {step(-unit)}
                     <Text accessibilityLiveRegion="polite" style={[styles.value, { color: colors.textPrimary }]}>

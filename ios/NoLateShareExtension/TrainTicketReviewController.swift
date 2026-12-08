@@ -5,7 +5,7 @@ final class TrainTicketReviewController: UIViewController, UIAdaptivePresentatio
   private static let actionBlue = UIColor(red: 25 / 255, green: 89 / 255, blue: 219 / 255, alpha: 1)
   private let source: String
   private let initial: TrainTicketDraft
-  private let categoryName: String
+  private let destinationPicker: UIView
   private let willSave: (() -> Void)?
   private let completion: ([String: Any]?) -> Void
   private let scroll = UIScrollView()
@@ -36,9 +36,9 @@ final class TrainTicketReviewController: UIViewController, UIAdaptivePresentatio
   private var completed = false
   private var usesStandardLayout: Bool { !traitCollection.preferredContentSizeCategory.isAccessibilityCategory }
 
-  init(draft: TrainTicketDraft, source: String, categoryName: String, willSave: (() -> Void)? = nil,
+  init(draft: TrainTicketDraft, source: String, destinationPicker: UIView, willSave: (() -> Void)? = nil,
        completion: @escaping ([String: Any]?) -> Void) {
-    self.initial = draft; self.source = source; self.categoryName = categoryName; self.completion = completion
+    self.initial = draft; self.source = source; self.destinationPicker = destinationPicker; self.completion = completion
     self.willSave = willSave
     ticketTimes = [draft.departureTime, draft.arrivalTime]
     super.init(nibName: nil, bundle: nil)
@@ -213,7 +213,7 @@ final class TrainTicketReviewController: UIViewController, UIAdaptivePresentatio
     errorLabel.textColor = standard ? ShareTicketColors.error : .systemRed
     errorLabel.isHidden = true
     errorLabel.accessibilityIdentifier = "ticket-review-validation-error"
-    stack.addArrangedSubview(makeLabel("저장 위치 · 개인 카테고리 ‘\(categoryName)’", style: .subheadline, color: ink, bold: true))
+    stack.addArrangedSubview(destinationPicker)
     stack.addArrangedSubview(makeLabel("한국 시간 기준 도착 시각에 저장합니다. 예매·좌석·탑승홈은 예매처에서 확인해 주세요.", style: .footnote, color: secondaryContent))
 
     confirmButton.configuration = .plain()

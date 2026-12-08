@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import React from "react";
 import {
     Animated,
@@ -295,12 +296,9 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     headerTitle: {
+        ...typography.navigation,
         flex: 1,
         minWidth: 0,
-        fontSize: 17,
-        lineHeight: 23,
-        fontWeight: "800",
-        letterSpacing: -0.2,
     },
     scheduleTitle: {
         marginTop: 1,
@@ -344,10 +342,5 @@ const styles = StyleSheet.create({
         paddingTop: 16,
         paddingBottom: 8,
     },
-    memo: {
-        fontSize: 15,
-        lineHeight: 24,
-        fontWeight: "500",
-        letterSpacing: -0.1,
-    },
+    memo: typography.body,
 });

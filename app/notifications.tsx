@@ -520,9 +520,7 @@ export function AppNotificationScreen() {
                 >
                     <Ionicons name="chevron-back-outline" size={27} color={colors.textPrimary} />
                 </Pressable>
-                <View style={styles.headerTitleGroup}>
-                    <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.headerTitle, { color: colors.textPrimary }]}>알림</Text>
-                </View>
+                <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.headerTitle, { color: colors.textPrimary }]}>알림</Text>
                 {largeText ? null : markAllControl}
             </View>
             {largeText ? markAllControl : null}
@@ -770,7 +768,7 @@ function NotificationRow({
             </View>
             <View style={styles.rowContent}>
                 <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
-                    style={[styles.rowTitle, !largeText && styles.rowTitleStandard, { color: colors.textPrimary },
+                    style={[styles.rowTitle, { color: colors.textPrimary },
                         !notification.read && styles.rowTitleUnread]}>
                     {copy.title}
                 </Text>

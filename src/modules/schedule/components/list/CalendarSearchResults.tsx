@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import BrandedLoader from "../../../../ui/BrandedLoader";
 import { ScheduleBannerAd } from '../../../advertising/ScheduleBannerAd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -479,16 +480,10 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 10,
   },
-  searchResultTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  searchResultTitle: typography.listTitle,
   searchResultMeta: {
+    ...typography.caption,
     marginTop: 3,
-    fontSize: 12,
-    fontWeight: '500',
-    letterSpacing: 0,
   },
   searchResultTime: {
     minWidth: 68,
