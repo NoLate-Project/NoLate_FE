@@ -3,7 +3,7 @@ import { Share, Text, TextInput } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import ShareInvitationSheet from "../src/modules/schedule/components/share/ShareInvitationSheet";
-import { createScheduleShare, createScheduleShareInvitation, getScheduleShareInvitations } from "../src/api/scheduleSharing";
+import { createCalendarShare, createCalendarShareInvitation, createScheduleShare, createScheduleShareInvitation, getScheduleShareInvitations } from "../src/api/scheduleSharing";
 import type { ScheduleShare, ScheduleShareInvitation } from "../src/api/scheduleSharing";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 
@@ -31,11 +31,14 @@ jest.mock("react-native-reanimated", () => {
     };
 });
 jest.mock("../src/api/scheduleSharing", () => ({
+    createCalendarShare: jest.fn(),
+    createCalendarShareInvitation: jest.fn(),
     createCategoryShare: jest.fn(),
     createCategoryShareInvitation: jest.fn(),
     createScheduleShare: jest.fn(),
     createScheduleShareInvitation: jest.fn(),
-    getCategoryShareInvitations: jest.fn(),
+    getCategoryShareInvitations: jest.fn(async () => []),
+    getCalendarShareInvitations: jest.fn(async () => []),
     getScheduleShareInvitations: jest.fn(),
     revokeCategoryShareInvitation: jest.fn(),
     revokeScheduleShareInvitation: jest.fn(),
@@ -136,12 +139,12 @@ describe("ShareInvitationSheet async resource state", () => {
         expect(textValues.some((value) => value.includes("1/1명 수락"))).toBe(false);
     });
 
-    async function renderDirectShare() {
+    async function renderDirectShare(resourceType: "schedule" | "calendar" | "category" = "schedule") {
         mockGetInvitations.mockResolvedValue([]);
         await act(async () => {
             renderer = TestRenderer.create(
                 <ThemeProvider>
-                    <ShareInvitationSheet visible resourceType="schedule" resourceId="schedule-a"
+                    <ShareInvitationSheet visible resourceType={resourceType} resourceId="schedule-a"
                         title="공유 검토 일정" onClose={jest.fn()} />
                 </ThemeProvider>
             );
@@ -152,10 +155,44 @@ describe("ShareInvitationSheet async resource state", () => {
         ))[0];
         const visibleText = () => renderer!.root.findAllByType(Text)
             .map((node) => React.Children.toArray(node.props.children).join("")).join("\n");
-        const press = (label: string) => act(() => { button(label).props.onPress(); });
+        const press = (label: string) => act(async () => { await button(label).props.onPress(); });
         const radios = () => renderer!.root.findAllByProps({ accessibilityRole: "radio" });
         return { field, button, visibleText, press, radios };
     }
+
+    test.each(["calendar", "category"] as const)("%s 직접 공유는 받는 사람이 먼저 나오고 링크 초대에는 수신자 입력이 없다", async resourceType => {
+        const { field, press, visibleText } = await renderDirectShare(resourceType);
+        const labels = visibleText().split("\n");
+        expect(labels.indexOf("받는 사람")).toBeGreaterThanOrEqual(0);
+        expect(labels.indexOf("권한")).toBeGreaterThan(labels.indexOf("받는 사람"));
+        if (resourceType === "calendar") {
+            expect(visibleText()).toContain("일정만 공유해요.");
+            expect(labels).not.toContain("캘린더 전체 공유 범위");
+        }
+        expect(renderer!.root.findAllByType(TextInput)).toHaveLength(1);
+        act(() => field().props.onChangeText("user@example.test"));
+        await press("링크 초대");
+        expect(renderer!.root.findAllByType(TextInput)).toHaveLength(0);
+        expect(visibleText()).toContain("유효 기간");
+        await press("직접 공유");
+        expect(field().props.value).toBe("user@example.test");
+    });
+
+    test("캘린더 초대 실패 후 입력과 오류를 유지하고 링크 실패도 다시 시도할 수 있다", async () => {
+        const { field, button, press, visibleText } = await renderDirectShare("calendar");
+        jest.mocked(createCalendarShare).mockRejectedValueOnce(new Error("받는 사람을 확인해 주세요."));
+        act(() => field().props.onChangeText("pilot@example.test"));
+        await act(async () => button("공유하기").props.onPress());
+        expect(field().props.value).toBe("pilot@example.test");
+        expect(visibleText()).toContain("받는 사람을 확인해 주세요.");
+        await press("링크 초대");
+        jest.mocked(createCalendarShareInvitation).mockRejectedValueOnce(new Error("링크를 만들지 못했어요."));
+        await act(async () => button("링크 만들고 공유").props.onPress());
+        expect(visibleText()).toContain("링크를 만들지 못했어요.");
+        expect(button("링크 만들고 공유").props.disabled).toBeFalsy();
+        await press("직접 공유");
+        expect(field().props.value).toBe("pilot@example.test");
+    });
 
     test("일정 공유는 받는 사람과 현재 설정만 보이고 권한과 범위를 하나씩 펼친다", async () => {
         const { field, button, press, radios } = await renderDirectShare();

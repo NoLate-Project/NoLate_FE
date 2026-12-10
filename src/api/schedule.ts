@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "./api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./api";
 import { assertApiSuccess, type ApiEnvelope, unwrapApiResponse } from "./response";
 import type {
     QuickScheduleReliabilityFeedback,
@@ -585,6 +585,23 @@ export async function updateSchedule(scheduleId: string, payload: SchedulePayloa
     await notifyStartReminderMutation(cachedItem);
     emitScheduleMutation();
     return cachedItem;
+}
+
+/** A shared detail response is personalized. Never send it back as a complete schedule edit. */
+export async function updateScheduleAssignment(
+    source: Pick<ScheduleItem, "id" | "calendarId" | "category">,
+    calendarId: number | null,
+    categoryId: string,
+): Promise<ScheduleItem> {
+    const response = await apiPatch<ApiEnvelope<ScheduleDto>>(
+        `/api/schedules/${encodeURIComponent(source.id)}/assignment`,
+        { calendarId, categoryId, previousCalendarId: source.calendarId ?? null, previousCategoryId: source.category.id ?? null },
+    );
+    const saved = normalizeSchedule(unwrapApiResponse(response));
+    upsertCalendarScheduleCacheItem(saved);
+    await notifyStartReminderMutation(saved);
+    emitScheduleMutation();
+    return saved;
 }
 
 export async function deleteSchedule(scheduleId: string): Promise<void> {

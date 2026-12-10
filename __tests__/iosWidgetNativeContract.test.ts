@@ -80,6 +80,11 @@ describe("iOS NoLate home and lock screen widget native contract", () => {
         expect(widgetSnapshot).toContain('components.path = "/\\(id)"');
     });
 
+    it("puts the date before long all-day titles on the one-line lock screen", () => {
+        expect(widgetUI).toContain(String.raw`? "\(NoLateWidgetFormatting.lockHeadline(schedule, now: entry.date, compactDate: true)) · \(schedule.title)"`);
+        expect(widgetUI).toContain(String.raw`"\(day(start, now: now, compact: compactDate)) · 종일"`);
+    });
+
     it("routes the quick-create widget into the existing schedule composer", () => {
         const controller = read("src/modules/schedule/hooks/useScheduleIndexController.tsx");
         const quickCalendar = read("ios/NoLateWidget/NoLateQuickCalendarCard.swift");

@@ -1,3 +1,4 @@
+import { actions } from "../../modules/theme/actions";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import {
@@ -23,7 +24,6 @@ import Reanimated, {
 
 import BrandedLoader from "../../ui/BrandedLoader";
 import {
-    DEFAULT_ADDRESS_FAVORITE_TAB_ID,
     findMatchingFavoritePlace,
     getFavoritePlaceCategoryColor,
     getFavoritePlaceCategoryDisplayName,
@@ -158,6 +158,7 @@ export function RouteSelectSearchScreen({
         transform: [{ translateX: targetTabProgress.value * targetTabWidth }],
     }));
     if (isEditingRoutePoint) {
+        const showOriginSetup = activeTarget === "origin" && favoritePlacesLoaded && !favoritePlacesError && !hasConfiguredDefaultOrigin;
         const originContext = !showingSearchResults && <>
                 {originUsesDefault && activeTarget === "destination" && (
                     <Pressable
@@ -181,7 +182,7 @@ export function RouteSelectSearchScreen({
                     </Pressable>
                 )}
 
-                {activeTarget === "origin" && favoritePlacesLoaded && !favoritePlacesError && !hasConfiguredDefaultOrigin && (
+                {showOriginSetup && (
                     <Pressable
                         onPress={openPlaceSettings}
                         accessibilityRole="button"
@@ -197,9 +198,9 @@ export function RouteSelectSearchScreen({
                             <Ionicons name="home-outline" size={19} color={routeUi.accentBlue} />
                         </View>
                         <View style={styles.defaultOriginCopy}>
-                            <Text style={[styles.defaultOriginSetupTitle, { color: routeUi.textPrimary }]}>기본 출발지가 없어요</Text>
+                            <Text style={[styles.defaultOriginSetupTitle, { color: routeUi.textPrimary }]}>기본 출발지</Text>
                             <Text numberOfLines={stackLocationActions ? undefined : 2} style={[styles.defaultOriginSetupDescription, { color: routeUi.textSecondary }]}>
-                                자주 출발하는 곳을 저장해요
+                                새 일정에 자동으로 입력돼요
                             </Text>
                         </View>
                         <Text style={[styles.defaultOriginAction, stackLocationActions && styles.defaultOriginActionStacked, { color: routeUi.accentBlue }]}>설정</Text>
@@ -319,7 +320,7 @@ export function RouteSelectSearchScreen({
                             { backgroundColor: pressed ? routeUi.surface2 : routeUi.surface, borderColor: routeUi.border }]}
                     >
                         <Ionicons name="locate-outline" size={22} color={routeUi.accentBlue} />
-                        <Text style={[styles.searchModeActionText, { color: routeUi.textPrimary }]}>내 위치</Text>
+                        <Text style={[styles.searchModeActionText, { color: routeUi.textPrimary }]}>{currentLocationPending ? "위치 확인 중" : "내 위치"}</Text>
                     </Pressable>
                     <Pressable
                         ref={mapButton}
@@ -345,24 +346,26 @@ export function RouteSelectSearchScreen({
                     contentContainerStyle={[styles.searchModeContent, { paddingBottom: Math.max(insets.bottom + 24, 36) }]}
                 >
                     {stackLocationActions && originContext}
-                    <View style={[styles.searchModeSectionHeader, stackLocationActions && styles.searchModeSectionHeaderStacked, { borderBottomColor: routeUi.border }]}>
-                        <Text maxFontSizeMultiplier={1.8} style={[styles.searchModeSectionTitle, { color: routeUi.textSecondary }]}>
-                            {showingSearchResults ? "검색 결과" : "즐겨찾기"}
-                        </Text>
-                        {(!showingSearchResults || !stackLocationActions) && <Pressable
-                            ref={managePlacesButton}
-                            onPress={() => {
-                                returningFromPlaceSettings.current = !stackLocationActions;
-                                openPlaceSettings();
-                            }}
-                            accessibilityRole="button"
-                            accessibilityLabel="내 장소 관리"
-                            style={[styles.favoriteManageButton, stackLocationActions && styles.favoriteManageButtonStacked]}
-                        >
-                            <Ionicons name="options-outline" size={15} color={routeUi.accentBlue} />
-                            <Text maxFontSizeMultiplier={1.8} style={[styles.searchModeEditText, { color: routeUi.accentBlue }]}>내 장소 관리</Text>
-                        </Pressable>}
-                    </View>
+                    {(showingSearchResults || !showOriginSetup || favoritePlaceTabs.length > 0) && (
+                        <View style={[styles.searchModeSectionHeader, stackLocationActions && styles.searchModeSectionHeaderStacked, { borderBottomColor: routeUi.border }]}>
+                            <Text maxFontSizeMultiplier={1.8} style={[styles.searchModeSectionTitle, { color: routeUi.textSecondary }]}>
+                                {showingSearchResults ? "검색 결과" : "즐겨찾기"}
+                            </Text>
+                            {(!showingSearchResults || !stackLocationActions) && <Pressable
+                                ref={managePlacesButton}
+                                onPress={() => {
+                                    returningFromPlaceSettings.current = !stackLocationActions;
+                                    openPlaceSettings();
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel="내 장소 관리"
+                                style={[styles.favoriteManageButton, stackLocationActions && styles.favoriteManageButtonStacked]}
+                            >
+                                <Ionicons name="options-outline" size={15} color={routeUi.accentBlue} />
+                                <Text maxFontSizeMultiplier={1.8} style={[styles.searchModeEditText, { color: routeUi.accentBlue }]}>내 장소 관리</Text>
+                            </Pressable>}
+                        </View>
+                    )}
                     {showingSearchResults ? (
                         <View style={styles.searchModePanel}>
                             {searching && (
@@ -372,7 +375,7 @@ export function RouteSelectSearchScreen({
                                         variant="route"
                                         accessibilityLabel="주소를 검색하고 있어요"
                                     />
-                                    <Text style={[styles.searchingText, { color: routeUi.textSecondary }]}>주소 검색 중...</Text>
+                                    <Text style={[styles.searchingText, { color: routeUi.textSecondary }]}>주소를 검색하고 있어요</Text>
                                 </View>
                             )}
                             {!searching && searchError && (
@@ -393,7 +396,7 @@ export function RouteSelectSearchScreen({
                                         style={[
                                             styles.emptyRetryButton,
                                             !stackLocationActions && styles.placeSearchRetry,
-                                            { backgroundColor: stackLocationActions ? routeUi.accentBlue : routeUi.surface2 },
+                                            { backgroundColor: stackLocationActions ? actions.primary : routeUi.surface2 },
                                         ]}
                                     >
                                         <Ionicons name="refresh-outline" size={15} color={stackLocationActions ? "#FFFFFF" : routeUi.textPrimary} />
@@ -496,7 +499,7 @@ export function RouteSelectSearchScreen({
                                     </Pressable>
                                 </View>
                             )}
-                            <ScrollView
+                            {favoritePlaceTabs.length > 0 && <ScrollView
                                 horizontal
                                 directionalLockEnabled
                                 keyboardShouldPersistTaps="handled"
@@ -506,7 +509,7 @@ export function RouteSelectSearchScreen({
                             >
                                 {favoritePlaceTabs.map((tab) => {
                                     const selected = selectedFavoriteFilterId === tab.id;
-                                    const tabLabel = tab.kind === "default-address" ? "기본 주소" : tab.name;
+                                    const tabLabel = tab.name;
                                     const tabColor = tab.kind === "default-address"
                                         ? routeUi.accentBlue
                                         : tab.color ?? routeUi.textSecondary;
@@ -559,7 +562,7 @@ export function RouteSelectSearchScreen({
                                     </Pressable>
                                     );
                                 })}
-                            </ScrollView>
+                            </ScrollView>}
                             <Animated.View style={[styles.favoritePanelClip, favoritePanelAnimatedStyle]}>
                             {visibleFavoritePlaces.map((place, index) => {
                                 const favoriteIcon = place.defaultOrigin ? "home-outline" : resolvePlaceListIcon(place);
@@ -669,44 +672,12 @@ export function RouteSelectSearchScreen({
                                     </View>
                                 );
                             })}
-                            {selectedFavoriteFilterId === DEFAULT_ADDRESS_FAVORITE_TAB_ID
-                                && favoritePlacesLoaded
-                                && !favoritePlacesError
-                                && !hasConfiguredDefaultOrigin && (
-                                <Pressable
-                                    onPress={openPlaceSettings}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="기본 주소 설정"
-                                    accessibilityHint="내 장소 관리 화면에서 기본 주소를 설정합니다"
-                                    style={[
-                                        styles.defaultOriginSetupBar,
-                                        { backgroundColor: routeUi.selectedModeBg, borderColor: routeUi.selectedBorder },
-                                    ]}
-                                >
-                                    <View style={[styles.defaultOriginSetupIcon, { backgroundColor: routeUi.surface }]}>
-                                        <Ionicons name="home-outline" size={19} color={routeUi.accentBlue} />
-                                    </View>
-                                    <View style={styles.defaultOriginCopy}>
-                                        <Text style={[styles.defaultOriginSetupTitle, { color: routeUi.textPrimary }]}>기본 주소가 없어요</Text>
-                                        <Text numberOfLines={2} style={[styles.defaultOriginSetupDescription, { color: routeUi.textSecondary }]}>
-                                            자주 출발하는 장소를 기본 주소로 설정해 보세요
-                                        </Text>
-                                    </View>
-                                    <Text style={[styles.defaultOriginAction, { color: routeUi.accentBlue }]}>설정</Text>
-                                </Pressable>
-                            )}
-                            {!!selectedFavoriteFilterId
-                                && visibleFavoritePlaces.length === 0
-                                && !favoritePlacesError
-                                && (
-                                    selectedFavoriteFilterId !== DEFAULT_ADDRESS_FAVORITE_TAB_ID
-                                    || !favoritePlacesLoaded
-                                ) && (
+                            {!!selectedFavoriteFilterId && visibleFavoritePlaces.length === 0 && !favoritePlacesError && (
                                 <View style={styles.favoriteEmptyRow}>
                                     <Text style={[styles.recentEmptyText, { color: routeUi.textSecondary }]}>
                                         {!favoritePlacesLoaded
-                                            ? "즐겨찾기를 불러오는 중입니다."
-                                            : "이 장소 그룹에 저장된 즐겨찾기가 없습니다."}
+                                            ? "즐겨찾기를 불러오고 있어요."
+                                            : "이 카테고리에 저장한 장소가 없어요."}
                                     </Text>
                                 </View>
                             )}

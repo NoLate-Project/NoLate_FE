@@ -1,10 +1,7 @@
 import { StyleSheet } from "react-native";
 
-import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
-
 /** notification 영역의 정적 스타일을 생성합니다. */
-export function createNotificationStyles(options: QuickScheduleModalStylesOptions) {
-    void options;
+export function createNotificationStyles() {
     return StyleSheet.create({
         notificationEditor: {
         flex: 1,
@@ -22,7 +19,7 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         notificationDepartureTime: {
         fontSize: 30,
         lineHeight: 37,
-        fontWeight: "800",
+        fontWeight: "700",
         fontVariant: ["tabular-nums"],
     },
         notificationDepartureTimeLarge: {
@@ -61,66 +58,6 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         borderRadius: 16,
         padding: 12,
     },
-        notificationToggleRow: {
-        minHeight: 38,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-    },
-        notificationToggleTitle: {
-        flex: 1,
-        minWidth: 0,
-        fontSize: 13.5,
-        lineHeight: 18,
-        fontWeight: "700",
-    },
-        notificationLeadTitle: {
-        fontSize: 12,
-        lineHeight: 16,
-        fontWeight: "700",
-    },
-        notificationModeSection: {
-        marginTop: 10,
-        paddingTop: 10,
-        borderTopWidth: StyleSheet.hairlineWidth,
-    },
-        notificationModeOptions: {
-        marginTop: 8,
-        gap: 7,
-    },
-        notificationModeButton: {
-        minWidth: 0,
-        minHeight: 52,
-        borderRadius: 12,
-        borderWidth: 1,
-        paddingHorizontal: 10,
-        paddingVertical: 10,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 9,
-    },
-        notificationModeIcon: {
-        width: 34,
-        height: 34,
-        borderRadius: 11,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-        notificationModeCopy: {
-        flex: 1,
-        minWidth: 0,
-    },
-        notificationModeText: {
-        fontSize: 11.5,
-        fontWeight: "700",
-    },
-        notificationModeNoteText: {
-        marginTop: 8,
-        fontSize: 13,
-        lineHeight: 18,
-        fontWeight: "500",
-    },
         notificationRouteRequired: {
         paddingTop: 14,
         paddingBottom: 12,
@@ -137,7 +74,7 @@ export function createNotificationStyles(options: QuickScheduleModalStylesOption
         notificationRouteTitle: {
         fontSize: 17,
         lineHeight: 23,
-        fontWeight: "800",
+        fontWeight: "700",
     },
         notificationRouteBody: {
         fontSize: 13,

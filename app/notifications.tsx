@@ -1,4 +1,6 @@
+import { actions } from "../src/modules/theme/actions";
 import styles from "../src/routeSupport/notifications.styles";
+import { InboxTab, InboxTabs } from "../src/ui/InboxTabs";
 import { ScheduleBannerAd } from '../src/modules/advertising/ScheduleBannerAd';
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused, useRoute } from "@react-navigation/native";
@@ -29,12 +31,13 @@ import {
 import {
     formatAppNotificationTime,
     getAppNotificationCopy,
+    notificationSectionTitle,
     getAppNotificationNavigationTarget,
     getAppNotificationVisual,
     type AppNotificationTone,
 } from "../src/modules/notification/appNotificationPresentation";
 import { emitAppNotificationReceived } from "../src/modules/notification/appNotificationEvents";
-import { createScheduleDetailRoute } from "../src/modules/notification/pushNavigation";
+import { createScheduleDetailRoute, sharedCalendarRoute } from "../src/modules/notification/pushNavigation";
 import {
     runAfterScreenTransition,
     type ScreenTransitionTask,
@@ -199,7 +202,7 @@ export function AppNotificationScreen() {
         return () => cancelAnimationFrame(frame);
     }, [filter, isFocused, items]);
 
-    const accent = mode === "dark" ? "#8BB7FF" : "#1C5DB7";
+    const accent = actions[mode].accent;
 
     const goBack = useCallback(() => {
         runWithTransitionShell(
@@ -397,7 +400,7 @@ export function AppNotificationScreen() {
                     setItems(current => filter === "unread"
                         ? [...current.filter(item => item.id !== notification.id), notification].sort((a, b) => b.id - a.id)
                         : current.map(item => item.id === notification.id ? notification : item));
-                    if (largeText) setError("읽음 상태를 저장하지 못했어요. 알림을 다시 열어 주세요.");
+                    if (largeText) setError("알림을 읽음으로 표시하지 못했어요. 알림을 다시 열어 주세요.");
                     else setFailedRead(notification);
                 })
                 .finally(() => {
@@ -412,7 +415,9 @@ export function AppNotificationScreen() {
             const route = createScheduleDetailRoute(target.scheduleId);
             router.push({ ...route, params: { ...route.params, entrySource: "notification-inbox", notificationInboxKey: inboxRouteKey } });
         } else if (target?.kind === "shareInbox") {
-            router.push({ pathname: "/share/inbox", params: { tab: "calendar", from: "notifications", notificationInboxKey: inboxRouteKey } });
+            router.push(target.calendarId
+                ? sharedCalendarRoute(target.calendarId)
+                : { pathname: "/share/inbox", params: { tab: "calendar", from: "notifications", notificationInboxKey: inboxRouteKey } });
         }
     }, [filter, inboxRouteKey, items, largeText, router, unreadCount]);
 
@@ -451,47 +456,56 @@ export function AppNotificationScreen() {
                     readAt: item.readAt ?? new Date().toISOString(),
                 })));
         } catch (markError) {
-            if (mountedRef.current) setError(getInboxErrorMessage(markError, "읽음 상태를 저장하지 못했어요."));
+            if (mountedRef.current) setError(getInboxErrorMessage(markError, "알림을 읽음으로 표시하지 못했어요."));
         } finally {
             markingAllRef.current = false;
             if (mountedRef.current) setMarkingAllRead(false);
         }
     }, [filter, unreadCount]);
 
-    const renderItem = useCallback(({ item }: { item: AppNotification }) => (
-        <NotificationRow
-            notification={item}
-            colors={colors}
-            mode={mode}
-            accent={accent}
-            largeText={largeText}
-            reduceMotion={reduceMotion}
-            registerRow={node => {
-                if (node) rowRefs.current.set(item.id, node);
-                else rowRefs.current.delete(item.id);
-            }}
-            disabled={markingAllRead}
-            onPress={() => openNotification(item)}
-        />
-    ), [accent, colors, largeText, markingAllRead, mode, openNotification, reduceMotion]);
+    const renderItem = useCallback(({ item, index }: { item: AppNotification; index: number }) => {
+        const section = notificationSectionTitle(item.createdAt, items[index - 1]?.createdAt);
+        return (
+            <>
+                {section && (
+                    <Text accessibilityRole="header" maxFontSizeMultiplier={1.8}
+                        style={[styles.sectionTitle, { color: colors.textSecondary }]}>{section}</Text>
+                )}
+                <NotificationRow
+                    notification={item}
+                    colors={colors}
+                    mode={mode}
+                    accent={accent}
+                    largeText={largeText}
+                    reduceMotion={reduceMotion}
+                    registerRow={node => {
+                        if (node) rowRefs.current.set(item.id, node);
+                        else rowRefs.current.delete(item.id);
+                    }}
+                    disabled={markingAllRead}
+                    onPress={() => openNotification(item)}
+                />
+            </>
+        );
+    }, [accent, colors, items, largeText, markingAllRead, mode, openNotification, reduceMotion]);
 
     const hasOlderUnread = filter === "unread" && nextCursor !== null && unreadCount > 0;
     const emptyTitle = savingLastRead ? "읽음 처리 중"
-        : hasOlderUnread ? "이전 알림에 읽지 않은 항목이 있어요"
+        : hasOlderUnread ? "아직 읽지 않은 알림이 있어요"
         : filter === "unread" ? "읽지 않은 알림이 없어요" : "받은 알림이 없어요";
     const returnOpacity = returnProgress.interpolate({ inputRange: [0, 1], outputRange: [largeText ? 0.82 : 0.74, 1] });
 
-    const markAllControl = (
+    const markAllControl = (unreadCount > 0 || markingAllRead) && (
         <Pressable
             accessibilityRole="button"
             accessibilityLabel="알림 모두 읽음 처리"
-            accessibilityState={{ disabled: unreadCount === 0 || markingAllRead }}
-            disabled={unreadCount === 0 || markingAllRead}
+            accessibilityState={{ disabled: markingAllRead, busy: markingAllRead }}
+            disabled={markingAllRead}
             onPress={markAllRead}
             style={({ pressed }) => [
                 styles.markAllButton,
                 largeText && styles.markAllLarge,
-                { opacity: unreadCount === 0 ? 0.42 : pressed ? 0.62 : 1 },
+                { opacity: markingAllRead || pressed ? 0.62 : 1 },
             ]}
         >
             <Ionicons name="checkmark-done-outline" size={21} color={accent} />
@@ -518,51 +532,20 @@ export function AppNotificationScreen() {
                     onPress={goBack}
                     style={({ pressed }) => [styles.headerIconButton, pressed && styles.pressed]}
                 >
-                    <Ionicons name="chevron-back-outline" size={27} color={colors.textPrimary} />
+                    <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
                 </Pressable>
                 <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.headerTitle, { color: colors.textPrimary }]}>알림</Text>
                 {largeText ? null : markAllControl}
             </View>
             {largeText ? markAllControl : null}
 
-            <View style={[styles.filterBar, !largeText && styles.filterBarStandard, { backgroundColor: colors.surface2 }]}>
-                {(["all", "unread"] as const).map((value) => {
-                    const selected = filter === value;
-                    return (
-                        <Pressable
-                            key={value}
-                            ref={value === "unread" ? unreadTab : undefined}
-                            accessibilityRole="tab"
-                            accessibilityLabel={value === "all" ? "전체" : unreadCount > 0 ? `읽지 않음 ${unreadCount}개` : "읽지 않음"}
-                            accessibilityState={{ selected, disabled: markingAllRead }}
-                            onPress={() => changeFilter(value)}
-                            disabled={markingAllRead}
-                            style={[
-                                styles.filterButton,
-                                !largeText && styles.filterButtonStandard,
-                                selected && {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                },
-                            ]}
-                        >
-                            <Text maxFontSizeMultiplier={2} style={[
-                                styles.filterText,
-                                { color: selected ? colors.textPrimary : colors.textSecondary },
-                            ]}>
-                                {value === "all" ? "전체" : "읽지 않음"}
-                            </Text>
-                            {value === "unread" && unreadCount > 0 ? (
-                                <View style={!largeText && [styles.filterCountBadge, { backgroundColor: `${accent}18` }]}>
-                                    <Text maxFontSizeMultiplier={1.7} style={[styles.filterCount, { color: accent }]}>
-                                        {unreadCount > 99 ? "99+" : unreadCount}
-                                    </Text>
-                                </View>
-                            ) : null}
-                        </Pressable>
-                    );
-                })}
-            </View>
+            <InboxTabs>
+                <InboxTab label="전체" accessibilityLabel="전체" selected={filter === "all"}
+                    disabled={markingAllRead} onPress={() => changeFilter("all")} />
+                <InboxTab ref={unreadTab} label="읽지 않음" count={unreadCount}
+                    accessibilityLabel={unreadCount > 0 ? `읽지 않음 ${unreadCount}개` : "읽지 않음"}
+                    selected={filter === "unread"} disabled={markingAllRead} onPress={() => changeFilter("unread")} />
+            </InboxTabs>
 
             <Animated.View style={[
                 styles.listPane,
@@ -693,7 +676,7 @@ export function AppNotificationScreen() {
                     <View style={[styles.errorBanner, { backgroundColor: colors.surface2 }]}>
                         <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                             style={[styles.errorText, { color: colors.textPrimary }]}>
-                            읽음 상태를 저장하지 못했어요.
+                            알림을 읽음으로 표시하지 못했어요.
                         </Text>
                         <Pressable
                             accessibilityRole="button"
@@ -755,34 +738,33 @@ function NotificationRow({
             onPress={onPress}
             style={({ pressed }) => [
                 styles.notificationRow,
-                { borderBottomColor: colors.border },
-                pressed && { backgroundColor: colors.surface2 },
+                pressed && { backgroundColor: colors.surface2, borderRadius: 12 },
             ]}
         >
-            <View style={[styles.rowIcon, !largeText && styles.rowIconStandard, { backgroundColor: colors.surface2 }]}>
+            <View style={[styles.rowIcon, { backgroundColor: colors.surface2 }]}>
                 <Ionicons accessible={false} name={visual.icon} size={21} color={colors.textSecondary} />
-                <Animated.View pointerEvents="none" style={[styles.coloredIcon, !largeText && styles.rowIconStandard,
+                <Animated.View pointerEvents="none" style={[styles.coloredIcon,
                     { backgroundColor: tone.background, opacity: unreadOpacity }]}>
                     <Ionicons accessible={false} name={visual.icon} size={21} color={tone.foreground} />
                 </Animated.View>
-            </View>
-            <View style={styles.rowContent}>
-                <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
-                    style={[styles.rowTitle, { color: colors.textPrimary },
-                        !notification.read && styles.rowTitleUnread]}>
-                    {copy.title}
-                </Text>
-                <Text numberOfLines={largeText ? undefined : copy.shared ? 1 : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
-                    style={[styles.rowBody, !largeText && styles.rowBodyStandard, { color: colors.textSecondary }]}>
-                    {largeText ? copy.description : [copy.description, time].filter(Boolean).join(" · ")}
-                </Text>
-                {largeText && !!time && (
-                    <Text maxFontSizeMultiplier={2} style={[styles.rowTime, { color: colors.textSecondary }]}>{time}</Text>
+                {!notification.read && (
+                    <View accessible={false} style={[styles.unreadDot, { backgroundColor: accent, borderColor: colors.background }]} />
                 )}
             </View>
-            <View accessible={false} style={styles.rowIndicators}>
-                {!notification.read && <View style={[styles.unreadDot, { backgroundColor: accent }]} />}
-                {destination && <Ionicons accessible={false} name="chevron-forward-outline" size={16} color={colors.textSecondary} />}
+            <View style={styles.rowContent}>
+                <Text numberOfLines={largeText ? undefined : 3} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word"
+                    style={[styles.rowTitle, { color: colors.textPrimary }, !notification.read && styles.rowTitleUnread]}>
+                    {copy.title}
+                </Text>
+                <View style={[styles.rowMeta, largeText && styles.stackedMeta]}>
+                    {!!copy.description && (
+                        <Text numberOfLines={largeText ? undefined : copy.shared ? 1 : 2} maxFontSizeMultiplier={2}
+                            lineBreakStrategyIOS="hangul-word" style={[styles.rowBody, { color: colors.textSecondary }]}>
+                            {copy.description}
+                        </Text>
+                    )}
+                    {!!time && <Text maxFontSizeMultiplier={2} style={[styles.rowTime, { color: colors.textSecondary }]}>{time}</Text>}
+                </View>
             </View>
         </Pressable>
     );

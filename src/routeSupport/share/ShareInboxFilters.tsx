@@ -1,6 +1,7 @@
+import { actionFill } from '../../modules/theme/actions';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import styles from './inbox.styles';
 
 import {
@@ -12,7 +13,7 @@ import {
 } from '../../modules/share/shareInboxPresentation';
 import { type AppColors } from '../../modules/theme/ThemeContext';
 
-import { BRAND_BLUE, DEFAULT_FILTER } from './shareInboxModel';
+import { DEFAULT_FILTER } from './shareInboxModel';
 
 /** 현재 탭에 적용할 상태·관계·정렬 필터를 편집하는 하단 시트입니다. */
 export function FilterSheet({
@@ -68,7 +69,7 @@ export function FilterSheet({
             style={[styles.sheetHandle, { backgroundColor: colors.border }]}
           />
           <View style={styles.sheetHeading}>
-            <Text accessibilityRole="header" style={[styles.sheetTitle, { color: colors.textPrimary }]}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.65} style={[styles.sheetTitle, { color: colors.textPrimary }]}>
               목록 필터
             </Text>
             <Pressable
@@ -81,78 +82,80 @@ export function FilterSheet({
               }
               style={styles.resetButton}
             >
-              <Text style={[styles.resetButtonText, { color: accent }]}>
+              <Text maxFontSizeMultiplier={1.65} style={[styles.resetButtonText, { color: accent }]}>
                 초기화
               </Text>
             </Pressable>
           </View>
 
-          <FilterGroup title="공유 관계" colors={colors}>
-            <SegmentControl
-              value={draft.relation}
-              options={[
-                ['all', '전체'],
-                ['received', '받은 공유'],
-                ['owned', '내가 공유'],
-              ]}
-              colors={colors}
-              accent={accent}
-              onChange={relation =>
-                setDraft(current => ({
-                  ...current,
-                  relation: relation as ShareLibraryRelation,
-                }))
-              }
-            />
-          </FilterGroup>
-
-          {tab === 'schedule' ? (
-            <FilterGroup title="일정 상태" colors={colors}>
+          <ScrollView style={styles.filterOptions} showsVerticalScrollIndicator={false}>
+            <FilterGroup title="공유 관계" colors={colors}>
               <SegmentControl
-                value={draft.status}
+                value={draft.relation}
                 options={[
                   ['all', '전체'],
-                  ['routeNeeded', '경로 필요'],
-                  ['departure', '출발 현황'],
+                  ['received', '받은 공유'],
+                  ['owned', '내가 공유'],
                 ]}
                 colors={colors}
                 accent={accent}
-                onChange={status =>
+                onChange={relation =>
                   setDraft(current => ({
                     ...current,
-                    status: status as ShareLibraryStatus,
+                    relation: relation as ShareLibraryRelation,
                   }))
                 }
               />
             </FilterGroup>
-          ) : null}
 
-          <FilterGroup title="정렬" colors={colors}>
-            <SortOption
-              selected={draft.sort === 'upcoming'}
-              title={tab === 'schedule' ? '일정 시작순' : '다음 일정순'}
-              colors={colors}
-              accent={accent}
-              onPress={() =>
-                setDraft(current => ({
-                  ...current,
-                  sort: 'upcoming',
-                }))
-              }
-            />
-            <SortOption
-              selected={draft.sort === 'recent'}
-              title="최근 공유순"
-              colors={colors}
-              accent={accent}
-              onPress={() =>
-                setDraft(current => ({
-                  ...current,
-                  sort: 'recent',
-                }))
-              }
-            />
-          </FilterGroup>
+            {tab === 'schedule' ? (
+              <FilterGroup title="일정 상태" colors={colors}>
+                <SegmentControl
+                  value={draft.status}
+                  options={[
+                    ['all', '전체'],
+                    ['routeNeeded', '경로 설정 필요'],
+                    ['departure', '출발 현황'],
+                  ]}
+                  colors={colors}
+                  accent={accent}
+                  onChange={status =>
+                    setDraft(current => ({
+                      ...current,
+                      status: status as ShareLibraryStatus,
+                    }))
+                  }
+                />
+              </FilterGroup>
+            ) : null}
+
+            <FilterGroup title="정렬" colors={colors}>
+              <SortOption
+                selected={draft.sort === 'upcoming'}
+                title={tab === 'schedule' ? '일정 시작순' : '다음 일정순'}
+                colors={colors}
+                accent={accent}
+                onPress={() =>
+                  setDraft(current => ({
+                    ...current,
+                    sort: 'upcoming',
+                  }))
+                }
+              />
+              <SortOption
+                selected={draft.sort === 'recent'}
+                title="최근 공유순"
+                colors={colors}
+                accent={accent}
+                onPress={() =>
+                  setDraft(current => ({
+                    ...current,
+                    sort: 'recent',
+                  }))
+                }
+              />
+            </FilterGroup>
+          </ScrollView>
 
           <Pressable
             accessibilityRole="button"
@@ -165,14 +168,11 @@ export function FilterSheet({
             }
             style={({ pressed }) => [
               styles.applyButton,
-              {
-                backgroundColor: BRAND_BLUE,
-                opacity: pressed ? 0.76 : 1,
-              },
+              actionFill(pressed),
             ]}
           >
             <Ionicons accessible={false} name="checkmark-outline" size={19} color="#FFFFFF" />
-            <Text style={styles.applyButtonText}>적용</Text>
+            <Text maxFontSizeMultiplier={2} style={styles.applyButtonText}>적용</Text>
           </Pressable>
         </View>
       </View>
@@ -214,8 +214,10 @@ function SegmentControl({
   accent: string;
   onChange: (value: string) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 365 || fontScale > 1.15;
   return (
-    <View style={[styles.segmentControl, { backgroundColor: colors.surface2 }]}>
+    <View style={[styles.segmentControl, stacked && styles.stackedSegments, { backgroundColor: colors.surface2 }]}>
       {options.map(([optionValue, label]) => {
         const selected = optionValue === value;
         return (
@@ -228,6 +230,7 @@ function SegmentControl({
             onPress={() => onChange(optionValue)}
             style={[
               styles.segmentOption,
+              stacked && styles.stackedOption,
               selected && {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
@@ -235,7 +238,7 @@ function SegmentControl({
             ]}
           >
             <Text
-              numberOfLines={1}
+              maxFontSizeMultiplier={2}
               style={[
                 styles.segmentOptionText,
                 { color: selected ? accent : colors.textSecondary },

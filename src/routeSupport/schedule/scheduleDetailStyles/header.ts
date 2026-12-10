@@ -34,6 +34,7 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         borderBottomLeftRadius: 0,
         borderBottomRightRadius: 0,
         paddingBottom: 10,
+        borderBottomWidth: 0,
     },
         compactRouteHeaderSurface: { minHeight: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 8 },
         compactRouteHeaderTitle: typography.navigation,
@@ -57,24 +58,11 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         flex: 1,
         minWidth: 0,
     },
-        plainTopHeaderContent: {
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        left: 88,
-        right: 88,
-        alignItems: "center",
-        justifyContent: "center",
-    },
         topHeaderTitleRow: {
         minWidth: 0,
         flexDirection: "row",
         alignItems: "center",
         gap: 9,
-    },
-        plainTopHeaderTitleRow: {
-        width: "100%",
-        justifyContent: "center",
     },
         topHeaderTitle: {
         ...typography.navigation,
@@ -87,17 +75,21 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         marginTop: 2,
         marginBottom: 4,
     },
-        plainTopHeaderTitle: {
-        textAlign: "center",
-        fontWeight: "700",
-    },
         topHeaderActions: {
         flexDirection: "row",
         alignItems: "center",
         gap: 0,
     },
+        plainBackButton: {
+        flexDirection: "row",
+        gap: 4,
+        width: "auto",
+        paddingRight: 12,
+    },
+        plainBackLabel: { ...typography.navigation, fontWeight: "600" },
         plainTopHeaderActions: {
         marginLeft: "auto",
+        gap: 6,
     },
         topHeaderRouteBar: {
         minHeight: 42,
@@ -179,7 +171,7 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
         flex: 1,
         minWidth: 0,
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         topHeaderTravelPill: {
@@ -202,7 +194,7 @@ export function createHeaderStyles(options: ScheduleDetailStylesOptions) {
     },
         topHeaderTravelText: {
         fontSize: 11,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     });

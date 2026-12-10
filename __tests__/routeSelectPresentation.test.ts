@@ -48,10 +48,10 @@ describe("route select presentation", () => {
         expect(getStyleBlock("favoriteRetryButton")).toContain("borderWidth: StyleSheet.hairlineWidth");
     });
 
-    test("기본 주소와 최근 검색 문구를 자연스럽게 띄어 쓴다", () => {
-        expect(routeSelectSource).toContain(
-            'const tabLabel = tab.kind === "default-address" ? "기본 주소" : tab.name;',
-        );
+    test("즐겨찾기도 기본 출발지 명칭을 유지하고 빈 탭은 표시하지 않는다", () => {
+        expect(routeSelectSource).toContain("const tabLabel = tab.name;");
+        expect(routeSelectSource).not.toContain("기본 주소");
+        expect(routeSelectSource).toContain("favoritePlaceTabs.length > 0");
         expect(routeSelectSource).toContain(">최근 검색</Text>");
         expect(routeSelectSource).toContain("hitSlop={6}");
         expect(routeSelectSource).not.toContain(">최근검색</Text>");

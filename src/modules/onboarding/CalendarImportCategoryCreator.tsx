@@ -1,3 +1,5 @@
+import { typography } from "../theme/typography";
+import { actions, actionFill, buttonStyles } from "../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import { useRef, useState } from "react";
 import {
@@ -28,7 +30,7 @@ const CATEGORY_COLORS = [
 ] as const;
 
 const CATEGORY_COLOR_LABELS = ["빨강", "주황", "초록", "파랑", "남색", "보라", "분홍"] as const;
-const BRAND_BLUE = "#246BFE";
+const BRAND_BLUE = actions.primary;
 
 type CalendarImportCategoryCreatorProps = {
     categoryCount: number;
@@ -219,12 +221,11 @@ export default function CalendarImportCategoryCreator({
                     }}
                     style={({ pressed }) => [
                         styles.createButton,
-                        !canCreate && styles.disabled,
-                        pressed && canCreate && styles.pressed,
+                        actionFill(pressed, !canCreate && !saving, mode),
                     ]}
                 >
-                    <Ionicons accessible={false} name="checkmark" size={17} color="#FFFFFF" />
-                    <Text style={styles.createButtonText}>{saving ? "추가 중" : "추가"}</Text>
+                    <Ionicons accessible={false} name="checkmark-outline" size={17} color={!canCreate && !saving ? actions[mode].onDisabled : actions.onPrimary} />
+                    <Text style={[styles.createButtonText, !canCreate && !saving && { color: actions[mode].onDisabled }]}>{saving ? "추가 중" : "추가"}</Text>
                 </Pressable>
             </View>
         </View>
@@ -264,7 +265,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
             color: colors.textPrimary,
             fontSize: 13,
             lineHeight: 18,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         openCaption: {
             color: colors.textSecondary,
@@ -295,7 +296,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
             backgroundColor: colors.inputBackground,
             color: colors.textPrimary,
             fontSize: 14,
-            fontWeight: "800",
+            fontWeight: "600",
         },
         colorRow: {
             flexDirection: "row",
@@ -326,7 +327,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         },
         cancelButton: {
             minWidth: 70,
-            minHeight: 42,
+            minHeight: 44,
             paddingHorizontal: 14,
             alignItems: "center",
             justifyContent: "center",
@@ -335,26 +336,17 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
             borderColor: colors.border,
         },
         cancelButtonText: {
+            ...typography.control,
             color: colors.textPrimary,
-            fontSize: 13,
-            fontWeight: "900",
         },
         createButton: {
+            ...buttonStyles.compact,
             minWidth: 88,
-            minHeight: 42,
             paddingHorizontal: 14,
             flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
             gap: 5,
-            borderRadius: 14,
-            backgroundColor: BRAND_BLUE,
         },
-        createButtonText: {
-            color: "#FFFFFF",
-            fontSize: 13,
-            fontWeight: "900",
-        },
+        createButtonText: buttonStyles.compactText,
         disabled: {
             opacity: 0.45,
         },

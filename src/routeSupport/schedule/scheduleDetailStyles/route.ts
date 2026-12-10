@@ -1,3 +1,4 @@
+import { typography } from "../../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { ScheduleDetailStylesOptions } from "../schedule-detail.styles";
@@ -34,7 +35,7 @@ export function createRouteStyles(options: ScheduleDetailStylesOptions) {
         travelPlanName: {
         fontSize: 12,
         lineHeight: 16,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         travelPlanMeta: {
@@ -61,6 +62,12 @@ export function createRouteStyles(options: ScheduleDetailStylesOptions) {
         paddingVertical: 9,
         gap: 10,
     },
+        compactCompanionRow: { borderBottomWidth: 0 },
+        compactCompanionMain: { minHeight: 44, paddingVertical: 8, paddingLeft: 28 },
+        compactCompanionCopy: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+        compactCompanionName: { ...typography.value, flexGrow: 1, flexShrink: 1 },
+        compactCompanionStatus: { ...typography.label, marginTop: 0 },
+        compactCompanionBell: { marginRight: -12 },
         routeCompanionInitial: {
         fontSize: 12,
         fontWeight: "700",
@@ -169,13 +176,13 @@ export function createRouteStyles(options: ScheduleDetailStylesOptions) {
         marginTop: 2,
         fontSize: 18,
         lineHeight: 23,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         sheetRouteDuration: {
         fontSize: 26,
         lineHeight: 30,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
         fontVariant: ["tabular-nums"],
     },
@@ -214,12 +221,12 @@ export function createRouteStyles(options: ScheduleDetailStylesOptions) {
         routeDetailBaseTimeText: {
         marginTop: 4,
         fontSize: 10,
-        fontWeight: "800",
+        fontWeight: "700",
         lineHeight: 14,
     },
         sheetEmptyText: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         paddingVertical: 20,
         textAlign: "center",
     },

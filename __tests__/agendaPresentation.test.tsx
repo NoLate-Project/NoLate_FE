@@ -202,7 +202,7 @@ describe("schedule agenda presentation", () => {
         expect(renderedText(renderer!)).toContain("경로 미설정");
         expect(renderedText(renderer!)).not.toContain("8:17");
         const card = renderer!.root.findByProps({ testID: "month-agenda-card" });
-        expect(card.props.accessibilityLabel).toContain("편집 공유");
+        expect(card.props.accessibilityLabel).toContain("공유 일정, 편집 가능");
         expect(card.props.accessibilityLabel).not.toContain("출발");
         act(() => card.props.onAccessibilityAction({ nativeEvent: { actionName: "edit" } }));
         act(() => card.props.onAccessibilityAction({ nativeEvent: { actionName: "delete" } }));
@@ -1055,7 +1055,7 @@ describe("schedule agenda presentation", () => {
             typeof node.props.accessibilityLabel === "string"
             && node.props.accessibilityLabel.startsWith("병원 예약")
         ));
-        expect(pressable.props.accessibilityLabel).toContain("편집 공유");
+        expect(pressable.props.accessibilityLabel).toContain("공유 일정, 편집 가능");
         expect(pressable.props.accessibilityLabel).toContain("경로 미설정");
     });
 

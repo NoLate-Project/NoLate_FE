@@ -1,3 +1,4 @@
+import { buttonStyles } from "../modules/theme/actions";
 import { typography } from "../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -16,12 +17,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     headerStandard: { borderBottomWidth: 0 },
-    headerIconButton: {
-        width: 44,
-        height: 44,
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    headerIconButton: buttonStyles.headerIcon,
     headerTitle: { ...typography.navigation, position: "absolute", left: 108, right: 108, textAlign: "center" },
     markAllButton: {
         minWidth: 86,
@@ -41,39 +37,7 @@ const styles = StyleSheet.create({
     pressed: {
         opacity: 0.54,
     },
-    filterBar: {
-        minHeight: 50,
-        marginHorizontal: 16,
-        marginTop: 8,
-        marginBottom: 8,
-        padding: 3,
-        borderRadius: 8,
-        flexDirection: "row",
-    },
-    filterBarStandard: { borderRadius: 14 },
-    filterButton: {
-        flex: 1,
-        minHeight: 44,
-        paddingVertical: 5,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "transparent",
-        borderRadius: 6,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 7,
-    },
-    filterButtonStandard: { borderRadius: 11 },
-    filterText: typography.control,
-    filterCount: { fontSize: 12, fontWeight: "800" },
-    filterCountBadge: {
-        minWidth: 21,
-        minHeight: 20,
-        paddingHorizontal: 5,
-        borderRadius: 10,
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    sectionTitle: { ...typography.control, paddingTop: 20, paddingBottom: 4, paddingHorizontal: 4 },
     listPane: { flex: 1 },
     listContent: {
         paddingHorizontal: 16,
@@ -82,43 +46,40 @@ const styles = StyleSheet.create({
         flexGrow: 1,
     },
     notificationRow: {
-        minHeight: 72,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        minHeight: 76,
+        paddingVertical: 14,
+        paddingHorizontal: 4,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
     },
     rowIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: 8,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
         flexShrink: 0,
     },
-    rowIconStandard: { borderRadius: 12 },
     rowContent: {
         flex: 1,
         minWidth: 0,
     },
     coloredIcon: {
         ...StyleSheet.absoluteFillObject,
-        borderRadius: 8,
+        borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
     },
-    rowTitle: typography.value,
+    rowTitle: { ...typography.heading, flexShrink: 1, fontWeight: "600" },
     rowTitleUnread: { fontWeight: "700" },
-    rowBody: {
-        ...typography.label,
-        marginTop: 4,
+    rowMeta: { marginTop: 4, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
+    stackedMeta: { flexDirection: "column", gap: 2 },
+    rowBody: { ...typography.label, flexShrink: 1 },
+    rowTime: { ...typography.caption, lineHeight: 20, fontVariant: ["tabular-nums"] },
+    unreadDot: {
+        position: "absolute", top: -1, right: -1, width: 12, height: 12, borderRadius: 6, borderWidth: 2,
     },
-    rowBodyStandard: { marginTop: 3 },
-    rowTime: { marginTop: 2, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] },
-    rowIndicators: { width: 20, gap: 3, alignItems: "center", flexShrink: 0 },
-    unreadDot: { width: 6, height: 6, borderRadius: 3 },
     readFailureFooter: { paddingHorizontal: 16 },
     errorBanner: {
         minHeight: 48,
@@ -139,8 +100,7 @@ const styles = StyleSheet.create({
     },
     retryButton: { minHeight: 44, justifyContent: "center" },
     retryText: {
-        fontSize: 13,
-        fontWeight: "800",
+        ...typography.smallControl,
         letterSpacing: 0,
     },
     emptyState: {

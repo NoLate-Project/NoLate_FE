@@ -1,8 +1,10 @@
+import { actions } from "../../../theme/actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Animated, Easing, Share, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ApiResponseError } from "../../../../api/response";
 import type { ScheduleShareContentMode } from "../../../../api/scheduleCalendars";
 import {
     createCategoryShare, createCategoryShareInvitation, createCalendarShare, createCalendarShareInvitation,
@@ -19,7 +21,7 @@ import { MODE_CONTENT_TRAVEL, MODE_TRANSITION_DURATION_MS, createShareInviteUrl,
 
 /** 공유 대상별 직접 공유·링크 초대 상태와 비동기 요청 세대를 관리합니다. */
 export function useShareInvitationSheet({ visible, resourceType, resourceId, title,
-    initialContentMode = "SCHEDULE_ONLY", onCalendarContentModeChange }: ShareInvitationSheetProps) {
+    initialContentMode = "SCHEDULE_ONLY" }: ShareInvitationSheetProps) {
     const insets = useSafeAreaInsets();
     const { colors, mode } = useTheme();
     const reduceMotionEnabled = useReducedMotion();
@@ -51,7 +53,7 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
     const modeTransitionDirection = useRef<1 | -1>(1);
     const isDark = mode === "dark";
     // 카테고리 색은 일정 구분에만 사용하고, 공유 행동은 앱의 브랜드 파랑으로 통일한다.
-    const highlight = isDark ? "#8BB7FF" : "#2F80FF";
+    const highlight = actions[mode].accent;
 
     const resourceLabel = resourceType === "schedule"
         ? "일정"
@@ -180,9 +182,6 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
         setCreating(true);
         setLinkError(null);
         try {
-            if (resourceType === "calendar" && onCalendarContentModeChange) {
-                await onCalendarContentModeChange(contentMode);
-            }
             const invitation = resourceType === "schedule"
                 ? await createScheduleShareInvitation(resourceId, payload)
                 : resourceType === "calendar"
@@ -224,7 +223,7 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
                 setCreating(false);
             }
         }
-    }, [contentMode, creating, maxAcceptCount, onCalendarContentModeChange, permission, resourceId, resourceRequestKey, resourceType, shareGeneratedLink, ttlHours]);
+    }, [contentMode, creating, maxAcceptCount, permission, resourceId, resourceRequestKey, resourceType, shareGeneratedLink, ttlHours]);
 
     const updateTargetQuery = useCallback((value: string) => {
         targetEditRevisionRef.current += 1;
@@ -253,9 +252,6 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
         setDirectError(null);
         try {
             const payload: CreateDirectSharePayload = { ...target, permission, contentMode };
-            if (resourceType === "calendar" && onCalendarContentModeChange) {
-                await onCalendarContentModeChange(contentMode);
-            }
             await (resourceType === "schedule"
                 ? createScheduleShare(resourceId, payload)
                 : resourceType === "calendar"
@@ -280,7 +276,9 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
                 requestSequence,
             )) return;
             if (targetEditRevision === targetEditRevisionRef.current) {
-                setDirectError(getErrorMessage(shareError));
+                setDirectError(shareError instanceof ApiResponseError && shareError.errorCode === "M001"
+                    ? "받는 사람을 찾지 못했어요. NoLate ID나 이메일을 확인해 주세요."
+                    : getErrorMessage(shareError));
             }
         } finally {
             if (isCurrentScheduleShareRequest(
@@ -292,7 +290,7 @@ export function useShareInvitationSheet({ visible, resourceType, resourceId, tit
                 setSharingDirect(false);
             }
         }
-    }, [contentMode, onCalendarContentModeChange, permission, resourceId, resourceRequestKey, resourceType, sharingDirect, targetQuery]);
+    }, [contentMode, permission, resourceId, resourceRequestKey, resourceType, sharingDirect, targetQuery]);
 
     /** 사용자 확인 후 링크를 해제하고 현재 대상의 최신 초대 목록 상태만 갱신합니다. */
     const revokeInvitation = useCallback((invitation: ScheduleShareInvitation) => {

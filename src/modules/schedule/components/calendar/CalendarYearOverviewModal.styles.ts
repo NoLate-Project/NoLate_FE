@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
         fontVariant: ["tabular-nums"],
         fontWeight: "500",
     },
-    standardMarkedDayText: { fontWeight: "800" },
+    standardMarkedDayText: { fontWeight: "700" },
     scheduleDensityBadge: {
         borderRadius: 2,
     },

@@ -1,13 +1,9 @@
+import { buttonStyles } from "../../../../theme/actions";
 import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
-import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
-
 /** preview 영역의 정적 스타일을 생성합니다. */
-export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
-    const {
-        BLUE,
-    } = options;
+export function createPreviewStyles() {
     return StyleSheet.create({
         previewStep: {
         flex: 1,
@@ -87,32 +83,9 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         justifyContent: "center",
     },
         previewTitleActionLarge: { flex: 0 },
-        previewCategoryInlineChip: {
-        maxWidth: 128,
-        minHeight: 44,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        flexShrink: 0,
-    },
-        previewCategoryInlineDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        flexShrink: 0,
-    },
-        previewCategoryInlineChipLarge: { alignSelf: "flex-start", maxWidth: "100%", minHeight: 44, paddingVertical: 7 },
         previewCategoryInlineText: {
         ...typography.control,
-        maxWidth: 112,
         flexShrink: 1,
-    },
-        previewCategoryInlineTextLarge: { maxWidth: undefined, lineHeight: undefined },
-        previewCategoryInlineChevron: {
-        width: 13,
-        height: 16,
-        alignItems: "center",
-        justifyContent: "center",
     },
         previewTitleValue: {
         ...typography.eventTitle,
@@ -209,52 +182,17 @@ export function createPreviewStyles(options: QuickScheduleModalStylesOptions) {
         gap: 8,
     },
         previewButtonsLarge: { flexDirection: "column", alignItems: "stretch", flexShrink: 0 },
-        previewButtonLarge: { flex: 0, height: "auto", minHeight: 48, paddingVertical: 6, paddingHorizontal: 10 },
-        previewSecondaryButton: {
-        flex: 1,
-        height: 46,
-        borderRadius: 14,
-    },
-        previewPrimaryButton: {
-        flex: 1.22,
-        height: 46,
-        borderRadius: 14,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.12,
-        shadowRadius: 10,
-        elevation: 3,
-    },
-        previewPrimaryButtonText: {
-        fontWeight: "700",
-    },
+        previewButtonLarge: { flex: 0, paddingVertical: 8, paddingHorizontal: 10 },
         secondaryButton: {
-        flex: 1,
-        height: 44,
-        borderRadius: 15,
-        borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-        secondaryButtonText: {
-        fontSize: 14,
-        fontWeight: "700",
-    },
-        primaryButton: {
-        flex: 1.22,
-        height: 44,
-        borderRadius: 15,
-        backgroundColor: BLUE,
-        alignItems: "center",
-        justifyContent: "center",
-        shadowColor: BLUE,
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.2,
-        shadowRadius: 18,
-    },
-        primaryButtonText: {
-        color: "#fff",
-        fontSize: 14,
-        fontWeight: "700",
-    },
+            flex: 1,
+            minHeight: buttonStyles.primary.minHeight,
+            borderRadius: buttonStyles.primary.borderRadius,
+            borderWidth: 1,
+            alignItems: "center",
+            justifyContent: "center",
+        },
+        secondaryButtonText: typography.action,
+        primaryButton: { ...buttonStyles.primary, flex: 1.22 },
+        primaryButtonText: buttonStyles.primaryText,
     });
 }

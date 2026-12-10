@@ -1,3 +1,4 @@
+import { actions, actionFill } from "../../src/modules/theme/actions";
 import styles from "../../src/routeSupport/settings/places.styles";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -17,7 +18,6 @@ import Reanimated, { FadeIn, LinearTransition, ReduceMotion } from "react-native
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import {
-    DEFAULT_ADDRESS_FAVORITE_TAB_ID,
     UNCATEGORIZED_FAVORITE_TAB_ID,
     getFavoritePlaceCategoryDisplayName,
 } from "../../src/modules/schedule/favoritePlaceSelection";
@@ -132,21 +132,15 @@ export default function PlacesSettingsScreen() {
     const placeEditor = sheet?.kind === "categoryEditor" ? sheet.returnToPlaceEditor : sheet;
     const searchMode = sheet?.kind === "search" ? sheet.mode
         : placeEditor?.kind === "placeEditor" && placeEditor.fromSearch ? "favorite" : undefined;
-    const standardDarkAppearance = !largeText && mode === "dark";
-    const placeActionColor = standardDarkAppearance ? "#9DC2FF" : "#2563EB";
+    const darkAppearance = mode === "dark";
+    const sheetTop = Platform.OS === "ios" ? 12 : Math.max(insets.top, 14);
+    const placeActionColor = actions[mode].accent;
     const selectedCategoryIndex = selectedCategory
         ? categories.findIndex((category) => category.id === selectedCategory.id)
         : -1;
-    const selectedCategoryTitle = selectedCategoryKey === DEFAULT_ADDRESS_FAVORITE_TAB_ID
-        ? "기본주소"
-        : selectedCategoryKey === UNCATEGORIZED_FAVORITE_TAB_ID
-            ? "미분류"
-            : selectedCategory
-                ? getFavoritePlaceCategoryDisplayName(selectedCategory.name)
-                : "즐겨찾기";
-    const showingDefault = selectedCategoryKey === DEFAULT_ADDRESS_FAVORITE_TAB_ID;
-    const standardDefault = showingDefault && !largeText;
-    const showDefaultSetup = standardDefault && !defaultOrigin;
+    const selectedCategoryTitle = selectedCategoryKey === UNCATEGORIZED_FAVORITE_TAB_ID
+        ? "미분류"
+        : selectedCategory ? getFavoritePlaceCategoryDisplayName(selectedCategory.name) : "즐겨찾기";
     const defaultPlaceKey = defaultOrigin?.id ? `default:${defaultOrigin.id}` : undefined;
 
     const renderPlaceOptions = (key: string, name: string) => {
@@ -175,39 +169,27 @@ export default function PlacesSettingsScreen() {
         <View style={[styles.root, { backgroundColor: colors.background }]}>
             <StatusBar barStyle={mode === "dark" ? "light-content" : "dark-content"} />
             <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-                <CalendarGlassSurface
-                    interactive
-                    variant="toolbar"
-                    style={[styles.headerButtonGlass, { borderColor: colors.border }]}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={returnsToSearch ? "장소 검색으로 돌아가기" : "프로필로 돌아가기"}
+                    onPress={goBack}
+                    style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.55 : 1 }]}
                 >
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={returnsToSearch ? "장소 검색으로 돌아가기" : "프로필로 돌아가기"}
-                        onPress={goBack}
-                        style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.55 : 1 }]}
-                    >
-                        <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
-                    </Pressable>
-                </CalendarGlassSurface>
+                    <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
+                </Pressable>
                 <View style={styles.headerTitleWrap}>
                     <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.headerTitle, { color: colors.textPrimary }]}>내 장소</Text>
                 </View>
-                <CalendarGlassSurface
-                    interactive
-                    variant="toolbar"
-                    style={[styles.headerButtonGlass, { borderColor: colors.border }]}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="내 장소 새로고침"
+                    accessibilityState={{ busy: refreshing, disabled: loading || refreshing }}
+                    disabled={loading || refreshing}
+                    onPress={() => refresh("toolbar")}
+                    style={({ pressed }) => [styles.headerButton, { opacity: pressed || loading || refreshing ? 0.5 : 1 }]}
                 >
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="내 장소 새로고침"
-                        accessibilityState={{ busy: refreshing, disabled: loading || refreshing }}
-                        disabled={loading || refreshing}
-                        onPress={() => refresh("toolbar")}
-                        style={({ pressed }) => [styles.headerButton, { opacity: pressed || loading || refreshing ? 0.5 : 1 }]}
-                    >
-                        <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />
-                    </Pressable>
-                </CalendarGlassSurface>
+                    <Ionicons name="refresh-outline" size={20} color={colors.textPrimary} />
+                </Pressable>
             </View>
 
             {loading ? (
@@ -239,28 +221,159 @@ export default function PlacesSettingsScreen() {
                 ) : null}
 
                 <View style={styles.section}>
+                    <Text accessibilityRole="header" style={[styles.selectedCategoryTitle, { color: colors.textPrimary }]}>
+                        기본 출발지
+                    </Text>
+                    <CalendarGlassSurface
+                        variant="card"
+                        tone="solidCard"
+                        style={[
+                            styles.defaultCard,
+                            {
+                                borderColor: colors.border,
+                                backgroundColor: colors.surface,
+                            },
+                        ]}
+                    >
+                        {defaultOrigin ? (
+                            <>
+                                <View style={styles.placeMainRow}>
+                                    <View style={[styles.placeIcon, { backgroundColor: actions[mode].selected }]}>
+                                        <Ionicons name="home-outline" size={22} color={placeActionColor} />
+                                    </View>
+                                    <View style={styles.flexText}>
+                                        <View style={styles.badgeRow}>
+                                            <Text numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardTitle, { color: colors.textPrimary }]}>
+                                                {defaultOrigin.name ?? "기본 출발지"}
+                                            </Text>
+                                        </View>
+                                        {!!defaultOrigin.address?.trim() && defaultOrigin.address.trim() !== defaultOrigin.name?.trim() && (
+                                            <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardCaption, { color: colors.textSecondary }]}>
+                                                {defaultOrigin.address}
+                                            </Text>
+                                        )}
+                                    </View>
+                                    {defaultPlaceKey
+                                        ? renderPlaceOptions(defaultPlaceKey, defaultOrigin.name ?? "기본 출발지")
+                                        : null}
+                                </View>
+                                {defaultPlaceKey && expandedPlaceKey === defaultPlaceKey ? (
+                                    <Reanimated.View
+                                        entering={!reduceMotionEnabled ? placeActionsEntry : undefined}
+                                        style={[styles.cardToolbar, { borderTopColor: colors.border }]}
+                                    >
+                                        <View style={styles.cardActions}>
+                                            <IconAction
+                                                label={`${defaultOrigin.name ?? "기본 출발지"} 수정`}
+                                                visibleLabel="수정"
+                                                icon="pencil-outline"
+                                                disabled={!defaultOrigin.id || anyBusy}
+                                                colors={colors}
+                                                onPress={() => {
+                                                    returnPlaceKey.current = defaultPlaceKey;
+                                                    openFavoriteEditor(defaultOrigin);
+                                                }}
+                                            />
+                                            <IconAction
+                                                label={`${defaultOrigin.name ?? "기본 출발지"} 즐겨찾기에서 삭제`}
+                                                visibleLabel="삭제"
+                                                icon="trash-outline"
+                                                destructive
+                                                disabled={!defaultOrigin.id || anyBusy}
+                                                colors={colors}
+                                                onPress={() => deleteFavorite(defaultOrigin)}
+                                            />
+                                        </View>
+                                    </Reanimated.View>
+                                ) : null}
+                                <View style={styles.defaultActiveActions}>
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="기본 출발지 변경"
+                                        disabled={anyBusy}
+                                        onPress={() => openSearch("default")}
+                                        style={({ pressed }) => [
+                                            styles.secondaryButton,
+                                            styles.defaultActiveAction,
+                                            {
+                                                borderColor: colors.border,
+                                                opacity: pressed || anyBusy ? 0.55 : 1,
+                                                backgroundColor: colors.surface2,
+                                            },
+                                        ]}
+                                    >
+                                        <Ionicons name="swap-horizontal-outline" size={17} color={colors.textPrimary} />
+                                        <Text style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>
+                                            출발지 변경
+                                        </Text>
+                                    </Pressable>
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="기본 출발지 해제"
+                                        disabled={anyBusy}
+                                        onPress={clearDefaultOrigin}
+                                        style={({ pressed }) => [
+                                            styles.secondaryButton,
+                                            styles.defaultActiveAction,
+                                            { borderColor: colors.border, opacity: pressed || anyBusy ? 0.55 : 1 },
+                                        ]}
+                                    >
+                                        <Ionicons name="close-outline" size={17} color={colors.textSecondary} />
+                                        <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>해제</Text>
+                                    </Pressable>
+                                </View>
+                            </>
+                        ) : (
+                            <View>
+                                <Text lineBreakStrategyIOS="hangul-word" style={[styles.defaultSetupHint, { color: colors.textSecondary }]}>
+                                    새 일정에 출발지를 자동으로 입력해요.
+                                </Text>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="기본 출발지 선택"
+                                    accessibilityHint="즐겨찾기 또는 장소 검색으로 기본 출발지를 선택합니다"
+                                    disabled={anyBusy}
+                                    onPress={() => openSearch("default")}
+                                    style={({ pressed }) => [styles.primaryButton, actionFill(pressed, anyBusy, mode)]}
+                                >
+                                    <Text style={[styles.primaryButtonText, anyBusy && { color: actions[mode].onDisabled }]}>
+                                        기본 출발지 선택
+                                    </Text>
+                                </Pressable>
+                            </View>
+                        )}
+                    </CalendarGlassSurface>
+                </View>
+
+                <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <View style={styles.flexText}>
-                            <Text maxFontSizeMultiplier={1.8} style={[styles.sectionTitle, { color: colors.textSecondary }]}>즐겨찾기 카테고리</Text>
-                        </View>
+                        <Text accessibilityRole="header" style={[styles.selectedCategoryTitle, styles.flexText, { color: colors.textPrimary }]}>
+                            즐겨찾기
+                        </Text>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${selectedCategoryTitle}에 새 장소 추가`}
+                            disabled={anyBusy}
+                            onPress={() => openSearch("favorite")}
+                            style={({ pressed }) => [styles.smallAddButton, { opacity: pressed || anyBusy ? 0.55 : 1 }]}
+                        >
+                            <Ionicons name="add-outline" size={17} color={placeActionColor} />
+                            <Text maxFontSizeMultiplier={1.65} style={[styles.smallAddButtonText, { color: placeActionColor }]}>장소 추가</Text>
+                        </Pressable>
                     </View>
                     <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.categoryTabs}
                     >
-                        {categoryTabs.map((tab) => (
+                        {categories.length > 0 && categoryTabs.map((tab) => (
                             <CategoryTab
                                 key={tab.id}
                                 label={tab.name}
                                 count={tab.count}
                                 selected={selectedCategoryKey === tab.id}
-                                color={tab.color ?? (tab.kind === "default-address" ? "#2563EB" : "#64748B")}
-                                icon={tab.kind === "default-address"
-                                    ? "home-outline"
-                                    : tab.kind === "uncategorized"
-                                        ? "albums-outline"
-                                        : undefined}
+                                color={tab.color ?? placeActionColor}
+                                icon={tab.kind === "uncategorized" ? "albums-outline" : undefined}
                                 colors={colors}
                                 disabled={anyBusy}
                                 reduceMotionEnabled={reduceMotionEnabled}
@@ -282,7 +395,7 @@ export default function PlacesSettingsScreen() {
                             ]}
                         >
                             <Ionicons name="add-outline" size={18} color={placeActionColor} />
-                            <Text style={[styles.addCategoryTabText, { color: placeActionColor }]}>카테고리</Text>
+                            <Text style={[styles.addCategoryTabText, { color: placeActionColor }]}>카테고리 추가</Text>
                         </Pressable>
                     </ScrollView>
                 </View>
@@ -301,31 +414,6 @@ export default function PlacesSettingsScreen() {
                         },
                     ]}
                 >
-                    <View style={styles.sectionHeader}>
-                        <View style={styles.flexText}>
-                            <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.selectedCategoryTitle, { color: colors.textPrimary }]}>
-                                {showingDefault ? "기본주소" : "저장한 장소"}
-                            </Text>
-                            {standardDefault ? (
-                                <Text style={[styles.defaultSetupHint, { color: colors.textSecondary }]}>
-                                    일정의 출발지로 자동 사용해요
-                                </Text>
-                            ) : null}
-                        </View>
-                        {selectedCategoryKey !== DEFAULT_ADDRESS_FAVORITE_TAB_ID ? (
-                            <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`${selectedCategoryTitle}에 새 장소 추가`}
-                                disabled={anyBusy}
-                                onPress={() => openSearch("favorite")}
-                                style={({ pressed }) => [styles.smallAddButton, { opacity: pressed || anyBusy ? 0.55 : 1 }]}
-                            >
-                                <Ionicons name="add-outline" size={17} color={placeActionColor} />
-                                <Text maxFontSizeMultiplier={1.65} style={[styles.smallAddButtonText, { color: placeActionColor }]}>장소 추가</Text>
-                            </Pressable>
-                        ) : null}
-                    </View>
-
                     {selectedCategory ? (
                         <View style={[styles.categoryManageBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
                             <View style={[styles.colorDot, { backgroundColor: selectedCategory.color }]} />
@@ -364,173 +452,10 @@ export default function PlacesSettingsScreen() {
                         </View>
                     ) : null}
 
-                    {selectedCategoryKey === DEFAULT_ADDRESS_FAVORITE_TAB_ID ? (
-                        <CalendarGlassSurface
-                            variant="card"
-                            tone="solidCard"
-                            style={[
-                                styles.defaultCard,
-                                {
-                                    borderColor: defaultOrigin && largeText ? "#2563EB" : colors.border,
-                                    backgroundColor: colors.surface,
-                                },
-                            ]}
-                        >
-                            {defaultOrigin ? (
-                                <>
-                                    <View style={styles.placeMainRow}>
-                                        <View style={[styles.placeIcon, { backgroundColor: "rgba(37,99,235,0.12)" }]}>
-                                            <Ionicons name="home-outline" size={22} color="#2563EB" />
-                                        </View>
-                                        <View style={styles.flexText}>
-                                            <View style={styles.badgeRow}>
-                                                <Text numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[standardDefault ? styles.cardTitle : styles.defaultName, { color: colors.textPrimary }]}>
-                                                    {defaultOrigin.name ?? "기본주소"}
-                                                </Text>
-                                                {!standardDefault ? (
-                                                    <View style={styles.defaultBadge}>
-                                                        <Text style={styles.defaultBadgeText}>사용 중</Text>
-                                                    </View>
-                                                ) : null}
-                                            </View>
-                                            <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardCaption, { color: colors.textSecondary }]}>
-                                                {defaultOrigin.address ?? "주소 정보 없음"}
-                                            </Text>
-                                        </View>
-                                        {standardDefault && defaultPlaceKey
-                                            ? renderPlaceOptions(defaultPlaceKey, defaultOrigin.name ?? "기본주소")
-                                            : null}
-                                    </View>
-                                    {standardDefault ? (
-                                        <View style={[styles.defaultBadge, styles.defaultActiveBadge]}>
-                                            <Ionicons accessible={false} name="checkmark-outline" size={13} color={mode === "dark" ? "#9DC2FF" : "#2563EB"} />
-                                            <Text style={[styles.defaultBadgeText, mode === "dark" && styles.defaultActiveBadgeDarkText]}>
-                                                기본주소로 사용 중
-                                            </Text>
-                                        </View>
-                                    ) : null}
-                                    {(!standardDefault || (defaultPlaceKey && expandedPlaceKey === defaultPlaceKey)) ? (
-                                        <Reanimated.View
-                                            entering={standardDefault && !reduceMotionEnabled ? placeActionsEntry : undefined}
-                                            style={[styles.cardToolbar, { borderTopColor: colors.border }]}
-                                        >
-                                            {!standardDefault ? (
-                                                <Text style={[styles.defaultUsageText, { color: colors.textSecondary }]}>일정 출발지로 자동 입력</Text>
-                                            ) : null}
-                                            <View style={styles.cardActions}>
-                                                <IconAction
-                                                    label={`${defaultOrigin.name ?? "기본주소"} 수정`}
-                                                    visibleLabel={standardDefault ? "수정" : undefined}
-                                                    icon="pencil-outline"
-                                                    disabled={!defaultOrigin.id || anyBusy}
-                                                    colors={colors}
-                                                    onPress={() => {
-                                                        if (standardDefault && defaultPlaceKey) returnPlaceKey.current = defaultPlaceKey;
-                                                        openFavoriteEditor(defaultOrigin);
-                                                    }}
-                                                />
-                                                <IconAction
-                                                    label={`${defaultOrigin.name ?? "기본주소"} 즐겨찾기에서 삭제`}
-                                                    visibleLabel={standardDefault ? "삭제" : undefined}
-                                                    icon="trash-outline"
-                                                    destructive
-                                                    disabled={!defaultOrigin.id || anyBusy}
-                                                    colors={colors}
-                                                    onPress={() => deleteFavorite(defaultOrigin)}
-                                                />
-                                            </View>
-                                        </Reanimated.View>
-                                    ) : null}
-                                    <View style={standardDefault ? styles.defaultActiveActions : styles.defaultActions}>
-                                        <Pressable
-                                            accessibilityRole="button"
-                                            accessibilityLabel="기본주소 변경"
-                                            disabled={anyBusy}
-                                            onPress={() => openSearch("default")}
-                                            style={({ pressed }) => [
-                                                styles.secondaryButton,
-                                                standardDefault && styles.defaultActiveAction,
-                                                {
-                                                    borderColor: colors.border,
-                                                    opacity: pressed || anyBusy ? 0.55 : 1,
-                                                    backgroundColor: standardDefault ? colors.surface2 : undefined,
-                                                },
-                                            ]}
-                                        >
-                                            <Ionicons name={standardDefault ? "refresh-outline" : "swap-horizontal-outline"} size={17} color={colors.textPrimary} />
-                                            <Text style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>
-                                                {standardDefault ? "주소 변경" : "변경"}
-                                            </Text>
-                                        </Pressable>
-                                        <Pressable
-                                            accessibilityRole="button"
-                                            accessibilityLabel="기본주소 해제"
-                                            disabled={anyBusy}
-                                            onPress={clearDefaultOrigin}
-                                            style={({ pressed }) => [
-                                                styles.secondaryButton,
-                                                standardDefault && styles.defaultActiveAction,
-                                                { borderColor: colors.border, opacity: pressed || anyBusy ? 0.55 : 1 },
-                                            ]}
-                                        >
-                                            <Ionicons name={standardDefault ? "close-outline" : "close-circle-outline"} size={17} color="#EF4444" />
-                                            <Text style={[styles.secondaryButtonText, { color: "#EF4444" }]}>해제</Text>
-                                        </Pressable>
-                                    </View>
-                                </>
-                            ) : (
-                                <View style={showDefaultSetup ? styles.defaultSetupContent : styles.emptyDefaultContent}>
-                                    <View style={showDefaultSetup ? styles.placeMainRow : styles.emptyDefaultSummary}>
-                                        <View style={[
-                                            styles.emptyDefaultIcon,
-                                            showDefaultSetup && styles.defaultSetupIcon,
-                                            { backgroundColor: showDefaultSetup ? "rgba(37,99,235,0.10)" : colors.surface2 },
-                                        ]}>
-                                            <Ionicons name="home-outline" size={showDefaultSetup ? 22 : 26} color="#2563EB" />
-                                        </View>
-                                        <View style={showDefaultSetup ? styles.flexText : styles.emptyDefaultSummary}>
-                                            <Text style={[
-                                                showDefaultSetup ? styles.cardTitle : styles.emptyDefaultTitle,
-                                                { color: colors.textPrimary },
-                                            ]}>
-                                                기본주소가 없어요
-                                            </Text>
-                                            {!standardDefault && <Text style={[
-                                                showDefaultSetup ? styles.cardCaption : styles.emptyDefaultCaption,
-                                                { color: colors.textSecondary },
-                                            ]}>
-                                                저장하면 일정에 출발지가 자동으로 입력돼요.
-                                            </Text>}
-                                        </View>
-                                    </View>
-                                    <Pressable
-                                        accessibilityRole="button"
-                                        accessibilityLabel={showDefaultSetup ? "기본주소 추가" : "기본주소 설정"}
-                                        accessibilityHint="즐겨찾기 또는 장소 검색으로 기본주소를 선택합니다"
-                                        disabled={anyBusy}
-                                        onPress={() => openSearch("default")}
-                                        style={({ pressed }) => [styles.primaryButton, { opacity: pressed || anyBusy ? 0.65 : 1 }]}
-                                    >
-                                        <Ionicons name="add-outline" size={19} color="#FFFFFF" />
-                                        <Text style={styles.primaryButtonText}>
-                                            {showDefaultSetup ? "기본주소 추가" : "기본주소 설정"}
-                                        </Text>
-                                    </Pressable>
-                                </View>
-                            )}
-                        </CalendarGlassSurface>
-                    ) : selectedFavorites.length === 0 ? (
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`${selectedCategoryTitle}에 첫 장소 추가`}
-                            disabled={anyBusy}
-                            onPress={() => openSearch("favorite")}
-                            style={[styles.emptyListCard, { borderColor: colors.border, backgroundColor: colors.surface }]}
-                        >
-                            <Ionicons name="star-outline" size={26} color={colors.textSecondary} />
-                            <Text style={[styles.emptyListTitle, { color: colors.textPrimary }]}>{selectedCategoryTitle}에 저장한 장소가 없어요</Text>
-                            <Text style={[styles.cardCaption, { color: colors.textSecondary }]}>별표한 장소를 이 카테고리에서 빠르게 찾아보세요.</Text>
-                        </Pressable>
+                    {selectedFavorites.length === 0 ? (
+                        <Text style={[styles.emptyListTitle, { color: colors.textSecondary }]}>
+                            {categories.length ? `${selectedCategoryTitle}에 저장한 장소가 없어요` : "즐겨찾기에 추가한 장소가 없어요"}
+                        </Text>
                     ) : selectedFavorites.map((favorite, index) => {
                         const key = favorite.id ?? `${favorite.name}-${index}`;
                         const expanded = expandedPlaceKey === key;
@@ -549,9 +474,11 @@ export default function PlacesSettingsScreen() {
                                         <Text numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardTitle, { color: colors.textPrimary }]}>
                                             {name}
                                         </Text>
-                                        <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardCaption, { color: colors.textSecondary }]}>
-                                            {favorite.address ?? "주소 정보 없음"}
-                                        </Text>
+                                        {!!favorite.address?.trim() && favorite.address.trim() !== name?.trim() && (
+                                            <Text numberOfLines={largeText ? undefined : 2} maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.cardCaption, { color: colors.textSecondary }]}>
+                                                {favorite.address}
+                                            </Text>
+                                        )}
                                     </View>
                                     {renderPlaceOptions(key, name)}
                                 </View>
@@ -559,8 +486,8 @@ export default function PlacesSettingsScreen() {
                                     <Reanimated.View entering={reduceMotionEnabled ? undefined : placeActionsEntry} style={[styles.expandedPlaceActions, { borderTopColor: colors.border }]}>
                                         <View style={styles.cardActions}>
                                             <IconAction
-                                                label={`${name} 기본주소 설정`}
-                                                visibleLabel="기본주소 설정"
+                                                label={`${name} 기본 출발지 설정`}
+                                                visibleLabel="기본 출발지 설정"
                                                 icon="home-outline"
                                                 disabled={!favorite.id || anyBusy}
                                                 colors={colors}
@@ -616,9 +543,9 @@ export default function PlacesSettingsScreen() {
                 </Animated.View>
             </ScrollView>}
 
-            {busyKey ? (
+            {busyKey && !sheet ? (
                 <View pointerEvents="none" style={styles.busyOverlay}>
-                    <View style={[styles.busyPill, { backgroundColor: mode === "dark" ? "#2C2C2E" : "#FFFFFF" }]}>
+                    <View style={[styles.busyPill, { backgroundColor: colors.surface }]}>
                         <BrandedLoader size="inline" accessibilityLabel="내 장소 변경사항 저장 중" />
                         <Text style={[styles.busyText, { color: colors.textPrimary }]}>변경사항 저장 중</Text>
                     </View>
@@ -634,8 +561,8 @@ export default function PlacesSettingsScreen() {
             >
                 <View style={[
                     styles.sheetRoot,
-                    { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 14) },
-                    sheet?.kind === "search" && standardDarkAppearance && styles.searchDarkSurface,
+                    { backgroundColor: colors.background, paddingTop: sheetTop },
+                    sheet?.kind === "search" && darkAppearance && { backgroundColor: colors.surface },
                 ]}>
                     {searchMode && (
                         <View
@@ -648,7 +575,7 @@ export default function PlacesSettingsScreen() {
                                 mode={searchMode}
                                 active={sheet?.kind === "search"}
                                 standardLayout={!largeText}
-                                dark={standardDarkAppearance}
+                                dark={darkAppearance}
                                 query={searchQuery}
                                 results={searchResults}
                                 searchCompleted={searchCompleted}
@@ -658,7 +585,7 @@ export default function PlacesSettingsScreen() {
                                 disabled={anyBusy}
                                 colors={colors}
                                 onChangeQuery={changeSearchQuery}
-                                onSearch={() => void performSearch(!largeText)}
+                                onSearch={performSearch}
                                 onSelectResult={chooseSearchResult}
                                 onSelectFavorite={chooseFavoriteAsDefault}
                                 onClose={closeSheet}

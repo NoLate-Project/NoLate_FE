@@ -332,7 +332,7 @@ export function RoutePlannerBottomSheet({ controller, onOpenTrainBooking }: Prop
                     { color: colors.textSecondary },
                   ]}
                 >
-                  출발지와 도착지를 모두 선택하면 경로 정보가 표시됩니다.
+                  출발지와 도착지를 선택하면 경로를 볼 수 있어요.
                 </Text>
               </View>
             ) : (

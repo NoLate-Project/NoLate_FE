@@ -17,9 +17,9 @@ export function createQuickScheduleModalStyles(options: QuickScheduleModalStyles
         ...createShellInputStyles(options),
         ...createPhotoStyles(options),
         ...createVoiceStyles(options),
-        ...createPreviewStyles(options),
+        ...createPreviewStyles(),
         ...createEditStyles(options),
-        ...createNotificationStyles(options),
-        ...createActionsStyles(options),
+        ...createNotificationStyles(),
+        ...createActionsStyles(),
     };
 }

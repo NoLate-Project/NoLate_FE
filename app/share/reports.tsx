@@ -1,3 +1,5 @@
+import { actions, buttonStyles } from '../../src/modules/theme/actions';
+import { requestErrorMessage } from '../../src/ui/requestErrorMessage';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -72,7 +74,7 @@ export default function SharingReportHistoryScreen() {
   const insets = useSafeAreaInsets();
   const { colors, mode } = useTheme();
   const standardText = useWindowDimensions().fontScale <= 1.35;
-  const noticeAccent = mode === 'dark' ? '#75B5FF' : '#2563EB';
+  const noticeAccent = actions[mode].accent;
   const requestId = useRef(0);
   const requestInFlight = useRef(false);
   const loaded = useRef(false);
@@ -112,7 +114,7 @@ export default function SharingReportHistoryScreen() {
       }
     } catch (loadError) {
       if (request === requestId.current) {
-        setError(loadError instanceof Error ? loadError.message : '신고 내역을 불러오지 못했습니다.');
+        setError(requestErrorMessage(loadError, '신고 내역을 불러오지 못했어요.'));
       }
     } finally {
       if (request === requestId.current) {
@@ -185,7 +187,7 @@ export default function SharingReportHistoryScreen() {
           }}
           style={styles.headerButton}
         >
-          <Ionicons name="chevron-back-outline" size={24} color={colors.textPrimary} />
+          <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
         </Pressable>
         <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={[styles.title, { color: colors.textPrimary }]}>내 신고 내역</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="신고 내역 새로고침"
@@ -231,7 +233,7 @@ export default function SharingReportHistoryScreen() {
             >
               {error
                 ? standardText ? '신고 내역을 불러오지 못했어요.' : error
-                : '접수한 신고가 없어요'}
+                : '아직 신고한 내역이 없어요'}
             </Text>
             {error ? (
               <Pressable
@@ -339,7 +341,7 @@ export default function SharingReportHistoryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
-  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerButton: buttonStyles.headerIcon,
   title: { ...typography.navigation, flex: 1, textAlign: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 10 },
   state: { minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 10 },

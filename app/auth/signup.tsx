@@ -20,7 +20,7 @@ import { clearAuthTokens, saveAuthMember, saveAuthTokens } from "../../src/modul
 import { useAuthFormDrafts } from "../../src/modules/auth/AuthFormDrafts";
 import { useAuth } from "../../src/modules/auth/AuthContext";
 import { requireAuthenticatedMember } from "../../src/modules/auth/authenticatedMember";
-import { getAuthErrorPresentation } from "../../src/modules/auth/authErrorMessage";
+import { getAuthErrorPresentation, isSignupPolicyMismatch } from "../../src/modules/auth/authErrorMessage";
 import {
     getSignupFieldErrors,
     MAX_EMAIL_LENGTH,
@@ -50,6 +50,7 @@ export default function SignUp() {
     const { signup: { name, email, password: pwd, confirmation: confirmPwd }, setSignup, clear: clearDrafts } = useAuthFormDrafts();
     const [step, setStep] = useState<SignUpStep>("details");
     const [submitting, setSubmitting] = useState(false);
+    const [rejectedPolicy, setRejectedPolicy] = useState<SignupConsentsPayload>();
     const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
     const [focusRequest, setFocusRequest] = useState<{ field: SignupField }>();
     const nameInput = useRef<TextInput>(null);
@@ -90,7 +91,7 @@ export default function SignUp() {
     const validateDetails = () => {
         const errors = getSignupFieldErrors({ name, email, password: pwd, confirmation: confirmPwd });
         const first = SIGNUP_FIELDS.find(field => Boolean(errors[field]));
-        setFieldErrors(errors);
+        setFieldErrors(first ? { [first]: errors[first] } : {});
         if (!first) return true;
         setStep("details");
         setFocusRequest({ field: first });
@@ -150,7 +151,7 @@ export default function SignUp() {
             if (pendingShareToken) {
                 router.replace({
                     pathname: "/share/[token]",
-                    params: { token: pendingShareToken, autoAccept: "1" },
+                    params: { token: pendingShareToken },
                 });
             } else {
                 router.replace("/onboarding/calendar-import");
@@ -177,8 +178,12 @@ export default function SignUp() {
             }
 
             const presentation = getAuthErrorPresentation(error, "signup");
-            await clearAuthTokens();
-            await syncAuthentication();
+            if (isSignupPolicyMismatch(error)) {
+                setRejectedPolicy(consents);
+            } else {
+                await clearAuthTokens();
+                await syncAuthentication();
+            }
             Alert.alert(presentation.title, presentation.message);
         } finally {
             setSubmitting(false);
@@ -197,6 +202,7 @@ export default function SignUp() {
                 density="compact"
             >
                 <SignupAgreementPanel
+                    rejectedPolicy={rejectedPolicy}
                     submitting={submitting}
                     onConfirm={onSignUp}
                     onOpenTerms={() => router.push("/legal/terms-of-service")}

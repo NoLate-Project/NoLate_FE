@@ -1,3 +1,6 @@
+import { calendarMemberLabel } from "../../src/routeSupport/schedule/calendarLabels";
+import { actions, actionFill } from "../../src/modules/theme/actions";
+import { requestErrorMessage } from "../../src/ui/requestErrorMessage";
 import styles from "../../src/routeSupport/schedule/calendars.styles";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
@@ -54,11 +57,7 @@ const BRAND_BLUE = "#2F80FF";
 const settingsEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const calendarDetailEntry = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 /** API 오류를 사용자 안내 문구로 정규화하며 네트워크 오류에는 재시도 힌트를 덧붙입니다. */
-function errorMessage(error: unknown) {
-    const message = error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
-    if (/network|timeout/i.test(message)) return "네트워크 상태를 확인한 뒤 다시 시도해 주세요.";
-    return message;
-}
+const errorMessage = requestErrorMessage;
 
 /** 공유 콘텐츠 모드를 초대 시트 부제에 사용할 한글 문구로 변환합니다. */
 function contentModeLabel(mode: ScheduleShareContentMode) {
@@ -79,6 +78,7 @@ export default function ScheduleCalendarsScreen() {
     const largeText = useWindowDimensions().fontScale > 1.35;
     const reduceMotion = useSystemReduceMotion();
     const [choosing, setChoosing] = useState(false);
+    const [membersExpanded, setMembersExpanded] = useState(false);
     const [expandedMember, setExpandedMember] = useState<number | null>(null);
     const changingRole = useRef(false);
     const [showCreateForm, setShowCreateForm] = useState(false);
@@ -112,6 +112,7 @@ export default function ScheduleCalendarsScreen() {
     const [mutating, setBusy] = useState(false);
     const [savingScope, setSavingScope] = useState(false);
     const scopeSavePending = useRef(false);
+    const confirmingScope = useRef(false);
     const busy = mutating || savingScope;
     const [sharingCalendarId, setSharingCalendarId] = useState<number | null>(null);
     const creatingCalendar = useRef(false);
@@ -143,10 +144,10 @@ export default function ScheduleCalendarsScreen() {
         && editingTitle.trim() !== selected?.title && !busy;
     const hasSelectedDetail = !!selected && detailCalendarId === selected.id;
     const detailReady = isFocused && calendarListVerified && hasSelectedDetail;
-    const accent = mode === "dark" ? "#8BB7FF" : "#205CC6";
-    const buttonInk = mode === "dark" ? "#08152B" : "#FFFFFF";
+    const accent = actions[mode].accent;
+    const buttonInk = busy ? actions[mode].onDisabled : actions.onPrimary;
     const detailInk = mode === "dark" ? "#AEAEB2" : "#595961";
-    const subtleAccent = mode === "dark" ? "#26354A" : "#EFF4FC";
+    const subtleAccent = actions[mode].selected;
     const destructive = mode === "dark" ? "#FF6961" : "#D70015";
     const destructiveBorderStyle = { borderColor: destructive };
     const destructiveTextStyle = { color: destructive };
@@ -163,6 +164,7 @@ export default function ScheduleCalendarsScreen() {
         returnCategoryIdRef.current = null;
         detailCalendarIdRef.current = null;
         membersRequestIdRef.current += 1;
+        setMembersExpanded(false);
         setExpandedMember(null);
         setSelectedId(calendarId);
         setDetailCalendarId(null);
@@ -293,7 +295,7 @@ export default function ScheduleCalendarsScreen() {
             if (detailCalendarIdRef.current !== calendarId) {
                 setDetailLoadError(errorMessage(error));
             }
-            Alert.alert("멤버 조회 실패", errorMessage(error));
+            Alert.alert("멤버 목록을 불러오지 못했어요", errorMessage(error));
         } finally {
             if (focusedRef.current && requestId === membersRequestIdRef.current) {
                 setMembersLoading(false);
@@ -365,7 +367,7 @@ export default function ScheduleCalendarsScreen() {
             setNewColor(BRAND_BLUE);
             setNewContentMode("SCHEDULE_ONLY");
         } catch (error) {
-            Alert.alert("캘린더 생성 실패", errorMessage(error));
+            Alert.alert("캘린더를 만들지 못했어요", errorMessage(error));
         } finally {
             creatingCalendar.current = false;
             setBusy(false);
@@ -410,7 +412,7 @@ export default function ScheduleCalendarsScreen() {
             }
             closeTitleEditor(targetId);
         } catch (error) {
-            Alert.alert("이름 변경 실패", errorMessage(error));
+            Alert.alert("이름을 바꾸지 못했어요", errorMessage(error));
         } finally {
             setBusy(false);
         }
@@ -426,7 +428,7 @@ export default function ScheduleCalendarsScreen() {
                 ? { ...calendar, routeReminderEnabled: updated.routeReminderEnabled }
                 : calendar));
         } catch (error) {
-            Alert.alert("알림 설정 실패", errorMessage(error));
+            Alert.alert("알림을 설정하지 못했어요", errorMessage(error));
         } finally {
             setBusy(false);
         }
@@ -455,7 +457,7 @@ export default function ScheduleCalendarsScreen() {
                 setMembers((current) => current.map((item) => item.id === updated.id ? updated : item));
             }
         } catch (error) {
-            Alert.alert("권한 변경 실패", errorMessage(error));
+            Alert.alert("권한을 바꾸지 못했어요", errorMessage(error));
         } finally {
             changingRole.current = false;
             setBusy(false);
@@ -475,7 +477,7 @@ export default function ScheduleCalendarsScreen() {
         const confirmationKey = `remove:${targetId}:${member.id}`;
         const runningKey = `${confirmationKey}:running`;
         pendingConfirmationRef.current = confirmationKey;
-        Alert.alert("멤버 제거", `${member.name || member.email || `회원 #${member.memberId}`}님을 내보낼까요? 이 캘린더를 더 이상 볼 수 없어요.`, [
+        Alert.alert("멤버 제거", `${calendarMemberLabel(member)}님을 내보낼까요? 이 캘린더를 더 이상 볼 수 없어요.`, [
             {
                 text: "취소",
                 style: "cancel",
@@ -510,7 +512,7 @@ export default function ScheduleCalendarsScreen() {
                             });
                         }
                     } catch (error) {
-                        Alert.alert("멤버 제거 실패", errorMessage(error));
+                        Alert.alert("멤버를 내보내지 못했어요", errorMessage(error));
                     } finally {
                         if (pendingConfirmationRef.current === runningKey) {
                             pendingConfirmationRef.current = null;
@@ -534,7 +536,7 @@ export default function ScheduleCalendarsScreen() {
         const confirmationKey = `transfer:${targetId}:${member.id}`;
         const runningKey = `${confirmationKey}:running`;
         pendingConfirmationRef.current = confirmationKey;
-        Alert.alert("소유권 이전", `${member.name || member.email || `회원 #${member.memberId}`}님에게 소유권을 넘길까요? 내 권한은 편집으로 바뀌어요.`, [
+        Alert.alert("소유권 이전", `${calendarMemberLabel(member)}님에게 소유권을 넘길까요? 내 권한은 편집으로 바뀌어요.`, [
             {
                 text: "취소",
                 style: "cancel",
@@ -565,7 +567,7 @@ export default function ScheduleCalendarsScreen() {
                             await loadMembers(targetId);
                         }
                     } catch (error) {
-                        Alert.alert("소유권 이전 실패", errorMessage(error));
+                        Alert.alert("소유권을 넘기지 못했어요", errorMessage(error));
                     } finally {
                         if (pendingConfirmationRef.current === runningKey) {
                             pendingConfirmationRef.current = null;
@@ -591,7 +593,7 @@ export default function ScheduleCalendarsScreen() {
         pendingConfirmationRef.current = confirmationKey;
         Alert.alert(
             ownerAction ? "캘린더 보관" : "캘린더 나가기",
-            ownerAction ? "멤버의 접근과 대기 중인 초대 링크가 종료됩니다." : "이 캘린더에서 나갈까요?",
+            ownerAction ? "멤버가 이 캘린더를 볼 수 없게 되고 기존 초대 링크도 만료돼요." : "이 캘린더에서 나갈까요?",
             [
                 {
                     text: "취소",
@@ -625,7 +627,7 @@ export default function ScheduleCalendarsScreen() {
                             setCalendars((current) => current.filter((calendar) => calendar.id !== targetId));
                             if (isCurrentDetailTarget(targetId)) selectCalendar(null);
                         } catch (error) {
-                            Alert.alert(ownerAction ? "보관 실패" : "나가기 실패", errorMessage(error));
+                            Alert.alert(ownerAction ? "캘린더를 보관하지 못했어요" : "캘린더에서 나가지 못했어요", errorMessage(error));
                         } finally {
                             if (pendingConfirmationRef.current === runningKey) {
                                 pendingConfirmationRef.current = null;
@@ -649,7 +651,7 @@ export default function ScheduleCalendarsScreen() {
 
     const goBack = () => {
         if (closeActiveScene()) return;
-        if (params.from === "share-inbox" && router.canGoBack()) {
+        if ((params.from === "share-inbox" || params.from === "notifications") && router.canGoBack()) {
             router.back();
             return;
         }
@@ -667,9 +669,9 @@ export default function ScheduleCalendarsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="뒤로 가기"
                     onPress={goBack}
-                    style={[styles.iconButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.55 }]}
                 >
-                    <Ionicons name="chevron-back-outline" size={23} color={colors.textPrimary} />
+                    <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
                 </Pressable>
                 <Text accessibilityRole="header" maxFontSizeMultiplier={1.65} style={[styles.headerTitle, { color: colors.textPrimary }]}>
                     {focusedSettingsView ? "캘린더 설정" : focusedCalendarView ? "공유 캘린더" : "공유 캘린더 관리"}
@@ -680,7 +682,7 @@ export default function ScheduleCalendarsScreen() {
                     accessibilityState={{ disabled: loading || refreshing, busy: refreshing }}
                     disabled={loading || refreshing}
                     onPress={() => loadCalendars(true)}
-                    style={[styles.iconButton, (loading || refreshing) && styles.disabledAction]}
+                    style={({ pressed }) => [styles.iconButton, (pressed || loading || refreshing) && styles.disabledAction]}
                 >
                     <Ionicons name="refresh-outline" size={21} color={colors.textPrimary} />
                 </Pressable>
@@ -814,44 +816,77 @@ export default function ScheduleCalendarsScreen() {
                         importantForAccessibility={detailReady ? "auto" : "no-hide-descendants"}
                         style={styles.detailBand}>
                         <View style={[styles.detailHeader, largeText && styles.detailHeaderStacked]}>
-                            <Text accessibilityRole="header" style={[styles.sectionTitle, styles.rowText, { color: colors.textPrimary }]}>
-                                멤버 {members.length}명
-                            </Text>
+                            <Pressable
+                                testID="calendar-members-toggle"
+                                accessibilityRole="button"
+                                accessibilityLabel={`멤버 ${members.length}명`}
+                                accessibilityState={{ expanded: membersExpanded }}
+                                onPress={() => {
+                                    setMembersExpanded(current => !current);
+                                    setExpandedMember(null);
+                                }}
+                                style={({ pressed }) => [styles.membersToggle, !largeText && styles.rowText, pressed && styles.disabledAction]}
+                            >
+                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>멤버 {members.length}명</Text>
+                                <Ionicons accessible={false} name={membersExpanded ? "chevron-up-outline" : "chevron-down-outline"}
+                                    size={18} color={colors.textSecondary} />
+                            </Pressable>
                             {canInvite && (
                                 <Pressable accessibilityRole="button" accessibilityLabel={`${selected.title} 멤버 초대`}
                                     disabled={busy} accessibilityState={{ disabled: busy }}
                                     onPress={() => {
                                         if (isCurrentDetailTarget(selected.id)) setSharingCalendarId(selected.id);
                                     }}
-                                    style={[styles.shareButton, { backgroundColor: accent }]}>
+                                    style={({ pressed }) => [styles.shareButton, actionFill(pressed, busy, mode)]}>
                                     <Ionicons accessible={false} name="person-add-outline" size={17} color={buttonInk} />
                                     <Text style={[styles.shareButtonText, { color: buttonInk }]}>멤버 초대</Text>
                                 </Pressable>
                             )}
                         </View>
-                        {membersLoading && members.length === 0 ? (
+                        {membersExpanded && (membersLoading && members.length === 0 ? (
                             <View style={styles.loadingRow}><BrandedLoader accessibilityLabel="캘린더 멤버 불러오는 중" variant="share" /></View>
-                        ) : members.map((member) => (
-                            <MemberRow
-                                key={member.id}
-                                member={member}
-                                actor={selected.myRole}
-                                expanded={expandedMember === member.id}
-                                onToggle={() => setExpandedMember(current => current === member.id ? null : member.id)}
-                                busy={busy}
-                                onRoleChange={(role) => changeMemberRole(member, role)}
-                                onRemove={() => confirmRemoveMember(member)}
-                                onTransfer={() => confirmTransfer(member)}
-                            />
+                        ) : (
+                            <Animated.View entering={settingsEntry}>
+                                {members.map((member) => (
+                                    <MemberRow
+                                        key={member.id}
+                                        member={member}
+                                        actor={selected.myRole}
+                                        expanded={expandedMember === member.id}
+                                        onToggle={() => setExpandedMember(current => current === member.id ? null : member.id)}
+                                        busy={busy}
+                                        onRoleChange={(role) => changeMemberRole(member, role)}
+                                        onRemove={() => confirmRemoveMember(member)}
+                                        onTransfer={() => confirmTransfer(member)}
+                                    />
+                                ))}
+                            </Animated.View>
                         ))}
 
-                        <Text maxFontSizeMultiplier={1.8} style={[styles.sectionHeading, { color: colors.textPrimary }]}>경로 공개 범위</Text>
+                        <Text maxFontSizeMultiplier={1.8} style={[styles.sectionHeading, { color: colors.textPrimary }]}>공유 범위</Text>
                         {isOwner ? (
                             <ContentModeControl
                                 value={selected.defaultContentMode}
                                 onChange={(value) => {
-                                    if (!isOwner) return;
-                                    updateMode(value).catch((error) => Alert.alert("공유 범위 변경 실패", errorMessage(error)));
+                                    if (!isOwner || busy || scopeSavePending.current || confirmingScope.current
+                                        || !isCurrentDetailTarget(selected.id) || value === selected.defaultContentMode) return;
+                                    confirmingScope.current = true;
+                                    const dismiss = () => { confirmingScope.current = false; };
+                                    Alert.alert(
+                                        "모든 멤버의 공유 범위를 바꿀까요?",
+                                        value === "SCHEDULE_ONLY"
+                                            ? "일정만 공유하고 각자 설정한 경로는 본인만 볼 수 있어요."
+                                            : "소유자, 공동 소유자와 편집자가 기존 멤버의 출발지와 경로도 볼 수 있어요.",
+                                        [
+                                            { text: "취소", style: "cancel", onPress: dismiss },
+                                            { text: "공유 범위 변경", onPress: () => {
+                                                if (!confirmingScope.current) return;
+                                                dismiss();
+                                                updateMode(value).catch((error) => Alert.alert("공유 범위를 바꾸지 못했어요", errorMessage(error)));
+                                            } },
+                                        ],
+                                        { cancelable: true, onDismiss: dismiss },
+                                    );
                                 }}
                                 disabled={busy}
                                 busy={savingScope}
@@ -867,7 +902,7 @@ export default function ScheduleCalendarsScreen() {
 
                         <Text accessibilityLiveRegion="polite" style={[styles.explanation, { color: detailInk }]}>
                             {selected.defaultContentMode === "SCHEDULE_ONLY"
-                                ? "각자 경로와 출발 알림을 설정해요. 내 경로는 나만 볼 수 있어요."
+                                ? "경로와 출발 알림은 각자 설정해요. 내 경로는 나만 볼 수 있어요."
                                 : "소유자, 공동 소유자, 편집자가 멤버의 출발지와 경로를 볼 수 있어요."}
                         </Text>
 
@@ -875,11 +910,11 @@ export default function ScheduleCalendarsScreen() {
                             <Text accessibilityRole="header" style={[styles.sectionHeading, { color: colors.textPrimary }]}>내 알림</Text>
                             <View style={styles.preferenceRow}>
                                 <View style={styles.rowText}>
-                                    <Text maxFontSizeMultiplier={1.8} style={[styles.preferenceTitle, { color: colors.textPrimary }]}>경로 미설정 알림</Text>
-                                    <Text maxFontSizeMultiplier={1.8} style={[styles.rowMeta, { color: colors.textSecondary }]}>경로를 정하지 않으면 일정 3일 전부터 알려드려요.</Text>
+                                    <Text maxFontSizeMultiplier={1.8} style={[styles.preferenceTitle, { color: colors.textPrimary }]}>경로 설정 알림</Text>
+                                    <Text maxFontSizeMultiplier={1.8} style={[styles.rowMeta, { color: colors.textSecondary }]}>내 경로를 정하지 않으면 일정 3일 전부터 알려드려요.</Text>
                                 </View>
                                 <Switch
-                                    accessibilityLabel="경로 미설정 알림"
+                                    accessibilityLabel="경로 설정 알림"
                                     accessibilityState={{ disabled: busy, busy }}
                                     value={selected.routeReminderEnabled}
                                     disabled={busy}
@@ -1009,7 +1044,6 @@ export default function ScheduleCalendarsScreen() {
                 title={sharingCalendarId === selected?.id ? selected.title : "공유 캘린더"}
                 subtitle={sharingCalendarId === selected?.id ? contentModeLabel(selected.defaultContentMode) : undefined}
                 initialContentMode={sharingCalendarId === selected?.id ? selected.defaultContentMode : undefined}
-                onCalendarContentModeChange={isOwner ? updateMode : undefined}
                 onClose={() => {
                     const closedCalendarId = sharingCalendarId;
                     setSharingCalendarId(null);

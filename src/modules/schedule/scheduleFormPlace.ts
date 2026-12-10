@@ -1,4 +1,4 @@
-import type { Place } from "./types";
+import type { Place, ScheduleItem } from "./types";
 
 type ScheduleFormPlaceInput = {
     name?: string | null;
@@ -60,4 +60,14 @@ export function buildScheduleFormLocationName(
 
     if (originLabel && destinationLabel) return `${originLabel} → ${destinationLabel}`;
     return destinationLabel ?? originLabel;
+}
+
+/** Keep an independently entered venue separate from generated endpoint and route labels. */
+export function separateScheduleVenue(item?: Pick<ScheduleItem, "locationName" | "origin" | "destination">) {
+    const venue = item?.locationName?.trim();
+    if (!venue) return;
+    const labels = [item?.origin?.name, item?.origin?.address, item?.destination?.name, item?.destination?.address,
+        buildScheduleFormLocationName(item?.origin, item?.destination)];
+    if (labels.some(label => label?.trim() === venue.replace(/\s*→\s*/g, " → "))) return;
+    return venue;
 }

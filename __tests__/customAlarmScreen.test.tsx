@@ -1,5 +1,5 @@
 import React from "react";
-import { AppState, Image, Vibration } from "react-native";
+import { Alert, AppState, Image, Vibration } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import NoLateCustomAlarmScreen from "../src/modules/notification/NoLateCustomAlarmScreen";
@@ -110,7 +110,10 @@ describe("NoLateCustomAlarmScreen", () => {
         }
     });
 
-    async function renderScreen(overrides: Parameters<typeof parseNoLateCustomAlarmPresentation>[0] = {}) {
+    async function renderScreen(
+        overrides: Parameters<typeof parseNoLateCustomAlarmPresentation>[0] = {},
+        audience: "personal" | "participants" | "unknown" = "personal",
+    ) {
         const rawAlarmId = firstParam(overrides.alarmId) ?? "schedule:42:member:7";
         const rawScheduleId = firstParam(overrides.scheduleId) ?? "42";
         const requestedAction = normalizeRequestedAction(firstParam(overrides.requestedAction));
@@ -159,7 +162,7 @@ describe("NoLateCustomAlarmScreen", () => {
         await act(async () => {
             renderer = TestRenderer.create(
                 <NoLateCustomAlarmScreen
-                    presentation={presentation}
+                    presentation={{ ...presentation, departureAudience: audience === "unknown" ? undefined : audience }}
                     onClose={onClose}
                     onOpenRoute={onOpenRoute}
                     onCompleteDeparture={onCompleteDeparture}
@@ -265,10 +268,29 @@ describe("NoLateCustomAlarmScreen", () => {
         expect(onOpenRoute).toHaveBeenCalledWith("42");
     });
 
+    test("discloses a shared departure before recording it", async () => {
+        await renderScreen({}, "participants");
+        const action = renderer!.root.findByProps({ accessibilityLabel: "참여자에게 출발 알리기" });
+        expect(onCompleteDeparture).not.toHaveBeenCalled();
+        await act(async () => action.props.onPress());
+        expect(onCompleteDeparture).toHaveBeenCalledTimes(1);
+    });
+
+    test("keeps the alarm ringing if the unknown audience warning is cancelled", async () => {
+        const alert = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
+            buttons?.[0]?.onPress?.();
+        });
+        await renderScreen({}, "unknown");
+        await act(async () => renderer!.root.findByProps({ accessibilityLabel: "출발 확인" }).props.onPress());
+        expect(alert.mock.calls[0][1]).toContain("참여자에게도 알려요");
+        expect(onCompleteDeparture).not.toHaveBeenCalled();
+        expect(mockStopAudio).not.toHaveBeenCalled();
+    });
+
     test("records a real departure once and reports success", async () => {
         await renderScreen();
         const departButton = renderer!.root.findByProps({
-            accessibilityLabel: "지금 출발 완료",
+            accessibilityLabel: "출발했어요",
         });
 
         await act(async () => {
@@ -283,7 +305,7 @@ describe("NoLateCustomAlarmScreen", () => {
         expect(Vibration.cancel).toHaveBeenCalledTimes(1);
         expect(renderer!.root.findByProps({ children: "출발을 기록했어요" })).toBeTruthy();
         expect(renderer!.root.findByProps({ accessibilityLabel: "지도 앱 열기" })).toBeTruthy();
-        expect(renderer!.root.findAllByProps({ accessibilityLabel: "지금 출발 완료" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "출발했어요" })).toHaveLength(0);
         expect(renderer!.root.findAllByProps({ children: "출발 완료로 기록했어요." })).toHaveLength(0);
 
         await act(async () => {
@@ -300,7 +322,7 @@ describe("NoLateCustomAlarmScreen", () => {
         await renderScreen();
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "지금 출발 완료" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "출발했어요" }).props.onPress();
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -337,7 +359,7 @@ describe("NoLateCustomAlarmScreen", () => {
         expect(presentation.canCompleteDeparture).toBe(false);
         expect(
             renderer!.root.findAllByProps({
-                accessibilityLabel: "지금 출발 완료",
+                accessibilityLabel: "출발했어요",
             }),
         ).toHaveLength(0);
         expect(renderer!.root.findByProps({ accessibilityLabel: "알람 끄기" })).toBeTruthy();

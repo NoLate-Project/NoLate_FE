@@ -1,3 +1,5 @@
+import { typography } from "../../modules/theme/typography";
+import { actions, actionFill, buttonStyles } from "../../modules/theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -27,7 +29,7 @@ const enter = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 export default function CalendarItemCreator(props: Props) {
     const { colors, mode } = useTheme();
     const { kind, expanded, onToggle, busy } = props;
-    const accent = mode === "dark" ? "#9FC8FF" : "#185ACC";
+    const accent = actions[mode].accent;
     return (
         <View>
             <Pressable accessibilityRole="button" accessibilityLabel={`새 ${kind} 만들기`}
@@ -77,9 +79,8 @@ function CreationFields({ kind, title, onTitleChange, color, colorName, renderPa
             </ScheduleOptionRow>}
             <Pressable accessibilityRole="button" accessibilityLabel={kind === "캘린더" ? "공유 캘린더 추가" : "카테고리 추가"}
                 accessibilityState={{ disabled, busy: saving }} disabled={disabled} onPress={onCreate}
-                style={({ pressed }) => [styles.action, { backgroundColor: disabled ? colors.surface2 : mode === "dark" ? "#AACBFF" : "#205CC6" },
-                    pressed && styles.pressed]}>
-                <Text style={[styles.actionLabel, { color: disabled ? muted : mode === "dark" ? "#102644" : "#FFFFFF" }]}>
+                style={({ pressed }) => [styles.action, actionFill(pressed, disabled && !saving, mode)]}>
+                <Text style={[styles.actionLabel, disabled && !saving && { color: actions[mode].onDisabled }]}>
                     {saving ? "만드는 중" : "만들기"}
                 </Text>
             </Pressable>
@@ -90,18 +91,18 @@ function CreationFields({ kind, title, onTitleChange, color, colorName, renderPa
 const styles = StyleSheet.create({
     trigger: { minHeight: 48, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, gap: 8,
         paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", alignItems: "center" },
-    title: { flex: 1, fontSize: 15, fontWeight: "600" },
+    title: { ...typography.value, flex: 1 },
     form: { paddingTop: 12 },
     nameRow: { flexDirection: "row", alignItems: "center", borderRadius: 12, minHeight: 52 },
     stack: { flexDirection: "column", alignItems: "stretch" },
     fill: { flex: 1, minWidth: 0 },
-    input: { minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15, fontWeight: "500" },
+    input: { ...typography.body, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10 },
     divider: { width: StyleSheet.hairlineWidth, height: 20 },
     color: { flexDirection: "row", alignItems: "center", minHeight: 48, gap: 6, paddingHorizontal: 12 },
     dot: { width: 12, height: 12, borderRadius: 6 },
-    colorName: { fontSize: 14, fontWeight: "500" },
+    colorName: typography.label,
     palette: { paddingTop: 8 },
-    action: { marginTop: 12, minHeight: 48, paddingVertical: 10, alignItems: "center", justifyContent: "center", borderRadius: 12 },
-    actionLabel: { fontSize: 15, fontWeight: "700" },
+    action: { ...buttonStyles.primary, marginTop: 12, paddingVertical: 10 },
+    actionLabel: buttonStyles.primaryText,
     pressed: { opacity: 0.63 },
 });

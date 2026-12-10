@@ -54,7 +54,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
       minWidth: 0,
       fontSize: 12,
       lineHeight: 16,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0,
     },
     improvedRouteIdentityExpandedLarge: {
@@ -90,7 +90,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
     improvedDepartureEyebrow: {
       fontSize: 11,
       lineHeight: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0,
     },
     improvedDepartureEyebrowLarge: {
@@ -112,7 +112,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
       minWidth: 0,
       fontSize: 25,
       lineHeight: 31,
-      fontWeight: '900',
+      fontWeight: '700',
       letterSpacing: -0.5,
       fontVariant: ['tabular-nums'],
     },
@@ -182,7 +182,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
     improvedRemainingChipText: {
       fontSize: 11,
       lineHeight: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0,
     },
     improvedRemainingChipTextLarge: {
@@ -215,7 +215,7 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
       minWidth: 0,
       fontSize: 11,
       lineHeight: 15,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0,
     },
     improvedExpandedHero: {
@@ -370,14 +370,14 @@ export function createImprovedStyles(options: ScheduleDetailStylesOptions) {
       minWidth: 0,
       fontSize: 13,
       lineHeight: 18,
-      fontWeight: '900',
+      fontWeight: '700',
       letterSpacing: -0.1,
     },
     effectiveRouteCardSummary: {
       flexShrink: 1,
       fontSize: 14,
       lineHeight: 20,
-      fontWeight: '800',
+      fontWeight: '700',
       letterSpacing: 0,
     },
     forecastLeg: {

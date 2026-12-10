@@ -112,12 +112,12 @@ test('retries a failed first load and shows the empty history after recovery', a
     renderer.root.findAllByType(Text).some(text => text.props.children === value);
   try {
     expect(containsText('신고 내역을 불러오지 못했어요.')).toBe(true);
-    expect(containsText('접수한 신고가 없어요')).toBe(false);
+    expect(containsText('아직 신고한 내역이 없어요')).toBe(false);
     const retry = renderer.root.findAllByProps({ accessibilityLabel: '다시 시도' })[0];
     await act(async () => retry.props.onPress());
     expect(load).toHaveBeenCalledTimes(2);
     expect(containsText('신고 내역을 불러오지 못했어요.')).toBe(false);
-    expect(containsText('접수한 신고가 없어요')).toBe(true);
+    expect(containsText('아직 신고한 내역이 없어요')).toBe(true);
   } finally {
     await act(async () => renderer.unmount());
     dimensions.mockRestore();

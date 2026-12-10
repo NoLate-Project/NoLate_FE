@@ -1,3 +1,4 @@
+import { typography } from "../../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
 /** 경로 선택 화면의 base 영역 정적 스타일입니다. */
@@ -23,11 +24,7 @@ const baseStyles = {
     headerTitleWrap: {
         flex: 1,
     },
-    headerTitle: {
-        fontSize: 20,
-        fontWeight: "900",
-        lineHeight: 25,
-    },
+    headerTitle: typography.navigation,
     headerScheduleButton: {
         minWidth: 64,
         height: 42,
@@ -40,9 +37,7 @@ const baseStyles = {
         gap: 5,
     },
     headerScheduleButtonText: {
-        fontSize: 13,
-        fontWeight: "900",
-        lineHeight: 16,
+        ...typography.smallControl,
         letterSpacing: 0,
     },
     content: {
@@ -82,7 +77,7 @@ const baseStyles = {
     },
     routeResultScheduleButtonText: {
         fontSize: 11,
-        fontWeight: "900",
+        fontWeight: "700",
         lineHeight: 14,
         letterSpacing: 0,
     },
@@ -114,7 +109,7 @@ const baseStyles = {
         minHeight: 40,
         borderBottomWidth: StyleSheet.hairlineWidth,
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     swapButton: {
         width: 34,
@@ -159,11 +154,10 @@ const baseStyles = {
         alignItems: "center",
     },
     searchModeInput: {
+        ...typography.body,
         flex: 1,
         minWidth: 0,
         paddingVertical: 0,
-        fontSize: 14,
-        fontWeight: "600",
         letterSpacing: 0,
     },
     searchModeClearButton: {
@@ -195,12 +189,12 @@ const baseStyles = {
     },
     defaultOriginName: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     defaultOriginAction: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     defaultOriginStacked: {
@@ -232,7 +226,7 @@ const baseStyles = {
     },
     defaultOriginSetupTitle: {
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     defaultOriginSetupDescription: {
         fontSize: 11,
@@ -262,7 +256,7 @@ const baseStyles = {
     searchModeActionText: {
         flexShrink: 1,
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     searchTargetTabs: {
         marginHorizontal: 20,

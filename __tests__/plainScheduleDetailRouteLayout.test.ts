@@ -41,7 +41,7 @@ const previewStyleSource = readFileSync(
 const compactSyntax = (source: string) => source.replace(/\s+/g, '');
 
 describe('plain schedule detail route layout', () => {
-  test('일반 일정만 더 가까운 콘텐츠 시작점과 중앙 제목 슬롯을 사용한다', () => {
+  test('일반 일정은 월 또는 진입 경로와 우측 동작을 표시하고 중앙 제목을 중복하지 않는다', () => {
     expect(compactSyntax(detailModuleSource)).toContain(
       'contentTopInset={plainHeaderHeight+PLAIN_SCHEDULE_DETAIL_CONTENT_GAP}',
     );
@@ -51,24 +51,16 @@ describe('plain schedule detail route layout', () => {
     expect(compactDetailSource).toContain(
       '...(isPlainSchedule ? { height: plainHeaderHeight } : null)',
     );
-    expect(detailModuleSource).toContain(
-      'isPlainSchedule && styles.plainTopHeaderContent',
-    );
-    expect(detailModuleSource).toContain(
-      'isPlainSchedule && styles.plainTopHeaderTitleRow',
-    );
-    expect(detailModuleSource).toContain(
-      'isPlainSchedule && styles.plainTopHeaderActions',
-    );
-    expect(detailModuleSource).toContain('left: 88');
-    expect(detailModuleSource).toContain('right: 88');
+    expect(detailModuleSource).toContain('isPlainSchedule && styles.plainBackButton');
+    expect(detailModuleSource).toContain('isPlainSchedule && styles.plainTopHeaderActions');
+    expect(detailSource).toContain('const title = isPlainSchedule ? null');
+    expect(detailSource).toContain('fromISO(item.startAt).getMonth() + 1');
+    expect(detailSource).toContain('presentation.entrySource === "share-inbox"');
     expect(detailSource).toContain('name="pencil-outline"');
     expect(detailSource).toContain('accessibilityLabel="일정 공유"');
     expect(detailSource).not.toContain('>공유</Text>');
     expect(detailSource).not.toContain('name="create-outline"');
-    expect(compactSyntax(detailModuleSource)).toContain(
-      'color={isPlainSchedule?topCardAccentText:primaryText}',
-    );
+    expect(detailSource).toContain('accessibilityLabel="일정 수정"');
   });
 
   test('내부 미리보기도 운영 상세와 같은 상단 간격과 편집 액션을 사용한다', () => {

@@ -1,3 +1,5 @@
+import { typography } from "../../../theme/typography";
+import { actions as actionColors } from "../../../theme/actions";
 import React, { useEffect, useRef } from "react";
 import {
     Animated,
@@ -294,7 +296,7 @@ function ActionButton({
                         accessible={false}
                         name={action.icon}
                         size={showIconLabel ? 18 : SCHEDULE_ICON_SIZES.toolbar}
-                        color={action.emphasized ? mode === "dark" ? "#4B9DFF" : "#2979FF" : colors.textPrimary}
+                        color={action.emphasized ? actionColors[mode].accent : colors.textPrimary}
                     />
                     <ActionBadge count={action.badgeCount} mode={mode} />
                 </View>
@@ -388,8 +390,7 @@ const styles = StyleSheet.create({
         fontWeight: "600",
     },
     actionText: {
-        fontSize: 15,
-        fontWeight: "800",
+        ...typography.action,
         letterSpacing: 0,
     },
     iconHost: {
@@ -418,7 +419,7 @@ const styles = StyleSheet.create({
     badgeText: {
         color: "#FFFFFF",
         fontSize: 9,
-        fontWeight: "900",
+        fontWeight: "700",
         lineHeight: 11,
         letterSpacing: 0,
     },

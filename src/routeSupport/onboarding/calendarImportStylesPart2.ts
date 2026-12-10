@@ -1,8 +1,9 @@
+import { actions } from '../../modules/theme/actions';
 import { StyleSheet } from 'react-native';
 
 import type { AppColors } from '../../modules/theme/ThemeContext';
 
-const BRAND_BLUE = '#246BFE';
+const BRAND_BLUE = actions.primary;
 
 /** 캘린더 가져오기 화면의 정적 스타일 묶음을 생성합니다. */
 export function createCalendarImportStylesPart2(
@@ -122,7 +123,7 @@ export function createCalendarImportStylesPart2(
     },
     selectionSummaryAction: {
       flexShrink: 0,
-      color: BRAND_BLUE,
+      color: isDark ? actions.dark.accent : actions.light.accent,
       fontSize: 11,
       lineHeight: 16,
       fontWeight: "600",

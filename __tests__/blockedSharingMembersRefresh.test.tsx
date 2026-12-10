@@ -68,6 +68,8 @@ test('keeps blocked rows visible and retries a failed refresh from outside the s
 
     expect(root.findAllByProps(retryID)).toHaveLength(0);
     expect(root.findAllByType(Text).some(text => text.props.children === '검토 사용자')).toBe(true);
+    await act(async () => root.findAllByProps(memberAction)[0].props.onPress());
+    expect(root.findAllByType(Text).some(text => String(text.props.children).includes('공유하던 일정이 다시 보일 수 있어요'))).toBe(true);
   } finally {
     await act(async () => renderer?.unmount());
     dimensions.mockRestore();

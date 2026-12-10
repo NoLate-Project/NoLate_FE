@@ -64,7 +64,20 @@ describe("Android departure reminder native contract", () => {
             /DEPARTURE_REMINDER_ACTION_OPEN_ROUTE[\s\S]*DepartureAlarmNavigationJournal\(this\)\.record\(/,
         );
         expect(read("modules/nolate-alarm/android/src/main/res/values/strings.xml"))
-            .toContain('<string name="nolate_departure_reminder_depart">출발 완료</string>');
+            .toContain('<string name="nolate_departure_reminder_depart">출발 확인</string>');
+    });
+
+    it("requires explicit confirmation and keeps alarm dismissal accessible", () => {
+        const activity = read("modules/nolate-alarm/android/src/main/java/expo/modules/nolatealarm/DepartureAlarmActivity.kt");
+        expect(activity).not.toContain("setOnClickListener { handleOpenRoute(alarm) }");
+        expect(activity).toContain("R.string.nolate_alarm_open_route");
+        expect(activity).toContain("ScrollView(this)");
+        expect(activity).toMatch(/root.addView\(createButton\(\s*getString\(R.string.nolate_alarm_stop/);
+        expect(activity).toContain("minHeight = dp(56)");
+        expect(activity).toContain("showDepartureConfirmation");
+        expect(activity).toContain("current?.state == StoredAlarmState.FIRING");
+        expect(interaction).toContain("showDepartureConfirmation");
+        expect(interaction).toContain("handle(source, confirmed = true)");
     });
 
     it("purges every app notification at Android and iOS account boundaries", () => {

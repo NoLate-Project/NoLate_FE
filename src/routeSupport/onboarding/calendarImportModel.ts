@@ -1,3 +1,5 @@
+import { actions } from '../../modules/theme/actions';
+import { requestErrorMessage } from '../../ui/requestErrorMessage';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Platform } from 'react-native';
@@ -89,7 +91,7 @@ export const CANDIDATE_PAGE_SIZE = 20;
 export const CURATION_PROGRESS_SEGMENT_COUNT = 6;
 
 export const CURATION_APP_LOGO = require('../../../assets/curation/nolate-logo.png');
-export const BRAND_BLUE = '#246BFE';
+export const BRAND_BLUE = actions.primary;
 
 /** 외부 캘린더 후보와 사용자 선택값을 앱에서 저장 가능한 일정 생성 입력으로 변환합니다. */
 export async function createImportedSchedule(
@@ -218,7 +220,7 @@ export function formatCandidateDate(
 
 /** 알 수 없는 예외 값을 사용자에게 표시 가능한 안전한 오류 메시지로 정규화합니다. */
 export function getErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
+  return requestErrorMessage(error, fallback);
 }
 
 /** 스캔 상태와 처리량을 진행 문구·비율·완료 여부로 변환해 화면 표현을 단순화합니다. */

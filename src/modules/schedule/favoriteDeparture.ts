@@ -205,12 +205,12 @@ export async function saveFavoriteDeparturePlace(
     return persistFavoriteDeparturePlace(place, undefined, options?.cacheBeforeSave);
 }
 
-/** 기존 즐겨찾기의 카테고리와 정렬을 보존하면서 기본주소로 전환한다. */
+/** 기존 즐겨찾기의 카테고리와 정렬을 보존하면서 기본 출발지로 전환한다. */
 export async function saveFavoriteDepartureFavorite(
     favorite: FavoritePlace
 ): Promise<Place | null> {
     if (!favorite.id) {
-        throw new Error("이 장소를 기본주소로 바꾸지 못했어요. 다시 선택해 주세요.");
+        throw new Error("이 장소를 기본 출발지로 바꾸지 못했어요. 다시 선택해 주세요.");
     }
     return persistFavoriteDeparturePlace(favorite, favorite.id, false);
 }

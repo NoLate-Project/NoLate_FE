@@ -1,3 +1,4 @@
+import { actions } from '../../modules/theme/actions';
 import { getUserVisibleScheduleNotes } from '../../modules/schedule/calendarImportNotes';
 import { isTransitRideKind } from '../../modules/map/transitModes';
 import { PLAIN_SCHEDULE_DETAIL_HEADER_BODY_HEIGHT } from '../../modules/schedule/components/detail/PlainScheduleDetailView';
@@ -11,7 +12,7 @@ import {
   getSavedRouteSummaryKind,
 } from '../../modules/schedule/savedRouteDetailPresentation';
 import { fromISO } from '../../../lib/util/data';
-import { APP_ACCENT_BLUE, hhmmText } from './ScheduleDetailChrome';
+import { hhmmText } from './ScheduleDetailChrome';
 import {
   formatCompactScheduleRange,
   getDepartureDateLabel,
@@ -104,7 +105,7 @@ export function buildScheduleDetailPresentation(
   const topCardControlBg = isDark
     ? 'rgba(255,255,255,0.07)'
     : 'rgba(15,23,42,0.05)';
-  const topCardAccentText = isDark ? '#78B4FF' : APP_ACCENT_BLUE;
+  const topCardAccentText = isDark ? actions.dark.accent : actions.light.accent;
   const participantPresentations = buildDepartureParticipantPresentations(
     departureParticipants,
     currentMemberId,

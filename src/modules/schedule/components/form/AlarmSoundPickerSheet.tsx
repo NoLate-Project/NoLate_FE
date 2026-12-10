@@ -1,3 +1,5 @@
+import { typography } from "../../../theme/typography";
+import { actionFill, buttonStyles } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -5,7 +7,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NOLATE_ALARM_SOUNDS, type NoLateAlarmSoundId } from "../../../notification/customAlarmSounds";
 import { useSystemReduceMotion } from "../../../performance/useSystemReduceMotion";
-import { routeColorInk } from "../../routeColorContrast";
 
 type Props = {
     visible: boolean;
@@ -56,7 +57,7 @@ function PlaybackIndicator({ color, reduceMotion }: { color: string; reduceMotio
 }
 
 export default function AlarmSoundPickerSheet({
-    visible, selectedSoundId, previewingSoundId, applying, previewLoading, error, isDark,
+    visible, selectedSoundId, previewingSoundId, applying, previewLoading, error,
     accentColor, backgroundColor, surfaceColor, borderColor, textPrimary, textSecondary,
     onSelect, onPreview, onApply, onClose, onDismiss,
 }: Props) {
@@ -69,8 +70,6 @@ export default function AlarmSoundPickerSheet({
     const wasPresented = useRef(false);
     const playbackDisabled = applying || previewLoading;
     const selectionBackground = `${accentColor}14`;
-    const applyBackground = isDark ? "#ACCCFF" : "#1E5DC7";
-    const applyInk = routeColorInk(applyBackground);
 
     useEffect(() => {
         if (visible) {
@@ -251,9 +250,9 @@ export default function AlarmSoundPickerSheet({
                         accessibilityState={{ busy: applying, disabled: applying }}
                         disabled={applying}
                         onPress={onApply}
-                        style={({ pressed }) => [styles.applyButton, { backgroundColor: applying ? selectionBackground : applyBackground }, pressed && styles.pressed]}
+                        style={({ pressed }) => [styles.applyButton, actionFill(pressed)]}
                     >
-                        <Text style={[styles.applyLabel, { color: applyInk }]}>{applying ? "적용 중" : "적용"}</Text>
+                        <Text style={styles.applyLabel}>{applying ? "적용 중" : "적용"}</Text>
                     </Pressable>
                 </Animated.View>
             </View>
@@ -279,12 +278,8 @@ const styles = StyleSheet.create({
     heading: {
         flex: 1,
     },
-    title: {
-        fontSize: 21, fontWeight: "700",
-    },
-    hint: {
-        fontSize: 13,
-    },
+    title: typography.sheetTitle,
+    hint: typography.caption,
     closeButton: {
         width: 44, height: 44, alignItems: "center", justifyContent: "center",
     },
@@ -311,11 +306,9 @@ const styles = StyleSheet.create({
     playbackIndicator: { flexDirection: "row", alignItems: "center", gap: 2, marginEnd: 2 },
     playbackBar: { width: 2, borderRadius: 1 },
     applyButton: {
-        minHeight: 46, paddingVertical: 8, borderRadius: 12, alignItems: "center", justifyContent: "center",
+        ...buttonStyles.primary, paddingVertical: 8,
     },
-    applyLabel: {
-        fontSize: 16, fontWeight: "700",
-    },
+    applyLabel: buttonStyles.primaryText,
     pressed: {
         opacity: 0.7,
     },

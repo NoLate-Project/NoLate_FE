@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { ActionSheetIOS, StyleSheet } from "react-native";
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 
 import LocationInputRow from "../src/modules/schedule/components/form/LocationInputRow";
@@ -69,6 +69,35 @@ describe("LocationInputRow accessibility", () => {
             backgroundColor: "transparent",
         });
         expect(StyleSheet.flatten(clearButton.props.style)).toMatchObject({ width: 44, height: 44 });
+    });
+
+    test("수정 화면에서는 경로를 바로 열고 더보기 메뉴에서만 지운다", async () => {
+        const onPress = jest.fn();
+        const onClear = jest.fn();
+        const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+        try {
+            await act(async () => {
+                renderer = TestRenderer.create(
+                    <ThemeProvider>
+                        <LocationInputRow variant="edit" originValue="집" destinationValue="서울역"
+                            onPress={onPress} onClear={onClear} />
+                    </ThemeProvider>,
+                );
+            });
+            const route = renderer!.root.findByProps({ accessibilityLabel: "이동 경로 수정, 집 → 서울역" });
+            const more = renderer!.root.findByProps({ accessibilityLabel: "이동 경로 더보기" });
+            await act(async () => { route.props.onPress(); more.props.onPress(); });
+            expect(onPress).toHaveBeenCalledTimes(1);
+            expect(onClear).not.toHaveBeenCalled();
+            const [options, select] = sheet.mock.calls[0];
+            expect(options).toMatchObject({ options: ["경로 수정", "경로 지우기", "취소"], destructiveButtonIndex: 1, cancelButtonIndex: 2 });
+            select(2);
+            expect(onClear).not.toHaveBeenCalled();
+            select(1);
+            expect(onClear).toHaveBeenCalledTimes(1);
+        } finally {
+            sheet.mockRestore();
+        }
     });
 
     test("빈 경로는 짧은 문구로 다음 행동과 결과를 안내한다", async () => {

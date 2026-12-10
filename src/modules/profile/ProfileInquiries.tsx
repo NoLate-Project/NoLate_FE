@@ -1,4 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
+import { typography } from "../theme/typography";
+import { actions, actionFill, buttonStyles } from "../theme/actions";
+import ProfileMenuRow from "./ProfileMenuRow";
 import React, { useRef, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { getMyInquiries, submitInquiry, type Inquiry } from "../../api/inquiries";
@@ -17,7 +19,7 @@ export default function ProfileInquiries() {
     const busy = useRef(false);
     const ink = { color: colors.textPrimary };
     const muted = { color: mode === "dark" ? "#A1A1A6" : colors.textSecondary };
-    const blue = mode === "dark" ? "#ADCFFF" : "#174DAB";
+    const blue = actions[mode].accent;
     const canSend = Boolean(draft.trim()) && !pending;
 
     async function update(action: "load" | "send") {
@@ -49,16 +51,11 @@ export default function ProfileInquiries() {
     }
 
     return <View>
-        <Pressable accessibilityRole="button" accessibilityLabel="문의하기 및 답변 확인"
-            accessibilityState={{ expanded }} onPress={() => {
+        <ProfileMenuRow title="문의하기 및 답변 확인" icon="chatbubble-ellipses-outline" expanded={expanded}
+            onPress={() => {
                 setExpanded(!expanded);
-                if (!expanded) void update("load");
-            }}
-            style={({ pressed }) => [styles.row, { borderColor: colors.border, opacity: pressed ? 0.65 : 1 }]}>
-            <Text style={[styles.title, ink]}>문의하기 및 답변 확인</Text>
-            <Ionicons accessible={false} name={expanded ? "chevron-up-outline" : "chevron-down-outline"}
-                size={20} color={colors.textSecondary} />
-        </Pressable>
+                if (!expanded) update("load");
+            }} />
         {expanded && <View style={styles.panel}>
             <Text style={[styles.hint, muted]}>비밀번호나 연락처 등 개인정보는 적지 마세요.</Text>
             <TextInput accessibilityLabel="문의 내용" placeholder="무엇을 도와드릴까요?" placeholderTextColor={muted.color}
@@ -68,9 +65,9 @@ export default function ProfileInquiries() {
             <View style={styles.actions}>
                 <Text style={[styles.hint, muted]}>{draft.length} / 2,000</Text>
                 <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSend, busy: pending === "send" }}
-                    disabled={!canSend} onPress={() => void update("send")}
-                    style={({ pressed }) => [styles.send, { backgroundColor: canSend ? blue : colors.surface2, opacity: pressed ? 0.7 : 1 }]}>
-                    <Text style={[styles.title, { color: canSend ? colors.background : muted.color }]}>
+                    disabled={!canSend} onPress={() => update("send")}
+                    style={({ pressed }) => [styles.send, actionFill(pressed, !canSend && pending !== "send", mode)]}>
+                    <Text style={[buttonStyles.compactText, !canSend && pending !== "send" && { color: actions[mode].onDisabled }]}>
                         {pending === "send" ? "접수 중…" : "문의 보내기"}
                     </Text>
                 </Pressable>
@@ -79,7 +76,7 @@ export default function ProfileInquiries() {
             <View style={styles.actions}>
                 <Text accessibilityRole="header" style={[styles.title, ink]}>최근 문의</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="문의 내역 새로고침" disabled={!!pending}
-                    accessibilityState={{ busy: pending === "load", disabled: !!pending }} onPress={() => void update("load")}
+                    accessibilityState={{ busy: pending === "load", disabled: !!pending }} onPress={() => update("load")}
                     style={({ pressed }) => [styles.refresh, { opacity: pressed ? 0.65 : 1 }]}>
                     {pending === "load" ? <NoLateLoadingMark size={32} /> : <Text style={[styles.hint, { color: blue }]}>새로고침</Text>}
                 </Pressable>
@@ -98,15 +95,13 @@ export default function ProfileInquiries() {
 }
 
 const styles = StyleSheet.create({
-    row: { flexDirection: "row", gap: 12, alignItems: "center", justifyContent: "space-between", minHeight: 52,
-        paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-    title: { fontSize: 16, fontWeight: "500", flexShrink: 1 },
+    title: { ...typography.value, flexShrink: 1 },
     panel: { gap: 12, paddingVertical: 16 },
-    hint: { fontSize: 14, lineHeight: 20 },
-    body: { fontSize: 16, lineHeight: 24 },
-    input: { fontSize: 16, borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 112, maxHeight: 208, textAlignVertical: "top" },
+    hint: typography.label,
+    body: typography.body,
+    input: { ...typography.body, borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 112, maxHeight: 208, textAlignVertical: "top" },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" },
-    send: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, justifyContent: "center" },
+    send: { ...buttonStyles.compact, paddingHorizontal: 16, paddingVertical: 12 },
     refresh: { minWidth: 64, minHeight: 44, justifyContent: "center", alignItems: "center" },
     item: { gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 12 },
     answer: { gap: 8, padding: 16, borderRadius: 12 },

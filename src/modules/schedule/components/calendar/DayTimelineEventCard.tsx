@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
         fontSize: 13.5,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     standardTitle: {
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
         fontSize: 11.5,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     chevron: {

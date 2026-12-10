@@ -1,3 +1,4 @@
+import { buttonStyles } from '../../src/modules/theme/actions';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef } from 'react';
@@ -42,7 +43,7 @@ export default function ShareSafetyScreen() {
             if (router.canGoBack()) router.back();
             else router.replace('/share/inbox');
           }}>
-          <Ionicons name="chevron-back-outline" size={24} color={colors.textPrimary} />
+          <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
         </Pressable>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>공유 안전 관리</Text>
       </View>
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   pressed: { opacity: 0.6 },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  back: buttonStyles.headerIcon,
   title: { ...typography.navigation, flex: 1, textAlign: 'center', marginRight: 44 },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   row: { minHeight: 60, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },

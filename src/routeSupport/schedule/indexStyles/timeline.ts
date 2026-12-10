@@ -132,7 +132,7 @@ export function createTimelineStyles(options: ScheduleIndexStylesOptions) {
         minWidth: 0,
         fontSize: 11,
         lineHeight: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         multiDayEventTime: {

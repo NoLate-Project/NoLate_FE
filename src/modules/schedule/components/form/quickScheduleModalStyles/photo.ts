@@ -1,3 +1,5 @@
+import { typography } from "../../../../theme/typography";
+import { buttonStyles } from "../../../../theme/actions";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -41,21 +43,13 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         height: "100%",
     },
     photoEmptyAction: {
-        minHeight: 56,
+        ...buttonStyles.primary,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 12,
-        borderWidth: StyleSheet.hairlineWidth,
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
         gap: 8,
     },
-        photoEmptyActionText: {
-        fontSize: 13,
-        fontWeight: "700",
-        textAlign: "center",
-    },
+        photoEmptyActionText: buttonStyles.primaryText,
         photoActionsRow: {
         flexDirection: "row",
         justifyContent: "space-between",
@@ -72,8 +66,7 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         paddingHorizontal: 4,
     },
         photoChangeButtonText: {
-        fontSize: 13,
-        fontWeight: "700",
+        ...typography.smallControl,
         flexShrink: 1,
     },
         photoRemoveButton: {
@@ -104,7 +97,7 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         photoTranscriptLabel: {
         fontSize: 13,
         lineHeight: 18,
-        fontWeight: "800",
+        fontWeight: "600",
     },
         truncatedRecognitionText: {
         color: "#F59E0B",
@@ -115,16 +108,14 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         photoTranscriptInputLabel: {
         fontSize: 10,
         lineHeight: 14,
-        fontWeight: "800",
+        fontWeight: "600",
     },
         photoTranscriptInput: {
+        ...typography.body,
         minHeight: 54,
         maxHeight: 92,
         padding: 0,
         marginTop: 5,
-        fontSize: 14,
-        lineHeight: 20,
-        fontWeight: "400",
         textAlignVertical: "top",
     },
         photoTranscriptInputLarge: {
@@ -145,7 +136,7 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         photoRecognitionErrorTitle: {
         fontSize: 12,
         lineHeight: 17,
-        fontWeight: "800",
+        fontWeight: "600",
     },
         photoRecognitionRetry: {
         minHeight: 44,
@@ -161,7 +152,7 @@ export function createPhotoStyles(options: QuickScheduleModalStylesOptions) {
         photoRecognitionRetryText: {
         color: BLUE,
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "600",
     },
         lowConfidenceNotice: {
         flexDirection: "row",

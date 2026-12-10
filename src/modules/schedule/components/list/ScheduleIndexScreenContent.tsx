@@ -1,3 +1,4 @@
+import { sanitizeCalendarTransitionError } from '../../hooks/scheduleIndexControllerModel';
 import { useScheduleSaveAdvertising } from "../../../advertising/useScheduleSaveAdvertising";
 import { createScheduleIndexStyles } from '../../../../routeSupport/schedule/index.styles';
 import React from 'react';
@@ -28,24 +29,6 @@ import { CALENDAR_PRIMARY_PILL_LAYOUT } from '../../calendarMotion';
 import { DayDisplay } from '../calendar/ScheduleDayDisplay';
 import { StartupCalendarReadyContext } from '../../../performance/StartupCalendarReadyContext';
 import { useAgendaSheetMotion } from './useAgendaSheetMotion';
-
-function getCalendarErrorMessage(message?: string | null) {
-  if (!message) return null;
-
-  if (/403|forbidden|status code/i.test(message)) {
-    return '일정을 불러오지 못했습니다';
-  }
-
-  if (/network|timeout/i.test(message)) {
-    return '네트워크 상태를 확인한 뒤 다시 시도해 주세요';
-  }
-
-  return message;
-}
-
-function sanitizeCalendarTransitionError(error?: string | null) {
-  return getCalendarErrorMessage(error) ?? null;
-}
 
 const CALENDAR_CONTEXT_HEIGHT = 0;
 
@@ -241,7 +224,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
     registerDetailMonthMotionCancel,
     handleDetailMonthMotionActiveChange,
     selectOverviewMonth,
-    updateSharedCalendarContentMode,
     handleFirstDayChange,
     handleCalendarViewModeChange,
     bottomLeftActions,
@@ -672,7 +654,6 @@ export function ScheduleIndexScreenContent({ initialCalendarViewMode }: Props) {
             subtitle={calendarShareTarget.defaultContentMode === 'SCHEDULE_AND_TRAVEL'
               ? '일정과 경로' : '일정만'}
             initialContentMode={calendarShareTarget.defaultContentMode}
-            onCalendarContentModeChange={calendarShareTarget.myRole === 'OWNER' ? updateSharedCalendarContentMode : undefined}
             onClose={() => setCalendarShareTarget(null)}
           />
         ) : undefined}

@@ -1,3 +1,4 @@
+import { actions } from '../../../theme/actions';
 import { hasStartReminderRoute } from "../../startReminder/eligibility";
 import { useDraftArrivalLead } from './useDraftArrivalLead';
 import { savedArrivalLead } from "../../arrivalLead";
@@ -672,16 +673,9 @@ export function useScheduleAddModalController({
     ? FORM_ACCENT
     : colors.border;
   const saveDisabled = submitting || !title.trim() || !category;
-  const saveBackgroundColor = saveDisabled && !submitting
-    ? mode === 'dark'
-      ? colors.surface2
-      : '#E9E9EE'
-    : FORM_ACCENT;
-  const saveTextColor = saveDisabled && !submitting
-    ? mode === 'dark'
-      ? '#8E8E93'
-      : '#7D7D82'
-    : '#FFFFFF';
+  const inactive = saveDisabled && !submitting;
+  const saveBackgroundColor = inactive ? actions[mode].disabled : actions.primary;
+  const saveTextColor = inactive ? actions[mode].onDisabled : actions.onPrimary;
 
   const isDisplayDate =
     displayPicker === 'startDate' || displayPicker === 'endDate';

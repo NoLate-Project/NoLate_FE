@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../ui/requestErrorMessage";
 import { LayoutAnimation } from "react-native";
 
 import type { FavoritePlace } from "../../api/favoritePlaces";
@@ -39,7 +40,7 @@ export type SheetState =
 
 /** API 또는 네이티브 오류를 사용자에게 보여 줄 일관된 문구로 정규화합니다. */
 export function getPlacesSettingsErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
+    return requestErrorMessage(error);
 }
 
 /** 서버 정렬 순서를 우선하고 같은 순서에서는 숫자 ID로 안정적으로 정렬합니다. */

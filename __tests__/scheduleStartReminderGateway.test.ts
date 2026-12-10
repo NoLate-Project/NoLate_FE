@@ -1,9 +1,13 @@
-import { Platform } from 'react-native';
-import { requestStartReminderPermission, startReminderGateway } from '../src/modules/schedule/startReminder/gateway';
+import { Linking, Platform } from 'react-native';
+import { openNotificationSettings } from '../src/modules/notification/departureAlarm';
+import { openStartReminderSettings, requestStartReminderPermission, startReminderGateway } from '../src/modules/schedule/startReminder/gateway';
+jest.mock('../src/modules/notification/departureAlarm', () => ({ openNotificationSettings: jest.fn() }));
 import { loadStartReminderNotifications } from '../src/modules/schedule/startReminder/localModules';
 jest.mock('../src/modules/schedule/startReminder/localModules', () => ({ loadStartReminderNotifications: jest.fn() }));
+const mockOpenExact = jest.fn().mockResolvedValue(true);
 jest.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => ({
     getStartReminderExactAlarmAuthorized: async () => true,
+    openExactAlarmSettings: mockOpenExact,
 }) }));
 const notifications = {
     scheduleNotificationAsync: jest.fn().mockResolvedValue('id'),
@@ -21,6 +25,22 @@ beforeEach(() => {
     jest.mocked(loadStartReminderNotifications).mockReturnValue(notifications as unknown as ReturnType<typeof loadStartReminderNotifications>);
 });
 afterEach(() => jest.restoreAllMocks());
+test('일정 알림은 NoLate 알림 설정을 우선 열고 실패 시 앱 설정을 연다', async () => {
+    const openApp = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    jest.mocked(openNotificationSettings).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await openStartReminderSettings();
+    expect(openNotificationSettings).toHaveBeenCalledTimes(1);
+    expect(openApp).not.toHaveBeenCalled();
+    await openStartReminderSettings();
+    expect(openApp).toHaveBeenCalledTimes(1);
+});
+test('Android에서 정확한 알람 권한만 부족할 때는 해당 설정으로 이동한다', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.spyOn(startReminderGateway, 'permitted').mockResolvedValue('EXACT_ALARM');
+    await openStartReminderSettings();
+    expect(mockOpenExact).toHaveBeenCalledTimes(1);
+    expect(openNotificationSettings).not.toHaveBeenCalled();
+});
 test('미래 예약은 즉시 알림이 아닌 DATE 트리거이며 메모·연락처를 포함하지 않는다', async () => {
     await startReminderGateway.book('nolate:start-reminder:7:1', entry, 'fingerprint');
     expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({

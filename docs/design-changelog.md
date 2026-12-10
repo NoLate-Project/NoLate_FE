@@ -1,5 +1,154 @@
 # NoLate 디자인 원칙과 변경 기록
 
+## 2026-12-10 · 앱 점검 결과 적용
+
+[수정 후 화면 19장과 전후 비교](qa/2026-12-10-app-fixes/index.html) · [이전 점검 보고서](qa/2026-12-09-app-review/index.html)
+
+- [초대와 범위 변경](qa/2026-12-10-app-fixes/invite.png) · 캘린더 관리, 일정 목록, 공유함의 멤버 초대에서 전체 공유 범위 저장을 분리했다. 직접 초대와 링크 생성 실패 후에도 입력을 유지한다. 소유자가 관리 화면에서 전체 범위를 변경할 때 영향과 취소 동작을 제공한다. 로그인 후에도 초대를 자동 수락하지 않는다. 서버에서 미리보기 정보를 읽고 사용자가 수락해야 참여한다.
+- [일정 수정과 사용법](qa/2026-12-10-app-fixes/events.png) · 캘린더와 카테고리 이름이 함께 들어가지 않으면 두 행에 배치한다. 사용법은 실제 약속 시각과 예상 출발 카드의 순서를 따른다. [iOS 공유](qa/2026-12-10-app-fixes/extension.png)에서 분석을 마치지 못하면 원문, 저장 위치와 해석된 값을 유지한다. 제안된 시작 시각을 바꾸지 않고 저장할 때 다시 확인한다.
+- [공유함과 설정](qa/2026-12-10-app-fixes/settings.png) · 전체 개수와 미확인 수를 구별했다. 카테고리 옆에 도착 여유 설정을 표시한다. 차단 해제 후 달라지는 점을 안내하고, 탈퇴가 제한된 소유자는 캘린더 관리로 연결한다.
+- [가입과 도움말](qa/2026-12-10-app-fixes/account.png) · 간편 로그인과 이메일 문의 방법을 구분했다. 가입 시 첫 오류로 초점을 옮기고, 기기 저장 실패와 인증 오류에 다른 안내를 제공한다. 개인정보 동의 원문과 용어 설명을 분리했다.
+- 알람은 참여자에게 알려지는 경우 수신 대상을 버튼에 표시하고, 대상을 모르면 기록 전 확인한다. Android 알람의 빈 영역에서 길안내가 열리지 않도록 했다. 잠금 화면 한 줄 위젯은 오늘이 아닌 종일 일정에 날짜를 표시한다.
+
+### 검수 기준과 진입 경로
+
+- Oh My Design의 omd:apply와 DESIGN.md로 기존 카드, 강조색, 버튼 순서를 유지했다. UI UX Pro Max로 좁은 폭과 입력 초점을, Impeccable로 문구와 복구 경로를 검토했다. Lucian UX/UI는 확인·취소·재시도 상태, Libraries.dev는 처리 중 중복 탭과 동작 줄이기에서의 오류 위치 이동에 참고했다.
+- omd:designer-review와 omd:final-qa에서 원본 화면과 비교했다. 일정 수정의 행 분리(`ScheduleEditScreen.tsx` 157–159행), 범위 변경 확인(`app/schedule/calendars.tsx` 871–890행), 로그인 후 미리보기(`app/share/[token].tsx` 258–269행), 제안 시각 확인(`ShareViewController.swift` 1154–1169행)을 중심으로 확인했다. 같은 시각을 다시 골라도 값 변경 이벤트가 오지 않는 경우를 위해 별도 확인창을 추가했다.
+- iPhone 17 개발 빌드와 로컬 예시 API에서 `schedule/calendars` → 멤버 초대 → 직접 공유 → 회원 추가 실패 → 관리 화면 재진입, 공유 범위 → 일정만 → 확인창을 촬영했다. 실패 시 범위 변경 요청이 없었고 가입된 멤버 12명과 ‘일정과 경로’가 유지됐다. `share/[token]` → 로그인 상태에서 수락 전 정보, `share/inbox?tab=calendar`, `share/blocked` → 차단 해제 확인 경로도 촬영했다.
+- `schedule/90?mode=edit`, `schedule/categories`, `onboarding/product-tour` → 출발 준비 보기, `profile` → 회원 탈퇴 → 소유자 제한 응답, `auth/login` → 비밀번호 문의 방법, `auth/signup` → 빈 양식에서 다음, `legal/privacy-collection-consent`에서 확인했다. `settings/places` → 기본 출발지 선택에서 즐겨찾기 두 곳이 보였다. 키보드를 띄운 상태의 실기기 비교는 남아 있다.
+- iOS 공유 확장은 별도 시뮬레이터 호스트에서 예시 초안 → 날짜 확인 → 시각 미변경 확인창을 촬영했다. 개발 빌드에서 공유 키체인 저장 오류가 있어 외부 앱부터 실제 일정 저장까지는 검증하지 못했다. 로컬 테스트는 FE 61개 묶음 727건, BE 4개 묶음 23건과 TypeScript 및 공유 확장 Swift 타입 검사를 통과했다. Android SDK 36 부재로 전체 빌드는 수행하지 못했다. 실기기 알람, 위젯, 실제 초대 발송과 계정 삭제는 검증 범위에서 제외했다. 운영 적용 시 초대 미리보기 API와 탈퇴 오류 코드 M010을 제공하는 서버가 먼저 필요하다.
+
+## 2026-12-09 · 알림과 공유함 기준 정리 및 앱 전체 점검
+
+- 루트 DESIGN.md에 알림의 받은 시각과 공유 일정의 약속 시각, 읽지 않은 표시, 검색·필터와 빈 목록, 큰 글자에서의 배치 기준을 정리했다. 한 사람을 초대할 때 전체 설정이 바뀌지 않는지, 사용법이 실제 화면과 일치하는지, 실패 후 입력을 복구할 수 있는지도 검수 기준에 추가했다.
+- [사용자 경로 21개와 화면 39장](qa/2026-12-09-app-review/index.html)에서 화면별 관찰과 코드에서 찾은 위험을 분리했다. [초대 실패 전후](qa/2026-12-09-app-review/compare-scope.png)와 [일정 상세·수정 및 사용법 비교](qa/2026-12-09-app-review/compare-visual.png)를 함께 남겼다. 이번에는 문서와 점검 기록만 변경했다.
+- omd:apply와 DESIGN.md로 같은 정보의 위치와 이름을 비교했다. UI UX Pro Max로 글자 잘림과 아이콘만 있는 버튼을, Impeccable과 Product Design의 audit로 실제 과업과 오류 복구 과정을 확인했다. Lucian UX/UI에서는 검색 결과 없음과 최초 빈 목록의 동작을, Libraries.dev에서는 상태 전환 뒤 선택과 실패 피드백이 남는지를 참고했다. 추가 효과는 제안하지 않았다.
+- iPhone 17 독립 시뮬레이터와 예시 API를 사용했다. 로그인·비밀번호 도움말과 가입은 `auth/login`, `auth/signup`에서, 동의와 안내는 `legal/privacy-collection-consent`, `legal/privacy-policy`, `legal/terms-of-service`에서 확인했다. `onboarding/calendar-import`와 `onboarding/product-tour` → 출발 준비 보기에서 예시를 확인했다.
+- `schedule` → 추가 → 직접 입력 → 출발지·도착지 추가(`schedule/route-select`), 추가 → 빠른 일정 → 미리보기, `schedule/90`과 `schedule/88` → 수정(`?mode=edit`)을 비교했다. iOS 공유 확장은 Swift 화면을 별도 테스트 앱에서 열고 예시 초안과 날짜 확인이 필요한 오류를 주입했다.
+- `notifications`, `share/inbox` → 캘린더, `share/[token]` → 예시 수락, `schedule/calendars` → 멤버 펼치기와 초대 → 범위 선택 → 회원 추가 실패 → 관리 화면 재진입, `share/safety` → `share/blocked`와 `share/reports`를 확인했다. `profile`, `settings/places` → 기본 출발지 선택, `schedule/categories`, 유효하지 않은 `alarm` 진입도 기록했다. 운영 데이터와 실제 초대, 알람 수신은 사용하지 않았다.
+- omd:designer-review와 omd:final-qa로 브랜드와 정보 위계(보고서 02·06), 문구와 이미지(03·05), 한국어 날짜·시간 표기(03·04), 접근성(02·08), 보고서 이미지 지연 로딩과 링크(목차 및 원본)를 검토했다. 앱 성능 측정, 전 화면 VoiceOver, Android 실기기와 다른 언어는 이번 검증 범위에서 제외했다.
+
+## 2026-12-09 · 알림과 공유함 목록 다듬기
+
+- [iPhone 17 시뮬레이터에서 촬영한 화면 24장](qa/2026-12-09-inbox-polish/index.html)에 직전 버전, 라이트·다크 모드, 큰 글자, 검색과 필터, 읽음 처리, 빈 목록을 모았다. 예시 계정으로 네이티브 화면을 확인했다.
+- omd:apply와 DESIGN.md 13·37행을 바탕으로 받은 시각은 제목 아래 오른쪽에 두고, 약속 시각은 일정 제목 바로 아래에 뒀다. Impeccable로 반복 화살표와 구분선을 덜어 냈다. Lucian UX/UI의 밑줄 탭과 검색 동작을 참고해 두 화면의 탭을 통일하고 검색은 필요할 때 펼친다. 탭을 바꿀 때 검색어는 유지하고 키보드는 닫는다.
+- UI UX Pro Max를 참고해 버튼은 최소 44pt로 두고, 글자를 키우면 날짜를 제목 아래로 옮긴다. Libraries.dev의 피드백 원칙에 따라 탭 변경에는 기존의 짧은 전환과 동작 줄이기를 유지하고 필터 적용 수를 아이콘에 표시한다.
+- 하단 종 아이콘(`nolate://notifications`) → 동아리 → 뒤로 → 읽지 않음 → 모두 읽음, 하단 편지 아이콘(`nolate://share/inbox`) → 검색 → 이름 입력 → 결과 없음 → 취소 → 필터 → 받은 공유 → 적용, 공유함 → 캘린더(`nolate://share/inbox?tab=calendar`)를 확인했다. iOS의 접근성 큰 글자에서도 알림, 일정, 캘린더와 필터를 확인했다.
+- omd:designer-review에서 긴 알림 제목 끝에 떨어져 보이던 미확인 점을 아이콘에 고정했다(`notifications.tsx` 744–768행). 다음 약속의 시각이 잘려 제목과 시각을 분리했다(`ShareInboxRows.tsx` 338–355행). 큰 글자에서 필터가 겹치지 않게 세로로 배치하고 선택지를 스크롤할 수 있게 했다(`ShareInboxFilters.tsx` 91–162·218–248행).
+- omd:final-qa에서 읽는 순서, 문구, 타이포그래피, 두 테마의 대비, 탭 선택 상태와 터치 범위, 로딩·빈 목록·검색 결과, 큰 글자 배치, 접근성 레이블과 초점 복귀를 점검했다(`InboxTabs.tsx` 16–71행, `ShareInboxLibraryView.tsx` 205–301행, `notifications.tsx` 466–490·730–770행). TypeScript, 변경한 앱·테스트 파일의 ESLint 및 전체 Jest 402개 스위트의 4,555개 테스트가 통과했다.
+
+## 2026-12-09 · 알림과 공유함
+
+- [시뮬레이터 화면 18장과 변경 전후](qa/2026-12-09-inbox-update/index.html)에서 라이트·다크 모드, 캘린더 이동, 읽음 처리, 이름 검색, 빈 목록을 확인할 수 있다.
+- 알림은 제목 옆에 미확인 표시를 두고 긴 제목에 최대 세 줄을 쓴다. 공유 캘린더 알림은 캘린더 ID를 유지해 해당 캘린더로 연결한다. 공유함은 오늘·다가오는 일정·지난 일정으로 묶어 제목, 일시, 장소, 보낸 사람 순으로 표시한다. 공유한 사람이 사용하는 SNS 내부 주소는 숨긴다. 캘린더의 공동 소유자는 목록과 관리 화면에서 같은 이름으로 표시한다.
+- omd:apply와 DESIGN.md 13·37행에 따라 프로필의 목록 배경과 타이포그래피를 맞췄다. Impeccable로 중복된 일정 수를 덜어 내고 UI UX Pro Max로 터치 영역과 긴 제목을 확인했다. Lucian UX/UI의 목록·검색 상태를 참고해 비어 있는 탭에서 검색을 감추고 검색 결과가 없을 때는 검색어 지우기를 유지했다. Libraries.dev의 피드백 원칙에 따라 기존 읽음 전환과 동작 줄이기를 유지했다.
+- iPhone 17 시뮬레이터에서 로컬 예시 계정과 기본 글자 크기로 확인했다. 알림(`nolate://notifications`) → 동아리 → 뒤로 → 읽지 않음 → 모두 읽음, 공유함(`nolate://share/inbox`) → 이름 검색 → 검색어 지우기, 공유함 → 캘린더(`nolate://share/inbox?tab=calendar`)를 확인했다. 프로필 → 화면 테마에서 라이트와 시스템 설정을 전환했다. 외부 푸시 발송과 운영 계정 변경은 하지 않았다.
+- omd:designer-review에서 빈 공유함 안내가 상단에 붙은 점을 확인해 목록 가운데로 옮겼다. omd:final-qa에서는 알림 행과 글자 위계(`notifications.styles.ts` 80–116행), 공유함의 검색 복구와 그룹 구분(`ShareInboxLibraryView.tsx` 241–243·419–478행), 역할과 화면 읽기 문구(`ShareInboxRows.tsx` 336–385행)를 재확인했다. 한국어 비교 페이지의 제목 단계, 이미지 설명, 파일 크기와 모든 로컬 링크를 검사했다.
+
+## 2026-12-10 · 프로필 레이아웃과 SNS 계정 표시
+
+- [프로필 변경 전후와 계정별 비교](qa/2026-12-10-profile-layout/index.html)에서 이름, 이메일, 로그인 방식, NoLate ID 복사를 한곳에 모은 결과를 볼 수 있다. 앱 설정에는 내 장소, 화면 테마, 외부 캘린더에서 일정 가져오기를 둔다. 문의와 안내 아래에 로그아웃과 회원 탈퇴를 분리했다.
+- 내부용 이메일은 표시하지 않는다. 이메일 가입 계정만 비밀번호를 변경할 수 있고 탈퇴 확인 시에도 같은 기준을 사용한다. 카카오 테스트 계정에서는 탈퇴 안내와 확인 동작만 보인다. 화면 확인 후 취소했으며 계정 변경을 요청하지 않았다.
+- omd:apply와 DESIGN.md 13–14, 38–40행을 바탕으로 로그인 방식별 노출 범위를 정했다. Impeccable로 반복되는 이메일과 빈 연결 상태를 줄였고 UI UX Pro Max로 큰 글자에서의 줄바꿈과 터치 범위를 점검했다. Lucian UX/UI를 참고해 이동과 펼치기 아이콘을 구분했다. Libraries.dev의 피드백 원칙을 적용해 ID 복사 표시와 편집창을 닫은 후의 초점 복귀를 유지했다. [omd:designer-review와 omd:final-qa 점검 기록](qa/2026-12-10-profile-layout/review.md)
+- iPhone 17 시뮬레이터와 로컬 예시 계정에서 하단 프로필(`nolate://profile`) → 표시 이름 수정 → 닫기, 화면 테마 → 접기, 문의하기 및 답변 확인 → 접기, 내 장소 관리로 진입했다. 카카오와 이메일 계정에서 각각 프로필 → 회원 탈퇴 → 닫기를 확인했고 이메일 계정에서는 비밀번호 변경 → 닫기도 확인했다. 라이트, 다크, iOS 접근성 글자 크기에서 긴 이름과 이메일을 점검했다.
+- Figma 편집 스킬로 기존 파일에 접근했으나 Starter 플랜 호출 한도로 새 비교안을 저장하지 못했다. 앱 코드를 직접 수정하고 로컬 시뮬레이터 캡처를 비교했다.
+
+## 2026-12-09 · 도착 여유시간을 캘린더 설정에 통합
+
+- [프로필과 캘린더 변경 전후](qa/2026-12-09-arrival-settings/index.html)에서 새 위치와 설정 해제 과정을 확인할 수 있다. 새 이동 일정에 적용할 시간은 하단 캘린더 → 도착 여유시간에서 정한다.
+- 앱 기본값은 정시, 5분 전, 10분 전 중 하나를 누르면 저장된다. 별도로 지정한 카테고리에는 시간을 표시하고 나머지 행에는 ‘기본값’을 표시한다. 각 캘린더의 설정에서는 해당 카테고리만 다룬다. 기기 내 계정별 저장값과 일정 → 카테고리 → 앱 기본값 순서를 유지했다.
+- omd:apply와 DESIGN.md 13, 20, 29행을 바탕으로 캘린더 메뉴를 재사용했다. Impeccable로 반복되는 시간 표기를 줄이고 UI UX Pro Max로 터치 영역과 대비를 확인했다. Lucian UX/UI의 단일 선택 패턴을 참고해 체크 표시와 화면 읽기 상태를 함께 제공했다. Libraries.dev의 피드백 원칙에 따라 선택 즉시 상태를 갱신하고 저장 중 중복 입력을 막았다. [omd:designer-review와 omd:final-qa 점검 기록](qa/2026-12-09-arrival-settings/review.md)
+- iPhone 17 시뮬레이터의 로컬 예시 계정으로 라이트와 다크에서 확인했다. 월간 일정(`nolate://schedule`) → 하단 캘린더 → 도착 여유시간 → 5분 전 → 개인 → 5분 늘리기 → 저장 → 정시로 진행했다. 캘린더 선택으로 돌아가 개인 일정의 톱니바퀴 → 개인 → 앱 기본값 사용 후 다시 도착 여유시간을 열었다. 프로필(`nolate://profile`) → 화면 테마의 펼침 상태도 확인했다.
+
+## 2026-12-09 · 프로필과 내 장소 재점검
+
+- [프로필과 출발지 비교](qa/2026-12-09-profile-places/index.html)에서 기본 출발지 저장 전후와 이번 경로에 내 위치를 사용하는 흐름을 비교할 수 있다. 프로필의 ‘내 장소’ 행에는 처음에 기능을 안내하고 저장 후에는 선택한 장소를 표시한다. 기본 출발지는 즐겨찾기 분류 위에 따로 둔다.
+- 장소를 두 글자 이상 입력하면 검색할 수 있다. 즐겨찾기가 있으면 목록부터 보여 주고, 입력한 주소를 저장하지 못하면 검색어와 결과를 유지한다. 위치 권한을 거절하면 ‘설정 열기’를 제공한다. 경로 선택에서 비어 있는 기본 주소 탭과 중복 관리 동작을 없앴다.
+- omd:apply와 프로젝트 DESIGN.md 13, 29, 38–40행을 기준으로 용어와 정보 순서를 정했다. Impeccable로 중복 문구를 줄이고 UI UX Pro Max로 44pt 터치 영역과 대비를 확인했다. Lucian UX/UI의 선택·비활성 상태와 Libraries.dev의 피드백 원칙을 적용해 현재 선택 표시와 저장 대기 동작을 확인했다. omd:designer-review와 omd:final-qa 결과는 [점검 기록](qa/2026-12-09-profile-places/review.md)에 남겼다.
+- iPhone 17 시뮬레이터에서 로컬 테스트 계정과 기본 글자 크기를 사용했다. 하단 프로필(`nolate://profile`) → 표시 이름 수정, 도착 여유시간, 화면 테마 → 내 장소(`nolate://settings/places`) → 기본 출발지 선택 → 집 → 출발지 변경 → 프로필 복귀를 라이트와 다크에서 확인했다.
+- 로컬 일정 상세(`nolate://schedule/90`) → 내 경로 → 출발지 선택 → 내 위치로 진입했다. ‘집’이 이미 입력된 경우 출발지 행을 한 번 더 눌렀다. 위치 권한 거절 시 안내창을 확인했다. 기기 설정에서 실제로 권한을 바꾼 뒤의 GPS 수신과 운영 서버 동기화는 검사 범위에서 제외했다.
+
+## 2026-12-09 · 일정 등록부터 공유함과 설정까지
+
+- [8개 화면의 변경 전후](qa/2026-12-09-screen-audit/index.html)에서 라이트와 다크 모드를 비교할 수 있다. 새 일정과 빠른 일정은 제목 아래에 캘린더와 카테고리를 표시한다. 좁은 화면에서는 누른 행 아래에 목록을 펼친다. iOS 공유는 제목·장소·저장 위치와 약속 일시를 분리했다.
+- 경로가 없는 미리보기에서 ‘출발 알림 없음’을 없앴다. 장소와 시각이 정해지면 ‘경로 설정’으로 바로 이동하고 돌아오면 출발 알림을 수정할 수 있다. 등록과 빠른 일정의 알림 편집은 수정 화면과 같은 권한 동작을 쓴다.
+- 월간에서 두 줄의 제목을 유지할 여유가 있는 경우 하단 일정에 더 많은 높이를 준다. 공유함은 약속 장소와 오전·오후 시각을 표시하고 알림 목록은 오늘 받은 알림을 상대 시각으로 표시한다. 프로필에서는 로그인 방식을 알 수 없을 때 보조 문구를 생략한다. 내 장소에서 기본 출발지의 효과를 한 번 설명한다.
+- omd:apply와 프로젝트 DESIGN.md 30–38, 43, 54행으로 정보 순서와 권한 기준을 정했다. Impeccable로 불필요한 상태 문구를 덜고 UI UX Pro Max로 긴 제목과 선택 행의 터치 영역을 검토했다. Lucian UX/UI로 현재 선택과 접힘 상태를 구분하고 Libraries.dev로 기존 전환과 동작 줄이기 처리를 확인했다. omd:designer-review와 omd:final-qa의 [검수 기록](qa/2026-12-09-screen-audit/review.md)을 남겼다.
+- iPhone 17 시뮬레이터의 iOS 27.0에서 기본 글자 크기와 로컬 예시 계정을 사용했다. 월간(`nolate://schedule`) → 추가 → 직접 입력 → 캘린더 → 팀 일정 → 카테고리, 빠른 일정(`nolate://schedule?quickAdd=1&quickMode=text`) → 예시 입력 → 일정 미리보기에서 촬영했다.
+- 하단 공유함(`nolate://share/inbox`), 알림(`nolate://notifications`), 프로필(`nolate://profile`) → 내 장소(`nolate://settings/places`)도 확인했다. 공유함 예시 응답에는 표시 이름이 있다. 현재 서버처럼 이름이 없으면 이메일 또는 회원 번호를 사용한다.
+- iOS 공유는 별도 시뮬레이터 테스트 앱 → ShareViewController → 예시 일정 미리보기로 촬영했다. 실제 공유 호스트에서 로그인·저장하는 과정은 검증하지 않았다. 기존 네이티브 화면을 수정했고 Figma와 배포본은 변경하지 않았다.
+
+## 2026-12-09 · 일정 수정과 기기 알림 권한
+
+- [일정 상세와 수정](qa/2026-12-09-calendar-detail/compare-screen-pair.png)에서 같은 정보가 같은 순서로 보이도록 맞췄다. 제목 아래에는 따로 입력한 장소명을 유지하고, 캘린더와 카테고리 다음에 약속 일시를 보여 준다. 예상 출발과 소요 시간은 경로 카드에서 확인한다. 경로를 누르면 수정하고 더보기에서 지울 수 있다.
+- [출발 알림의 세 가지 상태](qa/2026-12-09-calendar-detail/compare-permission-focus.png)를 구분했다. iOS에서 처음 요청할 때는 ‘알림 허용’을 표시한다. 이미 거절했다면 ‘설정에서 허용’에서 NoLate 알림 설정을 요청한다. 경로 없는 일정에서도 알림 시각과 설정 버튼을 함께 보여 준다. 앱으로 돌아오면 권한을 다시 읽는다. 거절하더라도 기존 선택과 편집 중인 내용을 유지한다.
+- omd:apply와 DESIGN.md 28–34행을 기준으로 정보 순서를 정했다. Impeccable은 중복 경고 제거, UI UX Pro Max는 버튼의 터치 영역과 글자 확대, Lucian UX/UI는 알림 방식 선택과 시스템 권한 동작의 분리, Libraries.dev는 연속 탭 방지와 확인 중 표시를 정하는 데 참고했다. omd:designer-review에서 테마 전환 후 입력 글자색과 확대 시 잘림을 찾아 고쳤다. omd:final-qa로 [접힘과 펼침, 테마, 권한과 저장 동작](qa/2026-12-09-calendar-detail/review.md)을 검수했다.
+- iPhone 17 시뮬레이터의 iOS 27.0에서 개발 앱과 로컬 예시 데이터를 사용했다. 월간 → 공연 리허설(`nolate://schedule/88`) → 연필 → 일정 수정 → 출발 알림 → 설정에서 허용 → iOS 설정 → NoLate 복귀를 확인했다. 같은 화면에서 카테고리와 시간을 펼치고 다크 모드와 큰 글자로 전환했다. 경로 설정 전(`nolate://schedule/90`)에는 연필 → 일정 알림 → 5분 전 → 설정에서 허용 순으로 확인했다.
+- iOS가 NoLate 알림 설정 주소를 받은 기록을 확인했다. 이 시뮬레이터는 알림 메뉴를 숨겨 설정 홈까지만 열렸다. 최초 요청 전과 허용 후 이미지는 테스트 응답으로 재현했다. Android 설정 호출은 단위 테스트로 확인했다. 실제 기기와 푸시 수신은 검증하지 않았다. 로컬 앱과 문서에 반영했으며 Figma 원본과 배포본은 그대로다.
+
+## 2026-12-09 · 일정 상세에서 캘린더와 카테고리 바로 변경
+
+- 사용자가 고른 [경로 설정 전후와 참여자 배치](qa/2026-12-09-calendar-detail/compare-selected.png)를 앱에 적용했다. 첫 카드의 캘린더와 카테고리에서 [영상처럼](qa/2026-12-09-calendar-detail/menu-selection.mp4) 누른 항목 바로 옆에 메뉴가 열린다. 기존 시안의 읽기 전용 표시를 이동 권한에 따라 나눴다. 항목을 그대로 두거나 바깥을 누르면 저장하지 않는다. 캘린더를 바꾸면 새 카테고리를 고르고, 공유 캘린더나 공유 카테고리에 새로 들어갈 때에만 공개 대상을 확인한다.
+- omd:apply와 DESIGN.md의 정보 위계에 맞춰 약속 시간과 출발 시각을 분리했다. Impeccable과 UI UX Pro Max로 짧은 동작 문구, 색에만 의존하지 않는 체크 표시, 큰 글자에서의 두 줄 배치를 점검했다. Lucian UX/UI의 선택 메뉴 동작과 Libraries.dev의 짧은 상태 전환을 참고했다. 동작 줄이기 설정에서는 즉시 표시한다. omd:designer-review에서 겹쳐 보이던 배경 글자를 수정하고 omd:final-qa로 [두 테마와 연결 화면](qa/2026-12-09-calendar-detail/review.md)을 검수했다.
+- iPhone 17 시뮬레이터 iOS 27.0에서 로컬 개발 앱과 예시 데이터를 사용했다. 월간 → 공유 일정 상세 → 경로 설정 전(`nolate://schedule/90`), 설정 후(`nolate://schedule/88`) → 참여자 2명 펼치기, 카테고리 → 정기 연습 → 다시 열기, 캘린더 → 동아리 → 공연 → 일정 옮기기, 연필 → [일정 수정](qa/2026-12-09-calendar-detail/compare-screen-pair.png) 순서로 확인했다. 직접 받은 읽기 전용 일정은 `nolate://schedule/94`에서 확인했다. [다크 모드](qa/2026-12-09-calendar-detail/compare-dark-pair.png)와 [글자 확대](qa/2026-12-09-calendar-detail/compare-menu-access.png)도 촬영했다.
+- 저장은 분류만 갱신하는 서버 API로 분리했다. 앱 시연은 로컬 예시 서버, 저장 권한과 데이터 보존 검증은 별도 Spring 통합 테스트로 진행했다. Figma Starter 호출 한도로 원본 파일은 그대로 유지했다. 이번 변경은 로컬 앱과 서버 코드, 디자인 문서와 검수 자료에 반영했다.
+
+## 2026-12-09 · 공유 일정의 캘린더, 카테고리와 참여자
+
+- [어두운 화면](qa/2026-12-09-calendar-detail/compare-visible.png)과 [밝은 화면](qa/2026-12-09-calendar-detail/compare-visible-light.png)에서 같은 리허설을 비교했다. 제목 카드의 장소 아래에 캘린더와 카테고리를 나란히 두고 색상과 굵은 이름으로 구분했다. 그 아래의 참여자 수를 누르면 이름과 출발 상태가 펼쳐진다. 날짜와 약속 시간은 별도 카드에 두고 직전 시안의 예상 출발 카드를 유지했다.
+- omd:apply와 DESIGN.md 11, 28, 30, 40–44행을 바탕으로 개인 경로와 참여자 정보를 분리했다. Impeccable과 UI UX Pro Max로 첫 화면의 정보 순서와 글자 대비를 확인했다. Lucian UX/UI와 Libraries.dev를 참고해 명단과 화살표만 함께 전환하도록 정하고 캘린더와 카테고리는 읽기 전용으로 표시했다. omd:designer-review와 omd:final-qa의 근거는 [검수 기록](qa/2026-12-09-calendar-detail/review.md)에 담았다.
+- [iPhone 17 시뮬레이터](qa/2026-12-09-calendar-detail/compare-participants-app.png)에서 월간 → 공유 일정 상세 → 경로 설정 전(`nolate://schedule/90`), 설정 후(`nolate://schedule/88`) → 참여자 2명 펼치기, [일정만 공유한 예시](qa/2026-12-09-calendar-detail/sim-schedule-only.png)(`nolate://schedule/94`)를 촬영했다. iOS 27.0 다크 모드와 상태별 로컬 예시 데이터를 사용했다. Figma Starter 호출 한도로 비교안은 편집용 SVG 6개와 갤러리에 반영했다. 앱과 Figma 원본은 변경하지 않았다.
+
+## 2026-12-09 · 일정 상세에서 다음 행동을 강조한 시안
+
+- [다크 모드 비교](qa/2026-12-09-calendar-detail/compare-focus.png) · [라이트 모드 비교](qa/2026-12-09-calendar-detail/compare-focus-light.png). 제목과 약속 일시는 독립된 카드로 유지했다. 길안내에 쓸 앱을 고르는 일정과 출발지를 먼저 정하는 일정에서 각각 다음 동작 하나만 파란색으로 강조했다. 이동에 필요한 메모가 캘린더와 카테고리보다 먼저 보인다.
+- omd:apply와 DESIGN.md 28, 30, 41–44행으로 색과 크기를 정했다. [토스의 라이팅 원칙](https://toss.tech/article/21022)과 Impeccable로 버튼 문구를 다음 화면에 맞췄다. [토스 디자인 시스템의 버튼](https://tossmini-docs.toss.im/tds-mobile/components/button/)과 UI UX Pro Max를 참고해 주요 동작과 보조 동작을 구분했다. Lucian UX/UI와 Libraries.dev로 참여자 펼침과 선택 피드백을 검토했다. 읽기 전용 카드에 누름 표시나 모션을 추가하지 않았다. omd:designer-review와 omd:final-qa 결과는 [검수 기록](qa/2026-12-09-calendar-detail/review.md)에 남겼다.
+- 비교 기준은 월간 → 이동 일정(`nolate://schedule/88`) → 길안내 앱 선택과 공유 일정(`nolate://schedule/90`) → 내 경로 → 출발지 선택(`nolate://schedule/route-select`)이다. 기존 화면과 전환 코드를 대조했다. Figma Starter 도구 한도로 로컬 SVG 4개와 비교 이미지, 갤러리만 갱신했다. 앱 코드 변경과 새 시뮬레이터 촬영은 없었다.
+
+## 2026-12-09 · 제목과 약속 날짜를 나눈 상세 시안
+
+- [다크 모드](qa/2026-12-09-calendar-detail/compare-split.png) · [라이트 모드](qa/2026-12-09-calendar-detail/compare-split-light.png). 첫 카드에 제목과 장소를, 다음 카드에 날짜와 약속 시간을 담았다. 두 카드의 간격은 16pt다. 기존 길찾기 카드의 크기와 내용은 그대로 유지하고 40pt 아래로 옮겼다.
+- omd:apply와 DESIGN.md 28, 30행을 기준으로 약속 시간과 출발 시간을 구별했다. Impeccable과 UI UX Pro Max로 제목, 약속 시간, 출발 시각의 크기와 카드 간격을 대조했다. Lucian UX/UI와 Libraries.dev에서 다루는 동작 구분 원칙에 따라 읽기 전용 카드에는 누름 표시나 전환 효과를 추가하지 않았다. omd:designer-review와 omd:final-qa의 확인 결과는 [검수 기록](qa/2026-12-09-calendar-detail/review.md)에 남겼다.
+- 월간 → 이동 일정(`nolate://schedule/88`)과 경로 없는 회의(`nolate://schedule/90`)의 기존 예시를 사용했다. Figma Starter 호출 한도로 편집용 SVG와 비교 이미지에만 반영했다. 앱 변경이나 새 시뮬레이터 캡처는 없다.
+
+## 2026-12-09 · 일정 상세의 약속 시간과 공유 캘린더 멤버
+
+- [앱 캡처와 별도 시안](qa/2026-12-09-calendar-detail/index.html) · [검수 기록](qa/2026-12-09-calendar-detail/review.md). 로컬 앱에는 실제 약속 시각과 내 경로 진입점, 멤버 명단 접기와 초대 순서를 반영했다. 일정 상세 하단의 공유자·권한·공유 범위 표시는 제거했다.
+- [제목을 한 카드에 넣은 안과 바깥에 둔 안](qa/2026-12-09-calendar-detail/compare-grouped.png)은 SVG 시안이다. 장소와 일시를 한 카드에 묶어도 출발 카드의 위치와 정보는 같다. Figma Starter의 MCP 호출 한도로 새 프레임을 저장하지 못했다. 이 배치는 앱에 적용하지 않았다.
+- Oh My Design의 omd:apply와 DESIGN.md 11, 28, 30–32행, Impeccable의 정보 위계 기준에 따라 약속 시간과 출발 시간을 구분했다. UI UX Pro Max로 터치 영역과 큰 글자를 점검했다. Lucian UX/UI의 펼침 상태 구분을 멤버 명단과 권한 편집에 적용했다. Libraries.dev의 피드백 지침에 따라 앱에서 쓰던 160ms 전환과 동작 줄이기를 유지했다. omd:designer-review와 omd:final-qa로 실제 앱과 두 테마의 시안을 따로 검토했다.
+- iPhone 17 시뮬레이터, iOS 27.0, 로컬 예시 계정에서 공유 캘린더 관리(`nolate://schedule/calendars`) → 멤버 12명 → 편집자 권한 → 접기 → 멤버 초대 → 직접 공유·링크 초대를 확인했다.
+- 월간 캘린더 → 이동 일정(`nolate://schedule/88`, 별도 장소 유무), 공유 일정(`nolate://schedule/90`) → 참여자, 긴 제목(`nolate://schedule/93`), 보기 전용 일정(`nolate://schedule/94`) → 내 경로 → 출발지 선택(`nolate://schedule/route-select`)을 확인했다. 시안은 월간에서 진입한 경우를 가정했다.
+
+## 2026-12-09 · 출발 알림과 공유 화면 재점검
+
+- [비교 이미지와 검수 결과](qa/2026-12-09-recheck/review.md) · [시뮬레이터 화면 29장](qa/2026-12-09-recheck/index.html). iPhone 17, iOS 27.0의 예시 계정에서 원본을 촬영했다. 이번에는 검수 문서와 캡처만 추가했다.
+- Oh My Design의 omd:apply와 DESIGN.md 9–14, 30–32, 39–45행으로 개인 설정과 다른 사람에게 알리는 동작을 구분했다. UI UX Pro Max로 확대 글자와 버튼을, Impeccable과 토스의 공개 원칙으로 주요 정보와 다음 동작의 명확성을 점검했다. Lucian UX/UI로 참여자 명단과 초대 설정 순서를, Libraries.dev로 전환이 끝난 뒤 선택·비활성 상태를 확인했다. omd:designer-review와 omd:final-qa에 문구와 순서가 어긋나는 지점을 기록했다.
+- 월간 캘린더(`nolate://schedule`) → 추가 → 직접 입력, 빠른 일정(`/schedule?quickAdd=1&quickMode=text`) → 미리보기, 공유 일정(`/schedule/90`) → 참여자 펼치기와 수정(`/schedule/90?mode=edit`), 경로가 있는 일정(`/schedule/88`), 긴 제목(`/schedule/93`), 보기 전용 일정(`/schedule/94`) → 출발 알림 설정 → 출발지 선택(`/schedule/route-select`)을 확인했다.
+- 공유 캘린더 관리(`/schedule/calendars`) → 멤버 초대, 공유함(`/share/inbox`), 알림(`/notifications`), 개인 카테고리(`/schedule/categories`), 내 장소(`/settings/places`)를 열었다. 공유함과 알림은 항목이 있는 상태로 확인했다. 실기기, Android, 실제 알림 발송과 운영 환경은 이번에 점검하지 않았다.
+
+## 2026-12-09 · 글꼴과 버튼 통일
+
+- [화면 비교와 검수 결과](qa/2026-12-09-consistency/review.md)에 라이트·다크, 글자 확대, 주요 버튼의 활성·비활성 상태를 기록했다. 앱의 기존 구조를 유지하고 React Native 화면과 iOS 공유 확장 코드를 수정했다.
+- Oh My Design의 omd:apply로 DESIGN.md 39–44행을 반영하고 Impeccable로 과도한 굵기와 중복된 버튼 장식을 줄였다. UI UX Pro Max로 44pt 터치 영역과 명암비를 검사했다. Lucian UX/UI로 접힌 설정과 열린 설정의 선택 상태를 비교하고 Libraries.dev를 참고해 누름 피드백은 색 변화 위주로 두었다. omd:designer-review와 omd:final-qa에서 수정 전후를 대조했다.
+- 독립 iPhone 17 시뮬레이터의 로컬 예제 계정으로 월간(`nolate://schedule`) → 추가 → 직접 입력, 빠른 일정(`/schedule?quickAdd=1&quickMode=text`) → 예제 미리보기 → 일정 수정 → 입력 내용 수정 → 사진·음성 탭을 확인했다. 경로가 있는 일정(`/schedule/88`), 공유 일정(`/schedule/90`)과 수정(`/schedule/90?mode=edit`)을 비교했다.
+- 공유 캘린더 관리(`/schedule/calendars`) → 멤버 초대, 개인 카테고리(`/schedule/categories`), 알림(`/notifications`), 공유함(`/share/inbox`), 유효하지 않은 링크(`/share/bad`), 프로필(`/profile`), 내 장소(`/settings/places`), 기기 캘린더 가져오기(`/onboarding/calendar-import`)를 확인했다. 글자 확대는 공유 캘린더 관리, 내 장소, 초대 오류, 상세와 수정에서 확인했다.
+
+## 2026-12-09 · 화면에 필요한 문구와 동작
+
+- [시작 화면](qa/2026-12-09-context-audit/launch-dark.png)과 [프로필 이용 안내](qa/2026-12-09-context-audit/profile-dark.png)에서 현재 기능과 관계없는 출처 문구와 링크 행을 제거했다. 이전 기록의 표시 위치는 더 이상 사용하지 않는다. 다른 화면에 새 항목을 추가하지 않았다.
+- Oh My Design의 omd:apply로 DESIGN.md 7–14, 46행을 적용했다. Impeccable과 Product Design의 audit 절차로 같은 데이터의 변경 전후를 비교했다. UI UX Pro Max로 버튼 크기, 글자 확대와 명암비를 확인했다. Lucian UX/UI의 알림 설정 펼침 사례 023을 참고해 참여자 동작을 명단 안에 두고 Libraries.dev의 피드백 원칙에 맞춰 기존 전환과 동작 줄이기를 유지했다.
+- iOS 27 독립 iPhone 시뮬레이터에서 로컬 예제 데이터로 시작 → 월간(`nolate://schedule`) → 상세(`/schedule/90`) → 참여자 접기·펼치기 → 수정(`/schedule/90?mode=edit`), 경로가 있는 상세(`/schedule/88`), 빠른 일정(`/schedule?quickAdd=1&quickMode=text`), 공유 캘린더·카테고리(`/schedule/calendars`, `/schedule/categories`)를 열었다. 아래 경로도 같은 앱 스킴을 사용한다.
+- 알림(`/notifications`), 프로필(`/profile` → 이용 안내까지 스크롤), 내 장소(`/settings/places`), 공유함(`/share/inbox`, `/share/inbox?tab=calendar`), 안전 관리(`/share/safety`, `/share/blocked`, `/share/reports`), 잘못된 초대(`/share/bad`)와 열 수 없는 알람(`/alarm?isPreview=true&previewId=test-audit`)을 확인했다.
+- 캘린더 가져오기와 사용법(`/onboarding/calendar-import`, `/onboarding/product-tour`), 빈 문서 응답에서의 복구(`/legal/privacy-policy`, `/legal/terms-of-service`, `/legal/privacy-collection-consent`)를 확인했다. 기본 글자에서 라이트·다크를 비교한 뒤 상세와 프로필은 접근성 글자 크기로도 확인했다.
+- [omd:designer-review와 omd:final-qa 기록](qa/2026-12-09-context-audit/review.md)에 화면별 근거와 재현 범위를 정리했다. Jest 399개 모음 4,496개 테스트, TypeScript, iOS 공유 확장 Swift 타입 검사와 공백 검사를 통과했다. ESLint는 오류 0건, 경고 53건이다.
+
+## 2026-12-09 · 공유 일정 상세와 수정 실패 안내
+
+- [변경 전](qa/2026-12-09-shared-detail/baseline.png)에 붙어 있던 출발 알림 설정과 참여자에게 출발 알리기를 분리했다. [다크 모드](qa/2026-12-09-shared-detail/detail-dark.png)와 [라이트 모드](qa/2026-12-09-shared-detail/detail-light.png)에서 개인 알림은 날짜 아래에 모았다. [참여자를 펼친 화면](qa/2026-12-09-shared-detail/participants.png)에서도 출발을 알리는 버튼은 명단 다음에 온다.
+- Oh My Design의 omd:apply와 DESIGN.md 12, 19, 21, 30–31, 47–48행에 맞춰 제목과 시각을 먼저 읽게 했다. Impeccable로 중복된 꺼짐 문구와 작은 중첩 버튼을 정리했다. UI UX Pro Max로 누름 영역과 대비를 점검했다. Lucian UX/UI #023을 참고해 참여자 펼침 상태를 유지하고 Libraries.dev 기준으로 저장 확인 시 기존 모션과 동작 줄이기를 유지했다.
+- iOS 27 독립 iPhone 시뮬레이터의 로컬 예제 일정에서 `nolate://schedule/90` → 참여자 펼치기와 접기 → [시스템 글자 확대](qa/2026-12-09-shared-detail/detail-large.png)를 검증했다. `nolate://schedule/90?mode=edit` → 저장에서 로컬 API가 기존 409/M009를 반환하도록 해 [수정 실패 안내](qa/2026-12-09-shared-detail/save-conflict.png)를 확인했다. 실제 회원에게 알림을 발송하지 않았다.
+- [omd:designer-review와 omd:final-qa 기록](qa/2026-12-09-shared-detail/review.md)에 변경 위치, 대비 측정과 검증 범위를 남겼다.
+
 ## 2026-12-08 · 공유함과 설정의 차콜 확인
 
 - [공유함](qa/2026-12-08-inbox-theme/inbox.png), [알림](qa/2026-12-08-inbox-theme/notifications.png), [프로필](qa/2026-12-08-inbox-theme/profile.png), [내 장소](qa/2026-12-08-inbox-theme/places.png), [공유 캘린더 관리](qa/2026-12-08-inbox-theme/calendars.png)에서 배경색 `#16181D`를 확인했다. [필터](qa/2026-12-08-inbox-theme/filters.png)의 적용 버튼과 선택 표시 대비를 높였다. 화면을 떠나면 열린 필터를 닫는다. 공유 안전 관리, 차단한 사용자, 내 신고 내역의 제목을 중앙에 맞췄다.

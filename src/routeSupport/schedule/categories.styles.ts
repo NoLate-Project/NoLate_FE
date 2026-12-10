@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../modules/theme/actions";
 import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -13,14 +14,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
     },
-    headerButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        borderWidth: 1,
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    headerButton: buttonStyles.headerIcon,
     headerButtonGhost: {
         width: 44,
         height: 44,
@@ -104,6 +98,7 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
     },
     categoryRowStandard: { minHeight: 58, paddingHorizontal: 0 },
+    categoryInfoLargeText: { flex: 0, minHeight: 44 },
     categoryInfo: {
         flex: 1,
         flexDirection: "row",
@@ -121,7 +116,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     categoryTitleLarge: { flex: 0 },
-    categoryRowLarge: { paddingVertical: 8 },
+    categoryRowLarge: { paddingVertical: 8, flexDirection: "column", alignItems: "stretch" },
     categoryTitleWrap: {
         flex: 1,
         minWidth: 0,
@@ -146,8 +141,12 @@ const styles = StyleSheet.create({
     },
     sharedBadgeText: {
         fontSize: 11,
-        fontWeight: "800",
+        fontWeight: "600",
         letterSpacing: 0,
+    },
+    arrivalAction: {
+        flexDirection: "row", alignItems: "center", minHeight: 44,
+        gap: 5, paddingHorizontal: 6, borderRadius: 12, flexShrink: 1,
     },
     rowActions: {
         flexDirection: "row",
@@ -180,17 +179,13 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     secondaryButtonText: {
-        fontSize: 14,
-        fontWeight: "700",
+        ...typography.control,
         letterSpacing: 0,
     },
     editSaveButton: {
+        ...buttonStyles.compact,
         flex: 1,
-        minHeight: 44,
         paddingVertical: 6,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
     },
     emptyCard: {
         minHeight: 132,
@@ -201,10 +196,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 6,
     },
-    emptyTitle: {
-        fontSize: 15,
-        fontWeight: "800",
-    },
+    emptyTitle: typography.listTitle,
     emptyCaption: {
         fontSize: 12,
         fontWeight: "600",

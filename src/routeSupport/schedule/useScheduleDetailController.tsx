@@ -1,5 +1,4 @@
-import { hasPersistableScheduleRoute } from "../../modules/schedule/scheduleRouteTiming";
-import { getImportedTicket } from "../../modules/schedule/importedTicket";
+import { detailRouteEntry } from "../../modules/schedule/detailRouteEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Platform, useWindowDimensions } from 'react-native';
 import { createLatestRequestGuard } from '../../modules/map/routeAsyncGuard';
@@ -9,13 +8,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getSchedule,
   sendScheduleDepartureNudge,
+  updateScheduleAssignment,
 } from '../../api/schedule';
+import { recoverDepartureAlarmsAfterMutation } from '../../modules/notification/departureAlarmMutationRecovery';
 import { fromISO } from '../../../lib/util/data';
 import {
   getScheduleTravelPlan,
   upsertMyScheduleTravelPlan,
 } from '../../api/scheduleTravelPlans';
 import {
+  canChangePresentedScheduleCalendar,
   canEditPresentedSchedule,
   canManagePresentedSchedule,
 } from '../../modules/schedule/schedulePermissions';
@@ -669,6 +671,17 @@ export function useScheduleDetailController({
     clearRouteFocus();
   }, [clearRouteFocus, travelPlanRequests]);
 
+  const canRetryRouteSave = failedRouteSave !== undefined && failedRouteSave.scheduleId === id;
+  const canAssign = item?.id === id && authoritativeDetailLoaded && !loading && !loadError && !routeSavePending &&
+    !canRetryRouteSave && !inspectedTravelPlan && canChangePresentedScheduleCalendar(item, currentMemberId);
+  const changeAssignment = useCallback(async (calendarId: number | null, categoryId: string) => {
+    if (!canAssign || !item) throw new Error('이 일정을 옮길 권한이 없어요.');
+    const saved = await updateScheduleAssignment(item, calendarId, categoryId);
+    returnToOwnTravelPlan();
+    dispatch({ type: 'UPDATE_ITEM', item: saved });
+    recoverDepartureAlarmsAfterMutation().catch(() => undefined);
+  }, [canAssign, dispatch, item, returnToOwnTravelPlan]);
+
   const openParticipantTravelPlan = useCallback(
     async (participant: ScheduleTravelPlanParticipant) => {
       if (
@@ -728,15 +741,10 @@ export function useScheduleDetailController({
       return;
     const targetSessionId = `schedule-detail-${item.id}-${Date.now()}`;
     const travelMode = item.travelMode ?? routeOption?.mode ?? 'CAR';
-    const hasDetailedRoute = hasPersistableScheduleRoute(
-      item.route,
-      item.travelMinutes,
-      item.origin,
-      item.destination,
-    );
+    const entry = detailRouteEntry(item, canEditSchedule);
     // A pending ticket needs its final destination/deadline saved with the common schedule.
     // The personal-plan endpoint only enriches the same existing destination.
-    if (getImportedTicket(item.route) && !hasDetailedRoute && canEditSchedule) {
+    if (entry.screen === 'editor') {
       openScheduleEditor();
       return;
     }
@@ -763,7 +771,7 @@ export function useScheduleDetailController({
     setRoutePlannerSessionId(targetSessionId);
     routeDetailAdPendingRef.current = true;
     try {
-      runWithTransitionShell({ route: '/schedule/route-select', title: '출발 알림 설정', sceneKey: targetSessionId },
+      runWithTransitionShell({ route: '/schedule/route-select', title: entry.label, sceneKey: targetSessionId },
         () => router.push({ pathname: '/schedule/route-select', params: { sessionId: targetSessionId } }));
     } finally {
       routeDetailAdPendingRef.current = false;
@@ -834,7 +842,6 @@ export function useScheduleDetailController({
     }
   }, [canEditSchedule, dispatch, item, setRouteSavePending]);
 
-  const canRetryRouteSave = failedRouteSave !== undefined && failedRouteSave.scheduleId === id;
   useEffect(() => {
     if (Platform.OS !== 'ios' || routeSavePending) return;
     if (routeSaveConfirmed) AccessibilityInfo.announceForAccessibility('경로를 적용했어요');
@@ -922,6 +929,8 @@ export function useScheduleDetailController({
     item,
     canManageSchedule,
     canEditSchedule,
+    entrySource,
+    changeAssignment: canAssign ? changeAssignment : undefined,
     openScheduleEditor,
     currentMemberDepartedAt,
     departureParticipants,

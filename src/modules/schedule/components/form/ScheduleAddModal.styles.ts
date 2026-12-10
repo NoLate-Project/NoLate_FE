@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../../theme/actions";
 import { typography } from "../../../theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -186,35 +187,6 @@ const styles = StyleSheet.create({
         maxHeight: 212,
         textAlignVertical: "top",
     },
-    categoryInlineChip: {
-        maxWidth: 128,
-        minHeight: 44,
-        paddingVertical: 5,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-    },
-    categoryInlineDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-    },
-    categoryInlineChipLarge: {
-        alignSelf: "flex-start",
-        maxWidth: "100%",
-        minHeight: 44,
-        paddingVertical: 7,
-    },
-    categoryInlineText: {
-        ...typography.control,
-        flexShrink: 1,
-    },
-    categoryInlineChevron: {
-        width: 13,
-        height: 16,
-        alignItems: "center",
-        justifyContent: "center",
-    },
     memoCollapsedCard: {
         minHeight: 52,
         borderWidth: 0,
@@ -240,12 +212,11 @@ const styles = StyleSheet.create({
     focusedMemo: { borderBottomWidth: 1 },
     pickerContainer: { overflow: "hidden" },
     saveBtn: {
-        height: 48, borderRadius: 14,
-        alignItems: "center", justifyContent: "center",
+        ...buttonStyles.primary,
         flexDirection: "row", gap: 8,
         borderWidth: StyleSheet.hairlineWidth,
     },
-    saveBtnLarge: { height: "auto", minHeight: 50, paddingVertical: 8, paddingHorizontal: 14 },
+    saveBtnLarge: { paddingVertical: 8, paddingHorizontal: 14 },
     saveFooter: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 10 },
     saveBtnText: typography.action,
 });

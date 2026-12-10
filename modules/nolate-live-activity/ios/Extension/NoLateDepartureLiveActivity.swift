@@ -448,7 +448,7 @@ private struct NoLateDepartureActionView: View {
   }
 
   private var departureLabel: some View {
-    Text("출발 완료")
+    Text("출발 확인")
       .font(.system(size: compact ? 13 : 11, weight: .bold))
       .foregroundStyle(.white)
       .frame(maxWidth: .infinity)

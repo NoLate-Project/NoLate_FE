@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import styles from './inbox.styles';
 
@@ -18,81 +18,17 @@ import {
   formatScheduleTimeRange,
   formatShortDate,
   ownerLabel,
-  permissionLabel,
+  calendarAccessLabel,
   ROUTE_AMBER,
   scheduleLocationLabel,
   shareItemColor,
+  toDate,
 } from './shareInboxModel';
-
-/** 공유 종류별 미확인 개수와 선택 상태를 표시하는 탭 버튼입니다. */
-export function ShareTabButton({
-  label,
-  count,
-  selected,
-  accent,
-  colors,
-  standardText,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  selected: boolean;
-  accent: string;
-  colors: AppColors;
-  standardText: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${label}${count > 0 ? `, 미확인 ${count}개` : ''}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.tabButton,
-        standardText && styles.tabButtonStandard,
-        selected && {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-        },
-        { opacity: pressed ? 0.68 : 1 },
-      ]}
-    >
-      <View style={styles.tabLabelRow}>
-        <Text
-          maxFontSizeMultiplier={1.8}
-          style={[
-            styles.tabLabel,
-            { color: selected ? colors.textPrimary : colors.textSecondary },
-          ]}
-        >
-          {label}
-        </Text>
-        {count > 0 ? (
-          <View
-            style={[
-              styles.tabCount,
-              { backgroundColor: selected ? `${accent}1A` : colors.surface2 },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabCountText,
-                { color: selected ? accent : colors.textSecondary },
-              ]}
-            >
-              {count > 99 ? '99+' : count}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-    </Pressable>
-  );
-}
 
 /** 공유 일정의 권한, 소유자, 시간·장소 정보를 한 행으로 표시합니다. */
 export function ScheduleShareRow({
   item,
+  divider,
   colors,
   accent,
   arrivalStyle,
@@ -103,6 +39,7 @@ export function ScheduleShareRow({
   safetyPending,
 }: {
   item: ShareLibraryItem;
+  divider?: boolean;
   colors: AppColors;
   accent: string;
   arrivalStyle?: StyleProp<ViewStyle>;
@@ -112,19 +49,20 @@ export function ScheduleShareRow({
   onSafety: () => void;
   safetyPending: boolean;
 }) {
-  const largeText = useWindowDimensions().fontScale > 1.35;
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.35;
+  const day = width >= 355 && fontScale <= 1.15 ? toDate(item.schedule?.startAt) : null;
+  const timeRange = formatScheduleTimeRange(item.schedule);
   const itemColor = shareItemColor(item, accent);
   const location = scheduleLocationLabel(item.schedule);
-  const dateTime = `${formatScheduleDate(
-    item.schedule,
-  )} · ${formatScheduleTimeRange(item.schedule)}`;
+  const dateTime = formatScheduleDate(item.schedule) + ' · ' + timeRange;
   const scheduleMeta = [dateTime, location].filter(Boolean).join(' · ');
   const relationMeta =
     item.relation === 'owned'
       ? item.shareCount > 0
         ? `내가 공유 · ${item.shareCount}명`
-        : `활성 링크 · ${item.activeInvitations.length}개`
-      : `${ownerLabel(item)}에게 받음`;
+        : item.activeInvitations.length ? `초대 링크 ${item.activeInvitations.length}개` : '내 일정'
+      : item.ownerName || item.ownerEmail ? `${ownerLabel(item)}에게 받음` : '받은 일정';
   const departureColor =
     item.departedCount && item.departedCount > 0
       ? DEPARTURE_GREEN
@@ -138,7 +76,7 @@ export function ScheduleShareRow({
     : item.routeState === 'needed'
     ? {
         icon: 'navigate-outline' as const,
-        label: '경로 필요',
+        label: '경로 설정 필요',
         color: ROUTE_AMBER,
       }
     : item.relation === 'owned' && item.departureSummary
@@ -150,12 +88,12 @@ export function ScheduleShareRow({
     : item.routeState === 'ready'
     ? {
         icon: 'navigate-circle-outline' as const,
-        label: '경로 등록',
+        label: '경로 설정됨',
         color: accent,
       }
     : null;
   return (
-    <Animated.View style={[styles.shareListRow, { borderColor: colors.border }, arrivalStyle]}>
+    <Animated.View style={[styles.shareListRow, divider && [styles.rowDivider, { borderTopColor: colors.border }], arrivalStyle]}>
       <ShareInboxButton
         ref={openButtonRef}
         testID={`share-inbox-schedule-${item.resourceId}`}
@@ -168,28 +106,35 @@ export function ScheduleShareRow({
           { opacity: pressed ? 0.62 : 1 },
         ]}
       >
-        <View style={styles.titleLine}>
-          <Text
-            style={[styles.shareCardTitle, { color: colors.textPrimary }]}
-            numberOfLines={largeText ? undefined : 1}
-            maxFontSizeMultiplier={2}
-            lineBreakStrategyIOS="hangul-word"
-          >
-            {item.title}
-          </Text>
-          {item.isUnseen ? (
-            <View style={[styles.unreadDot, { backgroundColor: accent }]} />
-          ) : null}
-        </View>
         <View style={styles.shareListDetails}>
+          {day && (
+            <ShareInboxDecoration style={styles.dateColumn}>
+              <Text style={[styles.dateMonth, { color: colors.textSecondary }]}>{day.getMonth() + 1}월</Text>
+              <Text style={[styles.dateNumber, { color: colors.textPrimary }]}>{day.getDate()}</Text>
+              <Text style={[styles.weekday, { color: colors.textSecondary }]}>{'일월화수목금토'[day.getDay()]}요일</Text>
+            </ShareInboxDecoration>
+          )}
           <ShareInboxDecoration style={[styles.shareListRail, { backgroundColor: itemColor }]} />
           <View style={styles.shareCardCopy}>
+            <View style={styles.titleLine}>
+              <Text
+                style={[styles.shareCardTitle, { color: colors.textPrimary }]}
+                numberOfLines={largeText ? undefined : 2}
+                maxFontSizeMultiplier={2}
+                lineBreakStrategyIOS="hangul-word"
+              >
+                {item.title}
+              </Text>
+              {item.isUnseen ? (
+                <View style={[styles.unreadDot, { backgroundColor: accent }]} />
+              ) : null}
+            </View>
             <Text
               style={[styles.scheduleTimeRange, { color: colors.textPrimary }]}
               maxFontSizeMultiplier={2}
               lineBreakStrategyIOS="hangul-word"
             >
-              {dateTime}
+              {day ? timeRange : dateTime}
             </Text>
             {location || cardStatus ? (
               <View style={[styles.scheduleCardBottomLine, largeText && styles.cardStacked]}>
@@ -198,7 +143,7 @@ export function ScheduleShareRow({
                     <Ionicons
                       accessible={false}
                       name="location-outline"
-                      size={14}
+                      size={16}
                       color={colors.textSecondary}
                     />
                     <Text
@@ -219,7 +164,7 @@ export function ScheduleShareRow({
                     <Ionicons
                       accessible={false}
                       name={cardStatus.icon}
-                      size={13}
+                      size={15}
                       color={cardStatus.color}
                     />
                     <Text
@@ -261,7 +206,7 @@ export function ScheduleShareRow({
           >
             <ShareInboxDecoration>
               <Ionicons
-                name="ellipsis-horizontal"
+                name="ellipsis-horizontal-outline"
                 size={20}
                 color={colors.textSecondary}
               />
@@ -291,7 +236,7 @@ export function ScheduleShareRow({
           >
             <ShareInboxDecoration>
               <Ionicons
-                name="ellipsis-horizontal"
+                name="ellipsis-horizontal-outline"
                 size={20}
                 color={colors.textSecondary}
               />
@@ -306,6 +251,7 @@ export function ScheduleShareRow({
 /** 공유 캘린더의 멤버 관계와 공유 범위를 한 행으로 표시합니다. */
 export function CalendarShareRow({
   item,
+  divider,
   colors,
   accent,
   onOpen,
@@ -315,6 +261,7 @@ export function CalendarShareRow({
   safetyPending,
 }: {
   item: ShareLibraryItem;
+  divider?: boolean;
   colors: AppColors;
   accent: string;
   onOpen: () => void;
@@ -332,22 +279,21 @@ export function CalendarShareRow({
   const relationMeta = item.relation === 'owned'
     ? ownedMemberCount > 0
       ? `내 캘린더 · ${ownedMemberCount}명과 공유 중`
-      : `내 캘린더 · 활성 링크 ${item.activeInvitations.length}개`
-    : item.isPending ? '받은 캘린더 · 수락 대기' : `받은 캘린더 · ${permissionLabel(item.permission)} 권한`;
-  const nextMeta = item.nextSchedule
-    ? `${item.nextSchedule.title} · ${formatShortDate(
-        item.nextSchedule.startAt,
-      )} ${formatScheduleTimeRange(item.nextSchedule)}`
-    : null;
+      : item.activeInvitations.length ? `내 캘린더 · 초대 링크 ${item.activeInvitations.length}개` : '내 캘린더'
+    : calendarAccessLabel(item);
+  const next = item.nextSchedule;
+  const nextTime = next ? [formatShortDate(next.startAt), formatScheduleTimeRange(next)].filter(Boolean).join(' ') : '';
+  const nextMeta = next ? [next.title, nextTime].filter(Boolean).join(' · ') : null;
   const calendarMode = contentModeLabel(item.contentMode);
-  const owner = item.relation === 'owned' ? undefined : ownerLabel(item);
+  const owner = item.relation === 'received' && (item.ownerName || item.ownerEmail)
+    ? `${ownerLabel(item)}에게 받음` : undefined;
 
   return (
-    <View style={[styles.shareListRow, { borderColor: colors.border }]}>
+    <View style={[styles.shareListRow, divider && [styles.rowDivider, { borderTopColor: colors.border }]]}>
       <ShareInboxButton
         ref={openButtonRef}
         testID={`share-inbox-calendar-${item.resourceId}`}
-        accessibilityLabel={[item.title, calendarMode, relationMeta, owner, nextMeta, item.isUnseen && '새 공유', '열기'].filter(Boolean).join(', ')}
+        accessibilityLabel={[item.title, relationMeta, calendarMode, owner, nextMeta, item.isUnseen && '새 공유', '열기'].filter(Boolean).join(', ')}
         onPress={onOpen}
         style={({ pressed }) => [
           styles.shareListOpenButton,
@@ -356,12 +302,17 @@ export function CalendarShareRow({
         ]}
       >
         <View style={styles.shareListDetails}>
-          <ShareInboxDecoration style={[styles.shareListRail, { backgroundColor: itemColor }]} />
+          <ShareInboxDecoration style={[styles.calendarIcon, {
+            backgroundColor: /^#[a-f\d]{6}$/i.test(itemColor) ? itemColor + '1A' : colors.surface2,
+          }]}>
+            <Ionicons name="calendar-outline" size={22} color={colors.textPrimary} />
+            <View style={[styles.calendarDot, { backgroundColor: itemColor }]} />
+          </ShareInboxDecoration>
           <View style={styles.shareCardCopy}>
             <View style={styles.titleLine}>
               <Text
                 style={[styles.shareCardTitle, { color: colors.textPrimary }]}
-                numberOfLines={largeText ? undefined : 1}
+                numberOfLines={largeText ? undefined : 2}
                 maxFontSizeMultiplier={2}
                 lineBreakStrategyIOS="hangul-word"
               >
@@ -376,24 +327,30 @@ export function CalendarShareRow({
               maxFontSizeMultiplier={2}
               lineBreakStrategyIOS="hangul-word"
             >
-              {calendarMode} · {relationMeta}
+              {relationMeta} · {calendarMode}
             </Text>
-            {nextMeta ? (
+            {owner && (
+              <Text numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={2}
+                style={[styles.shareListRelation, { color: colors.textSecondary }]}>
+                {owner}
+              </Text>
+            )}
+            {next ? (
               <View style={styles.cardDetailLine}>
-                <Ionicons
-                  accessible={false}
-                  name="time-outline"
-                  size={16}
-                  color={colors.textSecondary}
-                />
-                <Text
-                  style={[styles.cardDetailText, { color: colors.textSecondary }]}
-                  numberOfLines={largeText ? undefined : 1}
-                  maxFontSizeMultiplier={2}
-                  lineBreakStrategyIOS="hangul-word"
-                >
-                  {nextMeta}
-                </Text>
+                <Ionicons accessible={false} name="time-outline" size={16} color={colors.textSecondary} />
+                <View style={styles.shareCardCopy}>
+                  <Text
+                    style={[styles.nextTitle, { color: colors.textPrimary }]}
+                    numberOfLines={largeText ? undefined : 2}
+                    maxFontSizeMultiplier={2}
+                    lineBreakStrategyIOS="hangul-word"
+                  >
+                    {next.title}
+                  </Text>
+                  <Text style={[styles.cardDetailText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+                    {nextTime}
+                  </Text>
+                </View>
               </View>
             ) : null}
           </View>
@@ -412,7 +369,7 @@ export function CalendarShareRow({
           >
             <ShareInboxDecoration>
               <Ionicons
-                name="ellipsis-horizontal"
+                name="ellipsis-horizontal-outline"
                 size={20}
                 color={colors.textSecondary}
               />
@@ -442,7 +399,7 @@ export function CalendarShareRow({
           >
             <ShareInboxDecoration>
               <Ionicons
-                name="ellipsis-horizontal"
+                name="ellipsis-horizontal-outline"
                 size={20}
                 color={colors.textSecondary}
               />

@@ -1,3 +1,4 @@
+import { actions } from "../../../theme/actions";
 import { StyleSheet } from "react-native";
 import { useTheme } from "../../../theme/ThemeContext";
 
@@ -15,6 +16,6 @@ export function useScheduleFormGroup() {
         },
         divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.inputBorder },
         muted: colors.textSecondary,
-        accent: dark ? "#9FC8FF" : "#185ACC",
+        accent: actions[mode].accent,
     };
 }

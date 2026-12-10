@@ -1,3 +1,7 @@
+import { publicAccountText } from "../../modules/auth/accountDisplay";
+import { roleLabel, calendarMemberLabel } from "./calendarLabels";
+export { roleLabel } from "./calendarLabels";
+import { actions } from "../../modules/theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
@@ -20,14 +24,6 @@ export const CALENDAR_COLORS = [
     { color: "#FF9500", name: "주황" },
 ];
 const SINGLE_COLOR_ROW_WIDTH = 304;
-
-/** 캘린더 권한 코드를 멤버 목록에 표시할 짧은 한글 레이블로 변환합니다. */
-export function roleLabel(role: ScheduleCalendarRole) {
-    if (role === "OWNER") return "소유자";
-    if (role === "CO_OWNER") return "공동 소유자";
-    if (role === "EDITOR") return "편집";
-    return "보기";
-}
 
 /** 미리 정의된 캘린더 색상을 단일 선택 라디오 목록으로 렌더링합니다. */
 export function ColorPicker({ value, onChange, disabled = false, showHeading = true }: {
@@ -94,7 +90,7 @@ export function ContentModeControl({
 }) {
     const { colors, mode } = useTheme();
     const largeText = useWindowDimensions().fontScale > 1.35;
-    const accent = mode === "dark" ? "#8BB7FF" : "#185ACC";
+    const accent = actions[mode].accent;
     return (
         <View style={[styles.modeControl, largeText && styles.modeControlStacked, { backgroundColor: colors.surface2 }]}>
             {([
@@ -147,11 +143,12 @@ export function MemberRow({ member, actor, expanded, onToggle, busy, onRoleChang
 }) {
     const { colors, mode } = useTheme();
     const large = useWindowDimensions().fontScale > 1.35;
-    const accent = mode === "dark" ? "#8BB7FF" : "#205CC6";
+    const accent = actions[mode].accent;
     const detailInk = mode === "dark" ? "#AEAEB2" : "#595961";
     const buttonInk = mode === "dark" ? colors.background : "#FFFFFF";
     const dangerInk = mode === "dark" ? "#FF6961" : "#D70015";
-    const name = member.name?.trim() || member.email || `회원 #${member.memberId}`;
+    const email = publicAccountText(member.email);
+    const name = calendarMemberLabel(member);
     const editable = canManageMember(actor, member.role);
     const open = editable && expanded;
     const [draft, setDraft] = React.useState(member.role);
@@ -170,8 +167,8 @@ export function MemberRow({ member, actor, expanded, onToggle, busy, onRoleChang
                 </View>
                 <View style={styles.rowText}>
                     <Text style={[styles.memberName, { color: colors.textPrimary }]} numberOfLines={large ? undefined : 1}>{name}</Text>
-                    {!!member.email && member.email !== name && (
-                        <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={large ? undefined : 1}>{member.email}</Text>
+                    {!!email && email !== name && (
+                        <Text style={[styles.rowMeta, { color: colors.textSecondary }]} numberOfLines={large ? undefined : 1}>{email}</Text>
                     )}
                 </View>
                 <View style={styles.memberActions}>

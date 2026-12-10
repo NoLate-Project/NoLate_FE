@@ -4,7 +4,9 @@ jest.mock("expo-modules-core", () => ({
     requireOptionalNativeModule: (...args: unknown[]) => mockOptionalNativeModule(...args),
 }));
 
-import { Platform } from "react-native";
+jest.mock("expo-application", () => ({ applicationId: "test.nolate.app" }));
+
+import { Linking, Platform } from "react-native";
 
 import {
     applyDepartureAlarmCommand,
@@ -13,6 +15,7 @@ import {
     getDepartureAlarmCapabilities,
     getNativeNoLateAlarmSoundPreference,
     getPendingNativeAlarmFireEvents,
+    openNotificationSettings,
     presentNativeDepartureReminderWithBoundAccount,
     recordNativeAlarmNotificationResponseFire,
     removePendingNativeAlarmFireEvent,
@@ -39,6 +42,31 @@ describe("departure alarm native facade", () => {
             configurable: true,
             value: originalPlatform,
         });
+    });
+
+    it("opens the notification settings entry point in the iOS module", async () => {
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "ios" });
+        const openExactAlarmSettings = jest.fn().mockResolvedValue(true);
+        mockOptionalNativeModule.mockReturnValue({ openExactAlarmSettings });
+        await expect(openNotificationSettings()).resolves.toBe(true);
+        expect(openExactAlarmSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("targets this installation in the Android notification settings intent", async () => {
+        const version = Object.getOwnPropertyDescriptor(Platform, "Version")!;
+        Object.defineProperty(Platform, "OS", { configurable: true, value: "android" });
+        const send = jest.spyOn(Linking, "sendIntent").mockResolvedValue(undefined);
+        try {
+            Object.defineProperty(Platform, "Version", { configurable: true, value: 33 });
+            await expect(openNotificationSettings()).resolves.toBe(true);
+            expect(send).toHaveBeenCalledWith("android.settings.APP_NOTIFICATION_SETTINGS", [
+                { key: "android.provider.extra.APP_PACKAGE", value: "test.nolate.app" },
+            ]);
+            expect(mockOptionalNativeModule).not.toHaveBeenCalled();
+        } finally {
+            Object.defineProperty(Platform, "Version", version);
+            send.mockRestore();
+        }
     });
 
     it.each([["ADVANCE_NOTICE", "false"], ["DEPART_NOW", "true"]])(

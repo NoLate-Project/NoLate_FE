@@ -3,7 +3,7 @@ import { Dimensions, Modal, ScrollView, Text } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { newRouteArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
+import { newRouteArrivalLead, saveArrivalLeadPreference, saveCategoryArrivalLead } from "../src/modules/schedule/arrivalLeadPreference";
 import CalendarScopeSheet from "../src/modules/schedule/components/calendar/CalendarScopeSheet";
 
 jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: async () => ({ id: 7 }) }));
@@ -14,6 +14,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 jest.mock("../src/modules/theme/ThemeContext", () => ({
     useTheme: () => ({
+        mode: "light",
         colors: {
             background: "#ffffff",
             border: "#dddddd",
@@ -85,12 +86,59 @@ describe("CalendarScopeSheet", () => {
         return props;
     };
 
+    test("이전 프로필 기본값을 이어받고 새 기본값은 별도 설정이 없는 카테고리에만 적용한다", async () => {
+        await AsyncStorage.clear();
+        await saveArrivalLeadPreference(7, 5);
+        await saveCategoryArrivalLead(7, "71", 0);
+        await saveCategoryArrivalLead(7, "72", 150);
+        const props = await renderSheet();
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        const press = (label: string) => act(async () => { await button(label).props.onPress(); });
+
+        await press("도착 여유시간");
+        expect(button("기본 도착 여유시간 5분 전").props.accessibilityState.checked).toBe(true);
+        await press("기본 도착 여유시간 10분 전");
+        expect(button("공연 도착 여유시간").props.accessibilityValue.text).toBe("정시");
+        expect(button("운동 도착 여유시간").props.accessibilityValue.text).toBe("앱 기본값 · 10분 전");
+        expect(await newRouteArrivalLead(undefined, "71")).toBe(0);
+        expect(await newRouteArrivalLead(undefined, "72")).toBe(150);
+        expect(await newRouteArrivalLead({ arrivalLeadMinutes: 15 }, "73")).toBe(15);
+        await press("기본 도착 여유시간 정시");
+        expect(await newRouteArrivalLead(undefined, "73")).toBe(0);
+        await press("캘린더 선택으로 돌아가기");
+        await press("도착 여유시간");
+        expect(button("기본 도착 여유시간 정시").props.accessibilityState.checked).toBe(true);
+        await press("회의 도착 여유시간");
+        expect(button("앱 기본값 사용").props.accessibilityValue.text).toBe("정시");
+        await press("앱 기본값 사용");
+        expect(await newRouteArrivalLead(undefined, "72")).toBe(0);
+        expect(props.onChange).not.toHaveBeenCalled();
+    });
+
+    test("카테고리를 불러오지 못해도 기본값 변경과 저장 실패 후 재시도가 가능하다", async () => {
+        await AsyncStorage.clear();
+        const onRetryCategories = jest.fn();
+        await renderSheet({ categories: [], categoryError: "offline", onRetryCategories });
+        const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
+        const press = (label: string) => act(async () => { await button(label).props.onPress(); });
+        await press("도착 여유시간");
+        jest.spyOn(AsyncStorage, "setItem").mockRejectedValueOnce(new Error("storage"));
+        await press("기본 도착 여유시간 5분 전");
+        expect(button("기본 도착 여유시간 10분 전").props.accessibilityState.checked).toBe(true);
+        expect(renderer!.root.findAllByProps({ accessibilityRole: "alert" }).some(element =>
+            String(element.props.children).includes("기본값을 저장하지 못했어요"))).toBe(true);
+        await press("기본 도착 여유시간 5분 전");
+        expect(await newRouteArrivalLead(undefined)).toBe(5);
+        await press("카테고리 다시 불러오기");
+        expect(onRetryCategories).toHaveBeenCalledTimes(1);
+    });
+
     test("같은 캘린더 안의 한 카테고리에만 2시간 30분을 저장하고 앱 기본값으로 되돌린다", async () => {
         await AsyncStorage.clear();
         const props = await renderSheet();
         const button = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel });
         const press = async (label: string) => act(async () => { await button(label).props.onPress(); });
-        await press("카테고리별 도착 여유시간");
+        await press("도착 여유시간");
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "관람 도착 여유시간" })).toHaveLength(0);
         await press("공연 도착 여유시간");
         for (let i = 0; i < 2; i++) await press("1시간 늘리기");
@@ -101,7 +149,7 @@ describe("CalendarScopeSheet", () => {
         expect(await newRouteArrivalLead(undefined, "72")).toBe(10);
         expect(await newRouteArrivalLead(undefined, "73")).toBe(10);
         await press("캘린더 선택으로 돌아가기");
-        await press("카테고리별 도착 여유시간");
+        await press("도착 여유시간");
         expect(button("공연 도착 여유시간").props.accessibilityValue.text).toBe("2시간 30분 전");
         await press("공연 도착 여유시간");
         await press("앱 기본값 사용");
@@ -118,6 +166,7 @@ describe("CalendarScopeSheet", () => {
         expect(root.findAllByProps({ accessibilityLabel: "전체 일정 설정" })).toHaveLength(0);
         await act(async () => root.findByType(ScrollView).props.onScroll({ nativeEvent: { contentOffset: { y: 100 } } }));
         await press("가족 캘린더 설정");
+        expect(root.findAllByProps({ accessibilityLabel: "기본 도착 여유시간" })).toHaveLength(0);
         expect(root.findAllByProps({ accessibilityLabel: "운동 도착 여유시간" })).toHaveLength(0);
         await press("공연 도착 여유시간");
         await press("1시간 늘리기");

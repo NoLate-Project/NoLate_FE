@@ -1,3 +1,4 @@
+import { actionFill } from "../../modules/theme/actions";
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps, ComponentRef, Ref } from 'react';
 import {
@@ -293,8 +294,7 @@ export function PrimaryButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.primaryButton,
-        disabled && styles.primaryButtonDisabled,
-        pressed && !disabled && styles.pressed,
+        disabled ? styles.primaryButtonDisabled : actionFill(pressed),
       ]}
     >
       <Text

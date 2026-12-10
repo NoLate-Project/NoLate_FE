@@ -1,3 +1,4 @@
+import { fromISO } from "../../../lib/util/data";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -231,13 +232,16 @@ export function ScheduleDetailHeader({
   const mapStatusHeight = largeRouteHeader ? LARGE_MAP_STATUS_WITH_ACTION_HEIGHT : MAP_STATUS_HEIGHT;
   // Reserve the same clearance at each map state so the route sheet stays put on retry.
   const mapStatusClearance = mapState === 'ready' ? mapStatusHeight + MAP_STATUS_GAP : 0;
+  const backLabel = presentation.entrySource === "calendar-search" ? "검색"
+    : presentation.entrySource === "notification-inbox" ? "알림함"
+    : presentation.entrySource === "share-inbox" ? "공유함"
+    : `${fromISO(item.startAt).getMonth() + 1}월`;
   const titleText = (
     <Text
       accessibilityRole="header"
-      accessibilityLabel={isPlainSchedule ? '일정 상세' : item.title}
+      accessibilityLabel={item.title}
       style={[
         styles.topHeaderTitle,
-        isPlainSchedule && styles.plainTopHeaderTitle,
         !isPlainSchedule && titleTextLayout,
         !isPlainSchedule && !largeRouteHeader && styles.compactRouteHeaderTitle,
         largeRouteHeader && { fontSize: largeTitleFontSize },
@@ -247,10 +251,10 @@ export function ScheduleDetailHeader({
       allowFontScaling={!largeRouteHeader}
       lineBreakStrategyIOS="hangul-word"
     >
-      {isPlainSchedule ? '일정 상세' : item.title}
+      {item.title}
     </Text>
   );
-  const title = isPlainSchedule ? titleText : (
+  const title = isPlainSchedule ? null : (
     <View style={[titleRowLayout, largeRouteHeader && styles.topHeaderTitleLarge]}>
       {renderHighlight("title")}
       {titleText}
@@ -341,33 +345,25 @@ export function ScheduleDetailHeader({
             <Pressable
               onPress={goBack}
               accessibilityRole="button"
-              accessibilityLabel="이전 화면으로 돌아가기"
+              accessibilityLabel={isPlainSchedule ? `${backLabel}, 이전 화면으로 돌아가기` : "이전 화면으로 돌아가기"}
               style={({ pressed }) => [
                 styles.topHeaderIconButton,
+                isPlainSchedule && styles.plainBackButton,
                 {
                   backgroundColor: pressed ? topCardControlBg : 'transparent',
                   opacity: pressed ? 0.58 : 1,
                 },
               ]}
             >
-              <Ionicons name="chevron-back-outline" size={21} color={primaryText} />
+              <Ionicons name="chevron-back-outline" size={22} color={primaryText} />
+              {isPlainSchedule && <Text maxFontSizeMultiplier={1.6} style={[styles.plainBackLabel, { color: primaryText }]}>{backLabel}</Text>}
             </Pressable>
 
-            <View
-              style={[
-                styles.topHeaderContent,
-                isPlainSchedule && styles.plainTopHeaderContent,
-              ]}
-            >
-              <View
-                style={[
-                  styles.topHeaderTitleRow,
-                  isPlainSchedule && styles.plainTopHeaderTitleRow,
-                ]}
-              >
+            {!isPlainSchedule && <View style={styles.topHeaderContent}>
+              <View style={styles.topHeaderTitleRow}>
                 {!largeRouteHeader && title}
               </View>
-            </View>
+            </View>}
 
             {(canManageSchedule || canEditSchedule) && (
               <View
@@ -426,8 +422,8 @@ export function ScheduleDetailHeader({
                   >
                     <Ionicons
                       name="pencil-outline"
-                      size={isPlainSchedule ? 19 : 20}
-                      color={isPlainSchedule ? topCardAccentText : primaryText}
+                      size={isPlainSchedule ? 21 : 20}
+                      color={primaryText}
                     />
                   </Pressable>
                 ) : null}

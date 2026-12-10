@@ -65,6 +65,7 @@ it("refreshes through the previously loaded page and keeps all rows if its refre
     const getIds = () => view!.root.findByType(FlatList).props.data.map((item: AppNotification) => item.id);
     try {
         await act(async () => { view = TestRenderer.create(<ThemeProvider><AppNotificationScreen /></ThemeProvider>); });
+        expect(view!.root.findAllByProps({ accessibilityLabel: "알림 모두 읽음 처리" }).length).toBeGreaterThan(0);
         const loadMore = view!.root.findAllByProps({ accessibilityLabel: "이전 알림 더 보기" })[0];
         await act(async () => { await loadMore.props.onPress(); });
         expect(getIds()).toEqual([5, 4, 3, 2]);
@@ -113,6 +114,7 @@ it.each([
         expect(text("읽지 않은 알림이 없어요")).toBe(0);
         await act(async () => { finishRetry(empty); });
         expect(text("읽지 않은 알림이 없어요")).toBeGreaterThan(0);
+        expect(text("모두 읽음")).toBe(0);
         expect(text("새 알림이 오면 여기에 표시됩니다.")).toBe(0);
     } finally {
         await act(async () => { view?.unmount(); });
@@ -139,6 +141,7 @@ it("retries the failed read in the inbox without reopening the destination", asy
     try {
         await act(async () => { view = TestRenderer.create(<ThemeProvider><AppNotificationScreen /></ThemeProvider>); });
         await act(async () => { find("읽지 않음 1개").props.onPress(); });
+        expect(find("알림 모두 읽음 처리")).toBeDefined();
         const row = view!.root.findAllByProps({ accessibilityHint: "일정 보기" })[0];
         await act(async () => { row.props.onPress(); });
         expect(markRead).toHaveBeenCalledTimes(1);
@@ -151,6 +154,32 @@ it("retries the failed read in the inbox without reopening the destination", asy
         expect(getInbox).toHaveBeenCalledTimes(2);
         expect(find("알림 읽음 처리 다시 시도")).toBeUndefined();
         expect(view!.root.findAllByProps({ children: "읽지 않은 알림이 없어요" }).length).toBeGreaterThan(0);
+    } finally {
+        await act(async () => { view?.unmount(); });
+        dimensions.mockRestore();
+        appState.mockRestore();
+    }
+});
+
+it("opens the exact shared calendar from an inbox row", async () => {
+    jest.mocked(getAppNotificationInbox).mockReset().mockResolvedValue({
+        items: [{ ...notification(9), type: "CALENDAR_SHARE_RECEIVED", data: { calendarId: "52" },
+            scheduleId: null, read: true }], nextCursor: null, unreadCount: 0,
+    });
+    const getDimensions = Dimensions.get.bind(Dimensions);
+    const dimensions = jest.spyOn(Dimensions, "get").mockImplementation(name => ({
+        ...getDimensions(name), fontScale: 1,
+    }));
+    const appState = jest.spyOn(AppState, "addEventListener").mockReturnValue({ remove: jest.fn() });
+    let view: ReturnType<typeof TestRenderer.create> | undefined;
+    mockRouter.push.mockClear();
+    try {
+        await act(async () => { view = TestRenderer.create(<ThemeProvider><AppNotificationScreen /></ThemeProvider>); });
+        const row = view!.root.findAllByProps({ accessibilityHint: "공유 캘린더 보기" })[0];
+        await act(async () => { row.props.onPress(); });
+        expect(mockRouter.push).toHaveBeenCalledWith({
+            pathname: "/schedule/calendars", params: { id: "52", view: "calendar", from: "notifications" },
+        });
     } finally {
         await act(async () => { view?.unmount(); });
         dimensions.mockRestore();
@@ -177,6 +206,7 @@ it("plays the inbox return before dispatching the destination's back action", as
     mockRouter.push.mockClear();
     try {
         await act(async () => { view = TestRenderer.create(render()); });
+        expect(view!.root.findAllByProps({ accessibilityLabel: "알림 모두 읽음 처리" })).toHaveLength(0);
         const row = view!.root.findAllByProps({ accessibilityHint: "일정 보기" })[0];
         await act(async () => { row.props.onPress(); });
         expect(mockRouter.push).toHaveBeenCalledWith({

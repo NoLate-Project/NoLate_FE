@@ -1,12 +1,13 @@
 import { typography } from "../../../theme/typography";
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import LoadingIndicator from '../../../../ui/LoadingIndicator';
 import { useTheme } from '../../../theme/ThemeContext';
 import { reminderLabel, START_REMINDER_LEADS } from '../../startReminder/model';
-import { openStartReminderSettings, requestStartReminderPermission } from '../../startReminder/gateway';
+import { openStartReminderSettings, requestStartReminderPermission, startReminderGateway } from '../../startReminder/gateway';
 import { useScheduleFormGroup } from './ScheduleFormGroup';
+import NotificationPermissionAction from './NotificationPermissionAction';
 import { useStartReminderDeviceStatus } from '../../startReminder/useDeviceStatus';
 import { refreshStartReminders } from '../../startReminder/runtime';
 
@@ -22,7 +23,19 @@ export default function ScheduleStartReminderRow({ value, onChange, visible = tr
     const [blocked, setBlocked] = useState(false);
     const [focused, setFocused] = useState(false);
     const deviceStatus = useStartReminderDeviceStatus(scheduleId);
+    useEffect(() => {
+        if (!visible || !blocked || value === null) return;
+        let active = true;
+        const subscription = AppState.addEventListener('change', state => {
+            if (state !== 'active') return;
+            startReminderGateway.permitted().then(permission => {
+                if (active && permission === true) setBlocked(false);
+            }).catch(() => undefined);
+        });
+        return () => { active = false; subscription.remove(); };
+    }, [blocked, value, visible]);
     if (!visible) return null;
+    const needsSettings = value !== null && (blocked || deviceStatus === 'BLOCKED_PERMISSION' || deviceStatus === 'BLOCKED_EXACT_ALARM');
     const select = async (lead: number | null) => {
         if (busy) return;
         setBusy(true);
@@ -36,21 +49,23 @@ export default function ScheduleStartReminderRow({ value, onChange, visible = tr
     };
     return <>
         <View style={divider} />
-        <Pressable testID="schedule-start-reminder" accessibilityRole="button"
-            accessibilityLabel={`일정 알림, ${disabled ? '시작 시각을 먼저 확인해 주세요' : reminderLabel(value)}`}
-            accessibilityState={{ disabled }} disabled={disabled} onPress={() => setOpen(true)}
-            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            style={({ pressed }) => [styles.row, { opacity: disabled ? 0.5 : pressed ? 0.65 : 1 }, focused && { borderColor: accent, borderWidth: 2 }]}>
-            <Text style={[styles.text, { color: colors.textPrimary }]}>일정 알림</Text>
-            <View style={styles.value}>
-                <Text style={[styles.text, { color: muted }]}>{disabled ? '시간 확인 필요' : reminderLabel(value)}</Text>
-                <Ionicons name="chevron-forward-outline" size={18} color={muted} />
-            </View>
-        </Pressable>
-        {(blocked || deviceStatus === 'BLOCKED_PERMISSION' || deviceStatus === 'BLOCKED_EXACT_ALARM') && value !== null && <Pressable accessibilityRole="button" onPress={() => { openStartReminderSettings().catch(() => undefined); }} style={styles.notice}>
-            <Text style={[styles.caption, { color: muted }]}>이 기기의 알림 설정을 확인해 주세요.</Text>
-            <Text style={[styles.caption, { color: accent }]}>설정 열기</Text>
-        </Pressable>}
+        <View style={styles.reminderLine}>
+            <Pressable testID="schedule-start-reminder" accessibilityRole="button"
+                accessibilityLabel={`일정 알림, ${disabled ? '시작 시각을 먼저 확인해 주세요' : reminderLabel(value)}`}
+                accessibilityState={{ disabled }} disabled={disabled} onPress={() => setOpen(true)}
+                onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+                style={({ pressed }) => [styles.row, styles.selector, needsSettings && styles.withSettings,
+                    { opacity: disabled ? 0.5 : pressed ? 0.65 : 1 }, focused && { borderColor: accent, borderWidth: 2 }]}>
+                <Text style={[styles.text, { color: colors.textPrimary }]}>일정 알림</Text>
+                <View style={styles.value}>
+                    <Text style={[styles.text, { color: muted }]}>{disabled ? '시간 확인 필요' : reminderLabel(value)}</Text>
+                    <Ionicons name={needsSettings ? "chevron-down-outline" : "chevron-forward-outline"} size={needsSettings ? 16 : 18} color={muted} />
+                </View>
+            </Pressable>
+            {needsSettings && <NotificationPermissionAction reminder action="openSetting" busy={busy}
+                hint="기기 설정에서 일정 알림을 허용할 수 있어요."
+                onPress={() => openStartReminderSettings().catch(() => Alert.alert('설정을 열지 못했어요', '기기 설정에서 NoLate 알림을 확인해 주세요.'))} />}
+        </View>
         {value !== null && deviceStatus === 'FAILED' && <Pressable accessibilityRole="button" accessibilityLabel="일정 알림 예약 다시 시도"
             onPress={() => { refreshStartReminders().catch(() => undefined); }} style={styles.notice}>
             <Text style={[styles.caption, { color: muted }]}>알림을 예약하지 못했어요.</Text>
@@ -83,6 +98,9 @@ export default function ScheduleStartReminderRow({ value, onChange, visible = tr
     </>;
 }
 const styles = StyleSheet.create({
+    reminderLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12 },
+    selector: { flexGrow: 1, flexShrink: 1 },
+    withSettings: { justifyContent: 'flex-start', gap: 8 },
     row: { minHeight: 48, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     value: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
     text: { ...typography.body, flexShrink: 1 },

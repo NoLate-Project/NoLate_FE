@@ -34,6 +34,8 @@ export type NoLateCustomAlarmPresentation = {
     alarmGeneration?: number;
     actionEventKey?: string;
     occurrenceId?: string;
+    /** Set only from the authenticated detail response, never alarm URL parameters. */
+    departureAudience?: "personal" | "participants";
     title: string;
     body: string;
     routeSummary?: string;

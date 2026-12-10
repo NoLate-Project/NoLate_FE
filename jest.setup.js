@@ -206,7 +206,7 @@ jest.mock('react-native-reanimated', () => {
 
   return {
     __esModule: true,
-    default: { View, Text: require('react-native').Text, createAnimatedComponent },
+    default: { View, Text: require('react-native').Text, ScrollView: require('react-native').ScrollView, createAnimatedComponent },
     createAnimatedComponent,
     cancelAnimation: jest.fn(),
     FadeIn: {
@@ -229,6 +229,7 @@ jest.mock('react-native-reanimated', () => {
     FadeInDown: {
       duration: (duration) => {
         const build = (delay) => ({
+          withInitialValues: (initialValues) => ({ reduceMotion: (reduceMotion) => ({ duration, initialValues, reduceMotion }) }),
           easing: (easing) => ({
             withInitialValues: (initialValues) => ({
               reduceMotion: (reduceMotion) => ({ duration, easing, initialValues, reduceMotion,
@@ -251,6 +252,11 @@ jest.mock('react-native-reanimated', () => {
       CLAMP: 'clamp',
       EXTEND: 'extend',
       IDENTITY: 'identity',
+    },
+    // Test animations settle immediately. Return the matching color stop.
+    interpolateColor: (value, inputRange, outputRange) => {
+      const index = inputRange.findIndex(input => input >= value);
+      return outputRange[index === -1 ? outputRange.length - 1 : index];
     },
     interpolate: (value, inputRange, outputRange) => {
       if (value <= inputRange[0]) {

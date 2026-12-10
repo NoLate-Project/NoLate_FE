@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Animated, { Easing, FadeIn, interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import CalendarGlassSurface from '../../modules/schedule/components/calendar/CalendarGlassSurface';
+import { InboxTab, InboxTabs } from '../../ui/InboxTabs';
 import type {
   ShareLibraryFilter,
   ShareLibraryItem,
@@ -24,7 +24,6 @@ import { EmptyState, InlineErrorCard, StateView } from './ShareInboxManage';
 import {
   CalendarShareRow,
   ScheduleShareRow,
-  ShareTabButton,
 } from './ShareInboxRows';
 
 const tabContentEntry = FadeIn.duration(140).reduceMotion(ReduceMotion.System);
@@ -42,7 +41,8 @@ type ShareInboxLibraryViewProps = {
   selectedTab: ShareLibraryTab;
   selectedFilter: ShareLibraryFilter;
   activeFilterCount: number;
-  resultCount: number;
+  tabTotal: number;
+  groupColor: string;
   loading: boolean;
   error: string | null;
   hasData: boolean;
@@ -86,7 +86,8 @@ export default function ShareInboxLibraryView({
   selectedTab,
   selectedFilter,
   activeFilterCount,
-  resultCount,
+  tabTotal,
+  groupColor,
   loading,
   error,
   hasData,
@@ -115,6 +116,8 @@ export default function ShareInboxLibraryView({
   const largeText = useWindowDimensions().fontScale > 1.35;
   const pinnedError = !largeText && hasData ? error : null;
   const filterButton = useRef<View>(null);
+  const searchButton = useRef<View>(null);
+  const [searchTab, setSearchTab] = React.useState<ShareLibraryTab | null>(null);
   const recoveryFocus = useRef<'search' | 'filters' | null>(null);
   const [recoveryCount, setRecoveryCount] = React.useState(0);
   useEffect(() => {
@@ -142,13 +145,13 @@ export default function ShareInboxLibraryView({
     const { relation, status, sort } = selectedFilter;
     const previous = previousTabFilters.current[selectedTab];
     previousTabFilters.current[selectedTab] = selectedFilter;
-    if (largeText || !previous || (
+    if (!previous || (
       previous.relation === relation && previous.status === status && previous.sort === sort
     )) return;
 
     tabScrollOffsets.current[selectedTab] = 0;
     list.current?.scrollTo({ y: 0, animated: false });
-  }, [largeText, selectedFilter, selectedTab]);
+  }, [selectedFilter, selectedTab]);
   const listContent = useRef<View>(null);
   const invitationRow = useRef<View | null>(null);
   const revealedInvitation = useRef<string | undefined>(undefined);
@@ -192,104 +195,105 @@ export default function ShareInboxLibraryView({
   const searchLabel = selectedTab === 'schedule' ? '일정 또는 공유자 검색' : '캘린더 또는 소유자 검색';
   const searchPlaceholder = largeText ? `${selectedTab === 'schedule' ? '일정' : '캘린더'} 검색` : searchLabel;
   const updateSearchQuery = (query: string) => {
-    if (!largeText && tabScrollOffsets.current[selectedTab] > 0) {
+    if (tabScrollOffsets.current[selectedTab] > 0) {
       tabScrollOffsets.current[selectedTab] = 0;
       list.current?.scrollTo({ y: 0, animated: false });
     }
     onUpdateQuery(query);
   };
 
-  const filterAction = (
-    <Pressable
-      ref={filterButton}
-      accessibilityRole="button"
-      accessibilityLabel={`공유 목록 필터${
-        activeFilterCount > 0 ? `, ${activeFilterCount}개 적용됨` : ''
-      }`}
-      onPress={onOpenFilters}
-      style={({ pressed }) => [
-        styles.filterIconButton,
-        !largeText && styles.filterButtonStandard,
-        !largeText && { backgroundColor: colors.surface, borderColor: colors.border },
-        { opacity: pressed ? 0.62 : 1 },
-      ]}
-    >
-      <Ionicons
-        name="options-outline"
-        size={20}
-        color={activeFilterCount > 0 ? accent : colors.textPrimary}
-      />
-      {activeFilterCount > 0 ? (
-        <View
-          style={[
-            styles.filterCount,
-            {
-              backgroundColor: accent,
-              borderColor: colors.background,
-            },
-          ]}
+  const showSearch = tabTotal > 0 || selectedFilter.query.length > 0 || activeFilterCount > 0;
+  const emptyTab = hasData && !showSearch;
+  const searchOpen = showSearch && (searchTab === selectedTab || selectedFilter.query.length > 0);
+  const closeSearch = () => {
+    searchInputRef.current?.blur();
+    setSearchTab(null);
+    updateSearchQuery('');
+    requestAnimationFrame(() => {
+      if (searchButton.current) AccessibilityInfo.sendAccessibilityEvent?.(searchButton.current, 'focus');
+    });
+  };
+  const tools = showSearch && (
+    <View style={styles.headerActions}>
+      {!searchOpen && (
+        <Pressable
+          ref={searchButton}
+          accessibilityRole="button"
+          accessibilityLabel={selectedTab === 'schedule' ? '공유 일정 검색' : '공유 캘린더 검색'}
+          onPress={() => setSearchTab(selectedTab)}
+          style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.62 : 1 }]}
         >
-          <Text style={[styles.filterCountText, { color: colors.background }]}>
-            {activeFilterCount}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-  const searchTools = (
-    <View style={[styles.searchTools, !largeText && styles.pinnedSearchTools]}>
-      <View
-        style={[
-          styles.searchField,
-          largeText
-            ? { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }
-            : [styles.searchFieldStandard, { backgroundColor: colors.surface2 }],
-        ]}
+          <Ionicons name="search-outline" size={21} color={colors.textPrimary} />
+        </Pressable>
+      )}
+      <Pressable
+        ref={filterButton}
+        accessibilityRole="button"
+        accessibilityLabel={'공유 목록 필터' + (activeFilterCount > 0 ? ', ' + activeFilterCount + '개 적용됨' : '')}
+        onPress={onOpenFilters}
+        style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.62 : 1 }]}
       >
+        <Ionicons name="options-outline" size={22} color={activeFilterCount > 0 ? accent : colors.textPrimary} />
+        {activeFilterCount > 0 && (
+          <View style={[styles.filterCount, { backgroundColor: accent, borderColor: colors.background }]}>
+            <Text maxFontSizeMultiplier={1} style={[styles.filterCountText, { color: colors.background }]}>
+              {activeFilterCount}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+    </View>
+  );
+  const tabBar = (
+    <InboxTabs tools={tools}>
+      {(['schedule', 'calendar'] as const).map(tab => {
+        const label = tab === 'schedule' ? '일정' : '캘린더';
+        const count = unseenCounts[tab];
+        return (
+          <InboxTab
+            key={tab}
+            label={label}
+            count={count}
+            accessibilityLabel={label + (count > 0 ? ', 미확인 ' + count + '개' : '')}
+            selected={selectedTab === tab}
+            onPress={() => {
+              if (selectedTab === tab) return;
+              searchInputRef.current?.blur();
+              setSearchTab(null);
+              onSelectTab(tab);
+            }}
+          />
+        );
+      })}
+    </InboxTabs>
+  );
+  const searchTools = searchOpen && (
+    <View style={styles.searchTools}>
+      <View style={[styles.searchField, { backgroundColor: colors.surface2 }]}>
         <Ionicons name="search-outline" size={19} color={colors.textSecondary} />
         <TextInput
           ref={searchInputRef}
+          autoFocus={searchTab === selectedTab}
           value={selectedFilter.query}
-          onChangeText={updateSearchQuery}
+          onChangeText={query => {
+            setSearchTab(selectedTab);
+            updateSearchQuery(query);
+          }}
           accessibilityLabel={searchLabel}
           maxFontSizeMultiplier={1.65}
           placeholder={searchPlaceholder}
-          placeholderTextColor={largeText ? colors.inputPlaceholder : colors.textSecondary}
+          placeholderTextColor={colors.textSecondary}
           returnKeyType="search"
           clearButtonMode="while-editing"
           style={[styles.searchInput, { color: colors.textPrimary }]}
         />
       </View>
-      {largeText ? (
-        <CalendarGlassSurface
-          interactive clear variant="bottomBar" tone="softGlass"
-          style={[styles.filterSurface, { borderColor: colors.border }]}
-        >
-          {filterAction}
-        </CalendarGlassSurface>
-      ) : filterAction}
-    </View>
-  );
-  const tabBar = (
-    <View accessibilityRole="tablist" style={[styles.tabBar, !largeText && styles.tabBarStandard]}>
-      <ShareTabButton
-        label="일정"
-        count={unseenCounts.schedule}
-        selected={selectedTab === 'schedule'}
-        accent={accent}
-        colors={colors}
-        standardText={!largeText}
-        onPress={() => onSelectTab('schedule')}
-      />
-      <ShareTabButton
-        label="캘린더"
-        count={unseenCounts.calendar}
-        selected={selectedTab === 'calendar'}
-        accent={accent}
-        colors={colors}
-        standardText={!largeText}
-        onPress={() => onSelectTab('calendar')}
-      />
+      <Pressable
+        accessibilityRole="button" accessibilityLabel="검색 닫기" onPress={closeSearch}
+        style={({ pressed }) => [styles.cancelSearch, { opacity: pressed ? 0.62 : 1 }]}
+      >
+        <Text maxFontSizeMultiplier={1.65} style={[styles.cancelText, { color: accent }]}>취소</Text>
+      </Pressable>
     </View>
   );
 
@@ -300,55 +304,37 @@ export default function ShareInboxLibraryView({
       importantForAccessibility={hasModal ? 'no-hide-descendants' : 'auto'}
     >
       <View style={styles.header}>
-        <CalendarGlassSurface
-          interactive
-          clear
-          glow
-          variant="bottomBar"
-          tone="softGlass"
-          style={[styles.headerGlassButton, { borderColor: colors.border }]}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
+          onPress={onGoBack}
+          style={({ pressed }) => [
+            styles.headerButton,
+            { opacity: pressed ? 0.62 : 1 },
+          ]}
         >
+          <Ionicons
+            name="chevron-back-outline"
+            size={22}
+            color={colors.textPrimary}
+          />
+        </Pressable>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.65} style={[styles.headerTitle, { color: colors.textPrimary }]}>
+          공유함
+        </Text>
+        <View style={styles.headerActions}>
           <Pressable
+            ref={safetyButtonRef}
             accessibilityRole="button"
-            accessibilityLabel="뒤로 가기"
-            onPress={onGoBack}
+            accessibilityLabel="공유 안전 관리"
+            onPress={onOpenSafetyManagement}
             style={({ pressed }) => [
               styles.headerButton,
               { opacity: pressed ? 0.62 : 1 },
             ]}
           >
-            <Ionicons
-              name="chevron-back-outline"
-              size={24}
-              color={colors.textPrimary}
-            />
+            <Ionicons name="shield-checkmark-outline" size={22} color={colors.textPrimary} />
           </Pressable>
-        </CalendarGlassSurface>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.65} style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          공유함
-        </Text>
-        <View style={styles.headerActions}>
-          <CalendarGlassSurface
-            interactive
-            clear
-            glow
-            variant="bottomBar"
-            tone="softGlass"
-            style={[styles.headerGlassButton, { borderColor: colors.border }]}
-          >
-            <Pressable
-              ref={safetyButtonRef}
-              accessibilityRole="button"
-              accessibilityLabel="공유 안전 관리"
-              onPress={onOpenSafetyManagement}
-              style={({ pressed }) => [
-                styles.headerButton,
-                { opacity: pressed ? 0.62 : 1 },
-              ]}
-            >
-              <Ionicons name="shield-checkmark-outline" size={22} color={colors.textPrimary} />
-            </Pressable>
-          </CalendarGlassSurface>
           <Pressable accessibilityRole="button" accessibilityLabel="공유함 새로고침"
             accessibilityState={{ disabled: refreshing, busy: refreshing }}
             disabled={refreshing} onPress={onRefresh}
@@ -358,20 +344,8 @@ export default function ShareInboxLibraryView({
         </View>
       </View>
 
-      {largeText ? (
-        <CalendarGlassSurface
-          clear variant="bottomBar" tone="softGlass"
-          style={[styles.tabSurface, { borderColor: colors.border }]}
-        >
-          {tabBar}
-        </CalendarGlassSurface>
-      ) : (
-        <View style={[styles.tabSurface, styles.tabSurfaceStandard, { backgroundColor: colors.surface2 }]}>
-          {tabBar}
-        </View>
-      )}
-
-      {!largeText && searchTools}
+      {tabBar}
+      {searchTools}
 
       <ScrollView
         ref={list}
@@ -394,19 +368,17 @@ export default function ShareInboxLibraryView({
         }
         contentContainerStyle={[
           styles.content,
-          !largeText && styles.contentBelowSearch,
+          emptyTab && styles.fillEmpty,
           { paddingBottom: Math.max(bottomInset, 18) + (pinnedError ? 68 : 24) },
         ]}
       >
-        {largeText && searchTools}
-
-        <View style={[styles.listToolbar, largeText && selectedTab === "calendar" && styles.listToolbarLarge]}>
-          {largeText || (hasData && resultCount > 0) ? (
-            <Text maxFontSizeMultiplier={1.8} style={[styles.resultLabel, { color: colors.textSecondary }]}>
-              {selectedTab === 'schedule' ? '공유 일정' : '공유 캘린더'} · {resultCount}개
-            </Text>
-          ) : null}
-          {selectedTab === 'calendar' ? (
+        {selectedTab === 'calendar' && (
+          <View style={[styles.listToolbar, largeText && styles.listToolbarLarge]}>
+            {hasData && tabTotal > 0 && (
+              <Text maxFontSizeMultiplier={1.8} style={[styles.groupTitle, { color: colors.textSecondary }]}>
+                {hasQuery || hasResettableFilters ? `결과 ${visibleItems.length}개` : `전체 ${tabTotal}개`}
+              </Text>
+            )}
             <Pressable
               accessibilityRole="button"
               ref={calendarManagerButtonRef}
@@ -425,10 +397,14 @@ export default function ShareInboxLibraryView({
                 캘린더 관리
               </Text>
             </Pressable>
-          ) : null}
-        </View>
+          </View>
+        )}
 
-        <Animated.View key={recoveryCount} entering={hasSwitchedTab.current || recoveryCount > 0 ? tabContentEntry : undefined}>
+        <Animated.View
+          key={recoveryCount}
+          style={emptyTab && styles.fillEmpty}
+          entering={hasSwitchedTab.current || recoveryCount > 0 ? tabContentEntry : undefined}
+        >
           {largeText && error && hasData && !refreshing ? (
             <InlineErrorCard colors={colors} text={error} onRetry={onRefresh} />
           ) : null}
@@ -436,7 +412,7 @@ export default function ShareInboxLibraryView({
           {loading || (refreshing && !hasData) ? (
             <StateView
               colors={colors}
-              text="공유함을 불러오는 중이에요"
+              text="불러오는 중이에요"
               loading
             />
           ) : error && !hasData ? (
@@ -447,7 +423,10 @@ export default function ShareInboxLibraryView({
               accent={accent}
               tab={selectedTab}
               standardText={!largeText}
-              onClearSearch={hasQuery ? () => recover('search', () => updateSearchQuery('')) : undefined}
+              onClearSearch={hasQuery ? () => recover('search', () => {
+                setSearchTab(selectedTab);
+                updateSearchQuery('');
+              }) : undefined}
               onClearFilters={hasResettableFilters ? () => recover('filters', onClearFilters) : undefined}
             />
           ) : selectedTab === 'schedule' ? (
@@ -455,13 +434,15 @@ export default function ShareInboxLibraryView({
               {scheduleGroups.map(group => (
                 <View key={group.label} style={styles.listGroup}>
                   <Text
+                    accessibilityRole="header"
                     style={[styles.groupTitle, { color: colors.textSecondary }]}
                   >
                     {group.label}
                   </Text>
-                  <View>
-                    {group.items.map(item => (
+                  <View style={[styles.rowGroup, { backgroundColor: groupColor }]}>
+                    {group.items.map((item, index) => (
                       <ScheduleShareRow
+                        divider={index > 0}
                         key={item.key}
                         item={item}
                         colors={colors}
@@ -482,9 +463,10 @@ export default function ShareInboxLibraryView({
               ))}
             </View>
           ) : (
-            <View>
-              {visibleItems.map(item => (
+            <View style={[styles.rowGroup, { backgroundColor: groupColor }]}>
+              {visibleItems.map((item, index) => (
                 <CalendarShareRow
+                  divider={index > 0}
                   key={item.key}
                   item={item}
                   colors={colors}

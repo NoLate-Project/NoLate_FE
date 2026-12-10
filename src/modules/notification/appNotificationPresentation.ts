@@ -79,6 +79,13 @@ export function getAppNotificationVisual(type: string): AppNotificationVisual {
     }
 }
 
+/** 원래 순서와 페이지 경계를 유지하고 날짜 그룹이 바뀔 때만 제목을 표시한다. */
+export function notificationSectionTitle(createdAt: string, previous?: string, now = new Date()) {
+    const today = isSameLocalDay(new Date(createdAt), now);
+    if (previous !== undefined && isSameLocalDay(new Date(previous), now) === today) return undefined;
+    return today ? "오늘" : "이전 알림";
+}
+
 export function formatAppNotificationTime(
     value: string,
     nowMs: number = Date.now(),
@@ -94,7 +101,8 @@ export function formatAppNotificationTime(
 
     const now = new Date(nowMs);
     if (isSameLocalDay(date, now)) {
-        return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+        // Shared notifications sit next to the event name. A bare clock looks like its start time.
+        return deltaMs < 0 ? "방금 전" : `${Math.floor(deltaMs / 3_600_000)}시간 전`;
     }
 
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -110,8 +118,4 @@ function isSameLocalDay(left: Date, right: Date): boolean {
     return left.getFullYear() === right.getFullYear()
         && left.getMonth() === right.getMonth()
         && left.getDate() === right.getDate();
-}
-
-function pad2(value: number): string {
-    return String(value).padStart(2, "0");
 }

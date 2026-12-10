@@ -4,6 +4,7 @@ import type { ScheduleSharePermission } from "../modules/schedule/types";
 import {
     addScheduleCalendarMember,
     type ScheduleCalendarMember,
+    type ScheduleCalendarRole,
     type ScheduleShareContentMode,
 } from "./scheduleCalendars";
 import { clearCalendarScheduleCache } from "../modules/schedule/calendarScheduleCache";
@@ -66,12 +67,14 @@ export type ScheduleShareInvitationAcceptResult = {
 };
 
 export type ShareInboxItem = {
+    calendarRole?: ScheduleCalendarRole | null;
     shareId: string;
     resourceType: ShareResourceType;
     resourceId: string;
     title: string;
     color?: string | null;
     ownerMemberId: number;
+    ownerName?: string | null;
     ownerEmail?: string | null;
     permission: ScheduleSharePermission;
     contentMode?: ScheduleShareContentMode;
@@ -85,6 +88,7 @@ export type SharePendingInvitation = {
     title: string;
     color?: string | null;
     ownerMemberId: number;
+    ownerName?: string | null;
     ownerEmail?: string | null;
     permission: ScheduleSharePermission;
     contentMode?: ScheduleShareContentMode;
@@ -294,6 +298,21 @@ export async function revokeCalendarShareInvitation(calendarId: string, invitati
         `/api/schedule-calendars/${calendarId}/invitations/${invitationId}`,
     );
     assertApiSuccess(response);
+}
+
+export type ShareInvitationPreview = {
+    ownerName?: string | null;
+    resourceType: ShareResourceType;
+    permission: GrantableScheduleSharePermission;
+    contentMode: ScheduleShareContentMode;
+    recipientHint: string;
+};
+
+export async function previewShareInvitation(token: string): Promise<ShareInvitationPreview> {
+    const response = await apiGet<ApiEnvelope<ShareInvitationPreview>>(
+        `/api/share-invitations/${encodeURIComponent(token)}/preview`
+    );
+    return unwrapApiResponse(response);
 }
 
 export async function acceptShareInvitation(token: string): Promise<ScheduleShareInvitationAcceptResult> {

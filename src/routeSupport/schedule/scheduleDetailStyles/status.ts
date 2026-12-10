@@ -33,14 +33,14 @@ export function createStatusStyles(options: ScheduleDetailStylesOptions) {
         sheetQuickLabel: {
         fontSize: 10,
         lineHeight: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         sheetQuickValue: {
         marginTop: 1,
         fontSize: 24,
         lineHeight: 29,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
         fontVariant: ["tabular-nums"],
     },
@@ -118,7 +118,7 @@ export function createStatusStyles(options: ScheduleDetailStylesOptions) {
         sheetScheduleOverviewLabel: {
         fontSize: 11,
         lineHeight: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         sheetScheduleOverviewValue: {
@@ -126,7 +126,7 @@ export function createStatusStyles(options: ScheduleDetailStylesOptions) {
         minWidth: 0,
         fontSize: 28,
         lineHeight: 33,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
         fontVariant: ["tabular-nums"],
     },
@@ -146,7 +146,7 @@ export function createStatusStyles(options: ScheduleDetailStylesOptions) {
         sheetSectionTitle: {
         fontSize: 13,
         lineHeight: 18,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: -0.1,
     },
         sheetSharedPeopleSection: {
@@ -209,7 +209,7 @@ export function createStatusStyles(options: ScheduleDetailStylesOptions) {
         minWidth: 0,
         fontSize: 11,
         lineHeight: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     });

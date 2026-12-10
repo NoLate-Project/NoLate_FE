@@ -1,6 +1,6 @@
 import { typography } from "../../../theme/typography";
 import React from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useScheduleFormGroup } from "./ScheduleFormGroup";
 import { useTheme } from "../../../theme/ThemeContext";
@@ -45,6 +45,10 @@ export default function LocationInputRow({
     const { accent, muted } = useScheduleFormGroup();
 
     const hasRoute = !!routeInfo || !!originValue || !!destinationValue;
+    const inDepartureCard = variant === "edit" && durationInTravelDetails;
+    const editingRoute = variant === "edit" && hasRoute && !!onClear;
+    const missingEndpoint = variant === "edit" && !routeInfo && (!originValue || !destinationValue)
+        ? (!destinationValue ? "도착지 선택" : "출발지 선택") : undefined;
     const showEmptyRouteAccent = !hasRoute && !wrapTitle;
     const routeText =
         routeInfo
@@ -60,6 +64,21 @@ export default function LocationInputRow({
     const routeMeta = typeof expectedMinutes === "number"
         ? `${modeText} · 약 ${formatRouteDuration(expectedMinutes)}`
         : modeText;
+    function openRouteActions() {
+        if (Platform.OS === "ios") {
+            ActionSheetIOS.showActionSheetWithOptions({
+                options: ["경로 수정", "경로 지우기", "취소"], destructiveButtonIndex: 1, cancelButtonIndex: 2,
+            }, index => {
+                if (index === 0) onPress();
+                else if (index === 1) onClear?.();
+            });
+            return;
+        }
+        Alert.alert("이동 경로", routeText, [
+            { text: "경로 수정", onPress }, { text: "경로 지우기", style: "destructive", onPress: onClear },
+            { text: "취소", style: "cancel" },
+        ]);
+    }
     return (
         <View style={styles.section}>
             <View
@@ -86,20 +105,23 @@ export default function LocationInputRow({
                         onPress={onPress}
                         style={({ pressed }) => [
                             styles.routeButton,
+                            inDepartureCard && styles.editRoute,
                             hasRoute && onClear
                                 ? styles.routeButtonWithClear
                                 : styles.routeButtonWithoutClear,
                             pressed && styles.pressed,
                         ]}
                     >
-                        {(routeInfo || showEmptyRouteAccent) && (
+                        {!inDepartureCard && (routeInfo || showEmptyRouteAccent) && (
                             <Ionicons accessible={false} name="navigate-outline" size={16} color={accent} />
                         )}
                         <View style={styles.textGroup}>
                             <Text numberOfLines={wrapTitle ? undefined : 2} lineBreakStrategyIOS="hangul-word" style={[styles.routeTitle, { color: colors.textPrimary }]}>
                                 {routeText}
                             </Text>
-                            {hasRoute ? (
+                            {inDepartureCard ? null : hasRoute && missingEndpoint ? (
+                                <Text style={[styles.routeMeta, { color: accent }]}>{missingEndpoint}</Text>
+                            ) : hasRoute ? (
                                 <Text style={[styles.routeMeta, { color: muted }]}>
                                     {durationInTravelDetails ? modeText : routeMeta}
                                 </Text>
@@ -109,28 +131,28 @@ export default function LocationInputRow({
                                 </Text>
                             )}
                         </View>
-                        <View style={!hasRoute && !showEmptyRouteAccent && styles.chevronIcon}>
+                        {!editingRoute && <View style={!hasRoute && !showEmptyRouteAccent && styles.chevronIcon}>
                             <Ionicons
                                 accessible={false}
                                 name="chevron-forward-outline"
                                 size={16}
                                 color={muted}
                             />
-                        </View>
+                        </View>}
                     </Pressable>
                     {hasRoute && onClear ? (
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel="설정한 이동 경로 지우기"
+                            accessibilityLabel={editingRoute ? "이동 경로 더보기" : "설정한 이동 경로 지우기"}
                             hitSlop={{ top: 8, right: 8, bottom: 8, left: 4 }}
-                            onPress={onClear}
+                            onPress={editingRoute ? openRouteActions : onClear}
                             style={styles.clearButton}
                         >
                             <View
                                 testID="location-input-clear-surface"
                                 style={styles.clearIconSurface}
                             >
-                                <Ionicons accessible={false} name="close-outline" size={18} color={muted} />
+                                <Ionicons accessible={false} name={editingRoute ? "ellipsis-horizontal-outline" : "close-outline"} size={editingRoute ? 21 : 18} color={muted} />
                             </View>
                         </Pressable>
                     ) : null}
@@ -174,6 +196,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
         gap: 8,
     },
+    editRoute: { minHeight: 48, paddingTop: 6, paddingBottom: 12 },
     routeButtonWithClear: {
         paddingRight: 2,
     },

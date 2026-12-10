@@ -163,11 +163,7 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         sectionHeader: {
         marginBottom: 9,
     },
-        sectionTitle: {
-        fontSize: 14,
-        lineHeight: 19,
-        fontWeight: "800",
-    },
+        sectionTitle: typography.control,
         inputWrap: {
         minHeight: 124,
         borderRadius: 14,
@@ -177,11 +173,9 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         paddingBottom: 29,
     },
         input: {
+        ...typography.body,
         flex: 1,
         minHeight: 82,
-        fontSize: 15,
-        lineHeight: 22,
-        fontWeight: "400",
         textAlignVertical: "top",
         padding: 0,
     },
@@ -204,9 +198,7 @@ export function createShellInputStyles(options: QuickScheduleModalStylesOptions)
         marginTop: 5,
     },
         textSampleButtonLabel: {
-        fontSize: 12,
-        fontWeight: "700",
-        lineHeight: 16,
+        ...typography.smallControl,
         paddingHorizontal: 12,
         paddingVertical: 7,
         borderRadius: 13,

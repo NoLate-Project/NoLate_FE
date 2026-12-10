@@ -43,3 +43,17 @@ describe("API error contract", () => {
         });
     });
 });
+
+test("로그인 정보 불일치만 입력을 다시 확인하도록 안내한다", () => {
+    for (const errorCode of ["M001", "A003"]) {
+        expect(getAuthErrorPresentation(new ApiResponseError("", { errorCode }), "login").message)
+            .toContain("이메일 또는 비밀번호");
+    }
+    expect(getAuthErrorPresentation(new ApiResponseError("", { status: 500 }), "login").message)
+        .toContain("잠시 후");
+});
+
+test.each(["signup", "social-signup"] as const)("%s 약관 변경은 최신 동의를 안내한다", context => {
+    expect(getAuthErrorPresentation(new ApiResponseError("", { errorCode: "M006" }), context).message)
+        .toBe("최신 약관을 확인하고 다시 동의해 주세요.");
+});

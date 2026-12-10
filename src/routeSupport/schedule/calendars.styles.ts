@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../modules/theme/actions";
 import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -6,7 +7,7 @@ const styles = StyleSheet.create({
     root: { flex: 1 },
     header: { minHeight: 60, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     headerTitle: { ...typography.navigation, flexShrink: 1, textAlign: "center" },
-    iconButton: { width: 44, height: 44, borderRadius: 21, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
+    iconButton: buttonStyles.headerIcon,
     content: { paddingHorizontal: 16, gap: 24 },
     section: { gap: 10 },
     sectionTitle: typography.heading,
@@ -42,12 +43,13 @@ const styles = StyleSheet.create({
     detailBand: { gap: 12 },
     detailLoading: { minHeight: 112, borderTopWidth: 1, paddingTop: 20, alignItems: "center", justifyContent: "center", gap: 10 },
     retryButton: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 },
-    retryText: { fontSize: 12, fontWeight: "800", letterSpacing: 0 },
+    retryText: { ...typography.smallControl, letterSpacing: 0 },
     detailHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+    membersToggle: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
     detailTitle: { fontSize: 22, fontWeight: "700" },
     detailHeaderStacked: { flexDirection: "column", alignItems: "stretch" },
-    shareButton: { minWidth: 92, minHeight: 44, paddingVertical: 7, borderRadius: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-    shareButtonText: { ...typography.control, color: "#FFFFFF" },
+    shareButton: { ...buttonStyles.compact, minWidth: 92, paddingVertical: 7, paddingHorizontal: 12, flexDirection: "row", gap: 6 },
+    shareButtonText: buttonStyles.compactText,
     fieldLabel: { marginTop: 2, fontSize: 12, fontWeight: "700", letterSpacing: 0 },
     scopeSummary: { minHeight: 44, padding: 10, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 8 },
     scopeSummaryStandard: { borderRadius: 12 },

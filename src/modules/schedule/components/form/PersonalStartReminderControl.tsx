@@ -24,4 +24,4 @@ export default function PersonalStartReminderControl({ item }: { item: ScheduleI
         onChange={lead => { save(lead).catch(() => undefined); }} disabled={pending} /></View>;
 }
 
-const styles = StyleSheet.create({ container: { marginHorizontal: 16 } });
+const styles = StyleSheet.create({ container: { marginHorizontal: 20 } });

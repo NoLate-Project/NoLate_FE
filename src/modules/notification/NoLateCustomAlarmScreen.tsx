@@ -23,6 +23,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { startNoLateCustomAlarmAudio, type NoLateCustomAlarmAudioSession } from "./customAlarmAudio";
+import { confirmDepartureWithoutAudience } from "./departureConfirmation";
 import { getNoLateAlarmSoundPreference } from "./customAlarmSounds";
 import {
     canCompleteNoLateCustomAlarmDeparture,
@@ -262,6 +263,13 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
     const completeDeparture = useCallback(async () => {
         if (!canCompleteNoLateCustomAlarmDeparture(presentation) || actionPendingRef.current || completed) return;
         actionPendingRef.current = true;
+        if (!presentation.departureAudience) {
+            const confirmed = await confirmDepartureWithoutAudience().catch(() => false);
+            if (!confirmed || !mountedRef.current || !focusedRef.current) {
+                actionPendingRef.current = false;
+                return;
+            }
+        }
         setPendingAction("depart");
         setErrorMessage(null);
         setDepartureFailed(false);
@@ -285,6 +293,11 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
         }
     }, [completed, onCompleteDeparture, presentation, stopPlayback]);
 
+    const shared = presentation.departureAudience === "participants";
+    const departLabel = pendingAction === "depart" ? "출발 기록 중"
+        : shared ? (departureFailed ? "참여자에게 다시 알리기" : "참여자에게 출발 알리기")
+        : !presentation.departureAudience ? "출발 확인"
+        : departureFailed ? "출발 기록 다시 시도" : "출발했어요";
     const departDisabled = !presentation.canCompleteDeparture || completed || pendingAction !== null;
     const routeDisabled = !presentation.canOpenRoute || pendingAction !== null;
     const formattedTime = formatNoLateAlarmTime(currentTime);
@@ -420,8 +433,10 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                     ) : showDepartureAction ? (
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={departureFailed ? "출발 기록 다시 시도" : "지금 출발 완료"}
-                            accessibilityHint="현재 일정에 출발 완료를 기록합니다"
+                            accessibilityLabel={departLabel}
+                            accessibilityHint={shared ? "내 출발 시각을 참여자에게 알립니다."
+                                : presentation.departureAudience ? "내 출발 시각을 나에게만 기록합니다."
+                                : "출발을 기록하기 전에 공유 범위를 안내합니다."}
                             accessibilityState={{ busy: pendingAction === "depart", disabled: departDisabled }}
                             disabled={departDisabled}
                             onPress={() => {
@@ -443,7 +458,7 @@ export default function NoLateCustomAlarmScreen({ presentation, onClose, onOpenR
                                     color={PRIMARY_BUTTON_FOREGROUND}
                                 />
                             <Text style={styles.primaryButtonText}>
-                                {pendingAction === "depart" ? "출발 기록 중" : departureFailed ? "다시 시도" : "출발했어요"}
+                                {departLabel}
                             </Text>
                         </Pressable>
                     ) : (

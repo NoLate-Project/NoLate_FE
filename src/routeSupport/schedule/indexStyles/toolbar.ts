@@ -144,7 +144,7 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
         gap: 3,
     },
         yearText: {
-        fontWeight: "800",
+        fontWeight: "700",
         fontSize: 18,
     },
         iconButton: {
@@ -283,7 +283,7 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
     },
         dropdownTitle: {
         fontSize: 17,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         dropdownRowDivider: {
@@ -328,7 +328,7 @@ export function createToolbarStyles(options: ScheduleIndexStylesOptions) {
         flex: 1,
         paddingVertical: 0,
         fontSize: 18,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         inlineSearchClear: {

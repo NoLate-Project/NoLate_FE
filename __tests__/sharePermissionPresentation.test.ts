@@ -5,10 +5,10 @@ import {
 
 describe("share permission presentation", () => {
     test.each([
-        ["VIEWER", "보기 공유", "보기 권한"],
-        ["COMMENTER", "보기 공유", "보기 권한"],
-        ["EDITOR", "편집 공유", "편집 가능"],
-        ["OWNER", "소유 공유", "소유 권한"],
+        ["VIEWER", "공유 일정, 보기 전용", "보기 전용"],
+        ["COMMENTER", "공유 일정, 보기 전용", "보기 전용"],
+        ["EDITOR", "공유 일정, 편집 가능", "편집 가능"],
+        ["OWNER", "공유 일정, 소유자", "소유자"],
     ] as const)("reflects %s instead of collapsing permissions", (permission, schedule, category) => {
         expect(getScheduleShareBadgeLabel(permission)).toBe(schedule);
         expect(getCategorySharePermissionLabel(permission)).toBe(category);

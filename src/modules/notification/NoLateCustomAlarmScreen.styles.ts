@@ -1,3 +1,4 @@
+import { typography } from "../theme/typography";
 import { StyleSheet } from "react-native";
 
 export const BACKGROUND = "#0C203B";
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     title: {
         color: TEXT_PRIMARY,
         fontSize: 28,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: -0.75,
         textAlign: "center",
     },
@@ -156,11 +157,10 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
     },
     primaryButtonText: {
+        ...typography.action,
         color: PRIMARY_BUTTON_FOREGROUND,
-        fontSize: 17,
         flexShrink: 1,
         textAlign: "center",
-        fontWeight: "800",
     },
     secondaryActions: {
         flexDirection: "row",

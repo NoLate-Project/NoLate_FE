@@ -86,7 +86,7 @@ export function useScheduleIndexController(
     searchInvalidationKey, setCategoryLoading, setCategoryError,
     categoryRetryKey, setCategoryRetryKey, scheduleCalendars,
     setScheduleCalendars, activeCalendarScope, setActiveCalendarScope,
-    calendarShareTarget, setCalendarShareTarget, searchSequenceRef, searchAbortControllerRef,
+    calendarShareTarget, searchSequenceRef, searchAbortControllerRef,
     handledSearchRetryKeyRef, searchResultCacheRef, keyboardVisible,
     setKeyboardVisible, firstDay, setFirstDay,
     calendarScopeSelectorVisible, setCalendarScopeSelectorVisible,
@@ -774,13 +774,10 @@ export function useScheduleIndexController(
       yearOverviewVisible,
     });
   const calendarActions = useScheduleIndexCalendarActions({
-    calendarShareTarget,
     closeToolbarMenu,
     firstDayStorageKey: CALENDAR_FIRST_DAY_STORAGE_KEY,
     setCalendarScopeSelectorVisible,
-    setCalendarShareTarget,
     setFirstDay,
-    setScheduleCalendars,
   });
   const {
     openAccountSettings,

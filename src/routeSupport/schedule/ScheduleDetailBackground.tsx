@@ -1,4 +1,5 @@
 import { getAlarmTravelMinutes } from "../../modules/schedule/scheduleAlarmEstimate";
+import { detailRouteEntry } from "../../modules/schedule/detailRouteEntry";
 import { getScheduleTravelClock } from "../../modules/schedule/scheduleTravelClock";
 import { getExternalMapRoute, mapPlaceLabel } from "../../modules/schedule/externalMapRoute";
 import { getDepartureAlertLabel } from "../../modules/schedule/plainScheduleDetailPresentation";
@@ -235,6 +236,8 @@ export function ScheduleDetailBackground({
           advertisingEnabled={presentation.scheduleScreenVisible && !presentation.internalPreviewItem && !presentation.navigationMode && !presentation.departureAlarmTap && !presentation.liveActivityEntry && !editing}
           item={item}
           travelClock={travelClock}
+          onChangeAssignment={editing ? undefined : presentation.changeAssignment}
+          onRefreshAssignment={() => presentation.setRetryKey(key => key + 1)}
           onAddMemo={presentation.canEditSchedule ? () => presentation.openScheduleEditor("memo") : undefined}
           contentTopInset={
             plainHeaderHeight + PLAIN_SCHEDULE_DETAIL_CONTENT_GAP
@@ -252,6 +255,8 @@ export function ScheduleDetailBackground({
             sharedDeparture || canSetPersonalRoute
               ? {
                   departureAction: externalRoute ? undefined : departureAction,
+                  setupOnly: !externalRoute && !routeSavePending && !canRetryRouteSave && !routeSaveConfirmed &&
+                    !actualDeparture && !alarmEnabled,
                   mapSummary: externalRoute && !routeSavePending && !routeSaveConfirmed && !canRetryRouteSave ? {
                     mode: externalRoute.mode,
                     origin: mapPlaceLabel(externalRoute.origin),
@@ -265,7 +270,8 @@ export function ScheduleDetailBackground({
                   } : undefined,
                   statusLabel: routeSavePending ? '저장 중' : canRetryRouteSave ? '저장하지 못했어요'
                     : routeSaveConfirmed ? '저장했어요' : actualDeparture ? '출발 완료' : alarmEnabled ? '출발 알림 켜짐' : '출발 알림 꺼짐',
-                  actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '길찾기' : '출발 알림 설정',
+                  actionLabel: canRetryRouteSave ? '다시 시도' : externalRoute ? '길안내 앱 선택'
+                    : detailRouteEntry(item, presentation.canEditSchedule).label,
                   pending: routeSavePending,
                   confirmed: routeSaveConfirmed && !routeSavePending && !canRetryRouteSave,
                   onPress: canRetryRouteSave ? retryRouteSave : externalRoute ? () => setChooser("manual") : openCurrentRoutePlanner,

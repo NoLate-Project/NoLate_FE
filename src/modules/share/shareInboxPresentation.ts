@@ -5,7 +5,8 @@ import type {
   ShareResourceType,
   ScheduleShare,
 } from '../../api/scheduleSharing';
-import type { ScheduleCalendar } from '../../api/scheduleCalendars';
+import { publicAccountText } from '../auth/accountDisplay';
+import type { ScheduleCalendar, ScheduleCalendarRole } from '../../api/scheduleCalendars';
 import type {
   ScheduleItem,
   ScheduleShareContentMode,
@@ -35,8 +36,10 @@ export type ShareLibraryItem = {
   color?: string | null;
   relation: Exclude<ShareLibraryRelation, 'all'>;
   permission: ScheduleSharePermission;
+  calendarRole?: ScheduleCalendarRole;
   contentMode?: ScheduleShareContentMode;
   ownerMemberId?: number;
+  ownerName?: string | null;
   ownerEmail?: string | null;
   isPending: boolean;
   isUnseen: boolean;
@@ -187,7 +190,7 @@ function calendarMemberCount(
 
 function ownerSearchText(shares: ScheduleShare[]) {
   return shares
-    .map(share => share.targetEmail?.trim() || `회원 ${share.targetMemberId}`)
+    .map(share => publicAccountText(share.targetEmail) || `회원 ${share.targetMemberId}`)
     .join(' ');
 }
 
@@ -224,8 +227,10 @@ export function buildShareLibraryItems({
         now,
       );
       const departure = getDeparturePresentation(schedule);
+      const ownerName = publicAccountText(invitation.ownerName);
+      const ownerEmail = publicAccountText(invitation.ownerEmail);
       const ownerLabel =
-        invitation.ownerEmail?.trim() || `회원 ${invitation.ownerMemberId}`;
+        [ownerName, ownerEmail].filter(Boolean).join(" ").trim() || `회원 ${invitation.ownerMemberId}`;
 
       return {
         key: `invitation:${invitation.id}`,
@@ -238,7 +243,8 @@ export function buildShareLibraryItems({
         permission: invitation.permission,
         contentMode: invitation.contentMode,
         ownerMemberId: invitation.ownerMemberId,
-        ownerEmail: invitation.ownerEmail,
+        ownerName,
+        ownerEmail,
         isPending: true,
         isUnseen: !seenKeySet.has(`invitation:${invitation.id}`),
         shareCount: 0,
@@ -269,8 +275,13 @@ export function buildShareLibraryItems({
         now,
       );
       const departure = getDeparturePresentation(schedule);
+      const calendar = share.resourceType === 'CALENDAR'
+        ? calendars.find(item => String(item.id) === share.resourceId)
+        : undefined;
+      const ownerName = publicAccountText(share.ownerName);
+      const ownerEmail = publicAccountText(share.ownerEmail);
       const ownerLabel =
-        share.ownerEmail?.trim() || `회원 ${share.ownerMemberId}`;
+        [ownerName, ownerEmail].filter(Boolean).join(" ").trim() || `회원 ${share.ownerMemberId}`;
 
       return {
         key: `share:${share.shareId}`,
@@ -283,7 +294,9 @@ export function buildShareLibraryItems({
         permission: share.permission,
         contentMode: share.contentMode,
         ownerMemberId: share.ownerMemberId,
-        ownerEmail: share.ownerEmail,
+        ownerName,
+        ownerEmail,
+        calendarRole: share.calendarRole ?? calendar?.myRole,
         isPending: false,
         isUnseen: !seenKeySet.has(`share:${share.shareId}`),
         sharedAt: share.sharedAt,
@@ -292,11 +305,7 @@ export function buildShareLibraryItems({
         activeInvitations: [],
         schedule,
         nextSchedule,
-        memberCount: calendarMemberCount(
-          share.resourceType,
-          share.resourceId,
-          calendars,
-        ),
+        memberCount: calendar?.memberCount,
         routeState: getRouteState(schedule, share.contentMode, now),
         ...departure,
         searchText: `${share.title} ${ownerLabel}`.toLocaleLowerCase(),

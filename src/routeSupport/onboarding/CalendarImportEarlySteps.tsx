@@ -82,10 +82,10 @@ export default function CalendarImportEarlySteps({
         <View style={styles.introPreviewWrap}>
           <View style={styles.introPreviewHeading}>
             <Text accessibilityRole="header" style={styles.introTitle}>
-              약속 시간에 맞춰{'\n'}출발해요
+              언제 출발할지{'\n'}알려드려요
             </Text>
             <Text lineBreakStrategyIOS="hangul-word" style={styles.subtitle}>
-              캘린더에서 일정을 가져오고, 경로를 추가해 출발 알림을 받아요.
+              캘린더에서 일정을 가져온 뒤 경로를 설정하면 출발 알림을 받을 수 있어요.
             </Text>
           </View>
 

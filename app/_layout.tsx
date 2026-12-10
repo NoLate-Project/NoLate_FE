@@ -3,7 +3,7 @@ import { AuthFormDraftsProvider } from "../src/modules/auth/AuthFormDrafts";
 import { useSystemReduceMotion } from "../src/modules/performance/useSystemReduceMotion";
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Redirect, Stack, useRouter, useSegments } from "expo-router";
-import { Alert, Animated, AppState, Easing, InteractionManager, Platform, StatusBar, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Alert, Animated, AppState, Easing, InteractionManager, Platform, StatusBar, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { BrandedLoadingState } from "../src/ui/BrandedLoader";
@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../src/modules/auth/AuthContext";
 import {
     createPendingPushNavigationQueue,
+    sharedCalendarRoute,
     createScheduleDetailRoute,
     isPushNavigationReady,
     type PushNavigationTarget,
@@ -119,7 +120,7 @@ export default function RootLayout() {
                     ? { ...route, params: { ...route.params, departureAlarmTap: target.departureAlarmTap } } : route);
                 return;
             }
-            router.push("/share/inbox");
+            router.push(target.calendarId ? sharedCalendarRoute(target.calendarId) : "/share/inbox");
         });
     }, [router]);
 
@@ -233,8 +234,8 @@ export default function RootLayout() {
                     (scheduleId, guidanceSession, departureAlarmTap) => {
                         openOrDeferPushTarget({ kind: "scheduleDetail", scheduleId, guidanceSession, departureAlarmTap });
                     },
-                    () => {
-                        openOrDeferPushTarget({ kind: "shareInbox" });
+                    calendarId => {
+                        openOrDeferPushTarget({ kind: "shareInbox", calendarId });
                     },
                     ({ scheduleId, message }) => {
                         InteractionManager.runAfterInteractions(() => {
@@ -522,7 +523,6 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
                         accessibilityLabel="NoLate를 준비하고 있어요"
                         title="NoLate를 준비하고 있어요"
                     />
-                    <Text style={[styles.startupDataCredit, { color: colors.textSecondary }]}>철도 선로 © OpenStreetMap</Text>
                 </Animated.View>
             )}
         </View>
@@ -530,12 +530,6 @@ function RootNavigator({ isLoading }: { isLoading: boolean }) {
 }
 
 const styles = StyleSheet.create({
-    startupDataCredit: {
-        position: "absolute",
-        bottom: 40,
-        alignSelf: "center",
-        fontSize: 12,
-    },
     gestureRoot: {
         flex: 1,
     },

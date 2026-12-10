@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import React, { useEffect, useState } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -186,7 +187,7 @@ const styles = StyleSheet.create({
     sections: { gap: 18 },
     section: { gap: 8 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 16 },
-    label: { fontSize: 16, fontWeight: "700" },
+    label: typography.value,
     lockRow: {
         minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12,
         borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12,
@@ -212,7 +213,7 @@ const styles = StyleSheet.create({
         paddingVertical: 7,
         paddingHorizontal: 4,
     },
-    optionLabel: { fontSize: 14, fontWeight: "800", textAlign: "center" },
+    optionLabel: { fontSize: 14, fontWeight: "600", textAlign: "center" },
     outlinedOption: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12 },
     pressed: { opacity: 0.62 },
 });

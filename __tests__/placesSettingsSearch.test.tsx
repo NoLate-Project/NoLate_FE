@@ -2,6 +2,7 @@ import { Alert } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import { createFavoritePlaceCategoryToApi, getFavoritePlaceCategoriesFromApi } from "../src/api/favoritePlaces";
 import { searchAddressByKeyword, type PlaceSearchItem } from "../src/modules/map/routingService";
+import { saveFavoriteDepartureFavorite, saveFavoriteDeparturePlace } from "../src/modules/schedule/favoriteDeparture";
 import { usePlacesSettings } from "../src/routeSupport/settings/usePlacesSettings";
 
 jest.mock("expo-router", () => ({ useRouter: () => ({}) }));
@@ -14,7 +15,7 @@ jest.mock("../src/api/favoritePlaces", () => ({
     createFavoritePlaceCategoryToApi: jest.fn(),
 }));
 jest.mock("../src/modules/map/routingService", () => ({ searchAddressByKeyword: jest.fn() }));
-jest.mock("../src/modules/schedule/favoriteDeparture", () => ({}));
+jest.mock("../src/modules/schedule/favoriteDeparture", () => ({ saveFavoriteDepartureFavorite: jest.fn(), saveFavoriteDeparturePlace: jest.fn() }));
 jest.mock("../src/modules/theme/ThemeContext", () => ({ useTheme: () => ({ mode: "light", colors: {} }) }));
 
 it("isolates searches across sheets and keeps the selected result when returning from the editor", async () => {
@@ -61,7 +62,7 @@ it("isolates searches across sheets and keeps the selected result when returning
         expect(current.searchResults).toEqual([]);
         expect(current.searchCompleted).toBe(false);
         search.mockResolvedValueOnce([]);
-        await act(async () => { await current.performSearch(true); });
+        await act(async () => { await current.performSearch(); });
         expect(current.searchCompleted).toBe(true);
         expect(current.searchResults).toEqual([]);
         expect(alert).not.toHaveBeenCalled();
@@ -113,5 +114,55 @@ it("returns from category creation to the same favorite draft and search results
         expect(current.searchResults).toEqual([place]);
     } finally {
         await act(async () => { renderer?.unmount(); });
+    }
+});
+
+it("keeps the query and matches if saving fails, ignores repeat taps, and closes on retry", async () => {
+    const place = { name: "시청역", address: "서울 중구", lat: 37.5657, lng: 126.9768 };
+    const search = jest.mocked(searchAddressByKeyword);
+    const save = jest.mocked(saveFavoriteDeparturePlace);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    let current!: ReturnType<typeof usePlacesSettings>;
+    let renderer: ReturnType<typeof TestRenderer.create> | undefined;
+    function Harness() {
+        current = usePlacesSettings();
+        return null;
+    }
+    try {
+        await act(async () => { renderer = TestRenderer.create(<Harness />); });
+        expect(current.categoryTabs.some(tab => tab.kind === "default-address")).toBe(false);
+        act(() => { current.openSearch("default"); current.changeSearchQuery(" 역 "); });
+        search.mockClear();
+        await act(async () => { await current.performSearch(); });
+        expect(search).not.toHaveBeenCalled();
+        act(() => { current.changeSearchQuery(place.name); });
+        search.mockResolvedValueOnce([place]);
+        await act(async () => { await current.performSearch(); });
+        save.mockRejectedValueOnce(new Error("다시 시도해 주세요."));
+        await act(async () => {
+            const first = current.chooseSearchResult(place);
+            current.chooseSearchResult(place);
+            await first;
+        });
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(alert).toHaveBeenCalledWith("기본 출발지를 설정하지 못했어요", expect.any(String));
+        expect(current.searchQuery).toBe(place.name);
+        expect(current.searchResults).toEqual([place]);
+        expect(current.sheet?.kind).toBe("search");
+        expect(current.busyKey).toBeNull();
+        save.mockResolvedValueOnce(place);
+        await act(async () => { await current.chooseSearchResult(place); });
+        expect(current.sheet).toBeNull();
+
+        act(() => { current.openSearch("default"); });
+        const favorite = { ...place, id: "9" };
+        jest.mocked(saveFavoriteDepartureFavorite).mockRejectedValueOnce(new Error("실패")).mockResolvedValueOnce(place);
+        await act(async () => { await current.chooseFavoriteAsDefault(favorite); });
+        expect(current.sheet?.kind).toBe("search");
+        await act(async () => { await current.chooseFavoriteAsDefault(favorite); });
+        expect(current.sheet).toBeNull();
+    } finally {
+        await act(async () => { renderer?.unmount(); });
+        alert.mockRestore();
     }
 });

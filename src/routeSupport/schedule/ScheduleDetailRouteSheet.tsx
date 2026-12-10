@@ -1,7 +1,7 @@
+import { actions } from '../../modules/theme/actions';
 // Lucian UX/UI Prompt #336 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#336
 import { getImportedTicket } from '../../modules/schedule/importedTicket';
 import { ImportedTicketDisclosure } from '../../modules/schedule/components/detail/ImportedTicketSummary';
-import ScheduleSharingInformation from '../../modules/schedule/components/detail/ScheduleSharingInformation';
 import React, { useCallback, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { consumeDepartureGuidanceTap } from '../../modules/notification/customAlarmCapability';
 import { getExternalMapRoute } from '../../modules/schedule/externalMapRoute';
@@ -1103,7 +1103,6 @@ export function ScheduleDetailRouteSheet({
                   />
                 </View>
               )}
-              {expanded && <ScheduleSharingInformation item={item} />}
               {sharedDeparture && (
                 <View
                   style={[
@@ -1238,7 +1237,7 @@ const navigationStyles = StyleSheet.create({
   browseDeparture: { flex: 1, alignItems: 'stretch' },
   browseButtonLabel: { fontSize: 15, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
   browseStartButton: { alignSelf: 'stretch', maxWidth: '100%', minHeight: 48, marginBottom: 0, borderRadius: 12 },
-  browsePlannerButton: { flex: 1, flexDirection: 'row', gap: 8, backgroundColor: '#246BFE' },
+  browsePlannerButton: { flex: 1, flexDirection: 'row', gap: 8, backgroundColor: actions.primary },
   dock: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 29, borderTopWidth: StyleSheet.hairlineWidth },
   dockRow: { minHeight: 64, paddingLeft: 8, paddingRight: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 4 },
   activeHandle: { justifyContent: 'center', paddingHorizontal: 0 },

@@ -1,3 +1,4 @@
+import { actions } from '../../../theme/actions';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -21,13 +22,12 @@ import CategoryPickerRow from './CategorySelectBox';
 import LocationInputRow from './LocationInputRow';
 import NotificationSettingsCard from './NotificationSettingsCard';
 import { ScheduleRouteDraftNotice } from './ScheduleRouteDraftNotice';
-import ScheduleCalendarSelectBox from './ScheduleCalendarSelectBox';
+import ScheduleCalendarSelectBox, { ScheduleCategoryField, stackScheduleFields } from './ScheduleCalendarSelectBox';
 import ScheduleAddDateTimeSection from './ScheduleAddDateTimeSection';
 import { useScheduleFormGroup } from './ScheduleFormGroup';
 import { getScheduleRouteCardScrollOffset } from './scheduleRouteCardPosition';
 
 import {
-  FORM_ACCENT,
   MORPH_CLOSE_TARGET_WIDTH,
   MORPH_SOURCE_HEIGHT,
   MORPH_SOURCE_WIDTH,
@@ -332,9 +332,8 @@ export default function ScheduleNewModal({
         styles.saveBtn,
         largeText && styles.saveBtnLarge,
         {
-          backgroundColor: saveBackgroundColor,
-          borderColor: saveBackgroundColor,
-          opacity: pressed && !saveDisabled ? 0.82 : 1,
+          backgroundColor: pressed && !saveDisabled ? actions.pressed : saveBackgroundColor,
+          borderColor: pressed && !saveDisabled ? actions.pressed : saveBackgroundColor,
         },
       ]}
     >
@@ -385,6 +384,24 @@ export default function ScheduleNewModal({
         </Pressable>
       </View>
     </View>
+  );
+
+  const showCalendar = calendars && (writableCalendars.length > 0 || calendarId != null);
+  const calendarTitle = calendarId == null ? (category?.shared ? '공유받은 카테고리' : '개인 일정')
+    : writableCalendars.find(calendar => calendar.id === calendarId)?.title;
+  const stacked = !showCalendar || stackScheduleFields(windowWidth, fontScale, calendarTitle, category?.title);
+  const categoryField = (
+    <ScheduleCategoryField
+      prefix="schedule-add"
+      triggerRef={categoryTriggerRef}
+      title={category?.title}
+      color={category?.color}
+      stacked={stacked}
+      expanded={categoryPickerOpen}
+      disabled={!canOpenCategories}
+      rotation={categoryChevronRotation}
+      onPress={toggleCategory}
+    />
   );
 
   return (
@@ -554,58 +571,6 @@ export default function ScheduleNewModal({
                             { color: colors.textPrimary },
                           ]}
                         />
-                        <Pressable
-                          ref={categoryTriggerRef}
-                          accessibilityRole="button"
-                          accessibilityLabel={`카테고리 선택, 현재 ${
-                            category?.title ?? '없음'
-                          }`}
-                          accessibilityState={{
-                            expanded: categoryPickerOpen,
-                            disabled: !canOpenCategories,
-                          }}
-                          onPress={toggleCategory}
-                          disabled={!canOpenCategories}
-                          hitSlop={{ top: 7, right: 4, bottom: 7, left: 4 }}
-                          style={({ pressed }) => [
-                            styles.categoryInlineChip,
-                            largeText && styles.categoryInlineChipLarge,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.categoryInlineDot,
-                              { backgroundColor: category?.color ?? '#8E8E93' },
-                            ]}
-                          />
-                          <Text
-                            numberOfLines={largeText ? undefined : 1}
-                            lineBreakStrategyIOS="hangul-word"
-                            style={[
-                              styles.categoryInlineText,
-                              { color: colors.textPrimary },
-                            ]}
-                          >
-                            {largeText && category ? `카테고리 · ${category.title}` : category?.title ?? '카테고리'}
-                          </Text>
-                          <Animated.View
-                            testID="schedule-add-category-chevron"
-                            style={[
-                              styles.categoryInlineChevron,
-                              {
-                                transform: [{ rotate: categoryChevronRotation }],
-                              },
-                            ]}
-                          >
-                            <Ionicons
-                              accessible={false}
-                              name="chevron-down-outline"
-                              size={13}
-                              color={categoryPickerOpen ? FORM_ACCENT : muted}
-                            />
-                          </Animated.View>
-                        </Pressable>
                       </View>
 
                       {formError ? (
@@ -620,6 +585,30 @@ export default function ScheduleNewModal({
                         </Text>
                       ) : null}
 
+                      <View style={divider} />
+                      {showCalendar ? (
+                        <View pointerEvents={submitting ? 'none' : 'auto'}>
+                          <ScheduleCalendarSelectBox
+                            stacked={stacked}
+                            categoryField={categoryField}
+                            calendars={writableCalendars}
+                            value={calendarId}
+                            optionWidth={largeText ? Math.max(160, windowWidth - 96) : undefined}
+                            directShare={calendarId == null && category?.shared}
+                            expanded={calendarOpen}
+                            onExpandedChange={open => {
+                              if (open) setCategoryPickerOpen(false);
+                              setCalendarOpen(open);
+                            }}
+                            onChange={id => {
+                              if (id === calendarId) return;
+                              markFormDirty();
+                              setFormError(null);
+                              selectCalendar(id);
+                            }}
+                          />
+                        </View>
+                      ) : categoryField}
                       <Animated.View
                         testID="schedule-add-category-picker-slot"
                         style={{ marginBottom: categoryPickerMarginBottom }}
@@ -640,28 +629,6 @@ export default function ScheduleNewModal({
                             : undefined}
                         />
                       </Animated.View>
-                      {calendars && (writableCalendars.length > 0 || calendarId != null) && (
-                        <View pointerEvents={submitting ? 'none' : 'auto'}>
-                          <View style={divider} />
-                          <ScheduleCalendarSelectBox
-                            calendars={writableCalendars}
-                            value={calendarId}
-                            optionWidth={largeText ? Math.max(160, windowWidth - 96) : undefined}
-                            directShare={calendarId == null && category?.shared}
-                            expanded={calendarOpen}
-                            onExpandedChange={open => {
-                              if (open) setCategoryPickerOpen(false);
-                              setCalendarOpen(open);
-                            }}
-                            onChange={id => {
-                              if (id === calendarId) return;
-                              markFormDirty();
-                              setFormError(null);
-                              selectCalendar(id);
-                            }}
-                          />
-                        </View>
-                      )}
                     </View>
 
                     <ScheduleAddDateTimeSection controller={controller} largeText={largeText} />
@@ -690,6 +657,8 @@ export default function ScheduleNewModal({
 
                       {routeReady && (
                         <NotificationSettingsCard
+                          inlinePermission
+                          variant="flat"
                           routeReady={routeReady}
                           enabled={notificationEnabled}
                           alertMode={alertMode}

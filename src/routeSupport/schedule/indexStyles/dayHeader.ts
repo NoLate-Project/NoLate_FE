@@ -148,7 +148,7 @@ export function createDayHeaderStyles(options: ScheduleIndexStylesOptions) {
         dayAllDayLabel: {
         width: 40,
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         dayAllDayItems: {
@@ -178,7 +178,7 @@ export function createDayHeaderStyles(options: ScheduleIndexStylesOptions) {
         dayAllDayTitle: {
         flexShrink: 1,
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     });

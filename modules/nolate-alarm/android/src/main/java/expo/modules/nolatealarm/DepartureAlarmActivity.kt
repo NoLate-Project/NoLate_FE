@@ -1,6 +1,7 @@
 package expo.modules.nolatealarm
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.media.AudioManager
@@ -13,6 +14,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
@@ -20,6 +22,13 @@ import java.text.DateFormat
 import java.util.Date
 
 class DepartureAlarmActivity : Activity() {
+  private var confirmation: AlertDialog? = null
+
+  override fun onDestroy() {
+    confirmation?.dismiss()
+    super.onDestroy()
+  }
+
   private var currentAlarm: StoredAlarm? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +59,7 @@ class DepartureAlarmActivity : Activity() {
   }
 
   private fun renderIntent(sourceIntent: Intent?) {
+    confirmation?.dismiss()
     val alarmId = sourceIntent?.getStringExtra(AlarmContract.EXTRA_ALARM_ID)
       ?: run {
         finish()
@@ -78,7 +88,8 @@ class DepartureAlarmActivity : Activity() {
     currentAlarm = alarm
     when (sourceIntent.action) {
       AlarmContract.ACTION_DEPART -> {
-        handleDepart(alarm)
+        setContentView(createContent(alarm))
+        confirmDeparture(alarm)
         return
       }
       AlarmContract.ACTION_OPEN_ROUTE -> {
@@ -114,10 +125,16 @@ class DepartureAlarmActivity : Activity() {
           insets
         }
       }
-      setOnClickListener { handleOpenRoute(alarm) }
+    }
+    val scroll = ScrollView(this).apply { isFillViewport = true }
+    root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    val content = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER_HORIZONTAL
     }
 
-    root.addView(TextView(this).apply {
+    scroll.addView(content)
+    content.addView(TextView(this).apply {
       text = DateFormat.getTimeInstance(DateFormat.SHORT).format(
         Date(alarm.effectiveTriggerAtMillis)
       )
@@ -125,29 +142,35 @@ class DepartureAlarmActivity : Activity() {
       setTextColor(getColor(R.color.nolate_alarm_text))
       gravity = Gravity.CENTER
     })
-    root.addView(TextView(this).apply {
+    content.addView(TextView(this).apply {
       text = alarm.title ?: getString(R.string.nolate_alarm_title)
       textSize = 26f
       setTextColor(getColor(R.color.nolate_alarm_text))
       gravity = Gravity.CENTER
       setPadding(0, dp(24), 0, dp(8))
     })
-    root.addView(TextView(this).apply {
+    content.addView(TextView(this).apply {
       text = alarm.body ?: getString(R.string.nolate_alarm_body)
       textSize = 16f
       setTextColor(getColor(R.color.nolate_alarm_text_secondary))
       gravity = Gravity.CENTER
     })
-    root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
+    content.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
 
-    root.addView(createButton(
+    content.addView(createButton(
       getString(R.string.nolate_alarm_depart),
       getColor(R.color.nolate_alarm_primary)
     ) {
-      handleDepart(alarm)
+      confirmDeparture(alarm)
+    })
+    content.addView(createButton(
+      getString(R.string.nolate_alarm_open_route),
+      getColor(R.color.nolate_alarm_surface)
+    ) {
+      handleOpenRoute(alarm)
     })
     if (AlarmSnoozePolicy.isAvailable(alarm)) {
-      root.addView(createButton(
+      content.addView(createButton(
         getString(R.string.nolate_alarm_snooze),
         getColor(R.color.nolate_alarm_surface)
       ) {
@@ -176,12 +199,15 @@ class DepartureAlarmActivity : Activity() {
       text = label
       textSize = 17f
       isAllCaps = false
-      setTextColor(getColor(R.color.nolate_alarm_text))
-      setBackgroundColor(backgroundColor)
+      setTextColor(getColor(if (backgroundColor == getColor(R.color.nolate_alarm_primary))
+        R.color.nolate_alarm_background else R.color.nolate_alarm_text))
+      minHeight = dp(56)
+      setPadding(dp(12), dp(12), dp(12), dp(12))
+      backgroundTintList = android.content.res.ColorStateList.valueOf(backgroundColor)
       setOnClickListener { onClick() }
       layoutParams = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
-        dp(56)
+        ViewGroup.LayoutParams.WRAP_CONTENT
       ).apply {
         topMargin = dp(12)
       }
@@ -203,6 +229,18 @@ class DepartureAlarmActivity : Activity() {
         .putExtra(AlarmContract.EXTRA_GENERATION, alarm.generation)
         .putExtra(AlarmContract.EXTRA_TRIGGER_AT, alarm.effectiveTriggerAtMillis)
     )
+  }
+
+  private fun confirmDeparture(alarm: StoredAlarm) {
+    if (confirmation?.isShowing == true) return
+    confirmation = showDepartureConfirmation {
+      // Another occurrence or a cancellation may have arrived while the dialog was open.
+      if (currentAlarm !== alarm) return@showDepartureConfirmation
+      val current = DepartureAlarmCoordinator(this).findCurrentForIntent(
+        alarm.alarmId, alarm.generation, alarm.effectiveTriggerAtMillis
+      )
+      if (current?.state == StoredAlarmState.FIRING) handleDepart(current) else finish()
+    }
   }
 
   private fun handleDepart(alarm: StoredAlarm) {

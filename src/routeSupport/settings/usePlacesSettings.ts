@@ -49,7 +49,7 @@ import {
 const EMPTY_SEARCH_RESULTS: PlaceSearchItem[] = [];
 
 /**
- * 내 장소 화면의 조회, 검색, 기본주소, 즐겨찾기·카테고리 변경 상태를 관리합니다.
+ * 내 장소 화면의 조회, 검색, 기본 출발지, 즐겨찾기·카테고리 변경 상태를 관리합니다.
  * 화면 컴포넌트에는 렌더링과 접근성 구조만 남기고 비동기 요청의 최신성 및 낙관적 정렬 복구를 이 훅에서 책임집니다.
  */
 export function usePlacesSettings() {
@@ -70,7 +70,7 @@ export function usePlacesSettings() {
     const [searchMatches, setSearchMatches] = useState<PlaceSearchItem[] | null>(null);
     const [searching, setSearching] = useState(false);
     const searchRequestIdRef = useRef(0);
-    const [selectedCategoryKey, setSelectedCategoryKey] = useState<string>(DEFAULT_ADDRESS_FAVORITE_TAB_ID);
+    const [selectedCategoryKey, setSelectedCategoryKey] = useState<string>(UNCATEGORIZED_FAVORITE_TAB_ID);
     const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
     const categoryContentEntrance = useRef(new Animated.Value(1)).current;
     const categoryTransitionDirectionRef = useRef<1 | -1>(1);
@@ -141,8 +141,7 @@ export function usePlacesSettings() {
         };
     }, [isFocused, loadPlaces]);
 
-    const selectedCategoryId = selectedCategoryKey !== DEFAULT_ADDRESS_FAVORITE_TAB_ID
-        && selectedCategoryKey !== UNCATEGORIZED_FAVORITE_TAB_ID
+    const selectedCategoryId = selectedCategoryKey !== UNCATEGORIZED_FAVORITE_TAB_ID
         ? selectedCategoryKey
         : undefined;
     const selectedCategory = useMemo(
@@ -160,7 +159,8 @@ export function usePlacesSettings() {
         return [{ ...defaultOrigin, defaultOrigin: true }, ...normalizedFavorites];
     }, [defaultOrigin, favorites]);
     const categoryTabs = useMemo(() => {
-        const tabs = buildFavoritePlaceTabs(favoritesWithDefaultOrigin, categories);
+        const tabs = buildFavoritePlaceTabs(favoritesWithDefaultOrigin, categories)
+            .filter(tab => tab.id !== DEFAULT_ADDRESS_FAVORITE_TAB_ID);
         if (!tabs.some((tab) => tab.id === UNCATEGORIZED_FAVORITE_TAB_ID)) {
             tabs.push({
                 id: UNCATEGORIZED_FAVORITE_TAB_ID,
@@ -206,7 +206,7 @@ export function usePlacesSettings() {
 
     useEffect(() => {
         if (selectedCategoryId && !selectedCategory) {
-            setSelectedCategoryKey(DEFAULT_ADDRESS_FAVORITE_TAB_ID);
+            setSelectedCategoryKey(UNCATEGORIZED_FAVORITE_TAB_ID);
         }
     }, [selectedCategory, selectedCategoryId]);
 
@@ -241,14 +241,10 @@ export function usePlacesSettings() {
         void loadPlaces(false);
     }, [loadPlaces]);
 
-    const performSearch = useCallback(async (showInlineResults = false) => {
+    const performSearch = useCallback(async () => {
         if (sheet?.kind !== "search") return;
         const query = searchQuery.trim();
-        if (query.length < 2) {
-            Alert.alert("검색어를 확인해 주세요", "장소명이나 주소를 두 글자 이상 입력해 주세요.");
-            return;
-        }
-
+        if (query.length < 2 || searching || busyKey) return;
         Keyboard.dismiss();
         const requestId = ++searchRequestIdRef.current;
         setSearchMatches(null);
@@ -257,9 +253,6 @@ export function usePlacesSettings() {
             const results = await searchAddressByKeyword(query);
             if (searchRequestIdRef.current !== requestId) return;
             setSearchMatches(results);
-            if (results.length === 0 && !showInlineResults) {
-                Alert.alert("검색 결과가 없어요", "장소명이나 주소를 조금 다르게 입력해 보세요.");
-            }
         } catch (error) {
             if (searchRequestIdRef.current === requestId) {
                 Alert.alert("장소를 검색하지 못했어요", errorMessage(error));
@@ -267,7 +260,27 @@ export function usePlacesSettings() {
         } finally {
             if (searchRequestIdRef.current === requestId) setSearching(false);
         }
-    }, [searchQuery, sheet]);
+    }, [busyKey, searchQuery, searching, sheet]);
+
+    const savingOrigin = useRef(false);
+    const saveOrigin = useCallback(async (key: string, save: () => Promise<FavoritePlace | null>) => {
+        if (busyKey || savingOrigin.current) return;
+        savingOrigin.current = true;
+        stopSearch();
+        setBusyKey(key);
+        try {
+            const saved = await save();
+            if (!saved) throw new Error("이 장소의 위치를 확인할 수 없어요. 다른 장소를 선택해 주세요.");
+            setDefaultOrigin(saved);
+            setSheet(null);
+            await loadPlaces(false);
+        } catch (error) {
+            Alert.alert("기본 출발지를 설정하지 못했어요", errorMessage(error));
+        } finally {
+            savingOrigin.current = false;
+            setBusyKey(null);
+        }
+    }, [busyKey, loadPlaces, stopSearch]);
 
     const chooseSearchResult = useCallback((place: PlaceSearchItem) => {
         if (sheet?.kind !== "search") return;
@@ -285,29 +298,18 @@ export function usePlacesSettings() {
             return;
         }
 
-        setSheet(null);
-        setBusyKey("default-search");
-        saveFavoriteDeparturePlace(place, { cacheBeforeSave: false })
-            .then(() => loadPlaces(false))
-            .catch((error) => Alert.alert("기본주소를 설정하지 못했어요", errorMessage(error)))
-            .finally(() => setBusyKey(null));
-    }, [favorites, loadPlaces, selectedCategoryId, sheet]);
+        return saveOrigin("default-search", () => saveFavoriteDeparturePlace(place, { cacheBeforeSave: false }));
+    }, [favorites, saveOrigin, selectedCategoryId, sheet]);
 
     const chooseFavoriteAsDefault = useCallback((favorite: FavoritePlace) => {
         if (!favorite.id) return;
-        stopSearch();
-        setSheet(null);
-        setBusyKey(`default-${favorite.id}`);
-        saveFavoriteDepartureFavorite(favorite)
-            .then(() => loadPlaces(false))
-            .catch((error) => Alert.alert("기본주소를 설정하지 못했어요", errorMessage(error)))
-            .finally(() => setBusyKey(null));
-    }, [loadPlaces, stopSearch]);
+        return saveOrigin(`default-${favorite.id}`, () => saveFavoriteDepartureFavorite(favorite));
+    }, [saveOrigin]);
 
     const clearDefaultOrigin = useCallback(() => {
         Alert.alert(
-            "기본주소를 해제할까요?",
-            "출발지가 없는 일정을 만들 때 자동으로 채워지지 않습니다.",
+            "기본 출발지를 해제할까요?",
+            "새 일정에 출발지가 자동으로 입력되지 않아요.",
             [
                 { text: "취소", style: "cancel" },
                 {
@@ -317,7 +319,7 @@ export function usePlacesSettings() {
                         setBusyKey("clear-default");
                         clearFavoriteDeparturePlaces()
                             .then(() => loadPlaces(false))
-                            .catch((error) => Alert.alert("기본주소를 해제하지 못했어요", errorMessage(error)))
+                            .catch((error) => Alert.alert("기본 출발지를 해제하지 못했어요", errorMessage(error)))
                             .finally(() => setBusyKey(null));
                     },
                 },
@@ -355,7 +357,7 @@ export function usePlacesSettings() {
                 });
                 setFavorites(current => sortByOrder(current.map(place => place.id === updated.id ? updated : place)));
                 setDefaultOrigin(current => current?.id === updated.id ? updated : current);
-                if (sheet.fromSearch || selectedCategoryKey !== DEFAULT_ADDRESS_FAVORITE_TAB_ID) {
+                if (sheet.fromSearch || !updated.defaultOrigin) {
                     selectCategoryKey(updated.categoryId ?? UNCATEGORIZED_FAVORITE_TAB_ID);
                 }
             } else {
@@ -372,7 +374,7 @@ export function usePlacesSettings() {
         } finally {
             setBusyKey(null);
         }
-    }, [loadPlaces, selectCategoryKey, selectedCategoryKey, sheet]);
+    }, [loadPlaces, selectCategoryKey, sheet]);
 
     const deleteFavorite = useCallback((favorite: FavoritePlace) => {
         if (!favorite.id) return;
@@ -404,7 +406,7 @@ export function usePlacesSettings() {
         Alert.alert(
             "즐겨찾기에서 삭제할까요?",
             isDefault
-                ? "이 장소는 기본주소입니다. 삭제하면 일정에 자동 입력되는 기본주소도 함께 해제됩니다."
+                ? "이 장소를 삭제하면 기본 출발지 설정도 해제돼요."
                 : `${favorite.name ?? "이 장소"}을(를) 즐겨찾기에서 삭제합니다.`,
             [
                 { text: "취소", style: "cancel" },
@@ -488,7 +490,7 @@ export function usePlacesSettings() {
             return;
         }
         if (isReservedFavoritePlaceCategoryName(name)) {
-            Alert.alert("사용할 수 없는 이름이에요", "기본주소와 미분류는 앱에서 제공하는 카테고리 이름입니다.");
+            Alert.alert("사용할 수 없는 이름이에요", "앱에서 사용하는 이름이에요. 다른 이름을 입력해 주세요.");
             return;
         }
         const duplicate = categories.some((category) => (

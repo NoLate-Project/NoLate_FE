@@ -17,7 +17,7 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         justifyContent: "center",
         gap: 12,
     },
-        missingTitle: { fontSize: 20, fontWeight: "900", textAlign: "center" },
+        missingTitle: { fontSize: 20, fontWeight: "700", textAlign: "center" },
         missingCaption: { fontSize: 14, fontWeight: "600", lineHeight: 21, textAlign: "center" },
         missingActions: { flexDirection: "row", gap: 10, marginTop: 12 },
         missingSecondaryButton: {
@@ -38,7 +38,7 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         alignItems: "center",
         justifyContent: "center",
     },
-        missingRetryText: { color: "#FFFFFF", fontWeight: "800" },
+        missingRetryText: { color: "#FFFFFF", fontWeight: "700" },
         loadingScreen: {
         flex: 1,
     },
@@ -122,7 +122,7 @@ export function createFallbackStyles(options: ScheduleDetailStylesOptions) {
         shadowRadius: 10,
     },
         mapActionButtonText: {
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
         mapIconButton: {

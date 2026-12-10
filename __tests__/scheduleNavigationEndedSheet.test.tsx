@@ -19,7 +19,6 @@ jest.mock('../src/modules/journey/SavedJourneyTrialControls', () => ({
 }));
 jest.mock('../src/modules/journey/JourneyNavigationOptions', () => ({ JourneyNavigationOptions: (props: unknown) => require('react').createElement('JourneyOptions', props) }));
 jest.mock('../src/modules/journey/SavedJourneyRouteTimeline', () => ({ SavedJourneyRouteTimeline: () => null }));
-jest.mock('../src/modules/schedule/components/detail/ScheduleSharingInformation', () => ({ __esModule: true, default: () => null }));
 jest.mock('../src/modules/schedule/components/detail/ImportedTicketSummary', () => ({ __esModule: true, default: () => null }));
 jest.mock('../src/routeSupport/schedule/ScheduleDetailRouteQuickSummary', () => ({
     ScheduleDetailRouteQuickSummary: () => null,

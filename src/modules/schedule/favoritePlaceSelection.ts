@@ -8,7 +8,7 @@ const COORDINATE_MATCH_EPSILON = 0.00001;
 
 export const DEFAULT_ADDRESS_FAVORITE_TAB_ID = "system:default-address";
 export const UNCATEGORIZED_FAVORITE_TAB_ID = "system:uncategorized";
-const RESERVED_FAVORITE_CATEGORY_NAMES = new Set(["기본주소", "미분류"]);
+const RESERVED_FAVORITE_CATEGORY_NAMES = new Set(["기본주소", "기본출발지", "미분류"]);
 
 export type FavoritePlaceTab = {
     id: string;
@@ -207,7 +207,7 @@ export function buildFavoritePlaceTabs(
     const categoryIds = new Set(categories.flatMap((category) => category.id ? [category.id] : []));
     const tabs: FavoritePlaceTab[] = [{
         id: DEFAULT_ADDRESS_FAVORITE_TAB_ID,
-        name: "기본주소",
+        name: "기본 출발지",
         kind: "default-address",
         count: uniqueFavorites.filter((favorite) => favorite.defaultOrigin).length,
     }];

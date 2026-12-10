@@ -46,6 +46,8 @@ import { requireAuthenticatedMember } from "../../src/modules/auth/authenticated
 import {
     getAuthErrorPresentation,
     isAuthCancellation,
+    isSignupPolicyMismatch,
+    LoginStorageError,
 } from "../../src/modules/auth/authErrorMessage";
 import { isDefinitiveAuthRejection } from "../../src/modules/auth/refreshPolicy";
 import {
@@ -100,6 +102,7 @@ export default function Login() {
     const errorMessageRef = useRef<Text>(null);
     const loginInFlight = useRef(false);
     const [submitting, setSubmitting] = useState(false);
+    const [rejectedPolicy, setRejectedPolicy] = useState<SignupConsentsPayload>();
     const [loginError, setLoginError] = useState<{ title: string; message: string }>();
     const [restoringSession, setRestoringSession] = useState(true);
     const [socialSubmittingProvider, setSocialSubmittingProvider] = useState<SocialProvider | null>(null);
@@ -110,11 +113,14 @@ export default function Login() {
 
     const finishAuthentication = useCallback(async (member: MemberDto) => {
         const authenticatedMember = requireAuthenticatedMember(member);
-        await saveAuthTokens(authenticatedMember.accessToken, authenticatedMember.refreshToken);
-        await saveAuthMember(authenticatedMember);
-        const authenticated = await syncAuthentication({ confirmedFreshLogin: true });
-        if (!authenticated) {
-            throw new Error("로그인 상태를 저장하지 못했어요. 다시 시도해 주세요.");
+        try {
+            await saveAuthTokens(authenticatedMember.accessToken, authenticatedMember.refreshToken);
+            await saveAuthMember(authenticatedMember);
+            if (!await syncAuthentication({ confirmedFreshLogin: true })) throw new LoginStorageError();
+        } catch {
+            await clearAuthTokens().catch(() => undefined);
+            await syncAuthentication().catch(() => false);
+            throw new LoginStorageError();
         }
         // confirmedFreshLogin resolves only after the native account cleanup/bind boundary commits.
         registerPushAfterLogin(authenticatedMember.id).catch((error) => {
@@ -124,7 +130,7 @@ export default function Login() {
         if (pendingShareToken) {
             router.replace({
                 pathname: "/share/[token]",
-                params: { token: pendingShareToken, autoAccept: "1" },
+                params: { token: pendingShareToken },
             });
             return;
         }
@@ -209,8 +215,10 @@ export default function Login() {
             await finishAuthentication(member);
         } catch (error) {
             const presentation = getAuthErrorPresentation(error, "login");
-            await clearAuthTokens();
-            await syncAuthentication();
+            if (!(error instanceof LoginStorageError)) {
+                await clearAuthTokens().catch(() => undefined);
+                await syncAuthentication().catch(() => false);
+            }
             setLoginError(presentation);
             requestAnimationFrame(() => {
                 const target = findNodeHandle(errorMessageRef.current);
@@ -242,6 +250,7 @@ export default function Login() {
                 nonce: profile.nonce,
             });
             if (!registration.registered) {
+                setRejectedPolicy(undefined);
                 setPendingSocialProfile(profile);
                 return;
             }
@@ -296,10 +305,16 @@ export default function Login() {
             // Apple authorization codes are short-lived and single-use. A failed signup may have
             // consumed the code at the provider boundary, so never let the agreement screen retry
             // the same proof. Returning to login forces a fresh Apple authorization request.
-            if (pendingSocialProfile.loginType === "APPLE") {
-                setPendingSocialProfile(null);
-            }
+            const apple = pendingSocialProfile.loginType === "APPLE";
+            if (apple) setPendingSocialProfile(null);
             const presentation = getAuthErrorPresentation(error, "social-signup");
+            if (isSignupPolicyMismatch(error)) {
+                if (apple) {
+                    Alert.alert(presentation.title, "Apple로 다시 로그인한 뒤 최신 약관을 확인하고 동의해 주세요.");
+                    return;
+                }
+                setRejectedPolicy(consents);
+            }
             Alert.alert(presentation.title, presentation.message);
         } finally {
             setSocialSignupSubmitting(false);
@@ -330,6 +345,7 @@ export default function Login() {
                 backDisabled={socialSignupSubmitting}
             >
                 <SignupAgreementPanel
+                    rejectedPolicy={rejectedPolicy}
                     submitting={socialSignupSubmitting}
                     onConfirm={onSocialSignUp}
                     onOpenTerms={() => router.push("/legal/terms-of-service")}
@@ -383,17 +399,19 @@ export default function Login() {
 
             <Pressable
                 accessibilityRole="button"
+                accessibilityLabel="비밀번호 문의 방법"
                 accessibilityState={{ expanded: passwordHelpOpen }}
                 onPress={() => setPasswordHelpOpen(open => !open)}
                 style={({ pressed }) => [styles.passwordHelp, { opacity: pressed ? 0.58 : 1 }]}
             >
-                <Text style={styles.passwordHelpText}>비밀번호를 잊으셨나요?</Text>
+                <Text style={styles.passwordHelpText}>비밀번호 문의 방법</Text>
             </Pressable>
 
             {passwordHelpOpen && (
                 <View style={styles.passwordHelpPanel}>
-                    <Text style={styles.passwordHelpCopy}>비밀번호 로그인에 도움이 필요하면 문의해 주세요.</Text>
-                    <Pressable accessibilityRole="link" onPress={openPasswordHelp} style={styles.supportLink}>
+                    <Text style={styles.passwordHelpCopy}>간편 가입자는 가입할 때 쓴 서비스로 로그인해 주세요.</Text>
+                    <Text style={styles.passwordHelpCopy}>가입한 이메일 주소로 문의해 주세요. 비밀번호는 보내지 마세요.</Text>
+                    <Pressable accessibilityRole="link" accessibilityLabel={`${ACCOUNT_SUPPORT_EMAIL}로 문의 메일 쓰기`} onPress={openPasswordHelp} style={styles.supportLink}>
                         <Text style={styles.passwordHelpText}>{ACCOUNT_SUPPORT_EMAIL}</Text>
                     </Pressable>
                 </View>
@@ -583,7 +601,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
             color: colors.textSecondary,
             fontSize: 12,
             lineHeight: 17,
-            fontWeight: "800",
+            fontWeight: "600",
             textDecorationLine: "underline",
         },
         loginError: { gap: 4, paddingVertical: 4 },
@@ -605,7 +623,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         dividerText: {
             color: colors.textSecondary,
             fontSize: 12,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         socialRow: {
             flexDirection: "row",
@@ -640,12 +658,12 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         },
         socialSymbol: {
             fontSize: 14,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         socialLabel: {
             color: colors.textPrimary,
             fontSize: 12,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         signUpLink: {
             minHeight: 54,
@@ -662,7 +680,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         signUpText: {
             color: colors.textPrimary,
             fontSize: 13,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         legalLinks: {
             minHeight: 32,

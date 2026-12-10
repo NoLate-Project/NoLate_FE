@@ -1,4 +1,5 @@
 import React from "react";
+import { actions } from "../src/modules/theme/actions";
 import type { ScheduleDepartureStatus } from "../src/api/schedule";
 import type { ScheduleItem } from "../src/modules/schedule/types";
 import { getScheduleAlarmEstimate } from "../src/modules/schedule/scheduleAlarmEstimate";
@@ -374,6 +375,87 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(renderer!.root.findAllByProps({ testID: "notification-permission-notice" })).toHaveLength(0);
     });
 
+    test("수정 화면은 거부 상태에서 알림 설정으로 바로 이동하고 복귀하면 기기 권한을 다시 확인한다", async () => {
+        mockGetCapabilities.mockResolvedValue({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "denied" });
+        const onEnabledChange = jest.fn();
+        await renderCard("STANDARD", "flat", { inlinePermission: true, onEnabledChange }, false);
+        const action = renderer!.root.findByProps({ testID: "notification-permission-action" });
+        expect(action.findByProps({ children: "설정에서 허용" })).toBeTruthy();
+        expect(renderer!.root.findAllByProps({ children: "알림이 꺼져 있어요" })).toHaveLength(0);
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "출발 알림 사용" })).toHaveLength(0);
+        expect(mockOpenNotificationSettings).not.toHaveBeenCalled();
+        await act(async () => { await Promise.all([action.props.onPress(), action.props.onPress()]); });
+        expect(mockOpenNotificationSettings).toHaveBeenCalledTimes(1);
+        expect(linkingSpy).not.toHaveBeenCalled();
+        mockGetCapabilities.mockResolvedValue(iosReady);
+        await act(async () => { appStateHandler?.("active"); });
+        expect(renderer!.root.findAllByProps({ testID: "notification-permission-action" })).toHaveLength(0);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.value).toBe(true);
+        expect(onEnabledChange).not.toHaveBeenCalled();
+    });
+
+    test("알림 전용 설정을 열 수 없으면 앱 설정을 열고 활성화된 뒤에 한 번만 초안을 켠다", async () => {
+        mockGetCapabilities.mockResolvedValue({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "denied" });
+        mockOpenNotificationSettings.mockRejectedValueOnce(new Error("unavailable"));
+        const onEnabledChange = jest.fn();
+        await renderCard("STANDARD", "flat", { inlinePermission: true, enabled: false, onEnabledChange }, false);
+        await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true); });
+        expect(linkingSpy).toHaveBeenCalledTimes(1);
+        expect(onEnabledChange).not.toHaveBeenCalled();
+        mockGetCapabilities.mockResolvedValue(iosReady);
+        await act(async () => { appStateHandler?.("active"); });
+        await act(async () => { appStateHandler?.("active"); });
+        expect(onEnabledChange).toHaveBeenCalledTimes(1);
+        expect(onEnabledChange).toHaveBeenCalledWith(true);
+    });
+
+    test("첫 요청에서 거절하면 설정으로 강제 이동하지 않고 다음에 직접 열 수 있다", async () => {
+        mockGetCapabilities.mockResolvedValueOnce({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "notDetermined" })
+            .mockResolvedValue({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "denied" });
+        mockRequestPushNotificationPermission.mockResolvedValue(false);
+        const onEnabledChange = jest.fn();
+        await renderCard("STANDARD", "flat", { inlinePermission: true, onEnabledChange }, false);
+        await press("출발 알림 허용");
+        expect(mockRequestPushNotificationPermission).toHaveBeenCalledTimes(1);
+        expect(mockOpenNotificationSettings).not.toHaveBeenCalled();
+        expect(linkingSpy).not.toHaveBeenCalled();
+        expect(onEnabledChange).not.toHaveBeenCalled();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "NoLate 알림 설정 열기" })).toBeTruthy();
+    });
+
+    test("일정 알림을 처음 켤 때는 시스템 요청을 하고 허용된 뒤에만 초안을 켠다", async () => {
+        mockGetCapabilities.mockResolvedValueOnce({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "notDetermined" });
+        const onEnabledChange = jest.fn();
+        await renderCard("STANDARD", "flat", { inlinePermission: true, enabled: false, onEnabledChange }, false);
+        const toggle = renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" });
+        await act(async () => { toggle.props.onValueChange(true); });
+        expect(mockRequestPushNotificationPermission).toHaveBeenCalledTimes(1);
+        expect(mockOpenNotificationSettings).not.toHaveBeenCalled();
+        expect(onEnabledChange).toHaveBeenCalledWith(true);
+    });
+
+    test("꺼진 출발 알림을 켜려고 설정을 열었다가 권한을 주지 않고 돌아오면 초안을 유지한다", async () => {
+        mockGetCapabilities.mockResolvedValue({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "denied" });
+        const onEnabledChange = jest.fn();
+        await renderCard("ALARM", "flat", { inlinePermission: true, enabled: false, onEnabledChange }, false);
+        await act(async () => { renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true); });
+        expect(mockOpenNotificationSettings).toHaveBeenCalledTimes(1);
+        expect(onEnabledChange).not.toHaveBeenCalled();
+        await act(async () => { appStateHandler?.("active"); });
+        mockGetCapabilities.mockResolvedValue(iosReady);
+        await act(async () => { appStateHandler?.("active"); });
+        expect(onEnabledChange).not.toHaveBeenCalled();
+    });
+
+    test("권한을 허용하지 않아도 저장된 출발 알림을 끌 수 있다", async () => {
+        mockGetCapabilities.mockResolvedValue({ ...iosReady, notificationAuthorized: false, notificationAuthorization: "denied" });
+        const onEnabledChange = jest.fn();
+        await renderCard("STANDARD", "flat", { inlinePermission: true, onEnabledChange });
+        await press("이 일정의 출발 알림 끄기");
+        expect(onEnabledChange).toHaveBeenCalledWith(false);
+        expect(mockOpenNotificationSettings).not.toHaveBeenCalled();
+    });
+
     test("푸시 알림 권한이 거부됐으면 저장 영향과 설정 경로를 함께 안내한다", async () => {
         mockGetCapabilities.mockResolvedValue({
             ...iosReady,
@@ -597,7 +679,7 @@ describe("NotificationSettingsCard NoLate custom alarm", () => {
         expect(StyleSheet.flatten(renderer!.root.findByProps({ testID: "alarm-sound-picker-sheet" }).props.style))
             .toMatchObject({ backgroundColor: "#FFFFFF" });
         const apply = renderer!.root.findByProps({ accessibilityLabel: "알람음 적용" });
-        expect(StyleSheet.flatten(apply.props.style({ pressed: false }))).toMatchObject({ backgroundColor: "#1E5DC7" });
+        expect(StyleSheet.flatten(apply.props.style({ pressed: false }))).toMatchObject({ backgroundColor: actions.primary });
 
         await press("경적 알람음");
         expect(mockStartAlarmAudio).not.toHaveBeenCalled();

@@ -145,10 +145,10 @@ const styles = StyleSheet.create({
         flexShrink: 1,
         fontSize: 12,
         lineHeight: 17,
-        fontWeight: "900",
+        fontWeight: "600",
     },
     labelStacked: { fontSize: 14, lineHeight: undefined },
-    outlinedLabel: { fontSize: 14, lineHeight: 19, fontWeight: "800" },
+    outlinedLabel: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
     pressed: {
         opacity: 0.62,
     },

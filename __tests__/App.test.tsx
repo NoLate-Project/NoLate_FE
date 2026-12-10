@@ -432,8 +432,7 @@ describe("schedule push navigation payload", () => {
 
     test.each([
         { type: "CATEGORY_SHARE_RECEIVED", categoryId: "7" },
-        { type: "CALENDAR_SHARE_RECEIVED", calendarId: "9" },
-    ])("카테고리와 캘린더 공유 알림은 공유함으로 이동한다: %p", (data) => {
+    ])("카테고리 공유 알림은 공유함으로 이동한다: %p", (data) => {
         expect(getPushNavigationTargetFromNotificationData({
             ...data,
         })).toEqual({
@@ -442,6 +441,8 @@ describe("schedule push navigation payload", () => {
     });
 
     test.each([
+        { type: "CALENDAR_SHARE_RECEIVED", calendarId: "9007199254740993" },
+        { type: "CALENDAR_SHARE_RECEIVED", calendarId: "0" },
         { type: "PUSH_SCENARIO_TOKEN_CHECK" },
         { type: "UNKNOWN", scheduleId: "42" },
         { type: "SCHEDULE_TRAFFIC", scheduleId: "0" },

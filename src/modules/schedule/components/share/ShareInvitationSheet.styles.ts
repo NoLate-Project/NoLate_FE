@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../../theme/actions";
 import { typography } from "../../../theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
     },
     eyebrow: {
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "600",
         letterSpacing: 0,
     },
     title: {
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
         flexShrink: 1,
         fontSize: 12,
         lineHeight: 16,
-        fontWeight: "800",
+        fontWeight: "600",
         letterSpacing: 0,
     },
     optionGrid: {
@@ -209,11 +210,9 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     directSuccessText: {
+        ...typography.smallControl,
         flex: 1,
         minWidth: 0,
-        fontSize: 13,
-        lineHeight: 17,
-        fontWeight: "800",
         letterSpacing: 0,
     },
     errorText: {
@@ -240,8 +239,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
     },
     chipText: {
-        fontSize: 13,
-        fontWeight: "800",
+        ...typography.smallControl,
         letterSpacing: 0,
     },
     generatedLink: {
@@ -299,13 +297,11 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     revokeButtonText: {
+        ...typography.smallControl,
         color: "#DC2626",
-        fontSize: 12,
-        fontWeight: "900",
     },
     invitationTitle: {
-        fontSize: 14,
-        fontWeight: "800",
+        ...typography.control,
         letterSpacing: 0,
     },
     helperText: {
@@ -313,17 +309,11 @@ const styles = StyleSheet.create({
         marginTop: 2,
     },
     primaryButton: {
-        height: 50,
-        borderRadius: 16,
+        ...buttonStyles.primary,
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
         gap: 8,
     },
-    primaryButtonText: {
-        ...typography.action,
-        color: "#FFFFFF",
-    },
+    primaryButtonText: buttonStyles.primaryText,
 });
 
 export default styles;

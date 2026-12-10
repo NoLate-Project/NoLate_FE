@@ -1,3 +1,5 @@
+import { typography } from "../theme/typography";
+import { actions } from "../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
@@ -66,8 +68,8 @@ export default function LegalAgreementDocumentScreen({
     const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const sectionTitles = useRef(new Map<number, View | Text>());
     const sectionOffsets = useRef(new Map<number, number>());
-    const accent = mode === "dark" ? "#A4C8FF" : "#235FB9";
-    const accentSurface = mode === "dark" ? "#253653" : "#EDF4FF";
+    const accent = actions[mode].accent;
+    const accentSurface = actions[mode].selected;
 
     const finishSectionJump = useCallback((index: number) => {
         activeSectionJump.current = undefined;
@@ -149,8 +151,10 @@ export default function LegalAgreementDocumentScreen({
         loadDocument()
             .then((latest) => {
                 if (!cancelled) {
-                    setDocument(latest);
-                    setUsingFallback(false);
+                    const hasSections = Array.isArray(latest?.sections) && latest.sections.length > 0
+                        && latest.sections.every(section => typeof section?.title === "string" && Array.isArray(section.body));
+                    setDocument(hasSections ? latest : fallback);
+                    setUsingFallback(!hasSections);
                 }
             })
             .catch(() => {
@@ -268,12 +272,19 @@ export default function LegalAgreementDocumentScreen({
                 ]}
             >
                 <View style={styles.document}>
-                <View accessible accessibilityLabel={`시행일 ${document.effectiveDate}, 버전 ${document.version}`} style={styles.metadata}>
-                    <Text style={[styles.effectiveDate, { color: colors.textSecondary }]}>시행일 {document.effectiveDate}</Text>
-                    <Text style={[styles.version, { color: colors.textSecondary, backgroundColor: colors.surface2 }]}>
-                        v{document.version}
-                    </Text>
-                </View>
+                {(!!document.effectiveDate || !!document.version) && (
+                    <View style={styles.metadata}>
+                        {!!document.effectiveDate && (
+                            <Text style={[styles.effectiveDate, { color: colors.textSecondary }]}>시행일 {document.effectiveDate}</Text>
+                        )}
+                        {!!document.version && (
+                            <Text accessibilityLabel={`버전 ${document.version}`}
+                                style={[styles.version, { color: colors.textSecondary, backgroundColor: colors.surface2 }]}>
+                                v{document.version}
+                            </Text>
+                        )}
+                    </View>
+                )}
                 <Text testID="legal-document-title" accessibilityRole="header"
                     onLayout={event => {
                         const { y, height } = event.nativeEvent.layout;
@@ -320,7 +331,7 @@ export default function LegalAgreementDocumentScreen({
                         <Text
                             style={[styles.noticeText, { color: colors.textSecondary }]}
                         >
-                            최신 문서를 불러오지 못해 앱에 포함된 문서를 표시합니다. 탭해서 다시 확인할 수 있어요.
+                            최신 문서를 불러오지 못해 앱에 저장된 문서를 보여드려요. 누르면 다시 불러와요.
                         </Text>
                     </Pressable>
                 ) : null}
@@ -379,6 +390,14 @@ export default function LegalAgreementDocumentScreen({
                                     {section.body.map((paragraph, paragraphIndex) => (
                                         <Text key={paragraphIndex} style={[styles.paragraph, { color: colors.textPrimary }]}>{paragraph}</Text>
                                     ))}
+                                    {route === "/legal/privacy-collection-consent" && section.body.some(text => /access token|refresh token/i.test(text)) && (
+                                        <View style={[styles.glossary, { backgroundColor: colors.surface2 }]}>
+                                            <Text style={[typography.control, { color: colors.textPrimary }]}>용어 설명</Text>
+                                            <Text style={[typography.caption, { color: colors.textSecondary }]}>
+                                                토큰은 로그인한 사용자를 확인하고 로그인 상태를 유지하는 인증 정보예요.
+                                            </Text>
+                                        </View>
+                                    )}
                                 </Animated.View>
                             )}
                         </View>
@@ -406,7 +425,7 @@ const styles = StyleSheet.create({
     },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
     headerTitleSlot: { flex: 1, minWidth: 0 },
-    headerTitle: { textAlign: "center", fontSize: 17, fontWeight: "900" },
+    headerTitle: { ...typography.navigation, textAlign: "center" },
     contentsButton: { minHeight: 44, borderRadius: 9, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8 },
     contentsLabel: { fontSize: 14, fontWeight: "600" },
     contentsOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 1 },
@@ -423,7 +442,7 @@ const styles = StyleSheet.create({
     metadata: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, justifyContent: "space-between" },
     effectiveDate: { fontSize: 12, lineHeight: 17, fontWeight: "500" },
     version: { fontSize: 11, lineHeight: 16, fontWeight: "600", borderRadius: 5, paddingVertical: 3, paddingHorizontal: 6 },
-    title: { fontSize: 26, lineHeight: 34, fontWeight: "800" },
+    title: typography.pageTitle,
     summary: { fontSize: 14, lineHeight: 22, fontWeight: "500", marginBottom: 4 },
     loading: {
         minHeight: 48,
@@ -438,7 +457,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         gap: 8,
     },
-    loadingText: { fontSize: 12, fontWeight: "800" },
+    loadingText: { fontSize: 12, fontWeight: "600" },
     notice: {
         borderRadius: 8,
         borderWidth: StyleSheet.hairlineWidth,
@@ -447,9 +466,10 @@ const styles = StyleSheet.create({
         alignItems: "flex-start",
         gap: 8,
     },
+    glossary: { padding: 14, gap: 4, borderRadius: 12 },
     noticeText: { flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "700" },
     section: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 16, gap: 9 },
-    sectionTitle: { fontSize: 16, lineHeight: 22, fontWeight: "900" },
+    sectionTitle: typography.heading,
     sectionButton: { minHeight: 44, gap: 12, flexDirection: "row", alignItems: "center" },
     sectionButtonTitle: { flex: 1 },
     sectionCount: { fontSize: 12, lineHeight: 17, marginTop: 2 },

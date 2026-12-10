@@ -1,10 +1,54 @@
+import type { ReactNode, RefObject } from "react";
 import { typography } from "../../../theme/typography";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import type { ScheduleCalendar } from "../../../../api/scheduleCalendars";
 import { useScheduleFormGroup } from "./ScheduleFormGroup";
 import { useTheme } from "../../../theme/ThemeContext";
+
+/** 모달 안에서는 제목을 가리지 않고, 두 선택값이 모두 들어갈 때만 나란히 배치한다. */
+export function stackScheduleFields(width: number, fontScale: number, calendar?: string, category?: string) {
+    if (!calendar || !category || fontScale > 1.05) return true;
+    const valueWidth = (value: string) => Array.from(value).reduce((total, ch) => total + (ch === " " ? 5 : 16), 0);
+    return width < 96 + 2 * (96 + Math.max(valueWidth(calendar), valueWidth(category) + 10)) * fontScale;
+}
+
+export function ScheduleCategoryField({ title, color, expanded, disabled, onPress, stacked, rotation, prefix, triggerRef }: {
+    title?: string;
+    color?: string | null;
+    expanded: boolean;
+    disabled: boolean;
+    onPress: () => void;
+    stacked: boolean;
+    rotation: Animated.AnimatedInterpolation<string>;
+    prefix: string;
+    triggerRef?: RefObject<View | null>;
+}) {
+    const { colors, mode } = useTheme();
+    const { accent, muted } = useScheduleFormGroup();
+    const labelColor = mode === "light" ? "#565D69" : muted;
+    return (
+        <Pressable
+            ref={triggerRef}
+            testID={`${prefix}-category-trigger`}
+            accessibilityRole="button"
+            accessibilityLabel={`카테고리 선택, 현재 ${title ?? "없음"}`}
+            accessibilityState={{ expanded, disabled }}
+            disabled={disabled}
+            onPress={onPress}
+            style={({ pressed }) => [styles.trigger, styles.category, stacked && styles.fullCategory, pressed && styles.pressed]}
+        >
+            <Text style={[styles.label, !stacked && styles.pairedLabel, { color: labelColor }]}>카테고리</Text>
+            <View accessible={false} style={[styles.pairedDot, { backgroundColor: color ?? colors.textDisabled }]} />
+            <Text numberOfLines={stacked ? undefined : 1} lineBreakStrategyIOS="hangul-word"
+                style={[styles.value, styles.pairedValue, { color: colors.textPrimary }]}>{title ?? "선택"}</Text>
+            {!disabled && <Animated.View testID={`${prefix}-category-chevron`} style={{ transform: [{ rotate: rotation }] }}>
+                <Ionicons accessible={false} name="chevron-down-outline" size={13} color={expanded ? accent : muted} />
+            </Animated.View>}
+        </Pressable>
+    );
+}
 
 type Props = {
     calendars: ScheduleCalendar[];
@@ -19,6 +63,8 @@ type Props = {
     onChange: (calendarId: number | null) => void;
     onRetry?: () => void;
     onManageCalendars?: () => void;
+    categoryField?: ReactNode;
+    stacked?: boolean;
 };
 
 /**
@@ -38,9 +84,13 @@ export default function ScheduleCalendarSelectBox({
     onChange,
     onRetry,
     onManageCalendars,
+    categoryField,
+    stacked = false,
 }: Props) {
-    const { colors } = useTheme();
+    const { colors, mode } = useTheme();
+    const paired = categoryField != null;
     const { muted, accent } = useScheduleFormGroup();
+    const labelColor = paired && mode === "light" ? "#565D69" : muted;
     const selectedCalendar = calendars.find((calendar) => calendar.id === value);
     const currentTitle = directShare ? "공유받은 카테고리" : value === null
         ? "개인 일정"
@@ -49,7 +99,7 @@ export default function ScheduleCalendarSelectBox({
 
     return (
         <View style={styles.root}>
-            <View style={styles.header}>
+            <View style={[styles.header, stacked && styles.stacked]}>
                 <Pressable
                     testID={locked ? "schedule-calendar-assignment-locked" : undefined}
                     accessibilityRole="button"
@@ -58,15 +108,21 @@ export default function ScheduleCalendarSelectBox({
                     accessibilityState={{ expanded: !locked && expanded, disabled: locked, busy: loading }}
                     disabled={locked}
                     onPress={() => onExpandedChange(!expanded)}
-                    style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.trigger, paired && styles.paired,
+                        stacked && styles.stackedTrigger, pressed && styles.pressed]}
                 >
-                    <Text style={[styles.label, { color: muted }]}>캘린더</Text>
-                    <View style={[styles.dot, { backgroundColor: currentColor }]} />
-                    <Text numberOfLines={optionWidth ? undefined : 1} style={[styles.value, { color: colors.textPrimary }]}>{currentTitle}</Text>
-                    <Ionicons accessible={false} name={locked ? "lock-closed-outline" : expanded ? "chevron-up-outline" : "chevron-down-outline"}
-                        size={16} color={muted} />
+                    <Text style={[styles.label, paired && !stacked && styles.pairedLabel, { color: labelColor }]}>캘린더</Text>
+                    <View style={[styles.dot, paired && styles.pairedDot, { backgroundColor: currentColor }]} />
+                    <Text numberOfLines={optionWidth || stacked ? undefined : 1} style={[styles.value, paired && styles.pairedValue, { color: colors.textPrimary }]}>{currentTitle}</Text>
+                    {!(paired && locked) && <Ionicons accessible={false}
+                        name={locked ? "lock-closed-outline" : expanded ? "chevron-up-outline" : "chevron-down-outline"}
+                        size={paired ? 13 : 16} color={muted} />}
                 </Pressable>
-                {onManageCalendars ? (
+                {paired && !stacked && <>
+                    <View style={[styles.vertical, { backgroundColor: colors.border }]} />
+                    {categoryField}
+                </>}
+                {!paired && onManageCalendars ? (
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="공유 캘린더 관리"
@@ -98,6 +154,13 @@ export default function ScheduleCalendarSelectBox({
                 </ScrollView>
             )}
 
+            {paired && expanded && !locked && onManageCalendars && (
+                <Pressable accessibilityRole="button" accessibilityLabel="공유 캘린더 관리" onPress={onManageCalendars}
+                    style={({ pressed }) => [styles.manageRow, pressed && styles.pressed]}>
+                    <Ionicons name="settings-outline" size={17} color={accent} accessible={false} />
+                    <Text style={[typography.control, { color: accent }]}>공유 캘린더 관리</Text>
+                </Pressable>
+            )}
             {!locked && !loading && error ? (
                 <Pressable
                     accessibilityRole="button"
@@ -110,6 +173,10 @@ export default function ScheduleCalendarSelectBox({
                     {onRetry ? <Text style={[styles.retryText, { color: accent }]}>다시 시도</Text> : null}
                 </Pressable>
             ) : null}
+            {paired && stacked && <>
+                <View style={[styles.horizontal, expanded && styles.afterOptions, { backgroundColor: colors.border }]} />
+                {categoryField}
+            </>}
         </View>
     );
 }
@@ -170,6 +237,18 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "space-between",
     },
+    category: { flex: 1.05, gap: 6, marginLeft: 12, minHeight: 48 },
+    fullCategory: { flex: 0, marginLeft: 0, paddingVertical: 7 },
+    paired: { flex: 0.95, gap: 6, marginRight: 12, minHeight: 48 },
+    pairedValue: { fontSize: 16, letterSpacing: -0.3 },
+    pairedLabel: { marginRight: 2 },
+    pairedDot: { width: 10, height: 10, borderRadius: 5 },
+    stacked: { flexDirection: "column", alignItems: "stretch" },
+    stackedTrigger: { flex: 0, marginRight: 0, paddingVertical: 7 },
+    horizontal: { height: StyleSheet.hairlineWidth },
+    afterOptions: { marginTop: 8 },
+    vertical: { width: StyleSheet.hairlineWidth, height: 22 },
+    manageRow: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
     trigger: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
     pressed: { opacity: 0.6 },
     label: { ...typography.label, marginRight: "auto" },

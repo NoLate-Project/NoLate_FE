@@ -44,6 +44,15 @@ describe("calendar depth motion", () => {
         expect(layout.dayHeight).toBeGreaterThanOrEqual(44);
     });
 
+    test("5주 달력은 일정 제목 두 줄을 유지하면서 두 일정과 현재 시각에 공간을 배분한다", () => {
+        const layout = resolveMonthGridAboveAgenda({
+            viewportHeight: 874, fixedChromeHeight: 218, weekCount: 5, defaultDayHeight: 68,
+        }, 94);
+        expect(layout.dayHeight).toBeGreaterThanOrEqual(63);
+        expect(layout.panelHeight - 16 - 60 - 94).toBeGreaterThanOrEqual(170);
+        expect(layout.calendarHeight + layout.panelHeight).toBe(874);
+    });
+
     test("연·월·일 전환이 하나의 속도와 easing을 공유한다", () => {
         expect(CALENDAR_DEPTH_MOTION.depthSlideDurationMs)
             .toBe(CALENDAR_TRANSITION_DURATION_MS);

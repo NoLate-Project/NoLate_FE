@@ -1,3 +1,4 @@
+import { actionFill } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -117,7 +118,7 @@ export function QuickScheduleErrorStep({
           accessibilityRole="button"
           accessibilityLabel="일정 만들기 다시 시도"
           accessibilityState={{ disabled: submitting, busy: submitting }}
-          style={({ pressed }) => [styles.submitButton, largeText && styles.submitButtonLarge, { opacity: pressed || submitting ? 0.78 : 1 }]}
+          style={({ pressed }) => [styles.submitButton, largeText && styles.submitButtonLarge, actionFill(pressed)]}
         >
           <Text style={styles.submitText}>{submitting ? "확인 중" : "다시 시도"}</Text>
         </Pressable>
@@ -199,7 +200,7 @@ export function QuickScheduleSavedStep({
       <Pressable
         onPress={onClose}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.submitButton, largeText && styles.submitButtonLarge, { opacity: pressed ? 0.78 : 1 }]}
+        style={({ pressed }) => [styles.submitButton, largeText && styles.submitButtonLarge, actionFill(pressed)]}
       >
         <Text maxFontSizeMultiplier={2.35} style={styles.submitText}>캘린더에서 보기</Text>
       </Pressable>
@@ -210,7 +211,7 @@ export function QuickScheduleSavedStep({
 const savedStyles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: "center", alignItems: "center", paddingVertical: 16, gap: 6 },
   check: { width: 56, height: 56, borderRadius: 28, backgroundColor: "rgba(34,197,94,0.15)", alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  title: { fontSize: 19, fontWeight: "800", textAlign: "center" },
+  title: { fontSize: 19, fontWeight: "700", textAlign: "center" },
   meta: { fontSize: 14, textAlign: "center" },
 });
 

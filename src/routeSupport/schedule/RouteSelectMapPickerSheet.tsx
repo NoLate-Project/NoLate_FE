@@ -1,3 +1,4 @@
+import { actions, actionFill } from "../../modules/theme/actions";
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
 import Reanimated, { FadeIn, Keyframe, ReduceMotion } from "react-native-reanimated";
@@ -236,11 +237,11 @@ export function RouteSelectMapPickerSheet({
                         accessibilityState={{ disabled: confirmDisabled, busy: mapPickerResolving }}
                         disabled={confirmDisabled}
                         onPress={() => confirmMapPickerSelection(activeTarget)}
-                        style={[styles.mapPickerConfirm, { backgroundColor: confirmDisabled ? routeUi.surface2 : routeUi.accentBlue }]}
+                        style={({ pressed }) => [styles.mapPickerConfirm, actionFill(pressed, confirmDisabled, isDark ? "dark" : "light")]}
                     >
                         <Animated.Text style={[styles.mapPickerConfirmText, {
                             opacity: stageOpacity,
-                            color: confirmDisabled ? routeUi.textSecondary : isDark ? routeUi.background : '#FFFFFF',
+                            color: confirmDisabled ? actions[isDark ? "dark" : "light"].onDisabled : actions.onPrimary,
                         }]} maxFontSizeMultiplier={2}>{`${targetLabel} 확정`}</Animated.Text>
                     </Pressable>
                 </View>

@@ -1,3 +1,5 @@
+import { typography } from "../../../theme/typography";
+import { actions } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -53,7 +55,7 @@ export default function ScheduleTravelTimes({
     const arrival = targetText ?? etaText;
     if (!departure && !arrival) return <>{children}</>;
     const muted = mode === "dark" ? "#AEAEB2" : colors.textSecondary;
-    const accent = mode === "dark" ? "#9FC8FF" : "#185ACC";
+    const accent = actions[mode].accent;
     const stacked = fontScale > 1.15 || width < 375;
     const departureClock = departure && relativeClock(departure, startAt);
     const minutes = savedAlarmEstimate ? savedAlarmEstimate.travelMinutes : travelMinutes ?? routeInfo?.totalDurationMinutes;
@@ -188,6 +190,6 @@ const styles = StyleSheet.create({
     stacked: { flexDirection: "column", alignItems: "stretch", gap: 8 },
     column: { minWidth: 0, flexShrink: 1, gap: 4 },
     single: { flexGrow: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" },
-    label: { fontSize: 14, fontWeight: "500" },
+    label: typography.label,
     time: { fontSize: 17, fontWeight: "700", fontVariant: ["tabular-nums"] },
 });

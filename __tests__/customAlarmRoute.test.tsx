@@ -120,6 +120,18 @@ describe("/alarm route", () => {
         return renderer!.root.findByProps({ testID: "mock-custom-alarm-screen" });
     }
 
+    test.each([
+        [{ shareContentMode: "SCHEDULE_ONLY" }, "personal"],
+        [{ travelCollaborationEnabled: false }, "personal"],
+        [{ travelCollaborationEnabled: true }, "participants"],
+    ])("uses authenticated schedule scope for %p", async (scope, audience) => {
+        mockGetSchedule.mockResolvedValueOnce({
+            id: "42", title: "약속", departureParticipants: [{ memberId: 7 }, { memberId: 8 }], ...scope,
+        });
+        const screen = await renderRoute();
+        expect(screen.props.presentation.departureAudience).toBe(audience);
+    });
+
     test("routes one capability-backed real alarm to the departure-completion flow", async () => {
         const screen = await renderRoute();
 
@@ -196,6 +208,7 @@ describe("/alarm route", () => {
         const screen = await renderRoute();
 
         expect(screen.props.presentation.title).toBe("지금 출발하세요");
+        expect(screen.props.presentation.departureAudience).toBeUndefined();
         expect(screen.props.presentation.canOpenRoute).toBe(true);
         expect(screen.props.presentation.canCompleteDeparture).toBe(true);
     });

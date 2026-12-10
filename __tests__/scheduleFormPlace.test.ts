@@ -1,9 +1,18 @@
 import {
     buildScheduleFormLocationName,
     buildScheduleFormPlace,
+    separateScheduleVenue,
 } from "../src/modules/schedule/scheduleFormPlace";
 
 describe("schedule form place payload", () => {
+    test("경로와 같은 장소는 반복하지 않고 직접 입력한 장소만 별도로 표시한다", () => {
+        const places = { origin: { name: "서울역" }, destination: { name: "공연장", address: "중구 1길" } };
+        for (const locationName of ["", "서울역", "공연장", "서울역 → 공연장", "서울역→공연장", " 중구 1길 "]) {
+            expect(separateScheduleVenue({ ...places, locationName })).toBeUndefined();
+        }
+        expect(separateScheduleVenue({ ...places, locationName: " 공연장 2층 " })).toBe("공연장 2층");
+    });
+
     test("이름이 없어도 주소와 좌표를 보존한다", () => {
         expect(buildScheduleFormPlace({
             name: "  ",

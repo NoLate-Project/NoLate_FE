@@ -1,3 +1,4 @@
+import { typography } from '../../../theme/typography';
 import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
@@ -125,5 +126,5 @@ const styles = StyleSheet.create({
   },
   selectionTint: { ...StyleSheet.absoluteFillObject, borderRadius: 15 },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
-  label: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
+  label: { ...typography.smallControl, flexShrink: 1 },
 });

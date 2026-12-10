@@ -1,3 +1,4 @@
+import { typography } from "../../theme/typography";
 import BrandedLoader from "../../../ui/BrandedLoader";
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import {
 
 type SignupAgreementPanelProps = {
     submitting: boolean;
+    rejectedPolicy?: SignupConsentsPayload;
     onConfirm: (consents: SignupConsentsPayload) => void | Promise<void>;
     onOpenTerms: () => void;
     onOpenPrivacyCollection: () => void;
@@ -32,6 +34,7 @@ type SignupAgreementPanelProps = {
 
 export default function SignupAgreementPanel({
     submitting,
+    rejectedPolicy,
     onConfirm,
     onOpenTerms,
     onOpenPrivacyCollection,
@@ -48,8 +51,11 @@ export default function SignupAgreementPanel({
     const [selection, setSelection] = useState<SignupConsentSelection>(EMPTY_SIGNUP_CONSENT_SELECTION);
     const [policyLoading, setPolicyLoading] = useState(true);
     const [usingFallbackPolicy, setUsingFallbackPolicy] = useState(false);
-    const mountedRef = useRef(true);
+    const policyRequest = useRef(0);
     const policyVersionRef = useRef<SignupConsentPolicy>(SIGNUP_CONSENT_POLICY_FALLBACK);
+    const rejectedVersion = rejectedPolicy?.termsVersion === policy.terms.version &&
+        rejectedPolicy.privacyCollectionVersion === policy.privacyCollection.version;
+    const consentDisabled = submitting || policyLoading || rejectedVersion || (!!rejectedPolicy && usingFallbackPolicy);
     const allAccepted = hasAllRequiredSignupConsents(selection);
     const selectedCount = Number(selection.terms) + Number(selection.privacyCollection);
 
@@ -64,10 +70,17 @@ export default function SignupAgreementPanel({
     }, [isFocused]);
 
     const loadPolicy = useCallback(async () => {
+        const request = ++policyRequest.current;
         setPolicyLoading(true);
+        if (rejectedPolicy) setSelection(EMPTY_SIGNUP_CONSENT_SELECTION);
         try {
             const latestPolicy = await getSignupConsentPolicy();
-            if (!mountedRef.current) return;
+            if (request !== policyRequest.current) return;
+            if (rejectedPolicy?.termsVersion === latestPolicy.terms.version &&
+                rejectedPolicy.privacyCollectionVersion === latestPolicy.privacyCollection.version) {
+                setUsingFallbackPolicy(true);
+                return;
+            }
             if (!isSamePolicyVersion(policyVersionRef.current, latestPolicy)) {
                 setSelection(EMPTY_SIGNUP_CONSENT_SELECTION);
             }
@@ -77,18 +90,17 @@ export default function SignupAgreementPanel({
         } catch {
             // 가입 요청은 동일한 버전을 서버에서 다시 검증한다. 번들 문서를 표시하되,
             // 최신 약관이 바뀐 경우를 위해 명시적인 재시도 수단도 함께 제공한다.
-            if (mountedRef.current) setUsingFallbackPolicy(true);
+            if (request === policyRequest.current) setUsingFallbackPolicy(true);
         } finally {
-            if (mountedRef.current) setPolicyLoading(false);
+            if (request === policyRequest.current) setPolicyLoading(false);
         }
-    }, []);
+    }, [rejectedPolicy]);
 
     useEffect(() => {
-        mountedRef.current = true;
         loadPolicy().catch(() => undefined);
 
         return () => {
-            mountedRef.current = false;
+            policyRequest.current += 1;
         };
     }, [loadPolicy]);
 
@@ -111,7 +123,7 @@ export default function SignupAgreementPanel({
                     title="필수 항목 모두 동의"
                     subtitle={`필수 항목 ${selectedCount}/2개 선택`}
                     onToggle={toggleAll}
-                    disabled={submitting}
+                    disabled={consentDisabled}
                     emphasized
                 />
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -121,7 +133,7 @@ export default function SignupAgreementPanel({
                     onToggle={() => toggle("terms")}
                     openRef={termsLink}
                     onOpen={() => { returnFocus.current = termsLink; onOpenTerms(); }}
-                    disabled={submitting}
+                    disabled={consentDisabled}
                 />
                 <View style={[styles.divider, { backgroundColor: colors.border }]} />
                 <ConsentDocumentRow
@@ -130,7 +142,7 @@ export default function SignupAgreementPanel({
                     onToggle={() => toggle("privacyCollection")}
                     openRef={collectionLink}
                     onOpen={() => { returnFocus.current = collectionLink; onOpenPrivacyCollection(); }}
-                    disabled={submitting}
+                    disabled={consentDisabled}
                 />
             </View>
 
@@ -152,7 +164,7 @@ export default function SignupAgreementPanel({
                     <Text
                         style={[styles.policyStatusText, { color: colors.textSecondary }]}
                     >
-                        앱에 포함된 약관 표시 중 · 다시 확인
+                        {rejectedPolicy ? "최신 약관을 불러오지 못했어요. 다시 시도" : "앱에 포함된 약관 표시 중 · 다시 확인"}
                     </Text>
                 </Pressable>
             ) : null}
@@ -171,7 +183,7 @@ export default function SignupAgreementPanel({
             </Pressable>
 
             <AuthPrimaryButton
-                disabled={!allAccepted || submitting || policyLoading}
+                disabled={!allAccepted || consentDisabled}
                 loading={submitting}
                 onPress={() => onConfirm(buildSignupConsentsPayload(policy, selection))}
                 label={submitting ? "가입 처리 중" : "동의하고 가입하기"}
@@ -379,13 +391,11 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         required: {
             fontSize: 11,
             lineHeight: 16,
-            fontWeight: "900",
+            fontWeight: "600",
         },
         title: {
+            ...typography.control,
             flexShrink: 1,
-            fontSize: 14,
-            lineHeight: 19,
-            fontWeight: "900",
         },
         subtitle: {
             fontSize: 11,
@@ -403,9 +413,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
             gap: 2,
         },
         policyLinkText: {
-            fontSize: 12,
-            lineHeight: 17,
-            fontWeight: "800",
+            ...typography.smallControl,
             textDecorationLine: "underline",
         },
         policyStatus: {
@@ -419,7 +427,7 @@ function createStyles(colors: ReturnType<typeof useTheme>["colors"], mode: "dark
         policyStatusText: {
             fontSize: 11,
             lineHeight: 16,
-            fontWeight: "800",
+            fontWeight: "600",
         },
     });
 }

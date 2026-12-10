@@ -87,7 +87,7 @@ export function createScheduleCalendarStyles({
         position: "absolute",
         left: 2,
         right: 2,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: -0.25,
         textAlign: "center",
     },
@@ -118,7 +118,7 @@ export function createScheduleCalendarStyles({
         flexShrink: 0,
         fontSize: 7,
         lineHeight: 8,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     detailMonthAccessibilityAdjuster: {
         position: "absolute",
@@ -207,7 +207,7 @@ export function createScheduleCalendarStyles({
     },
     listMonthTitle: {
         fontSize: 24,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     monthArrow: {

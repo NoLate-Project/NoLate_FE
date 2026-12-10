@@ -88,7 +88,9 @@ describe("iOS Live Activity visual contract", () => {
         expect(activity).toContain("countingDownIn: now..<departure");
         expect(activity).toContain("maxPrecision: .seconds(60)");
         expect(activity).toContain('Text("일정 확인")');
-        expect(activity).toContain('Text("출발 완료")');
+        expect(activity).toContain('Text("출발 확인")');
+        const intent = read("modules/nolate-live-activity/ios/Shared/NoLateDepartureLiveActivityIntent.swift");
+        expect(intent).toMatch(/guard canRecordDeparture\(\)[\s\S]*requestConfirmation\([\s\S]*guard canRecordDeparture\(\)[\s\S]*recordFromLiveActivity\(/);
         expect(activity).toContain("theme.callToActionStart");
         expect(activity).toContain("theme.callToActionEnd");
         expect(activity).toContain("NoLateCompactStatusView(");

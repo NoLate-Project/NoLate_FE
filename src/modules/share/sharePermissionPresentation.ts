@@ -5,13 +5,13 @@ export function getScheduleShareBadgeLabel(
 ): string {
     switch (permission) {
         case "OWNER":
-            return "소유 공유";
+            return "공유 일정, 소유자";
         case "EDITOR":
-            return "편집 공유";
+            return "공유 일정, 편집 가능";
         case "COMMENTER":
-            return "보기 공유";
+            return "공유 일정, 보기 전용";
         case "VIEWER":
-            return "보기 공유";
+            return "공유 일정, 보기 전용";
         default:
             return "공유됨";
     }
@@ -22,13 +22,13 @@ export function getCategorySharePermissionLabel(
 ): string {
     switch (permission) {
         case "OWNER":
-            return "소유 권한";
+            return "소유자";
         case "EDITOR":
             return "편집 가능";
         case "COMMENTER":
-            return "보기 권한";
+            return "보기 전용";
         case "VIEWER":
-            return "보기 권한";
+            return "보기 전용";
         default:
             return "공유 권한";
     }

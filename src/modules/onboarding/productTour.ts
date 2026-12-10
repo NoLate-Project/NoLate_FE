@@ -4,13 +4,13 @@ export type ProductTourStep = {
     id: "quick" | "departure";
     title: string;
     description: string;
-    images: Readonly<Record<"light" | "dark", ImageSourcePropType>>;
+    images?: Readonly<Record<"light" | "dark", ImageSourcePropType>>;
     inputImages?: Readonly<Record<"light" | "dark", ImageSourcePropType>>;
     accessibilityLabel: string;
 };
 
 /** 큐레이션 이후 실제 화면으로 보여주는 NoLate의 핵심 사용 흐름입니다. */
-export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
+export const PRODUCT_TOUR_STEPS = [
     {
         id: "quick",
         title: "약속 내용을 일정으로 바꿔요",
@@ -28,14 +28,10 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
     {
         id: "departure",
         title: "출발할 시간을 바로 확인해요",
-        description: "경로를 등록한 일정은 상세 화면의 지도 아래에서 출발 시각을 확인할 수 있어요.",
-        images: {
-            light: require("../../../assets/onboarding/departure-light.png"),
-            dark: require("../../../assets/onboarding/departure-dark.png"),
-        },
-        accessibilityLabel: "서울역에서 강남역까지의 경로와 오전 11시 24분 권장 출발 시각을 보여주는 화면",
+        description: "경로를 설정하면 일정 상세의 ‘예상 출발’ 카드에서 출발 시간을 확인할 수 있어요.",
+        accessibilityLabel: "오후 12시 약속에 맞춰 서울역에서 강남역으로 오전 11시 24분에 출발하는 예시",
     },
-] as const;
+] as const satisfies readonly ProductTourStep[];
 
 export function getProductTourButtonLabel(stepIndex: number): string {
     return stepIndex >= PRODUCT_TOUR_STEPS.length - 1 ? "NoLate 시작하기" : "출발 준비 보기";

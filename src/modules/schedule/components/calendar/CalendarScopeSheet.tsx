@@ -1,3 +1,5 @@
+import { typography } from "../../../theme/typography";
+import { actions } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -110,14 +112,14 @@ export default function CalendarScopeSheet({
     const { colors, mode } = useTheme();
     const { fontScale } = useWindowDimensions();
     const largeText = fontScale > 1.35;
-    const selectionAccent = mode === "dark" ? "#8AB8FF" : "#2864D4";
-    const selectionSurface = mode === "dark" ? "rgba(88,151,255,0.14)" : "rgba(41,121,255,0.09)";
+    const selectionAccent = actions[mode].accent;
+    const selectionSurface = actions[mode].selected;
     const selectionBorder = mode === "dark" ? "#638FC8" : "#6C98ED";
     const options = buildOptions(calendars);
     const [page, setPage] = useState<"view" | "arrival" | CalendarSettingsTarget>();
     const settingsOpen = page !== undefined;
     const targetCalendar = typeof page === "object" ? page : undefined;
-    const settingsTitle = targetCalendar || page === "arrival" ? "카테고리별 도착 여유시간" : "보기 설정";
+    const settingsTitle = targetCalendar ? "카테고리별 도착 여유시간" : page === "arrival" ? "도착 여유시간" : "보기 설정";
     const gearButtons = useRef(new Map<FocusTarget, View>());
     const arrivalButton = useRef<View>(null);
     const scopeScrollY = useRef(0);
@@ -233,13 +235,13 @@ export default function CalendarScopeSheet({
                         </View>
 
                         {page === "arrival" || targetCalendar ? (
-                            categoryError && onRetryCategories ? (
-                                <CategoryLoadErrorBanner onRetry={onRetryCategories} retrying={categoryLoading} />
-                            ) : categoryLoading && !categories.length ? (
-                                <Text style={{ color: colors.textSecondary }}>카테고리를 불러오는 중이에요.</Text>
-                            ) : (
-                                <CategoryArrivalSettings calendars={calendars} categories={categories} scope={targetCalendar?.id} />
-                            )
+                            <CategoryArrivalSettings calendars={calendars} categories={categories} scope={targetCalendar?.id}
+                                categoryStatus={categoryError && onRetryCategories ? (
+                                    <CategoryLoadErrorBanner onRetry={onRetryCategories} retrying={categoryLoading} />
+                                ) : categoryLoading && !categories.length ? (
+                                    <Text style={{ color: colors.textSecondary }}>카테고리를 불러오는 중이에요.</Text>
+                                ) : null}
+                            />
                         ) : settingsOpen ? (
                             <CalendarViewSettings
                                 firstDay={firstDay}
@@ -406,7 +408,8 @@ export default function CalendarScopeSheet({
                                         <Ionicons name="options-outline" size={19} color={colors.textPrimary} />
                                         <Text maxFontSizeMultiplier={1.5} style={[styles.actionText, { color: colors.textPrimary }]}>보기 설정</Text>
                                     </Pressable>
-                                    <Pressable ref={arrivalButton} accessibilityRole="button" accessibilityLabel="카테고리별 도착 여유시간"
+                                    <Pressable ref={arrivalButton} accessibilityRole="button" accessibilityLabel="도착 여유시간"
+                                        accessibilityHint="앱 기본값과 카테고리별 도착 여유시간을 설정합니다."
                                         onPress={() => { rememberPosition("arrival"); setPage("arrival"); }}
                                         style={({ pressed }) => [styles.action, !largeText && styles.inlineAction,
                                             { backgroundColor: colors.surface2, opacity: pressed ? 0.62 : 1 }]}>
@@ -464,8 +467,7 @@ const styles = StyleSheet.create({
         minWidth: 0,
     },
     title: {
-        fontSize: 24,
-        fontWeight: "800",
+        ...typography.sheetTitle,
         letterSpacing: -0.6,
     },
     closeButton: {
@@ -530,10 +532,7 @@ const styles = StyleSheet.create({
         marginLeft: 12,
         gap: 3,
     },
-    optionTitle: {
-        fontSize: 16,
-        fontWeight: "800",
-    },
+    optionTitle: typography.value,
     optionSubtitle: {
         fontSize: 12,
         fontWeight: "600",
@@ -554,7 +553,7 @@ const styles = StyleSheet.create({
     },
     shareButtonText: {
         fontSize: 11,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     shareButtonLarge: {
         width: undefined,
@@ -582,8 +581,7 @@ const styles = StyleSheet.create({
         gap: 7,
     },
     actionText: {
+        ...typography.control,
         flexShrink: 1,
-        fontSize: 14,
-        fontWeight: "800",
     },
 });

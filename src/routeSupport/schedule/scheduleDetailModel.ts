@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../ui/requestErrorMessage";
 import type { RouteAlternativeOption } from "../../modules/map/tmapApi";
 import type {
   ScheduleItem,
@@ -67,8 +68,7 @@ export type DepartureDisplayState =
     };
 
 /** 알 수 없는 오류 값을 사용자에게 표시 가능한 기본 메시지로 안전하게 정규화한다. */
-export const getErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : '요청 처리에 실패했습니다.';
+export const getErrorMessage = requestErrorMessage;
 
 /** 중첩 좌표를 포함한 외부 응답에서 유효한 위도·경도를 찾아 지도 좌표 형태로 변환한다. */
 export function mapCoordFromUnknown(
@@ -131,7 +131,7 @@ export function travelPlanParticipantLabel(
 ): string {
   const emailName = participant.email?.split('@')[0]?.trim();
   if (emailName) return emailName;
-  if (participant.role === 'OWNER') return '오너';
+  if (participant.role === 'OWNER') return '소유자';
   return `참여자 ${participant.memberId}`;
 }
 

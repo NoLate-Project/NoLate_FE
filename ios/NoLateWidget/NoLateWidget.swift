@@ -488,7 +488,7 @@ private struct NoLateInlineWidget: View {
         let timing = NoLateWidgetPresentation.timing(for: schedule, at: entry.date)
         // Prioritize the title and spell out the time's meaning within the single line.
         Text(timing == .allDay
-          ? schedule.title
+          ? "\(NoLateWidgetFormatting.lockHeadline(schedule, now: entry.date, compactDate: true)) · \(schedule.title)"
           : "\(schedule.title) \(NoLateWidgetFormatting.lockHeadline(schedule, now: entry.date))")
           .privacySensitive()
       } else {

@@ -1,3 +1,6 @@
+import { typography } from "../../src/modules/theme/typography";
+import { actions, actionFill, buttonStyles } from "../../src/modules/theme/actions";
+import { requestErrorMessage } from "../../src/ui/requestErrorMessage";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +17,7 @@ import {
 import Animated, { Keyframe, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { acceptShareInvitation, getShareInbox, type ScheduleShareInvitationAcceptResult } from "../../src/api/scheduleSharing";
+import { acceptShareInvitation, getShareInbox, previewShareInvitation, type ShareInvitationPreview, type ScheduleShareInvitationAcceptResult } from "../../src/api/scheduleSharing";
 import { getSchedule } from "../../src/api/schedule";
 import { ApiResponseError } from "../../src/api/response";
 import { useAuth } from "../../src/modules/auth/AuthContext";
@@ -71,7 +74,7 @@ function getInvitationError(error: unknown) {
     if (/network|timeout/i.test(message)) {
         return { terminal: false, message: "인터넷 연결을 확인해 주세요.", recovery: "network" as const };
     }
-    return { terminal: false, message: message || "초대를 수락하지 못했어요. 다시 시도해 주세요." };
+    return { terminal: false, message: requestErrorMessage(error, "초대를 수락하지 못했어요. 다시 시도해 주세요.") };
 }
 
 function normalizeInvitationToken(value?: string): string | null {
@@ -100,19 +103,12 @@ function getAcceptedCalendarId(
 }
 
 export default function ShareInvitationAcceptScreen() {
-    const { token, autoAccept } = useLocalSearchParams<{
-        token?: string | string[];
-        autoAccept?: string | string[];
-    }>();
+    const { token } = useLocalSearchParams<{ token?: string | string[] }>();
     const invitationToken = normalizeInvitationToken(Array.isArray(token) ? token[0] : token);
-    const shouldAutoAccept = (Array.isArray(autoAccept) ? autoAccept[0] : autoAccept) === "1";
-    return <ShareInvitationContent key={invitationToken} invitationToken={invitationToken} shouldAutoAccept={shouldAutoAccept} />;
+    return <ShareInvitationContent key={invitationToken} invitationToken={invitationToken} />;
 }
 
-function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
-    invitationToken: string | null;
-    shouldAutoAccept: boolean;
-}) {
+function ShareInvitationContent({ invitationToken }: { invitationToken: string | null }) {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { isAuthenticated, isCurationCompleted, isLoading } = useAuth();
@@ -125,12 +121,13 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
     const [scheduleSummary, setScheduleSummary] = useState<{ id: string; title: string; facts: SharedScheduleFacts }>();
     const [animateAcceptance, setAnimateAcceptance] = useState(false);
     const [error, setError] = useState<ReturnType<typeof getInvitationError> | null>(null);
-    const attemptedAutoAcceptRef = useRef(false);
+    const [preview, setPreview] = useState<ShareInvitationPreview>();
+    const [previewAttempt, setPreviewAttempt] = useState(0);
     const acceptingRef = useRef(false);
     const requestGuardRef = useRef(createLatestAsyncRequestGuard<string | null>(invitationToken));
-    const accent = mode === "dark" ? "#8BB7FF" : "#2F80FF";
-    const actionColor = mode === "dark" ? "#AACBFF" : "#205CC6";
-    const actionInk = mode === "dark" ? "#102644" : "#FFFFFF";
+    const accent = actions[mode].accent;
+    const actionColor = actions.primary;
+    const actionInk = actions.onPrimary;
     const canShowAccepted = isAuthenticated && !isLoading;
     const authenticatedHomeRoute = getPostAuthRoute(isCurationCompleted);
     const unavailable = !invitationToken || Boolean(error?.terminal);
@@ -157,22 +154,28 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
     const scheduleInfo = scheduleSummary?.id === acceptedScheduleId ? scheduleSummary : undefined;
     const retryNotice = !largeText && !!error && !error.terminal;
     const status = acceptedResource ? "accepted" : unavailable ? "unavailable" : retryNotice ? "retry" : "invitation";
+    const reviewing = canShowAccepted && !acceptedResource && !unavailable;
+    const resourceName = preview?.resourceType === "CALENDAR" ? "캘린더" : preview?.resourceType === "CATEGORY" ? "카테고리" : "일정";
     const heading = acceptedResource
         ? null
         : error?.terminal ? error.title ?? "사용할 수 없는 초대 링크예요"
+            : error && !preview ? "초대를 확인하지 못했어요"
             : retryNotice ? "초대를 수락하지 못했어요"
+            : reviewing ? preview ? `${resourceName} 공유 초대` : "초대를 확인하고 있어요"
                 : invitationToken ? "공유 초대 링크" : "유효하지 않은 초대 링크예요";
     const description = error?.terminal ? error.message
         : retryNotice ? (error?.recovery === "network" ? error.message : undefined)
             : !invitationToken ? replacementMessage
-                : isAuthenticated ? "수락하면 이 계정의 공유함에 추가돼요." : undefined;
+                : isAuthenticated ? undefined : "로그인한 뒤 초대 정보와 권한을 확인할 수 있어요.";
     const resourceTitle = acceptedResource?.scheduleTitle?.trim() || acceptedResource?.calendarTitle?.trim();
     const isCalendar = acceptedResource?.invitation.resourceType === "CALENDAR";
     const resourceLabel = isCalendar ? "공유 캘린더"
         : acceptedResource?.invitation.resourceType === "CATEGORY" ? "캘린더 카테고리" : "일정";
     const role = acceptedResource?.calendarMembership?.role
         ?? acceptedResource?.share?.permission ?? acceptedResource?.invitation.permission;
-    const editor = role === "EDITOR" || role === "OWNER";
+    const editor = role === "EDITOR" || role === "OWNER" || role === "CO_OWNER";
+    const permissionLabel = role === "CO_OWNER" ? "공동 소유자" : role === "OWNER" ? "소유자"
+        : role === "EDITOR" ? "편집 가능" : "보기 전용";
     const shareScope = acceptedResource?.share?.contentMode ?? acceptedResource?.invitation.contentMode;
     const acceptedAction = !isCurationCompleted ? "캘린더 설정 계속"
         : isCalendar ? editor ? "캘린더 설정 열기" : "캘린더 정보 보기"
@@ -183,7 +186,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
     const acceptButtonLabel = accepting ? "공유 초대 수락 중" : error ? "다시 시도" : "공유 초대 수락";
 
     const acceptInvitation = useCallback(async () => {
-        if (!invitationToken || !canShowAccepted || acceptingRef.current) return;
+        if (!invitationToken || !canShowAccepted || acceptingRef.current || !preview) return;
 
         const ticket = requestGuardRef.current.begin(invitationToken);
         acceptingRef.current = true;
@@ -208,13 +211,13 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                 setAccepting(false);
             }
         }
-    }, [canShowAccepted, invitationToken]);
+    }, [canShowAccepted, invitationToken, preview]);
 
     useEffect(() => {
         const requestGuard = requestGuardRef.current;
         if (!isAuthenticated) {
             requestGuard.invalidate();
-            attemptedAutoAcceptRef.current = false;
+            setPreview(undefined);
             acceptingRef.current = false;
             setAccepting(false);
             setAccepted(null);
@@ -252,19 +255,17 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
         return () => { active = false; };
     }, [acceptedScheduleId]);
 
+    // Preview is read-only. Neither an external query parameter nor login is consent.
     useEffect(() => {
-        if (
-            !shouldAutoAccept ||
-            !isAuthenticated ||
-            isLoading ||
-            accepted ||
-            error ||
-            attemptedAutoAcceptRef.current
-        ) return;
-
-        attemptedAutoAcceptRef.current = true;
-        acceptInvitation().catch(() => undefined);
-    }, [acceptInvitation, accepted, error, isAuthenticated, isLoading, shouldAutoAccept]);
+        if (!canShowAccepted || !invitationToken || accepted || preview) return;
+        let active = true;
+        previewShareInvitation(invitationToken).then(result => {
+            if (active) setPreview(result);
+        }).catch(reason => {
+            if (active) setError(getInvitationError(reason));
+        });
+        return () => { active = false; };
+    }, [accepted, canShowAccepted, invitationToken, preview, previewAttempt]);
 
     useEffect(() => {
         if (largeText || (!acceptedResource && !error)) return;
@@ -331,7 +332,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         : isAuthenticated ? "뒤로 가기" : "로그인 화면으로 돌아가기"}
                     style={[styles.headerButton, isLoading && styles.headerButtonDisabled]}
                 >
-                    <Ionicons name="chevron-back-outline" size={23} color={colors.textPrimary} />
+                    <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
                 </Pressable>
             </View>
 
@@ -364,7 +365,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                     </Animated.View>
 
                     {acceptedResource && (
-                        <Text style={[styles.completion, { color: mode === "dark" ? accent : actionColor }]}>
+                        <Text style={[styles.completion, { color: accent }]}>
                             {resourceLabel} 연결 완료
                         </Text>
                     )}
@@ -374,10 +375,26 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                     </Text>
                     </>}
 
+                    {reviewing && !!preview && (
+                        <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            {[
+                                ["소유자", preview.ownerName || "NoLate 사용자"],
+                                ["내 권한", preview.permission === "EDITOR" ? "편집 가능" : "보기 전용"],
+                                ["공유 범위", preview.contentMode === "SCHEDULE_AND_TRAVEL" ? "일정과 경로" : "일정만"],
+                                ["받는 계정", preview.recipientHint],
+                            ].map(([label, value], index) => (
+                                <View key={label} style={[styles.summaryRow, largeText && styles.previewStack,
+                                    index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
+                                    <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>{label}</Text>
+                                    <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>{value}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    )}
                     {acceptedResource ? (
                         <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                             {[
-                                ["권한", editor ? "편집 가능" : "보기 전용"],
+                                ["권한", permissionLabel],
                                 ["공유 범위", shareScope === "SCHEDULE_AND_TRAVEL" ? "일정과 경로"
                                     : shareScope === "SCHEDULE_ONLY" ? "일정만" : null],
                             ].map(([label, value], index) => value && (
@@ -391,6 +408,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         <Text
                             accessibilityRole={retryNotice ? "alert" : undefined}
                             accessibilityLiveRegion={retryNotice ? "polite" : undefined}
+                            lineBreakStrategyIOS="hangul-word"
                             style={[styles.description, { color: colors.textSecondary }]}
                         >
                             {description}
@@ -410,6 +428,14 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
             <View style={styles.footer}>
                 {isLoading ? (
                     <BrandedLoader size="section" accessibilityLabel="로그인 상태를 확인하고 있어요" />
+                ) : reviewing && !preview ? (
+                    error ? (
+                        <Pressable accessibilityRole="button" accessibilityLabel="초대 다시 확인"
+                            onPress={() => { setError(null); setPreviewAttempt(v => v + 1); }}
+                            style={({ pressed }) => [styles.primaryButton, actionFill(pressed)]}>
+                            <Text style={styles.primaryButtonText}>다시 확인하기</Text>
+                        </Pressable>
+                    ) : <BrandedLoader size="section" accessibilityLabel="초대 확인 중" />
                 ) : unavailable ? (
                     <Pressable
                         accessibilityRole="button"
@@ -417,7 +443,7 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         onPress={returnFromInvitation}
                         style={({ pressed }) => [
                             styles.primaryButton,
-                            { backgroundColor: actionColor, opacity: pressed ? 0.78 : 1 },
+                            actionFill(pressed),
                         ]}
                     >
                         <Ionicons
@@ -426,23 +452,23 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                             size={20}
                             color={actionInk}
                         />
-                        <Text style={[styles.primaryButtonText, { color: actionInk }]}>{returnLabel}</Text>
+                        <Text style={styles.primaryButtonText}>{returnLabel}</Text>
                     </Pressable>
                 ) : !isAuthenticated ? (
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="로그인하고 수락"
+                        accessibilityLabel="로그인하고 확인하기"
                         onPress={() => router.replace({
                             pathname: "/auth/login",
                             params: invitationToken ? { shareToken: invitationToken } : {},
                         })}
                         style={({ pressed }) => [
                             styles.primaryButton,
-                            { backgroundColor: actionColor, opacity: pressed ? 0.78 : 1 },
+                            actionFill(pressed),
                         ]}
                     >
                         <Ionicons accessible={false} importantForAccessibility="no" name="log-in-outline" size={20} color={actionInk} />
-                        <Text style={[styles.primaryButtonText, { color: actionInk }]}>로그인하고 수락</Text>
+                        <Text style={styles.primaryButtonText}>로그인하고 확인하기</Text>
                     </Pressable>
                 ) : acceptedResource ? (
                     <>
@@ -452,13 +478,13 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                             onPress={openAcceptedResource}
                             style={({ pressed }) => [
                                 styles.primaryButton,
-                                { backgroundColor: actionColor, opacity: pressed ? 0.78 : 1 },
+                                actionFill(pressed),
                             ]}
                         >
                             <Ionicons accessible={false}
                                 name={isCalendar && isCurationCompleted ? editor ? "settings-outline" : "information-circle-outline" : "calendar-outline"}
                                 size={20} color={actionInk} />
-                            <Text style={[styles.primaryButtonText, { color: actionInk }]}>
+                            <Text style={styles.primaryButtonText}>
                                 {acceptedAction}
                             </Text>
                         </Pressable>
@@ -485,14 +511,11 @@ function ShareInvitationContent({ invitationToken, shouldAutoAccept }: {
                         onPress={acceptInvitation}
                         style={({ pressed }) => [
                             styles.primaryButton,
-                            {
-                                backgroundColor: actionColor,
-                                opacity: !invitationToken || accepting ? 0.45 : pressed ? 0.78 : 1,
-                            },
+                            actionFill(pressed, !invitationToken, mode),
                         ]}
                     >
-                        {!accepting && <Ionicons accessible={false} name={error ? "refresh-outline" : "checkmark-circle-outline"} size={20} color={actionInk} />}
-                        <Text style={[styles.primaryButtonText, { color: actionInk }]}>{accepting ? "수락 중" : error ? "다시 시도" : "초대 수락"}</Text>
+                        {!accepting && <Ionicons accessible={false} name={error ? "refresh-outline" : "checkmark-circle-outline"} size={20} color={invitationToken ? actionInk : actions[mode].onDisabled} />}
+                        <Text style={[styles.primaryButtonText, !invitationToken && { color: actions[mode].onDisabled }]}>{accepting ? "수락 중" : error ? "다시 시도" : "초대 수락"}</Text>
                     </Pressable>
                 )}
             </View>
@@ -509,12 +532,7 @@ const styles = StyleSheet.create({
         minHeight: 46,
         justifyContent: "center",
     },
-    headerButton: {
-        width: 44,
-        height: 44,
-        alignItems: "center",
-        justifyContent: "center",
-    },
+    headerButton: buttonStyles.headerIcon,
     headerButtonDisabled: {
         opacity: 0.45,
     },
@@ -524,6 +542,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         paddingVertical: 24,
     },
+    previewStack: { flexDirection: "column", alignItems: "flex-start", gap: 6 },
     bodyStatus: { width: "100%", alignItems: "center", gap: 14 },
     scheduleBody: { justifyContent: "flex-start", paddingTop: 32 },
     scheduleBodyStatus: { alignItems: "stretch", gap: 24 },
@@ -539,17 +558,14 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     title: {
-        fontSize: 16,
-        fontWeight: "700",
+        ...typography.heading,
         textAlign: "center",
         letterSpacing: 0,
     },
     description: {
+        ...typography.body,
         maxWidth: 280,
-        fontSize: 15,
-        fontWeight: "600",
         textAlign: "center",
-        lineHeight: 22,
         letterSpacing: 0,
     },
     calendarConfirmedIcon: {
@@ -611,18 +627,14 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     primaryButton: {
-        minHeight: 52,
+        ...buttonStyles.primary,
         paddingHorizontal: 14,
         paddingVertical: 10,
-        borderRadius: 12,
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
         gap: 8,
     },
     primaryButtonText: {
-        fontSize: 15,
-        fontWeight: "900",
+        ...buttonStyles.primaryText,
         letterSpacing: 0,
     },
     secondaryButton: {

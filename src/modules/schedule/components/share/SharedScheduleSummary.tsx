@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -14,7 +15,7 @@ export type SharedScheduleFacts = {
 };
 
 export function getSharedScheduleFacts(item: ScheduleItem): SharedScheduleFacts {
-    const { dateLabel, timeRangeLabel } = buildPlainScheduleDetailPresentation(item);
+    const { dateLabel, timeRangeLabel } = buildPlainScheduleDetailPresentation(item, "short");
     const fullDateTime = [dateLabel, timeRangeLabel].filter(Boolean).join(" · ");
     const start = new Date(item.startAt);
     const end = new Date(item.endAt);
@@ -61,7 +62,7 @@ export function SharedScheduleSummary({ title, facts, headingRef }: {
 
 const styles = StyleSheet.create({
     summary: { flexShrink: 1, minWidth: 0, gap: 5 },
-    title: { fontSize: 16, lineHeight: 22, fontWeight: "700", marginBottom: 2 },
+    title: { ...typography.heading, marginBottom: 2 },
     fact: { flexDirection: "row", alignItems: "flex-start", gap: 7 },
-    value: { flexShrink: 1, fontSize: 14, lineHeight: 19, fontWeight: "500" },
+    value: { ...typography.label, flexShrink: 1 },
 });

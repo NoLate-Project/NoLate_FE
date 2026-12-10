@@ -1,3 +1,4 @@
+import { actions, actionFill } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
@@ -149,7 +150,9 @@ export function QuickScheduleInputStep({
 }: QuickScheduleInputStepProps) {
   const largeText = useWindowDimensions().fontScale > 1.35;
   const [textFocused, setTextFocused] = useState(false);
-  const secondaryInk = mode === "dark" && !largeText ? "#A1A1A8" : colors.textSecondary;
+  const actionMode = mode === "dark" ? "dark" : "light";
+  const { accent, selected: selectedSurface, onDisabled } = actions[actionMode];
+  const secondaryInk = colors.textSecondary;
   const canSelectPhoto = inputMode === "photo" && !selectedPhoto;
   const showInactiveSubmit = !canSubmit && !submitting;
   const scrollRef = useRef<ScrollView>(null);
@@ -237,7 +240,7 @@ export function QuickScheduleInputStep({
               accessible={false}
               name={!largeText && item.key === "text" ? "pencil-outline" : item.icon}
               size={17}
-              color={selected ? BLUE : secondaryInk}
+              color={selected ? accent : secondaryInk}
             />
             <Text
               numberOfLines={largeText ? 1 : undefined}
@@ -379,14 +382,12 @@ export function QuickScheduleInputStep({
                 accessibilityState={{ disabled: submitting || isVoiceFinalizing }}
                 disabled={submitting || isVoiceFinalizing}
                 onPress={onPhotoActionSheet}
-                style={({ pressed }) => [styles.photoEmptyAction, {
-                  backgroundColor: largeText ? mediaPanelBackground : BLUE,
-                  borderColor: largeText ? colors.inputBorder : "transparent",
-                  opacity: pressed ? 0.72 : 1,
-                }]}
+                style={({ pressed }) => [styles.photoEmptyAction,
+                  actionFill(pressed, submitting || isVoiceFinalizing, actionMode),
+                ]}
               >
-                <Ionicons accessible={false} name="image-outline" size={20} color={largeText ? BLUE : "#FFFFFF"} />
-                <Text style={[styles.photoEmptyActionText, { color: largeText ? colors.textPrimary : "#FFFFFF" }]}>사진 선택하기</Text>
+                <Ionicons accessible={false} name="image-outline" size={20} color={submitting || isVoiceFinalizing ? onDisabled : actions.onPrimary} />
+                <Text style={[styles.photoEmptyActionText, (submitting || isVoiceFinalizing) && { color: onDisabled }]}>사진 선택하기</Text>
               </Pressable>
             )}
 
@@ -417,7 +418,7 @@ export function QuickScheduleInputStep({
                           disabled={isPhotoRecognizing || submitting}
                           onPress={onPhotoRecognitionRetry}
                           style={({ pressed }) => [isPhotoRecognizing ? styles.photoTranscriptHeader : styles.photoRecognitionRetry, { opacity: pressed ? 0.72 : 1 }]}>
-                          <Ionicons accessible={false} name="refresh-outline" size={15} color={BLUE} />
+                          <Ionicons accessible={false} name="refresh-outline" size={15} color={accent} />
                           <Text style={isPhotoRecognizing ? [styles.photoTranscriptLabel, { color: colors.textPrimary }] : styles.photoRecognitionRetryText}>
                             {isPhotoRecognizing ? "사진을 다시 읽고 있어요" : "다시 읽기"}
                           </Text>
@@ -521,15 +522,15 @@ export function QuickScheduleInputStep({
                   onPress={isVoiceRecording ? onStopVoiceRecording : onStartVoiceRecording}
                   disabled={submitting || isVoiceFinalizing}
                   style={({ pressed }) => [styles.voiceAction, {
-                    backgroundColor: isVoiceRecording || isVoiceFinalizing ? mediaPanelBackground : mode === "dark" ? "#152440" : "#EAF1FF",
+                    backgroundColor: isVoiceRecording || isVoiceFinalizing ? mediaPanelBackground : selectedSurface,
                     opacity: pressed || isVoiceFinalizing ? 0.68 : 1,
                   }]}
                 >
                   {!isVoiceRecording && !isVoiceFinalizing && (
-                    <Ionicons accessible={false} name="mic-outline" size={17} color={mode === "dark" ? "#B7D3FF" : "#1758C8"} />
+                    <Ionicons accessible={false} name="mic-outline" size={17} color={accent} />
                   )}
                   <Text style={[styles.voiceActionLabel, {
-                    color: isVoiceRecording || isVoiceFinalizing ? colors.textPrimary : mode === "dark" ? "#B7D3FF" : "#1758C8",
+                    color: isVoiceRecording || isVoiceFinalizing ? colors.textPrimary : accent,
                   }]}>
                     {isVoiceRecording ? "녹음 종료" : voiceControlTitle}
                   </Text>
@@ -569,12 +570,11 @@ export function QuickScheduleInputStep({
         style={({ pressed }) => [
           styles.submitButton,
           largeText && styles.submitButtonLarge,
-          { opacity: !canSubmit && !showInactiveSubmit ? 0.45 : pressed ? 0.78 : 1 },
-          showInactiveSubmit && { backgroundColor: mediaPanelBackground, shadowOpacity: 0 },
+          actionFill(pressed, showInactiveSubmit, actionMode),
         ]}
       >
-        {largeText && <Ionicons accessible={false} name="calendar-outline" size={17} color={showInactiveSubmit ? colors.textSecondary : "#fff"} />}
-        <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: secondaryInk }]}>{submitting && showSubmitProgress ? "일정 확인 중" : "일정 미리보기"}</Text>
+        {largeText && <Ionicons accessible={false} name="calendar-outline" size={17} color={showInactiveSubmit ? onDisabled : actions.onPrimary} />}
+        <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.submitText, showInactiveSubmit && { color: onDisabled }]}>{submitting && showSubmitProgress ? "일정 확인 중" : "일정 미리보기"}</Text>
       </Pressable>}
     </View>
   );

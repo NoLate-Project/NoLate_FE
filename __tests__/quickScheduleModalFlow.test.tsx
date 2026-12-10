@@ -13,6 +13,14 @@ import type { ScheduleCategory, ScheduleParseResult } from "../src/modules/sched
 const mockRouterPush = jest.fn();
 let mockPathname = "/schedule";
 
+jest.mock("../src/modules/notification/departureAlarm", () => ({
+    ...jest.requireActual("../src/modules/notification/departureAlarm"),
+    getDepartureAlarmCapabilities: async () => ({
+        platform: "ios", supported: true, notificationAuthorized: true,
+        notificationAuthorization: "authorized", soundAuthorization: "enabled",
+        deliveryMode: "timeSensitive", timeSensitiveAuthorization: "enabled",
+    }),
+}));
 jest.mock("../src/modules/auth/authStorage", () => ({ getAuthMember: async () => ({ id: 7 }) }));
 jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
@@ -251,13 +259,10 @@ describe("QuickScheduleModal flow", () => {
     }
 
     async function completeRouteFromNotification(rerender: () => Promise<void>) {
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
-        });
-
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "경로 설정" }).props.onPress();
         });
         await rerender();
 
@@ -295,6 +300,9 @@ describe("QuickScheduleModal flow", () => {
 
         mockPathname = "/schedule";
         await rerender();
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
+        });
         return routeResult;
     }
 
@@ -355,7 +363,7 @@ describe("QuickScheduleModal flow", () => {
         expect(onSave.mock.calls[0][0].destination).toBeUndefined();
     });
 
-    test("미리보기의 장소와 알림 행은 각각 편집을 먼저 연다", async () => {
+    test("미리보기에서 장소는 편집하고 경로 설정은 바로 경로 선택으로 이동한다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
 
         await act(async () => {
@@ -369,13 +377,11 @@ describe("QuickScheduleModal flow", () => {
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "일정 미리보기로 돌아가기" }).props.onPress();
         });
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
-        });
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
         expect(mockRouterPush).not.toHaveBeenCalled();
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "경로 설정" }).props.onPress();
         });
         expect(mockRouterPush).toHaveBeenCalledTimes(1);
         expect(mockRouterPush).toHaveBeenCalledWith({
@@ -401,7 +407,7 @@ describe("QuickScheduleModal flow", () => {
         });
 
         expect(renderer!.root.findAllByProps({ children: "변경한 장소로 출발 알림을 설정해 주세요." }).length).toBeGreaterThan(0);
-        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음");
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "이동 정보 설정" }).props.onPress();
         });
@@ -430,7 +436,7 @@ describe("QuickScheduleModal flow", () => {
 
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "이동 정보 설정" })).toHaveLength(0);
         expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue.text).toBe("용산역");
-        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음, 알림 미설정");
+        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음");
         expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." }).length).toBeGreaterThan(0);
     });
 
@@ -483,10 +489,10 @@ describe("QuickScheduleModal flow", () => {
         mockPathname = "/schedule";
         await rerender();
         expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue.text).toBe("용산역");
-        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음, 알림 미설정");
+        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue.text).toBe("없음");
     });
 
-    test("분석 신뢰도 수치는 숨기고 장소와 알림을 일정 정보로 보여준다", async () => {
+    test("분석 신뢰도 수치는 숨기고 경로가 없으면 장소와 경로 설정만 보여준다", async () => {
         await renderAndAnalyze(
             jest.fn().mockResolvedValue(
                 parsed({
@@ -503,7 +509,7 @@ describe("QuickScheduleModal flow", () => {
 
         expect(renderer!.root.findAllByProps({ accessibilityRole: "summary" })).toHaveLength(0);
         expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" })).toBeDefined();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" })).toBeDefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 설정" })).toBeDefined();
     });
 
     test("접힌 원문을 펼칠 때만 첫 문장을 스크롤로 드러낸다", async () => {
@@ -544,9 +550,8 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue).toEqual({
             text: "서울역",
         });
-        expect(renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.accessibilityValue).toEqual({
-            text: "없음",
-        });
+        expect(renderer!.root.findAllByProps({ children: "출발 알림" })).toHaveLength(0);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 설정" }).props.accessibilityHint).toContain("출발 알림");
         expect(renderer!.root.findByProps({ accessibilityLabel: "메모 수정" }).props.accessibilityValue).toEqual({
             text: "없음",
         });
@@ -569,7 +574,7 @@ describe("QuickScheduleModal flow", () => {
             renderer!.root.findByProps({ testID: "quick-schedule-preview-title-category-line" }).props.style,
         )).toMatchObject({ minHeight: 44, flexDirection: "row", alignItems: "center" });
         expect(titleAction.findAllByProps({ numberOfLines: 2 }).length).toBeGreaterThan(0);
-        for (const field of ["제목", "날짜", "시간", "장소", "알림", "메모"]) {
+        for (const field of ["제목", "날짜", "시간", "장소", "메모"]) {
             const action = renderer!.root.findByProps({ accessibilityLabel: `${field} 수정` });
             expect(action.findAllByProps({ name: "pencil-outline", accessible: false })).toHaveLength(0);
             expect(action.findAllByProps({ name: "chevron-forward-outline", accessible: false })).toHaveLength(0);
@@ -579,10 +584,10 @@ describe("QuickScheduleModal flow", () => {
         }
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "quick-schedule-preview-edit-button" }).props.style({ pressed: false }),
-        )).toMatchObject({ flex: 1, height: 46 });
+        )).toMatchObject({ flex: 1, minHeight: 52 });
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "quick-schedule-preview-primary-button" }).props.style({ pressed: false }),
-        )).toMatchObject({ flex: 1.22, height: 46 });
+        )).toMatchObject({ flex: 1.22, minHeight: 52 });
         expect(StyleSheet.flatten(
             renderer!.root.findByProps({ testID: "quick-schedule-preview-actions" }).props.style,
         )).toMatchObject({ flexDirection: "row", alignItems: "center", gap: 8 });
@@ -602,11 +607,11 @@ describe("QuickScheduleModal flow", () => {
 
     test("요청한 출발 알림에 경로가 없으면 미리보기에서 경로 필요를 표시한다", async () => {
         await renderAndAnalyze(jest.fn().mockResolvedValue(parsed({ notificationEnabled: true, notificationLeadMinutes: 30 })));
-        const notification = renderer!.root.findByProps({ accessibilityLabel: "알림 수정" });
-        expect(notification.props.accessibilityValue).toEqual({ text: "없음, 장소 설정 필요" });
+        const route = renderer!.root.findByProps({ accessibilityLabel: "경로 설정" });
+        expect(route.findByProps({ children: "출발 알림에 필요해요" })).toBeDefined();
     });
 
-    test("제목 옆 선택 박스에서 쓰기 가능한 카테고리를 고르고 그대로 저장한다", async () => {
+    test("제목 아래 선택 항목에서 쓰기 가능한 카테고리를 고르고 그대로 저장한다", async () => {
         const onSave = jest.fn().mockResolvedValue(undefined);
         const personalCategory: ScheduleCategory = {
             id: "personal",
@@ -1286,40 +1291,31 @@ describe("QuickScheduleModal flow", () => {
         );
     });
 
-    test("경로 설정을 취소하면 기존 초안의 알림 수정 화면으로 돌아온다", async () => {
+    test("경로 설정을 취소하면 기존 초안의 미리보기로 돌아온다", async () => {
         const rerender = await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
 
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
-        });
-
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "경로 설정" }).props.onPress();
         });
 
         await rerender();
         mockPathname = "/schedule";
         await rerender();
 
-        expect(
-            renderer!.root.findByProps({
-                accessibilityLabel: "일정 미리보기로 돌아가기",
-            }),
-        ).toBeDefined();
-        expect(renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" })).toBeDefined();
+        expect(renderer!.root.findByProps({ accessibilityLabel: "장소 수정" }).props.accessibilityValue.text).toBe("서울역");
+        expect(renderer!.root.findByProps({ accessibilityLabel: "경로 설정" })).toBeDefined();
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
     });
 
-    test("경로 설정을 완료하면 적용된 경로의 알림 수정 화면으로 돌아온다", async () => {
+    test("경로 설정을 완료하면 미리보기에서 출발 알림을 수정할 수 있다", async () => {
         const rerender = await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()));
 
-        await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
-        });
-
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "알림 수정" })).toHaveLength(0);
         mockPathname = "/schedule/route-select";
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "빠른 일정 출발지와 도착지 설정" }).props.onPress();
+            renderer!.root.findByProps({ accessibilityLabel: "경로 설정" }).props.onPress();
         });
         await rerender();
 
@@ -1357,6 +1353,10 @@ describe("QuickScheduleModal flow", () => {
         mockPathname = "/schedule";
         await rerender();
 
+        expect(renderer!.root.findAllByProps({ accessibilityLabel: "경로 설정" })).toHaveLength(0);
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "알림 수정" }).props.onPress();
+        });
         expect(
             renderer!.root.findByProps({
                 accessibilityLabel: "일정 미리보기로 돌아가기",
@@ -1365,7 +1365,7 @@ describe("QuickScheduleModal flow", () => {
         expect(renderer!.root.findByProps({ accessibilityLabel: "수정 확인" })).toBeDefined();
         expect(
             renderer!.root.findAllByProps({
-                accessibilityLabel: "빠른 일정 출발지와 도착지 설정",
+                accessibilityLabel: "경로 설정",
             }),
         ).toHaveLength(0);
     });
@@ -1375,7 +1375,7 @@ describe("QuickScheduleModal flow", () => {
         await completeRouteFromNotification(rerender);
 
         const notificationSwitch = renderer!.root.findByProps({
-            accessibilityLabel: "출발 알림 받기",
+            accessibilityLabel: "출발 알림 사용",
         });
         expect(notificationSwitch.props.value).toBe(false);
         expect(renderer!.root.findAllByProps({ accessibilityRole: "radio" })).toHaveLength(0);
@@ -1384,7 +1384,7 @@ describe("QuickScheduleModal flow", () => {
             notificationSwitch.props.onValueChange(true);
         });
 
-        expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알림 받기" }).props.value).toBe(true);
+        expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.value).toBe(true);
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "교통 확인 시작 시점" })).toHaveLength(0);
         expect(renderer!.root.findAllByType(Text).filter(node => node.props.children === "출발 5분 전에 지도 확인 알림을 보내요.")).toHaveLength(1);
         expect(renderer!.root.findByProps({ accessibilityLabel: "출발 알림 방식" }).props.accessibilityRole).toBe("radiogroup");
@@ -1395,7 +1395,7 @@ describe("QuickScheduleModal flow", () => {
         const rerender = await renderAndAnalyze(jest.fn().mockResolvedValue(parsed()), onSave);
         const firstRoute = await completeRouteFromNotification(rerender);
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 받기" }).props.onValueChange(true);
+            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true);
         });
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "출발 알람 선택" }).props.onPress();
@@ -1434,7 +1434,7 @@ describe("QuickScheduleModal flow", () => {
         await completeRouteFromNotification(rerender);
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 받기" }).props.onValueChange(true);
+            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true);
         });
 
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "교통 확인 시작 시점" })).toHaveLength(0);
@@ -1583,13 +1583,13 @@ describe("QuickScheduleModal flow", () => {
         await completeRouteFromNotification(rerender);
 
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 받기" }).props.onValueChange(true);
+            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true);
         });
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "출발 알람 선택" }).props.onPress();
         });
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 받기" }).props.onValueChange(false);
+            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(false);
         });
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "수정 확인" }).props.onPress();

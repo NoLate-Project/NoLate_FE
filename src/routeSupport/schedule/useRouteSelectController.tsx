@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../ui/requestErrorMessage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Alert,
@@ -470,7 +471,7 @@ export function useRouteSelectController({
         } catch (error) {
             if (searchRequestIdRef.current !== requestId) return;
             setSearchResults([]);
-            setSearchError(error instanceof Error ? error.message : "주소 검색에 실패했습니다.");
+            setSearchError(requestErrorMessage(error, "주소를 검색하지 못했어요. 다시 시도해 주세요."));
         } finally {
             if (searchRequestIdRef.current === requestId) setSearching(false);
         }
@@ -608,8 +609,7 @@ export function useRouteSelectController({
                 );
                 return;
             }
-            const message = error instanceof Error ? error.message : "현재 위치를 가져오지 못했습니다.";
-            Alert.alert("현재 위치 실패", message);
+            Alert.alert("현재 위치를 찾지 못했어요", requestErrorMessage(error));
         } finally {
             if (guard.isCurrent(requestId)) {
                 setSearching(false);

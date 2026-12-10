@@ -1,3 +1,4 @@
+import { actions } from "../../../theme/actions";
 import { typography } from "../../../theme/typography";
 import React from "react";
 import {
@@ -60,7 +61,7 @@ export default function ScheduleMemoSheet({
     const handleColor = mode === "dark"
         ? "rgba(255,255,255,0.18)"
         : "rgba(15,23,42,0.16)";
-    const accent = mode === "dark" ? "#78B4FF" : "#2979FF";
+    const accent = actions[mode].accent;
     const dismissTranslateY = React.useRef(new Animated.Value(0)).current;
 
     React.useEffect(() => {

@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -76,9 +77,8 @@ const styles = StyleSheet.create({
         borderColor: "rgba(201,52,43,0.18)",
     },
     message: {
+        ...typography.control,
         flex: 1,
-        fontSize: 14,
-        fontWeight: "600",
     },
     retryButton: {
         minWidth: 60,
@@ -88,6 +88,6 @@ const styles = StyleSheet.create({
     },
     retryText: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "600",
     },
 });

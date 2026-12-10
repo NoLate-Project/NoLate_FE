@@ -1,6 +1,8 @@
 import type { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 
 import { markScheduleDeparted, snoozeScheduleDepartureReminder } from "../../api/schedule";
+import { confirmDepartureWithoutAudience } from "./departureConfirmation";
+import { isNotificationEtaEventFresh } from "./notificationEventExpiry";
 import { ApiResponseError } from "../../api/response";
 import { getAuthMember } from "../auth/authStorage";
 import { recoverDepartureAlarmsAfterMutation } from "./departureAlarmMutationRecovery";
@@ -34,7 +36,7 @@ export async function completeDepartureFromNotificationAction(scheduleId: string
 export async function queueDepartureFromNotificationAction(
     scheduleId: string,
     data?: Record<string, unknown> | FirebaseMessagingTypes.RemoteMessage["data"],
-): Promise<string> {
+): Promise<string | null> {
     const memberId = (await getAuthMember())?.id;
     if (!Number.isSafeInteger(memberId) || (memberId ?? 0) <= 0) {
         throw new Error("Authenticated member is unavailable.");
@@ -58,6 +60,12 @@ export async function queueDepartureFromNotificationAction(
     ) ? rawActionEventKey : undefined;
     if (!actionEventKey) {
         throw new PermanentNotificationInteractionError("Notification action identity is invalid.");
+    }
+    // Only an explicit confirmation is durable. Cancellation consumes this interaction,
+    // but never enters the retry journal. The account or ETA window can change in the dialog.
+    if (!await confirmDepartureWithoutAudience()) return null;
+    if ((await getAuthMember())?.id !== recipientMemberId || !isNotificationEtaEventFresh(data)) {
+        throw new PermanentNotificationInteractionError("The confirmed notification is no longer valid.");
     }
     const { enqueueStandardDepartureAction } = require(
         "./nativeDepartureActionJournal"

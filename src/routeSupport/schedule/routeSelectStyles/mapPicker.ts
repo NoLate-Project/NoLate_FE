@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../../modules/theme/actions";
 import { StyleSheet } from "react-native";
 
 /** 경로 선택 화면의 mapPicker 영역 정적 스타일입니다. */
@@ -86,14 +87,11 @@ const mapPickerStyles = {
     mapPickerPlaceTitle: { fontSize: 16, fontWeight: "700" },
     mapPickerPlaceAddress: { fontSize: 13, fontWeight: "500" },
     mapPickerConfirm: {
-        minHeight: 48,
-        borderRadius: 12,
-        alignItems: "center",
-        justifyContent: "center",
+        ...buttonStyles.primary,
         paddingVertical: 8,
         paddingHorizontal: 14,
     },
-    mapPickerConfirmText: { fontSize: 15, fontWeight: "700", textAlign: "center" },
+    mapPickerConfirmText: buttonStyles.primaryText,
 } as const;
 
 export default mapPickerStyles;

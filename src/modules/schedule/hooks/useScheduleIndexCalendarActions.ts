@@ -5,34 +5,24 @@ import {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import {
-  updateScheduleCalendar,
-  type ScheduleCalendar,
-} from '../../../api/scheduleCalendars';
 import { buildRouteSetupEntryRoute } from '../routeSetupNavigation';
 import { useImmediateNavigationTransition } from '../../performance/ImmediateNavigationTransition';
 
 type UseScheduleIndexCalendarActionsParams = {
-  calendarShareTarget: ScheduleCalendar | null;
   closeToolbarMenu: (onClosed?: () => void) => void;
   firstDayStorageKey: string;
   setCalendarScopeSelectorVisible: Dispatch<SetStateAction<boolean>>;
-  setCalendarShareTarget: Dispatch<SetStateAction<ScheduleCalendar | null>>;
   setFirstDay: Dispatch<SetStateAction<0 | 1>>;
-  setScheduleCalendars: Dispatch<SetStateAction<ScheduleCalendar[]>>;
 };
 
 /**
  * 캘린더 선택기에서 실행되는 설정·공유·경로 설정 이동 동작을 제공한다.
  */
 export function useScheduleIndexCalendarActions({
-  calendarShareTarget,
   closeToolbarMenu,
   firstDayStorageKey,
   setCalendarScopeSelectorVisible,
-  setCalendarShareTarget,
   setFirstDay,
-  setScheduleCalendars,
 }: UseScheduleIndexCalendarActionsParams) {
   const router = useRouter();
   const { runWithTransitionShell } = useImmediateNavigationTransition();
@@ -54,23 +44,6 @@ export function useScheduleIndexCalendarActions({
     closeToolbarMenu(() => setCalendarScopeSelectorVisible(true));
   }, [closeToolbarMenu, setCalendarScopeSelectorVisible]);
 
-  /** 공유 캘린더의 기본 공개 범위를 서버와 로컬 목록에 동시에 반영한다. */
-  const updateSharedCalendarContentMode = useCallback(
-    async (nextMode: ScheduleCalendar['defaultContentMode']) => {
-      if (!calendarShareTarget) return;
-      const updated = await updateScheduleCalendar(calendarShareTarget.id, {
-        defaultContentMode: nextMode,
-      });
-      setScheduleCalendars(current =>
-        current.map(calendar =>
-          calendar.id === updated.id ? updated : calendar,
-        ),
-      );
-      setCalendarShareTarget(current => current?.id === updated.id ? updated : current);
-    },
-    [calendarShareTarget, setCalendarShareTarget, setScheduleCalendars],
-  );
-
   const openRouteSetupTarget = useCallback((id: string) => {
     router.push(buildRouteSetupEntryRoute(id));
   }, [router]);
@@ -91,6 +64,5 @@ export function useScheduleIndexCalendarActions({
     openAccountSettings,
     openCalendarScopeSelector,
     openRouteSetupTarget,
-    updateSharedCalendarContentMode,
   };
 }

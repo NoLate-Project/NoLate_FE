@@ -17,8 +17,12 @@ function formatScheduleDetailTime(date: Date): string {
     return `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}:${pad2(date.getMinutes())}`;
 }
 
-function formatScheduleDetailDate(date: Date): string {
-    return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]})`;
+type WeekdayStyle = "short" | "long";
+
+function formatScheduleDetailDate(date: Date, style: WeekdayStyle): string {
+    const day = WEEKDAYS[date.getDay()];
+    const weekday = style === "short" ? `(${day})` : `${day}요일`;
+    return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 ${weekday}`;
 }
 
 function isSameLocalDay(left: Date, right: Date): boolean {
@@ -27,12 +31,12 @@ function isSameLocalDay(left: Date, right: Date): boolean {
         && left.getDate() === right.getDate();
 }
 
-function formatDateRange(startAt: Date, endAt?: Date): string {
-    if (!endAt || isSameLocalDay(startAt, endAt)) return formatScheduleDetailDate(startAt);
-    return `${formatScheduleDetailDate(startAt)} – ${formatScheduleDetailDate(endAt)}`;
+export function formatDateRange(startAt: Date, endAt: Date | undefined, style: WeekdayStyle): string {
+    if (!endAt || isSameLocalDay(startAt, endAt)) return formatScheduleDetailDate(startAt, style);
+    return `${formatScheduleDetailDate(startAt, style)} – ${formatScheduleDetailDate(endAt, style)}`;
 }
 
-function formatTimeRange(startAt: Date, endAt?: Date): string {
+export function formatTimeRange(startAt: Date, endAt?: Date): string {
     const start = formatScheduleDetailTime(startAt);
     if (!endAt) return start;
 
@@ -60,8 +64,7 @@ function getNotificationLabel(item: ScheduleItem): string {
 
 export function getDepartureAlertLabel(enabled: boolean | undefined, mode: ScheduleItem["alertMode"]): string {
     if (!enabled) return "출발 알림 꺼짐";
-    const label = getScheduleAlertModeLabel(normalizeScheduleAlertMode(mode));
-    return `${label} · 출발 5분 전 지도 확인`;
+    return `출발 5분 전 지도 확인 · 출발 시 ${mode === "ALARM" ? "알람" : "푸시 알림"}`;
 }
 
 function getPlainScheduleLocation(item: ScheduleItem): string | undefined {
@@ -88,7 +91,8 @@ export type PlainScheduleDetailPresentation = {
 
 /** 일반 일정 상세의 핵심 정보를 짧은 읽기 전용 문구로 만든다. */
 export function buildPlainScheduleDetailPresentation(
-    item: ScheduleItem
+    item: ScheduleItem,
+    weekdayStyle: WeekdayStyle = "long",
 ): PlainScheduleDetailPresentation {
     const startAt = fromISO(item.startAt);
     const endAt = fromISO(item.endAt);
@@ -110,6 +114,7 @@ export function buildPlainScheduleDetailPresentation(
         dateLabel: formatDateRange(
             startAt,
             allDay || hasEndTime ? displayEndDay : undefined,
+            weekdayStyle,
         ),
         timeRangeLabel: allDay
             ? "종일"

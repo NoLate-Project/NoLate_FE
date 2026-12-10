@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
@@ -37,8 +38,8 @@ export default function ScheduleOptionRow({ label, value, expanded, onToggle, di
 const styles = StyleSheet.create({
     row: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8 },
     copy: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-    label: { fontSize: 15, fontWeight: "600" },
-    value: { flexShrink: 1, fontSize: 15, fontWeight: "500" },
+    label: typography.value,
+    value: { ...typography.body, flexShrink: 1 },
     options: { paddingBottom: 12 },
     pressed: { opacity: 0.6 },
 });

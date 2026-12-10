@@ -1,3 +1,5 @@
+import { typography } from "../../src/modules/theme/typography";
+import { actions, actionFill, buttonStyles } from "../../src/modules/theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -5,7 +7,6 @@ import {
     AccessibilityInfo,
     Animated,
     Easing,
-    Image,
     Pressable,
     ScrollView,
     StatusBar,
@@ -24,11 +25,8 @@ import {
 } from "../../src/modules/onboarding/productTour";
 import { useTheme } from "../../src/modules/theme/ThemeContext";
 
-const BLUE = "#1959DB";
 const EXAMPLE_TITLE = "강남역에서 점심 약속";
 const DEPARTURE_CLOCK_REVEAL_MS = 200;
-const ROUTE_SEGMENT_REVEAL_MS = 180;
-const ROUTE_SEGMENT_STAGGER_MS = 35;
 
 export default function ProductTourScreen() {
     const router = useRouter();
@@ -45,7 +43,7 @@ export default function ProductTourScreen() {
     const lastStep = stepIndex === PRODUCT_TOUR_STEPS.length - 1;
     const stepLabel = `사용법 ${stepIndex + 1}/${PRODUCT_TOUR_STEPS.length}`;
 
-    const accent = mode === "dark" ? "#9ABEFF" : BLUE;
+    const accent = actions[mode].accent;
     const playExample = !seenExamples.current.has(step.id);
 
     useLayoutEffect(() => {
@@ -81,7 +79,7 @@ export default function ProductTourScreen() {
         <View style={[
             styles.root,
             {
-                backgroundColor: mode === "dark" ? "#101217" : "#F8F9FB",
+                backgroundColor: mode === "dark" ? colors.background : "#F8F9FB",
                 paddingTop: insets.top + 8,
                 paddingBottom: Math.max(insets.bottom, 16),
             },
@@ -97,7 +95,7 @@ export default function ProductTourScreen() {
                             onPress={() => moveToStep(stepIndex - 1)}
                             style={styles.back}
                         >
-                            <Ionicons name="chevron-back-outline" size={21} color={colors.textPrimary} />
+                            <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
                         </Pressable>
                     ) : null}
                     <Text maxFontSizeMultiplier={1.5} style={[styles.brand, { color: colors.textPrimary }]}>NoLate 사용법</Text>
@@ -153,7 +151,7 @@ export default function ProductTourScreen() {
                     accessibilityState={{ disabled: transitioning }}
                     disabled={transitioning}
                     onPress={lastStep ? openCalendar : () => moveToStep(stepIndex + 1)}
-                    style={({ pressed }) => [styles.primary, { opacity: pressed ? 0.82 : 1 }]}
+                    style={({ pressed }) => [styles.primary, actionFill(pressed)]}
                 >
                     <Text maxFontSizeMultiplier={1.85} style={styles.primaryText}>{getProductTourButtonLabel(stepIndex)}</Text>
                     <Ionicons name={lastStep ? "checkmark-outline" : "arrow-forward-outline"} size={19} color="#FFFFFF" />
@@ -169,14 +167,6 @@ const inputMethods = [
     { icon: "mic-outline", label: "음성" },
 ] as const;
 
-const routeLegs = [
-    { label: "도보", minutes: 5, icon: "walk-outline", color: "#65748A" },
-    { label: "4호선", minutes: 20, icon: "train-outline", color: "#067CBA", darkTrack: "#61C7ED" },
-    { label: "환승", minutes: 3, icon: "swap-horizontal-outline", color: "#65748A" },
-    { label: "2호선", minutes: 6, icon: "train-outline", color: "#087E4C", darkTrack: "#6CD49A" },
-    { label: "도보", minutes: 2, icon: "walk-outline", color: "#65748A" },
-] as const;
-
 function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample, markExamplePlayed }: {
     step: ProductTourStep;
     initialScrollY: number;
@@ -186,7 +176,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
     markExamplePlayed: () => void;
 }) {
     const { colors, mode } = useTheme();
-    const { fontScale, width } = useWindowDimensions();
+    const { fontScale } = useWindowDimensions();
     const largeText = fontScale > 1.35;
     const offset = useRef({ x: 0, y: initialScrollY }).current;
     const heading = useRef<Text>(null);
@@ -194,7 +184,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
     const exampleInput = useRef<Text>(null);
     const exampleResult = useRef<Text>(null);
     const routeSummary = useRef<View>(null);
-    const accent = mode === "dark" ? "#9ABEFF" : BLUE;
+    const accent = actions[mode].accent;
     const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
     const [replay, setReplay] = useState(0);
     const replayAfterScroll = useRef(false);
@@ -212,12 +202,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
     const exampleMotion = useRef(new Animated.Value(1)).current;
     const didAutoPlay = useRef(false);
     const quick = step.id === "quick";
-    const routeRevealStart = largeText ? 100 : DEPARTURE_CLOCK_REVEAL_MS;
-    const departureExampleDuration = routeRevealStart
-        + (routeLegs.length - 1) * ROUTE_SEGMENT_STAGGER_MS
-        + ROUTE_SEGMENT_REVEAL_MS;
-    const mapWidth = Math.min(480, Math.max(1, width - 44));
-    const mapHeight = mapWidth * 216 / 1206;
+    const departureExampleDuration = 400;
 
     useEffect(() => {
         if (!readyToFocus) return;
@@ -372,7 +357,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
                 checkExampleVisibility();
             }}>
                 <View style={styles.exampleHeading}>
-                    <Text ref={exampleHeading} accessible accessibilityRole="header" maxFontSizeMultiplier={1.75} style={[styles.exampleLabel, { color: colors.textSecondary }]}>{quick ? "입력 예시" : "경로 예시"}</Text>
+                    <Text ref={exampleHeading} accessible accessibilityRole="header" maxFontSizeMultiplier={1.75} style={[styles.exampleLabel, { color: colors.textSecondary }]}>{quick ? "입력 예시" : "일정 상세 예시"}</Text>
                     {!reduceMotion && (
                         <Pressable accessibilityRole="button" accessibilityLabel="예시 다시 보기" onPress={replayExample} style={styles.replay}>
                             <Ionicons accessible={false} name="refresh-outline" size={17} color={accent} />
@@ -410,7 +395,7 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
                             <Text ref={exampleResult} accessible accessibilityRole="header" style={[styles.exampleLabel, { color: accent }]}>일정 미리보기</Text>
                             <Text maxFontSizeMultiplier={2} style={[styles.exampleText, { color: accent }]}><Animated.Text style={{ backgroundColor: titleHighlight }}>{EXAMPLE_TITLE}</Animated.Text></Text>
                             <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textPrimary }]}>
-                                <Text style={{ color: colors.textSecondary }}>일시  </Text>8월 8일 · 12:00–13:00
+                                <Text style={{ color: colors.textSecondary }}>일시  </Text>8월 8일 · 오후 12시 – 1시
                             </Text>
                             <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textPrimary }]}>
                                 <Text style={{ color: colors.textSecondary }}>장소  </Text>강남역
@@ -421,67 +406,31 @@ function TourPage({ step, initialScrollY, saveScrollY, reduceMotion, playExample
                     <View onLayout={event => {
                         sample.current = event.nativeEvent.layout;
                         checkExampleVisibility();
-                    }} style={[card, styles.routeCard]}>
-                        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-                            style={[styles.routeImageFrame, { height: mapHeight }]}>
-                            <Image source={step.images[mode]} resizeMode="cover"
-                                style={{
-                                    position: "absolute",
-                                    width: mapWidth,
-                                    height: mapWidth * 1050 / 1206,
-                                    top: -mapWidth * 338 / 1206,
-                                }} />
+                    }} style={styles.routeExample}>
+                        <View style={[card, styles.routeCopy]}>
+                            <Text style={[styles.exampleDetail, { color: colors.textSecondary }]}>8월 8일</Text>
+                            <Text style={[styles.exampleText, { color: colors.textPrimary }]}>오후 12시 – 1시</Text>
                         </View>
-                        <View style={styles.routeCopy}>
-                            <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textPrimary }]}>서울역 → 강남역</Text>
-                            <Text style={[styles.exampleLabel, { color: accent }]}>예상 출발</Text>
-                            <Animated.View style={[styles.departureHeading, !reduceMotion && {
+                        <View ref={routeSummary} style={[card, styles.routeCopy]}>
+                            <View style={styles.departureHeading}>
+                                <Text style={[styles.exampleLabel, { color: colors.textSecondary }]}>예상 출발</Text>
+                                <Text style={[typography.caption, { color: colors.textSecondary }]}>대중교통 36분</Text>
+                            </View>
+                            <Animated.View testID="tour-departure-clock" style={!reduceMotion && {
                                 opacity: departureReveal.interpolate({ inputRange: [0, 1], outputRange: [0.68, 1] }),
                                 transform: [{ translateY: departureReveal.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }],
-                            }]}>
-                                <Text ref={exampleResult} accessibilityLabel="오전 11시 24분" maxFontSizeMultiplier={2} style={[styles.departureTime, { color: colors.textPrimary }]}>11:24</Text>
-                                <Text maxFontSizeMultiplier={1.65} style={[styles.remaining, { color: accent, backgroundColor: colors.surface2 }]}>18분 남음</Text>
+                            }}>
+                                <Text ref={exampleResult} accessibilityLabel="오전 11시 24분" style={[styles.departureTime, { color: colors.textPrimary }]}>오전 11:24</Text>
                             </Animated.View>
-                            <Text maxFontSizeMultiplier={1.9} style={[styles.exampleDetail, { color: colors.textSecondary }]}>12:00 도착 예정 · 36분 이동</Text>
-                            <View ref={routeSummary} accessible accessibilityLabel={routeLegs.map(leg => `${leg.label} ${leg.minutes}분`).join(", ")} style={styles.routeRail}>
-                                <View style={styles.routeTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                                    {routeLegs.map((leg, index) => {
-                                        const delay = routeRevealStart + index * ROUTE_SEGMENT_STAGGER_MS;
-                                        const trackColor = mode === "dark" && !largeText && "darkTrack" in leg
-                                            ? leg.darkTrack : leg.color;
-                                        const reveal = exampleMotion.interpolate({
-                                            inputRange: [
-                                                delay / departureExampleDuration,
-                                                (delay + ROUTE_SEGMENT_REVEAL_MS) / departureExampleDuration,
-                                            ],
-                                            outputRange: [0, 1],
-                                            extrapolate: "clamp",
-                                        });
-                                        return <Animated.View key={index} style={[
-                                            styles.routeSegment,
-                                            { backgroundColor: trackColor, flex: leg.minutes },
-                                            !reduceMotion && {
-                                                opacity: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
-                                                transform: [{ scaleX: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.16, 1] }) }],
-                                            },
-                                        ]} />;
-                                    })}
-                                </View>
-                                <View style={styles.routeLegend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                                    {routeLegs.map((leg, index) => {
-                                        return (
-                                            <View key={index} style={styles.leg}>
-                                                <View style={[styles.legMarker, { backgroundColor: leg.color }]}>
-                                                    <Ionicons accessible={false} name={leg.icon} size={13} color="#FFFFFF" />
-                                                </View>
-                                                <Text maxFontSizeMultiplier={1.65} style={[styles.legLabel, { color: colors.textSecondary }]}>{leg.label}</Text>
-                                                <Text maxFontSizeMultiplier={1.65} style={[styles.legMinutes, { color: colors.textPrimary }]}>{leg.minutes}분</Text>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
+                            <Text style={[typography.value, { color: colors.textPrimary }]}>서울역 → 강남역</Text>
+                            <View style={styles.routeHint}>
+                                <Ionicons accessible={false} name="notifications-outline" size={16} color={colors.textSecondary} />
+                                <Text style={[typography.caption, { flexShrink: 1, color: colors.textSecondary }]}>출발 5분 전 지도 확인 · 출발 시 푸시 알림</Text>
                             </View>
-                            <Text maxFontSizeMultiplier={1.8} style={[styles.exampleDetail, { color: colors.textSecondary }]}>환승 1회 · 1,500원</Text>
+                            <View accessible accessibilityLabel="길안내 앱 선택 버튼 예시" style={[styles.previewAction, { backgroundColor: actions.primary }]}>
+                                <Ionicons accessible={false} name="map-outline" size={18} color={actions.onPrimary} />
+                                <Text style={[typography.value, { flexShrink: 1, color: actions.onPrimary }]}>길안내 앱 선택</Text>
+                            </View>
                         </View>
                     </View>
                 )}
@@ -495,7 +444,7 @@ const styles = StyleSheet.create({
     topRow: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     brandGroup: { flex: 1, paddingHorizontal: 72, flexDirection: "row", alignItems: "center", justifyContent: "center" },
     back: { position: "absolute", left: 0, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-    brand: { fontSize: 17, fontWeight: "800", textAlign: "center", flexShrink: 1 },
+    brand: { fontSize: 17, fontWeight: "700", textAlign: "center", flexShrink: 1 },
     stepCount: { fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
     topTrailing: { position: "absolute", right: 0 },
     skip: { minHeight: 44, alignItems: "flex-end", justifyContent: "center" },
@@ -507,8 +456,8 @@ const styles = StyleSheet.create({
     body: { flex: 1, minHeight: 0 },
     page: { width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 14, paddingBottom: 20, gap: 10 },
     copy: { gap: 8 },
-    title: { fontSize: 25, fontWeight: "800", letterSpacing: -0.65 },
-    description: { fontSize: 15, fontWeight: "500" },
+    title: { ...typography.pageTitle, letterSpacing: -0.65 },
+    description: typography.body,
     example: { gap: 8 },
     exampleHeading: { minHeight: 44, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
     replay: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 },
@@ -519,26 +468,18 @@ const styles = StyleSheet.create({
     methods: { flexDirection: "row", flexWrap: "wrap", borderRadius: 10, padding: 3, gap: 3 },
     method: { flexGrow: 1, minHeight: 34, paddingHorizontal: 4, borderRadius: 8, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
     methodText: { fontSize: 12, fontWeight: "700" },
-    match: { fontWeight: "800" },
+    match: { fontWeight: "700" },
     exampleLabel: { fontSize: 13, fontWeight: "700" },
-    exampleText: { fontSize: 18, fontWeight: "800" },
+    exampleText: { fontSize: 18, fontWeight: "700" },
     exampleDetail: { fontSize: 14, fontWeight: "500" },
     exampleArrow: { alignSelf: "center" },
-    routeCard: { overflow: "hidden" },
-    routeImageFrame: { overflow: "hidden" },
-    routeCopy: { padding: 13, gap: 5 },
-    departureHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 7 },
-    departureTime: { fontSize: 33, fontWeight: "800", fontVariant: ["tabular-nums"] },
-    remaining: { borderRadius: 8, paddingVertical: 4, paddingHorizontal: 7, fontSize: 12, fontWeight: "700" },
-    routeRail: { gap: 8, paddingVertical: 9 },
-    routeTrack: { flexDirection: "row", height: 4, gap: 2 },
-    routeSegment: { borderRadius: 2, transformOrigin: "left center" },
-    routeLegend: { flexDirection: "row", gap: 4 },
-    leg: { flex: 1, minWidth: 0, alignItems: "center", gap: 3 },
-    legMarker: { width: 21, height: 21, borderRadius: 11, alignItems: "center", justifyContent: "center" },
-    legLabel: { fontSize: 11, fontWeight: "600", textAlign: "center" },
-    legMinutes: { fontSize: 12, fontWeight: "800", textAlign: "center" },
+    routeExample: { gap: 12 },
+    routeCopy: { padding: 16, gap: 8 },
+    departureHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    departureTime: { fontSize: 27, fontWeight: "700", fontVariant: ["tabular-nums"] },
+    routeHint: { flexDirection: "row", alignItems: "center", gap: 6 },
+    previewAction: { minHeight: 44, borderRadius: 12, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, padding: 10, marginTop: 6 },
     footer: { paddingTop: 9 },
-    primary: { minHeight: 54, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: BLUE },
-    primaryText: { flexShrink: 1, color: "#FFFFFF", fontSize: 16, fontWeight: "700", textAlign: "center" },
+    primary: { ...buttonStyles.primary, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 8 },
+    primaryText: { ...buttonStyles.primaryText, flexShrink: 1 },
 });

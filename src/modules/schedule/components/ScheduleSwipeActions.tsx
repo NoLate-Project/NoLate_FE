@@ -1,3 +1,4 @@
+import { actions } from "../../theme/actions";
 import ScheduleIcon from "./shared/ScheduleIcon";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -52,7 +53,7 @@ export default function ScheduleSwipeActions({
     const [revealed, setRevealed] = useState(false);
     const [opened, setOpened] = useState(false);
     const enabled = Boolean(onEdit || onDelete);
-    const editInk = dark ? "#A4CAFF" : "#1855B8";
+    const editInk = dark ? actions.dark.accent : actions.light.accent;
     const deleteInk = dark ? "#FFAAA3" : "#B42318";
     const row = useMemo(() => ({
         dismiss: () => {
@@ -204,8 +205,8 @@ const styles = StyleSheet.create({
     },
     actionsCompact: { paddingLeft: 0 },
     actionCompact: { width: 44, height: 48, borderRadius: 14 },
-    editLight: { backgroundColor: "#E7F0FF" },
-    editDark: { backgroundColor: "#203654" },
+    editLight: { backgroundColor: actions.light.selected },
+    editDark: { backgroundColor: actions.dark.selected },
     deleteLight: { backgroundColor: "#FFE9E6" },
     deleteDark: { backgroundColor: "#4A282A" },
     actionPressed: { opacity: 0.68 },

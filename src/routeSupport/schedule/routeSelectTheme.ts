@@ -1,3 +1,6 @@
+import { actions } from "../../modules/theme/actions";
+import { darkSurfaces } from "../../modules/theme/darkSurfaces";
+
 type RouteSelectThemeColors = {
   background: string;
   inputBackground: string;
@@ -15,26 +18,26 @@ export function buildRouteSelectTheme(
 ) {
   return isDark
     ? {
-        background: "#0F1117",
-        surface: "#171A20",
-        surface2: "#23262D",
-        selectedSurface: "#171A20",
+        background: darkSurfaces.background,
+        surface: darkSurfaces.surface,
+        surface2: darkSurfaces.surface2,
+        selectedSurface: darkSurfaces.surface,
         selectedBorder: "rgba(47,140,255,0.72)",
         selectedModeBg: "rgba(41,121,255,0.13)",
         neutralChipBg: "rgba(255,255,255,0.025)",
         neutralChipBorder: "rgba(255,255,255,0.10)",
-        border: "#2A2F3A",
+        border: darkSurfaces.border,
         borderStrong: "#474950",
-        textPrimary: "#F5F7FA",
-        textSecondary: "#9CA3AF",
+        textPrimary: "#F6F7FA",
+        textSecondary: "#BDC3CD",
         textDisabled: "#6B7280",
-        inputBackground: "#0B0D12",
-        inputBorder: "#2A2F3A",
+        inputBackground: darkSurfaces.background,
+        inputBorder: darkSurfaces.border,
         inputBorderFocused: "#2979FF",
         inputPlaceholder: "#6B7280",
         clearButtonBg: "#474950",
         clearButtonText: "#FFFFFF",
-        accentBlue: "#2979FF",
+        accentBlue: actions.dark.accent,
         accentGreen: "#22C55E",
         accentRed: "#FF4444",
       }
@@ -58,7 +61,7 @@ export function buildRouteSelectTheme(
         inputPlaceholder: colors.inputPlaceholder,
         clearButtonBg: "#E5E7EB",
         clearButtonText: "#111827",
-        accentBlue: "#1E68FF",
+        accentBlue: actions.light.accent,
         accentGreen: "#16A34A",
         accentRed: "#EF4444",
       };

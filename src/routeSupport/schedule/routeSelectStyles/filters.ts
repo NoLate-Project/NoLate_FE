@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../../modules/theme/actions";
 import { StyleSheet } from "react-native";
 
 /** 경로 선택 화면의 filters 영역 정적 스타일입니다. */
@@ -40,7 +41,7 @@ const filtersStyles = {
     },
     modeButtonText: {
         fontSize: 17,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     transitFilterRow: {
@@ -82,7 +83,7 @@ const filtersStyles = {
     },
     transitFilterText: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
         textAlign: "center",
     },
@@ -97,7 +98,7 @@ const filtersStyles = {
     },
     routeSortPrimaryText: {
         fontSize: 15,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     routeSortSecondary: {
@@ -107,7 +108,7 @@ const filtersStyles = {
     },
     routeSortSecondaryText: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     currentRouteNotice: {
@@ -144,7 +145,7 @@ const filtersStyles = {
     },
     currentRouteNoticeTimeText: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         lineHeight: 19,
         letterSpacing: 0,
     },
@@ -208,19 +209,13 @@ const filtersStyles = {
         lineHeight: 18,
     },
     emptyRetryButton: {
-        minHeight: 36,
-        borderRadius: 8,
+        ...buttonStyles.compact,
         paddingHorizontal: 14,
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
         gap: 6,
     },
     emptyRetryText: {
-        color: "#FFFFFF",
-        fontSize: 13,
-        fontWeight: "800",
-        lineHeight: 17,
+        ...buttonStyles.compactText,
         letterSpacing: 0,
     },
 } as const;

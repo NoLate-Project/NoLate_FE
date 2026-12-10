@@ -1,3 +1,4 @@
+import { requestErrorMessage } from '../../../ui/requestErrorMessage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -16,14 +17,7 @@ import type { ScheduleSwipeActionResolver } from '../components/ScheduleSwipeAct
 
 type ScheduleQuickAction = 'edit' | 'delete';
 
-function getQuickActionErrorMessage(error: unknown) {
-  const message =
-    error instanceof Error ? error.message : '요청 처리에 실패했습니다.';
-  if (/network|timeout/i.test(message)) {
-    return '네트워크 상태를 확인한 뒤 다시 시도해 주세요.';
-  }
-  return message;
-}
+const getQuickActionErrorMessage = requestErrorMessage;
 
 /** 목록과 시간표 카드에서 상세 화면을 거치지 않고 수정·삭제를 실행한다. */
 export function useScheduleItemQuickActions() {

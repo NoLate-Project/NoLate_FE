@@ -2,7 +2,6 @@ import UIKit
 
 @MainActor
 final class TrainTicketReviewController: UIViewController, UIAdaptivePresentationControllerDelegate {
-  private static let actionBlue = UIColor(red: 25 / 255, green: 89 / 255, blue: 219 / 255, alpha: 1)
   private let source: String
   private let initial: TrainTicketDraft
   private let destinationPicker: UIView
@@ -221,7 +220,7 @@ final class TrainTicketReviewController: UIViewController, UIAdaptivePresentatio
     confirmButton.configuration?.imagePadding = 8
     confirmButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
-      attributes.font = .preferredFont(forTextStyle: .headline)
+      attributes.font = ShareTypography.action
       return attributes
     }
     confirmButton.contentHorizontalAlignment = .leading
@@ -450,15 +449,15 @@ final class TrainTicketReviewController: UIViewController, UIAdaptivePresentatio
     if standard {
       let foreground: UIColor = confirmed ? .white : ShareTicketColors.detail
       saveConfiguration?.background.backgroundColor = confirmed ? ShareTicketColors.action : ShareTicketColors.surface
-      saveConfiguration?.background.cornerRadius = 12
+      saveConfiguration?.background.cornerRadius = 14
       saveConfiguration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
         var attributes = attributes
-        attributes.font = .preferredFont(forTextStyle: .headline)
+        attributes.font = ShareTypography.action
         attributes.foregroundColor = foreground
         return attributes
       }
     } else {
-      saveConfiguration?.baseBackgroundColor = confirmed ? Self.actionBlue : .secondarySystemBackground
+      saveConfiguration?.baseBackgroundColor = confirmed ? ShareTicketColors.action : .secondarySystemBackground
       saveConfiguration?.baseForegroundColor = confirmed ? .white : .secondaryLabel
     }
     saveButton.configuration = saveConfiguration

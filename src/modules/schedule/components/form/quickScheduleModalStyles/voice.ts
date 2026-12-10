@@ -1,3 +1,4 @@
+import { typography } from "../../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 import type { QuickScheduleModalStylesOptions } from "../QuickScheduleModal.styles";
@@ -100,7 +101,7 @@ export function createVoiceStyles(options: QuickScheduleModalStylesOptions) {
         voiceTitle: {
         fontSize: 16,
         lineHeight: 21,
-        fontWeight: "800",
+        fontWeight: "700",
         textAlign: "center",
     },
         voiceMeta: {
@@ -134,7 +135,7 @@ export function createVoiceStyles(options: QuickScheduleModalStylesOptions) {
         voiceTranscriptLabel: {
         fontSize: 11,
         lineHeight: 15,
-        fontWeight: "800",
+        fontWeight: "600",
     },
         voiceConfidence: {
         fontSize: 11,
@@ -142,13 +143,11 @@ export function createVoiceStyles(options: QuickScheduleModalStylesOptions) {
         fontWeight: "700",
     },
         voiceTranscriptInput: {
+        ...typography.body,
         minHeight: 50,
         maxHeight: 70,
         padding: 0,
         marginTop: 3,
-        fontSize: 14,
-        lineHeight: 20,
-        fontWeight: "400",
         textAlignVertical: "top",
     },
         voiceTranscriptInputLarge: { minHeight: 84, maxHeight: 160, lineHeight: undefined },
@@ -160,9 +159,7 @@ export function createVoiceStyles(options: QuickScheduleModalStylesOptions) {
             gap: 24,
         },
         flowHeadline: {
-            fontSize: 17,
-            lineHeight: 23,
-            fontWeight: "900",
+            ...typography.heading,
             textAlign: "center",
         },
     });

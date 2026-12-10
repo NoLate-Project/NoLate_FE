@@ -1,3 +1,5 @@
+import { typography } from "../../theme/typography";
+import { actions, actionFill, buttonStyles } from "../../theme/actions";
 import React, { ReactNode } from "react";
 import {
     Image,
@@ -152,7 +154,7 @@ export function AuthScreen({
                                     (pressed || backDisabled) && styles.pressed,
                                 ]}
                             >
-                                <Ionicons name="chevron-back-outline" size={20} color={colors.textPrimary} />
+                                <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
                                 {backLabel ? <Text style={styles.backLabel}>{backLabel}</Text> : null}
                             </Pressable>
                         </View>
@@ -344,18 +346,17 @@ export function AuthPrimaryButton({
             onPress={onPress}
             style={({ pressed }) => [
                 styles.primaryButton,
+                actionFill(pressed, disabled && !loading, mode),
                 {
-                    backgroundColor: colors.selectedDayBg,
-                    opacity: disabled || loading ? 0.58 : pressed ? 0.82 : 1,
                     transform: [{ scale: pressed && !disabled && !loading && !reduceMotion ? 0.99 : 1 }],
                 },
             ]}
         >
-            <Text style={[styles.primaryButtonText, { color: colors.selectedDayText }]}>
+            <Text style={[styles.primaryButtonText, { color: disabled && !loading ? actions[mode].onDisabled : actions.onPrimary }]}>
                 {label}
             </Text>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.primaryAccessory}>
-                <Ionicons name="arrow-forward-outline" size={18} color={colors.selectedDayText} />
+                <Ionicons name="arrow-forward-outline" size={18} color={disabled && !loading ? actions[mode].onDisabled : actions.onPrimary} />
             </View>
         </Pressable>
     );
@@ -480,12 +481,10 @@ function createStyles(colors: AppColors, mode: "dark" | "light", density: AuthDe
             textAlign: "center",
         },
         subtitle: {
+            ...typography.caption,
             color: colors.textSecondary,
             marginTop: isCompact ? 7 : 8,
             maxWidth: 270,
-            fontSize: 13,
-            lineHeight: 20,
-            fontWeight: "400",
             textAlign: "center",
         },
         formPanel: {
@@ -544,18 +543,12 @@ function createStyles(colors: AppColors, mode: "dark" | "light", density: AuthDe
             justifyContent: "center",
         },
         primaryButton: {
-            minHeight: isCompact ? 52 : 56,
-            borderRadius: isCompact ? 17 : 18,
+            ...buttonStyles.primary,
             flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
             gap: 8,
             marginTop: 4,
         },
-        primaryButtonText: {
-            fontSize: 16,
-            fontWeight: "600",
-        },
+        primaryButtonText: buttonStyles.primaryText,
         pressed: {
             opacity: 0.58,
         },

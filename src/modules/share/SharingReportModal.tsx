@@ -1,3 +1,5 @@
+import { typography } from '../theme/typography';
+import { actionFill, buttonStyles } from '../theme/actions';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
@@ -145,7 +147,7 @@ export default function SharingReportModal({
               accessibilityState={{ busy: pending, disabled: pending }}
               disabled={pending}
               onPress={() => onSubmit(reason, details)}
-              style={({ pressed }) => [styles.submit, { backgroundColor: accent, opacity: pending || pressed ? 0.65 : 1 }]}
+              style={({ pressed }) => [styles.submit, actionFill(pressed)]}
             >
 
               <Text style={styles.submitText}>{pending ? '접수 중…' : '신고 접수'}</Text>
@@ -164,19 +166,19 @@ const styles = StyleSheet.create({
   handle: { width: 38, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 13 },
   heading: { paddingHorizontal: 20, flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
   headingCopy: { flex: 1 },
-  title: { fontSize: 22, lineHeight: 29, fontWeight: '900' },
-  subtitle: { marginTop: 4, fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  title: typography.sheetTitle,
+  subtitle: { ...typography.caption, marginTop: 4 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 30 },
-  sectionLabel: { marginBottom: 9, fontSize: 14, lineHeight: 19, fontWeight: '800' },
+  sectionLabel: { ...typography.control, marginBottom: 9 },
   reasonList: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, overflow: 'hidden', marginBottom: 22 },
   reasonRow: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
   reasonCopy: { flex: 1 },
-  reasonTitle: { fontSize: 14, lineHeight: 19, fontWeight: '800' },
+  reasonTitle: typography.control,
   reasonDescription: { marginTop: 2, fontSize: 11, lineHeight: 16, fontWeight: '600' },
   radio: { width: 22, height: 22, borderWidth: 1.5, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   details: { minHeight: 104, borderWidth: 1, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 12, fontSize: 14, lineHeight: 20 },
   counter: { marginTop: 6, textAlign: 'right', fontSize: 11, fontWeight: '600' },
-  submit: { minHeight: 50, marginTop: 16, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  submitText: { color: '#101828', fontSize: 15, lineHeight: 20, fontWeight: '800' },
+  submit: { ...buttonStyles.primary, marginTop: 16, flexDirection: 'row', gap: 8 },
+  submitText: buttonStyles.primaryText,
 });

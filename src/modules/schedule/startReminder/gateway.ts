@@ -1,4 +1,5 @@
 import { Linking, Platform } from 'react-native';
+import { openNotificationSettings } from '../../notification/departureAlarm';
 import type { ReminderGateway } from './reconcile';
 import { loadStartReminderNotifications } from './localModules';
 
@@ -20,8 +21,11 @@ async function ensureStartReminderChannel() {
     });
 }
 export async function openStartReminderSettings() {
-    if (Platform.OS === 'android' && !await hasExactAlarmAccess()) {
-        if (await exactAlarmBridge()?.openExactAlarmSettings?.()) return;
+    // Notification access is checked first. Android exact-alarm access is a separate setting.
+    if (Platform.OS === 'android' && await startReminderGateway.permitted().catch(() => false) === 'EXACT_ALARM') {
+        if (await exactAlarmBridge()?.openExactAlarmSettings?.().catch(() => false)) return;
+    } else if (await openNotificationSettings().catch(() => false)) {
+        return;
     }
     await Linking.openSettings();
 }

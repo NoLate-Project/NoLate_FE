@@ -61,6 +61,7 @@ import {
     isCategoryInCalendarScope,
 } from "../calendarScope";
 
+import { separateScheduleVenue } from "../scheduleFormPlace";
 import {
     getScheduleAllDayFormEndDay,
     endAfterStartTimeChange,
@@ -135,6 +136,7 @@ export function useScheduleEditScreen({
     const canChangeCalendar = canChangePresentedScheduleCalendar(item, currentMemberId);
 
     const [title,           setTitle]           = useState(item?.title ?? "");
+    const [venue, setVenue] = useState(() => separateScheduleVenue(item));
     const [notes,           setNotes]           = useState(getUserVisibleScheduleNotes(item?.notes) ?? "");
     const [titleFocused, setTitleFocused] = useState(false);
     const [notesFocused, setNotesFocused] = useState(false);
@@ -329,8 +331,11 @@ export function useScheduleEditScreen({
     );
 
     const category = useMemo<ScheduleCategory | undefined>(
-        () => categoryOptions.find((c) => c.id === categoryId) ?? categoryOptions[0],
-        [categoryOptions, categoryId]
+        () => categoryOptions.find((c) => c.id === categoryId)
+            ?? (calendarId === (item?.calendarId ?? null)
+                ? categoryOptions.find(candidate => candidate.id === item?.category?.id)
+                : undefined),
+        [categoryOptions, categoryId, calendarId, item?.calendarId, item?.category?.id]
     );
     const routeInfo = useMemo(() => getRouteInfoFromRoute(route, {
         origin: originText.trim() || originAddress || typeof originLat === "number"
@@ -380,6 +385,7 @@ export function useScheduleEditScreen({
         if (formDirtyRef.current) return;
 
         setTitle(item.title);
+        setVenue(separateScheduleVenue(item));
         setNotes(getUserVisibleScheduleNotes(item.notes) ?? "");
         const nextCalendarId = item.calendarId ?? null;
         setCalendarId(nextCalendarId);
@@ -582,6 +588,7 @@ export function useScheduleEditScreen({
 
     const { save, remove } = createScheduleEditMutations({
         title,
+        venue,
         category,
         mutationPending,
         mutationPendingRef,
@@ -652,6 +659,8 @@ export function useScheduleEditScreen({
         id,
         title,
         setTitle,
+        venue,
+        setVenue,
         notes,
         setNotes,
         titleFocused,

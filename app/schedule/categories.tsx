@@ -1,3 +1,5 @@
+import { actions, actionFill } from "../../src/modules/theme/actions";
+import { requestErrorMessage } from "../../src/ui/requestErrorMessage";
 import styles from "../../src/routeSupport/schedule/categories.styles";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -76,8 +78,7 @@ const editorEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 
 const CATEGORY_COLOR_LABELS = ["빨강", "주황", "초록", "파랑", "남색", "보라", "분홍"];
 
-const getErrorMessage = (error: unknown) =>
-    error instanceof Error ? error.message : "요청 처리에 실패했습니다.";
+const getErrorMessage = requestErrorMessage;
 
 export default function ScheduleCategoriesScreen() {
     useScreenFirstPaintPerformance('/schedule/categories');
@@ -461,11 +462,11 @@ export default function ScheduleCategoriesScreen() {
     const confirmDelete = (categoryId: string) => {
         if (controlsBusy || mutationPendingRef.current) return;
         if (ownedCategoryCount <= 1) {
-            Alert.alert("카테고리 삭제", "카테고리는 최소 1개 이상 필요합니다.");
+            Alert.alert("카테고리 삭제", "카테고리는 하나 이상 남겨 주세요.");
             return;
         }
 
-        Alert.alert("카테고리 삭제", "이 카테고리를 삭제할까요? 기존 일정의 표시 정보는 유지됩니다.", [
+        Alert.alert("카테고리 삭제", "이 카테고리를 삭제할까요? 기존 일정은 그대로 표시돼요.", [
             { text: "취소", style: "cancel" },
             {
                 text: "삭제",
@@ -632,9 +633,9 @@ export default function ScheduleCategoriesScreen() {
                     onPress={goBack}
                     accessibilityLabel="뒤로 가기"
                     accessibilityState={{ busy: controlsBusy }}
-                    style={[styles.headerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                    style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.55 }]}
                 >
-                    <Ionicons accessible={false} name="chevron-back-outline" size={24} color={colors.textPrimary} />
+                    <Ionicons accessible={false} name="chevron-back-outline" size={22} color={colors.textPrimary} />
                 </Pressable>
                 <Text ref={categoryHeading} accessible accessibilityRole="header" maxFontSizeMultiplier={1.7} style={[styles.headerTitle, { color: colors.textPrimary }]}>
                     {calendarId === null ? "개인 카테고리" : "카테고리 관리"}
@@ -647,7 +648,7 @@ export default function ScheduleCategoriesScreen() {
                             { route: "/schedule/calendars", title: "공유 캘린더 관리", returnToCurrentScene: true },
                             () => router.push("/schedule/calendars"),
                         )}
-                        style={[styles.headerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                        style={({ pressed }) => [styles.headerButton, pressed && { opacity: 0.55 }]}
                     >
                         <Ionicons accessible={false} name="people-outline" size={21} color={colors.textPrimary} />
                     </Pressable>
@@ -783,13 +784,10 @@ export default function ScheduleCategoriesScreen() {
                                             onPress={saveEditing}
                                             style={({ pressed }) => [
                                                 styles.editSaveButton,
-                                                {
-                                                    backgroundColor: colors.selectedDayBg,
-                                                    opacity: !editingTitle.trim() || controlsBusy ? 0.4 : pressed ? 0.75 : 1,
-                                                },
+                                                actionFill(pressed, !editingTitle.trim() || (controlsBusy && !saving), mode),
                                             ]}
                                         >
-                                            <Text maxFontSizeMultiplier={1.8} style={[styles.primaryButtonText, { color: colors.selectedDayText }]}>
+                                            <Text maxFontSizeMultiplier={1.8} style={[styles.primaryButtonText, { color: !editingTitle.trim() || (controlsBusy && !saving) ? actions[mode].onDisabled : actions.onPrimary }]}>
                                                 저장
                                             </Text>
                                         </Pressable>
@@ -797,7 +795,7 @@ export default function ScheduleCategoriesScreen() {
                                 </Animated.View>
                             ) : (
                                 <View style={[styles.categoryRow, largeText ? styles.categoryRowLarge : styles.categoryRowStandard]}>
-                                    <View style={styles.categoryInfo}>
+                                    <View style={[styles.categoryInfo, largeText && styles.categoryInfoLargeText]}>
                                         <View style={[styles.categoryDot, !largeText && styles.categoryDotStandard, { backgroundColor: category.color }]} />
                                         <View style={styles.categoryTitleWrap}>
                                             <View style={[styles.categoryTitleRow, largeText && styles.categoryTitleRowLarge]}>
@@ -819,11 +817,6 @@ export default function ScheduleCategoriesScreen() {
                                                     </View>
                                                 )}
                                             </View>
-                                            {lead !== undefined && !arrivalOpen && (
-                                                <Text style={[styles.categoryAssist, { color: colors.textSecondary }]}>
-                                                    {lead === 0 ? "시작 시각에 도착" : `${arrivalLeadLabel(lead)} 도착`}
-                                                </Text>
-                                            )}
                                             {isReceivedDirectShare && (
                                                 <Text style={[styles.categoryAssist, { color: colors.textSecondary }]} numberOfLines={largeText ? undefined : 1} maxFontSizeMultiplier={1.8}>
                                                     받은 카테고리 · {getCategorySharePermissionLabel(category.sharePermission)}
@@ -831,19 +824,22 @@ export default function ScheduleCategoriesScreen() {
                                             )}
                                         </View>
                                     </View>
-                                    <View style={styles.rowActions}>
+                                    <View style={[styles.rowActions, largeText && { justifyContent: "space-between", flexWrap: "wrap" }]}>
                                         {canSetArrival && (
                                             <Pressable
                                                 ref={arrivalOpen ? arrival.trigger : undefined}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`${category.title} 도착 여유시간 설정`}
-                                                accessibilityValue={lead !== undefined ? { text: arrivalLeadLabel(lead) } : undefined}
+                                                accessibilityValue={{ text: lead !== undefined ? arrivalLeadLabel(lead) : "기본값" }}
                                                 accessibilityState={{ disabled: controlsBusy, expanded: arrivalOpen }}
                                                 disabled={controlsBusy}
                                                 onPress={() => { setShowCreateForm(false); arrival.toggle(category.id); }}
-                                                style={({ pressed }) => [styles.iconAction, { opacity: controlsBusy ? 0.32 : pressed ? 0.55 : 1 }]}
+                                                style={({ pressed }) => [styles.arrivalAction, { backgroundColor: pressed ? colors.surface2 : "transparent", opacity: controlsBusy ? 0.4 : 1 }]}
                                             >
-                                                <Ionicons accessible={false} name={arrivalOpen ? "chevron-up-outline" : "settings-outline"} size={21} color={colors.textSecondary} />
+                                                <Text style={[styles.categoryAssist, { color: colors.textSecondary, flexShrink: 1 }]}>
+                                                    {lead === undefined ? "도착 여유 · 기본값" : lead === 0 ? "정시 도착" : `${arrivalLeadLabel(lead)} 도착`}
+                                                </Text>
+                                                <Ionicons accessible={false} name={arrivalOpen ? "chevron-up-outline" : "chevron-down-outline"} size={15} color={colors.textSecondary} />
                                             </Pressable>
                                         )}
                                         {canManageAudience ? (

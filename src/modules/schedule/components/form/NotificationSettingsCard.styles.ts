@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { StyleSheet } from "react-native";
 
 /** NotificationSettingsCard 화면의 정적 시각 규칙입니다. 화면 로직과 독립적으로 조정할 수 있도록 분리했습니다. */
@@ -18,15 +19,16 @@ const styles = StyleSheet.create({
     },
     disclosure: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 12 },
     currentMode: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
-    title: { marginRight: "auto", flexShrink: 1, fontSize: 15, fontWeight: "600" },
+    title: { ...typography.value, marginRight: "auto", flexShrink: 1 },
     compactSwitch: {
         alignSelf: "center",
         transform: [{ scaleX: 0.88 }, { scaleY: 0.88 }],
     },
     notice: { marginTop: 10, fontSize: 12 },
     settings: { gap: 4 },
+    inlineDetails: { paddingBottom: 16 },
     label: { marginBottom: 7, fontSize: 12, fontWeight: "600" },
-    description: { fontSize: 14, lineHeight: 19, fontWeight: "600" },
+    description: typography.label,
     modeSection: {
         marginTop: 16,
         paddingTop: 14,
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
     flatModeSummaryValue: {
         fontSize: 14,
         lineHeight: 19,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     flatModeSummaryDescription: {
         marginTop: 4,
@@ -136,7 +138,7 @@ const styles = StyleSheet.create({
     flatModeOptionTitle: {
         fontSize: 13.5,
         lineHeight: 18,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     flatModeOptionDescription: {
         marginTop: 2,
@@ -157,7 +159,7 @@ const styles = StyleSheet.create({
     modeHeadingTitle: {
         fontSize: 13,
         lineHeight: 18,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     modeRow: {
         borderWidth: 1,
@@ -186,7 +188,7 @@ const styles = StyleSheet.create({
     modeTitle: {
         fontSize: 14,
         lineHeight: 19,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     modeFootnoteText: {
         fontSize: 13,
@@ -225,7 +227,7 @@ const styles = StyleSheet.create({
     pushActionTitle: {
         fontSize: 11.5,
         lineHeight: 16,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     pushActionList: {
         marginTop: 8,
@@ -245,7 +247,7 @@ const styles = StyleSheet.create({
     pushActionValue: {
         flex: 1,
         fontSize: 10.5,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     alarmPanel: {
         borderWidth: 1,
@@ -260,6 +262,8 @@ const styles = StyleSheet.create({
         paddingTop: 6,
         paddingBottom: 0,
     },
+    permissionDisclosure: { flex: 1, gap: 6 },
+    permissionTitle: { marginRight: 0 },
     flatAlarmIssueRow: {
         minHeight: 68,
         borderRadius: 14,
@@ -286,7 +290,7 @@ const styles = StyleSheet.create({
     flatAlarmIssueTitle: {
         fontSize: 12.5,
         lineHeight: 18,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     flatAlarmIssueDescription: {
         marginTop: 2,
@@ -302,7 +306,7 @@ const styles = StyleSheet.create({
     flatAlarmIssueActionText: {
         fontSize: 11,
         lineHeight: 16,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     alarmPanelHeader: {
         flexDirection: "row",
@@ -314,7 +318,7 @@ const styles = StyleSheet.create({
     },
     alarmStatusTitle: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     alarmStatusDescription: {
         marginTop: 4,
@@ -332,7 +336,7 @@ const styles = StyleSheet.create({
     },
     compactButtonText: {
         fontSize: 10,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     permissionList: {
         marginTop: 10,
@@ -349,7 +353,7 @@ const styles = StyleSheet.create({
     },
     permissionValue: {
         fontSize: 11,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     actionRow: {
         flexDirection: "row",
@@ -365,7 +369,7 @@ const styles = StyleSheet.create({
     },
     actionButtonText: {
         fontSize: 11,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     testButton: {
         marginTop: 11,
@@ -378,7 +382,7 @@ const styles = StyleSheet.create({
     },
     testButtonText: {
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     flatTestRow: {
         minHeight: 56,

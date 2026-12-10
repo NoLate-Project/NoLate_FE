@@ -1,6 +1,7 @@
 package expo.modules.nolatealarm
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
@@ -9,6 +10,13 @@ import java.util.UUID
 
 /** Direct notification PendingIntent target; avoids Android 12+ notification trampolines. */
 class DepartureReminderInteractionActivity : Activity() {
+  private var confirmation: AlertDialog? = null
+
+  override fun onDestroy() {
+    confirmation?.dismiss()
+    super.onDestroy()
+  }
+
   private enum class CommitResult { COMMITTED, EXPIRED, REJECTED, FAILED }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,13 +26,25 @@ class DepartureReminderInteractionActivity : Activity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    confirmation?.dismiss()
     setIntent(intent)
     handle(intent)
   }
 
-  private fun handle(source: Intent?) {
+  private fun handle(source: Intent?, confirmed: Boolean = false) {
     val payload = DepartureReminderPayload.fromInteractionIntent(source)
       ?: return finish()
+    if (source?.action == DEPARTURE_REMINDER_ACTION_DEPART && !confirmed) {
+      if (!payload.allowDepartureAction ||
+        !DepartureReminderAccountStore(this).isActive(payload.recipientMemberId) ||
+        remainingDepartureReminderLifetimeMillis(payload, System.currentTimeMillis()) == null
+      ) return finish()
+      confirmation = showDepartureConfirmation(onCancel = { finish() }) {
+        // Re-validate account, permission and expiry under the lifecycle lock after consent.
+        if (intent === source) handle(source, confirmed = true)
+      }
+      return
+    }
     val result = synchronized(DepartureReminderLifecycleLock.monitor) {
       val manager = getSystemService(NotificationManager::class.java)
       if (remainingDepartureReminderLifetimeMillis(payload, System.currentTimeMillis()) == null) {

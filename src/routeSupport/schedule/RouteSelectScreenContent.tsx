@@ -1,3 +1,5 @@
+import { typography } from "../../modules/theme/typography";
+import { actionFill, buttonStyles } from "../../modules/theme/actions";
 import React, { useCallback, useRef } from "react";
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
@@ -55,10 +57,10 @@ export function RouteSelectScreenContent({
                             onPress={() => controller.selectTravelMode(mode)} style={[setup.mode, { borderColor: controller.travelMode === mode
                                 ? routeUi.accentBlue : controller.colors.border }]}>
                             <Ionicons name={mode === "TRANSIT" ? "bus-outline" : "car-outline"} size={20} color={routeUi.textPrimary} />
-                            <Text style={{ color: routeUi.textPrimary }}>{mode === "TRANSIT" ? "대중교통" : "자동차"}</Text>
+                            <Text style={[typography.control, { color: routeUi.textPrimary }]}>{mode === "TRANSIT" ? "대중교통" : "자동차"}</Text>
                         </Pressable>))}</View>
                     <Pressable accessibilityRole="button" onPress={controller.saveAlarmInputs}
-                        style={({pressed}) => [setup.confirm, { opacity: pressed ? 0.75 : 1 }]}>
+                        style={({pressed}) => [setup.confirm, actionFill(pressed)]}>
                         <Text style={setup.confirmLabel}>확인</Text>
                     </Pressable>
                 </ScrollView>
@@ -90,12 +92,12 @@ export function RouteSelectScreenContent({
 const setup = StyleSheet.create({
     content: { paddingHorizontal: 20, flexGrow: 1 },
     close: { minWidth: 44, minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
-    title: { fontSize: 26, fontWeight: "700", marginVertical: 20 },
+    title: { ...typography.pageTitle, marginVertical: 20 },
     row: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-    place: { flex: 1, fontSize: 17, fontWeight: "500" },
-    label: { marginTop: 28, marginBottom: 12, fontSize: 17, fontWeight: "600" },
+    place: { ...typography.body, flex: 1 },
+    label: { ...typography.heading, marginTop: 28, marginBottom: 12 },
     modes: { flexDirection: "row", gap: 8, marginBottom: 32 },
     mode: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-    confirm: { marginTop: "auto", minHeight: 52, backgroundColor: "#2463DB", borderRadius: 14, alignItems: "center", justifyContent: "center" },
-    confirmLabel: { color: "#fff", fontWeight: "600", fontSize: 17 },
+    confirm: { ...buttonStyles.primary, marginTop: "auto" },
+    confirmLabel: buttonStyles.primaryText,
 });

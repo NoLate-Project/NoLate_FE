@@ -8,7 +8,7 @@ import type { ScheduleItem } from '../src/modules/schedule/types';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 24 }) }));
-jest.mock('../src/modules/theme/ThemeContext', () => ({ useTheme: () => ({ colors: {} }) }));
+jest.mock('../src/modules/theme/ThemeContext', () => ({ useTheme: () => ({ mode: 'light', colors: {} }) }));
 
 const origin = { lat: 37.502, lng: 126.98, name: '동작 & 1번' };
 const destination = { lat: 37.484, lng: 126.929, name: '신림 #2' };

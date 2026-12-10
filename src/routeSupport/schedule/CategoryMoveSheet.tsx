@@ -1,3 +1,5 @@
+import { typography } from "../../modules/theme/typography";
+import { actions, actionFill, buttonStyles } from "../../modules/theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useRef } from "react";
 import {
@@ -86,7 +88,7 @@ export default function CategoryMoveSheet({
     const viewportHeight = useRef(0);
     const pendingReveal = useRef<CategoryMoveDestinationId | null>(null);
     const isDark = mode === "dark";
-    const accent = isDark ? "#8CB7FF" : "#2463DB";
+    const accent = actions[mode].accent;
     const neutral = isDark ? colors.surface2 : "#F1F5FA";
     const selectedCalendar = calendars.find(calendar => calendar.id === selectedDestinationId);
     const busy = loadingPreview || moving;
@@ -380,13 +382,10 @@ export default function CategoryMoveSheet({
                                 onPress={onConfirm}
                                 style={({ pressed }) => [
                                     sheetStyles.confirmButton,
-                                    {
-                                        backgroundColor: canConfirm || moving ? "#2463DB" : neutral,
-                                        opacity: pressed ? 0.76 : 1,
-                                    },
+                                    actionFill(pressed, !canConfirm && !moving, mode),
                                 ]}
                             >
-                                <Text style={[sheetStyles.confirmButtonText, { color: canConfirm ? "#FFF" : colors.textSecondary }]}>{moving ? "이동 중" : confirmationLabel}</Text>
+                                <Text style={[sheetStyles.confirmButtonText, { color: canConfirm || moving ? actions.onPrimary : actions[mode].onDisabled }]}>{moving ? "이동 중" : confirmationLabel}</Text>
                                 {canConfirm && <Ionicons accessible={false} name="arrow-forward-outline" size={18} color="#FFF" />}
                             </Pressable>
                         </View>
@@ -443,7 +442,7 @@ const sheetStyles = StyleSheet.create({
     title: {
         flex: 1,
         fontSize: 21,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     closeButton: {
         width: 44,
@@ -460,12 +459,12 @@ const sheetStyles = StyleSheet.create({
     },
     sectionLabel: {
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "600",
         marginTop: 2,
     },
     source: { paddingBottom: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth },
     sourceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-    sourceTitle: { flexGrow: 1, flexShrink: 1, fontSize: 16, fontWeight: "800" },
+    sourceTitle: { flexGrow: 1, flexShrink: 1, fontSize: 16, fontWeight: "700" },
     optionList: {
         gap: 8,
     },
@@ -490,7 +489,7 @@ const sheetStyles = StyleSheet.create({
     },
     calendarTitle: {
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     calendarMeta: {
         fontSize: 11,
@@ -511,7 +510,7 @@ const sheetStyles = StyleSheet.create({
     },
     stateTitle: {
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         textAlign: "center",
     },
     stateText: {
@@ -528,7 +527,7 @@ const sheetStyles = StyleSheet.create({
     },
     inlineButtonText: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     manageButton: {
         minHeight: 44,
@@ -540,17 +539,17 @@ const sheetStyles = StyleSheet.create({
     },
     manageButtonText: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "600",
     },
     confirmCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6 },
-    confirmTitle: { fontSize: 15, fontWeight: "800", marginBottom: 5 },
+    confirmTitle: { ...typography.listTitle, marginBottom: 5 },
     impactRow: {
         flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 5,
         borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 7,
     },
     impactLabel: { flexBasis: "40%", flexGrow: 1, fontSize: 13, fontWeight: "700" },
     impactValueColumn: { flexBasis: "53%", flexGrow: 1, gap: 3 },
-    impactValue: { fontSize: 13, fontWeight: "800" },
+    impactValue: { fontSize: 13, fontWeight: "600" },
     mergeCaption: { fontSize: 12, fontWeight: "500" },
     actionError: { fontSize: 13, marginBottom: 8 },
     footer: {
@@ -560,19 +559,14 @@ const sheetStyles = StyleSheet.create({
         paddingBottom: 22,
     },
     confirmButton: {
-        minHeight: 50,
+        ...buttonStyles.primary,
         paddingHorizontal: 12,
         paddingVertical: 10,
-        borderRadius: 14,
         flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
         gap: 8,
     },
     confirmButtonText: {
+        ...buttonStyles.primaryText,
         flexShrink: 1,
-        textAlign: "center",
-        fontSize: 15,
-        fontWeight: "800",
     },
 });

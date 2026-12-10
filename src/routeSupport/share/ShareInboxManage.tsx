@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
+import { publicAccountText } from '../../modules/auth/accountDisplay';
 import {
   Modal,
   Pressable,
@@ -204,7 +205,7 @@ export function ManageShareSheet({
                 ) : (
                   item.shares.map((share, index) => {
                     const target =
-                      share.targetEmail?.trim() ||
+                      publicAccountText(share.targetEmail) ||
                       `NoLate ID #${share.targetMemberId}`;
                     const revoking = revokingShareId === share.id;
                     const updating = updatingShareId === share.id;
@@ -308,7 +309,7 @@ export function ManageShareSheet({
                           { color: colors.textPrimary },
                         ]}
                       >
-                        활성 링크
+                        사용 가능한 초대 링크
                       </Text>
                     </View>
                     <Text
@@ -471,7 +472,7 @@ export function InlineErrorCard({
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="공유함 다시 조회"
+        accessibilityLabel="공유함 다시 불러오기"
         accessibilityState={{ disabled: refreshing, busy: refreshing }}
         disabled={refreshing}
         onPress={onRetry}
@@ -502,7 +503,7 @@ export function EmptyState({
   onClearSearch?: () => void;
   onClearFilters?: () => void;
 }) {
-  const stateBackground = standardText ? `${accent}15` : colors.surface2;
+  const stateBackground = colors.surface2;
   return (
     <View style={[styles.emptyState, standardText && styles.standardEmptyState]}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -521,7 +522,7 @@ export function EmptyState({
               ? 'calendar-outline'
               : 'calendar-clear-outline'
           }
-          size={standardText ? 21 : 25}
+          size={25}
           color={colors.textSecondary}
         />
       </View>
@@ -596,7 +597,7 @@ export function StateView({
           color={colors.textSecondary}
         />
       )}
-      <Text style={[styles.stateText, { color: colors.textSecondary }]}>
+      <Text maxFontSizeMultiplier={2} lineBreakStrategyIOS="hangul-word" style={[styles.stateText, { color: colors.textSecondary }]}>
         {text}
       </Text>
       {onRetry ? (
@@ -606,7 +607,7 @@ export function StateView({
           style={[styles.stateRetryButton, { borderColor: colors.border }]}
         >
           <Text style={[styles.stateRetryText, { color: colors.textPrimary }]}>
-            다시 조회
+            다시 시도
           </Text>
         </Pressable>
       ) : null}

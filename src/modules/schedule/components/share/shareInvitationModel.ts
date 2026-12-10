@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../../../ui/requestErrorMessage";
 import * as Linking from "expo-linking";
 import { LinearTransition, ReduceMotion } from "react-native-reanimated";
 
@@ -14,7 +15,6 @@ export type ShareInvitationSheetProps = {
     subtitle?: string;
     scheduleFacts?: SharedScheduleFacts;
     initialContentMode?: ScheduleShareContentMode;
-    onCalendarContentModeChange?: (mode: ScheduleShareContentMode) => Promise<void>;
     onClose: () => void;
     embedded?: boolean;
 };
@@ -65,12 +65,7 @@ export const SHEET_LAYOUT_TRANSITION = LinearTransition.springify().damping(20).
 const PRODUCTION_SHARE_LINK_ORIGIN = "https://nolate.jinuk.dev";
 
 /** 공유 API 오류를 권한·네트워크·일반 오류별 사용자 안내 문구로 변환합니다. */
-export function getErrorMessage(error: unknown) {
-    const message = error instanceof Error ? error.message : "요청 처리에 실패했습니다.";
-    if (/403|forbidden|status code/i.test(message)) return "공유 권한을 확인할 수 없어요.";
-    if (/network|timeout/i.test(message)) return "네트워크 상태를 확인한 뒤 다시 시도해 주세요.";
-    return message;
-}
+export const getErrorMessage = requestErrorMessage;
 
 /** 초대 만료 시각을 목록에서 읽기 쉬운 월·일·시·분 형식으로 변환합니다. */
 export function formatExpiresAt(value: string) {

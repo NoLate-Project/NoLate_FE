@@ -1,3 +1,6 @@
+import { formatRouteDuration } from "../routeInfo";
+import { getTravelModeLabel } from "../travelMode";
+import { departureText } from "../components/form/ScheduleTimeEditor";
 import ScheduleStartReminderRow from "../components/form/ScheduleStartReminderRow";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
@@ -28,7 +31,7 @@ import { useScheduleEditScreen } from "./useScheduleEditScreen";
 /** 일정의 기본 정보·시간·경로·알림을 편집하는 화면을 렌더링합니다. */
 export default function ScheduleEdit(props: ScheduleEditScreenProps) {
     const screen = useScheduleEditScreen(props);
-    const { group, page, divider, muted } = useScheduleFormGroup();
+    const { group: formGroup, divider } = useScheduleFormGroup();
     const { fontScale, height, width } = useWindowDimensions();
     const largeText = fontScale > 1.35;
     const reduceMotion = useReducedMotion();
@@ -44,6 +47,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
     const routeScrollRef = screen.unavailable ? undefined : screen.editScrollRef;
     const usesMultilineTitle = Platform.OS === "ios" && largeText;
     const [multilineTitleMounted, setMultilineTitleMounted] = useState(false);
+    const [venueFocused, setVenueFocused] = useState(false);
     const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
     const titleFieldReady = !usesMultilineTitle || multilineTitleMounted;
 
@@ -129,9 +133,32 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
             </View>
         );
     }
-    const { colors, mode, state, initialScrollToEnd, id, title, setTitle, notes, setNotes, titleFocused, setTitleFocused, notesFocused, setNotesFocused, categoryId, setCategoryId, categoryPickerOpen, categoryPickerClosing, originText, destinationText, travelMode, allDay, hasEndTime, notificationEnabled, setNotificationEnabled, alertMode, setAlertMode, notificationLeadMinutes, setNotificationLeadMinutes, notificationIntervalMinutes, setNotificationIntervalMinutes, detailLoading, mutationPending, categoryLoading, categoryError, calendarId, setCalendarId, calendars, calendarLoading, calendarError, setCalendarRetryKey, startDay, endDay, startTime, endTime, picker, displayPicker, router, insets, fieldAccent, formPlaceholderColor, developmentPreview, canDeleteSchedule, canChangeCalendar, editScrollRef, initialScrollAppliedRef, markFormDirty, setCategoryPickerExpanded, closeCategoryPicker, toggleCategoryPicker, categoryPickerMarginBottom, categoryChevronRotation, requestCloseEditScreen, categoryOptions, writableCalendars, category, routeInfo, routeReady, retryCategoryLoad, handleEndTimeEnabledChange, handleAllDayChange, togglePicker, heightAnim, outerOpacity, contentFade, openRoutePlanner, clearRoute, onDayPress, onTimeChange, save, remove, calendarTheme, isDisplayDate, isDisplayTime, calendarSelected } = screen;
+    const { colors, mode, state, initialScrollToEnd, id, title, setTitle, notes, setNotes, titleFocused, setTitleFocused, notesFocused, setNotesFocused, setCategoryId, categoryPickerOpen, categoryPickerClosing, originText, destinationText, travelMode, allDay, hasEndTime, notificationEnabled, setNotificationEnabled, alertMode, setAlertMode, notificationLeadMinutes, setNotificationLeadMinutes, notificationIntervalMinutes, setNotificationIntervalMinutes, detailLoading, mutationPending, categoryLoading, categoryError, calendarId, setCalendarId, calendars, calendarLoading, calendarError, setCalendarRetryKey, startDay, endDay, startTime, endTime, picker, displayPicker, router, insets, fieldAccent, formPlaceholderColor, developmentPreview, canDeleteSchedule, canChangeCalendar, editScrollRef, initialScrollAppliedRef, markFormDirty, setCategoryPickerExpanded, closeCategoryPicker, toggleCategoryPicker, categoryPickerMarginBottom, categoryChevronRotation, requestCloseEditScreen, categoryOptions, writableCalendars, category, routeInfo, routeReady, retryCategoryLoad, handleEndTimeEnabledChange, handleAllDayChange, togglePicker, heightAnim, outerOpacity, contentFade, openRoutePlanner, clearRoute, onDayPress, onTimeChange, save, remove, calendarTheme, isDisplayDate, isDisplayTime, calendarSelected } = screen;
+    const page = { backgroundColor: colors.background };
+    const group = [formGroup, styles.panel, { backgroundColor: mode === "dark" ? colors.surface : colors.surface2 }];
+    const muted = mode === "dark" ? colors.textSecondary : "#565D69";
     const appointment = mergeDateTime(startDay, startTime);
+    const travel = routeReady ? {
+        routeInfo, savedAlarmEstimate: screen.savedAlarmEstimate,
+        routePlannedArrivalAt: screen.routePlannedArrivalAt,
+        travelMinutes: screen.displayedTravelMinutes,
+        onArrivalLeadChange: screen.onArrivalLeadChange,
+        arrivalDisabled: mutationPending,
+    } : undefined;
+    const departure = departureText(appointment, screen.arrivalLead, travel);
+    const minutes = screen.displayedTravelMinutes;
+    const modeLabel = getTravelModeLabel(travelMode);
+    const transport = minutes && minutes > 0
+        ? (travelMode === "CAR" ? "차로 " : modeLabel + " · ") + formatRouteDuration(minutes) : modeLabel;
+    const calendarName = calendarId == null ? "개인 일정" : calendars.find(c => c.id === calendarId)?.title;
+    // Reserve the label, color marker, menu affordance and gutters in each half.
+    // Switch to full-width rows before the value can be truncated.
+    const available = (width - 64) / 2;
+    const stacked = width < 390 || fontScale > 1.05
+        || 52 + (3 * 14 + (calendarName ?? "개인 일정").length * 15) * fontScale > available
+        || 52 + (4 * 14 + (category?.title ?? "선택").length * 15) * fontScale > available;
     const toggleCategoriesInForm = () => {
+        Keyboard.dismiss();
         setCalendarPickerOpen(false);
         toggleCategoryPicker();
         if (!largeText || categoryPickerOpen) return;
@@ -154,7 +181,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 styles.topHeader,
                 page,
                 {
-                    borderBottomColor: colors.border,
                     paddingTop: insets.top + 6,
                 },
             ]}
@@ -238,7 +264,8 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 });
             }}
         >
-            <View testID="schedule-edit-page" style={[styles.pageContent, styles.formPageContent]}>
+            {/* Re-measure iOS text when Dynamic Type changes while this form is open. The draft lives above this view. */}
+            <View key={fontScale} testID="schedule-edit-page" style={[styles.pageContent, styles.formPageContent]}>
 
             {categoryError ? (
                 <CategoryLoadErrorBanner
@@ -263,17 +290,20 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     testID="schedule-edit-title-field"
                     style={[
                         styles.titleInputWrap,
+                        screen.venue != null && styles.titleWithVenue,
                         largeText && styles.titleInputWrapLarge,
                         titleFocused && styles.fieldFocused,
                         { borderColor: titleFocused ? fieldAccent : colors.border },
                     ]}
                 >
                     <TextInput
+                        key={mode}
+                        autoFocus={titleFocused}
                         // iOS can drop these props when it replaces the native title field with a text view.
                         onLayout={titleFieldReady ? undefined : () => setMultilineTitleMounted(true)}
                         testID={titleFieldReady ? "schedule-edit-title-input" : undefined}
                         value={title}
-                        onPressIn={closeCategoryPicker}
+                        onPressIn={() => { closeCategoryPicker(); setCalendarPickerOpen(false); }}
                         onFocus={() => setTitleFocused(true)}
                         onBlur={() => setTitleFocused(false)}
                         onChangeText={(value) => {
@@ -282,53 +312,96 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                         }}
                         accessibilityLabel={titleFieldReady ? "일정 제목" : undefined}
                         maxLength={120}
-                        multiline={largeText}
+                        multiline
                         lineBreakStrategyIOS="hangul-word"
                         submitBehavior="blurAndSubmit"
                         placeholder="일정 제목"
                         placeholderTextColor={formPlaceholderColor}
                         style={[
                             styles.titleInput,
+                            screen.venue != null && styles.titleTextWithVenue,
                             largeText && styles.titleInputLarge,
                             { color: colors.textPrimary },
                         ]}
                     />
-                    <Pressable
-                        ref={categoryTriggerRef}
-                        accessibilityRole="button"
-                        accessibilityLabel={`카테고리 선택, 현재 ${category?.title ?? "없음"}`}
-                        disabled={!canChangeCalendar}
-                        accessibilityState={{ expanded: categoryPickerOpen, disabled: !canChangeCalendar }}
-                        onPress={toggleCategoriesInForm}
-                        hitSlop={{ top: 7, right: 4, bottom: 7, left: 4 }}
-                        style={({ pressed }) => [
-                            styles.categoryInlineChip,
-                            largeText && styles.categoryInlineChipLarge,
-                            {
-                                opacity: pressed ? 0.62 : 1,
-                            },
-                        ]}
-                    >
-                        <View style={[styles.categoryInlineDot, { backgroundColor: category?.color ?? "#8E8E93" }]} />
-                        <Text numberOfLines={largeText ? undefined : 1} style={[styles.categoryInlineText, { color: colors.textPrimary }]}>
-                            {largeText && category ? `카테고리 · ${category.title}` : category?.title ?? "카테고리"}
-                        </Text>
-                        {canChangeCalendar && <Animated.View
-                            testID="schedule-edit-category-chevron"
-                            style={[
-                                styles.categoryInlineChevron,
-                                { transform: [{ rotate: categoryChevronRotation }] },
+                </View>
+                {screen.venue != null && (
+                    <View style={styles.venue}>
+                        <Ionicons name="location-outline" size={17} color={muted} accessible={false} />
+                        <TextInput key={mode} autoFocus={venueFocused}
+                            onFocus={() => setVenueFocused(true)} onBlur={() => setVenueFocused(false)}
+                            accessibilityLabel="일정 장소" placeholder="장소" placeholderTextColor={formPlaceholderColor}
+                            value={screen.venue} maxLength={255} multiline submitBehavior="blurAndSubmit"
+                            onPressIn={() => { closeCategoryPicker(); setCalendarPickerOpen(false); }}
+                            onChangeText={value => { markFormDirty(); screen.setVenue(value); }}
+                            style={[styles.venueText, venueFocused && styles.fieldFocused, { color: muted, borderColor: fieldAccent }]} />
+                    </View>
+                )}
+                <View style={divider} />
+                <ScheduleCalendarSelectBox
+                    calendars={canChangeCalendar ? writableCalendars : calendars}
+                    stacked={stacked}
+                    categoryField={
+                        <Pressable
+                            ref={categoryTriggerRef}
+                            accessibilityRole="button"
+                            accessibilityLabel={`카테고리 선택, 현재 ${category?.title ?? "없음"}`}
+                            disabled={!canChangeCalendar}
+                            accessibilityState={{ expanded: categoryPickerOpen, disabled: !canChangeCalendar }}
+                            onPress={toggleCategoriesInForm}
+                            style={({ pressed }) => [
+                                styles.categoryInlineChip,
+                                stacked && styles.categoryInlineChipLarge,
+                                {
+                                    opacity: pressed ? 0.62 : 1,
+                                },
                             ]}
                         >
-                            <Ionicons
-                                accessible={false}
-                                name="chevron-down-outline"
-                                size={13}
-                                color={categoryPickerOpen ? fieldAccent : colors.textSecondary}
-                            />
-                        </Animated.View>}
-                    </Pressable>
-                </View>
+                            <Text style={[styles.assignmentLabel, stacked && styles.stackedLabel, { color: muted }]}>카테고리</Text>
+                            <View style={[styles.categoryInlineDot, { backgroundColor: category?.color ?? "#8E8E93" }]} />
+                            <Text style={[styles.categoryInlineText, { color: colors.textPrimary }]}>
+                                {category?.title ?? "선택"}
+                            </Text>
+                            {canChangeCalendar && <Animated.View
+                                testID="schedule-edit-category-chevron"
+                                style={[
+                                    styles.categoryInlineChevron,
+                                    { transform: [{ rotate: categoryChevronRotation }] },
+                                ]}
+                            >
+                                <Ionicons
+                                    accessible={false}
+                                    name="chevron-down-outline"
+                                    size={13}
+                                    color={categoryPickerOpen ? fieldAccent : colors.textSecondary}
+                                />
+                            </Animated.View>}
+                        </Pressable>
+                    }
+                    value={calendarId}
+                    loading={calendarLoading}
+                    error={calendarError}
+                    locked={!canChangeCalendar}
+                    expanded={calendarPickerOpen}
+                    onExpandedChange={open => {
+                        if (open) { Keyboard.dismiss(); closeCategoryPicker(); }
+                        setCalendarPickerOpen(open);
+                    }}
+                    optionWidth={largeText ? Math.max(160, width - 64) : undefined}
+                    onRetry={() => setCalendarRetryKey((value) => value + 1)}
+                    onChange={(nextCalendarId) => {
+                        if (!canChangeCalendar || nextCalendarId === calendarId) return;
+                        markFormDirty();
+                        closeCategoryPicker();
+                        setCalendarId(nextCalendarId);
+                        const nextCategories = getWritableScheduleCategories(state.categories).filter((candidate) => (
+                            (candidate.calendarId ?? null) === nextCalendarId
+                        ));
+                        setCategoryId(nextCategories.length === 1 ? nextCategories[0].id : "");
+                        if (nextCategories.length !== 1) setCategoryPickerExpanded(true);
+                    }}
+                    onManageCalendars={() => router.push("/schedule/calendars")}
+                />
 
                 <Animated.View
                     testID="schedule-edit-category-picker-slot"
@@ -336,7 +409,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 >
                     <CategoryPickerRow
                         categories={categoryOptions}
-                        value={categoryId}
+                        value={category?.id ?? ""}
                         expanded={categoryPickerOpen}
                         hideTrigger
                         onExpandedChange={setCategoryPickerExpanded}
@@ -352,32 +425,6 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     />
                 </Animated.View>
 
-                <View style={divider} />
-                <ScheduleCalendarSelectBox
-                    calendars={writableCalendars}
-                    value={calendarId}
-                    loading={calendarLoading}
-                    error={calendarError}
-                    locked={!canChangeCalendar}
-                    expanded={calendarPickerOpen}
-                    onExpandedChange={open => {
-                        if (open) closeCategoryPicker();
-                        setCalendarPickerOpen(open);
-                    }}
-                    optionWidth={largeText ? Math.max(160, width - 64) : undefined}
-                    onRetry={() => setCalendarRetryKey((value) => value + 1)}
-                    onChange={(nextCalendarId) => {
-                        if (!canChangeCalendar || nextCalendarId === calendarId) return;
-                        markFormDirty();
-                        closeCategoryPicker();
-                        setCalendarId(nextCalendarId);
-                        const nextCategories = getWritableScheduleCategories(state.categories).filter((candidate) => (
-                            (candidate.calendarId ?? null) === nextCalendarId
-                        ));
-                        setCategoryId(nextCategories[0]?.id ?? "");
-                    }}
-                    onManageCalendars={() => router.push("/schedule/calendars")}
-                />
             </View>
 
             <View testID="schedule-edit-time-group" style={group}>
@@ -394,13 +441,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                     togglePicker={togglePicker}
                     handleAllDayChange={handleAllDayChange}
                     handleEndTimeEnabledChange={handleEndTimeEnabledChange}
-                    travel={routeReady ? {
-                        routeInfo, savedAlarmEstimate: screen.savedAlarmEstimate,
-                        routePlannedArrivalAt: screen.routePlannedArrivalAt,
-                        travelMinutes: screen.displayedTravelMinutes,
-                        onArrivalLeadChange: screen.onArrivalLeadChange,
-                        arrivalDisabled: mutationPending,
-                    } : undefined}
+                    travel={travel}
                     arrivalLead={screen.arrivalLead}
                 />
 
@@ -450,8 +491,18 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
 
             <View testID="schedule-edit-travel-group" style={group}>
                 <View ref={routeSectionRef} collapsable={false}>
+                    {departure && (
+                        <View testID="schedule-edit-departure" style={styles.departure}>
+                            <View style={styles.departureLabels}>
+                                <Text style={[styles.departureLabel, { color: muted }]}>예상 출발</Text>
+                                <Text style={[styles.transport, { color: muted }]}>{transport}</Text>
+                            </View>
+                            <Text accessibilityLabel={`예상 출발 ${departure}`} accessibilityLiveRegion="polite"
+                                style={[styles.departureTime, { color: colors.textPrimary }]}>{departure}</Text>
+                        </View>
+                    )}
                     <LocationInputRow
-                        durationInTravelDetails={routeReady}
+                        durationInTravelDetails={!!departure}
                         originValue={originText}
                         destinationValue={destinationText}
                         travelMode={travelMode}
@@ -470,6 +521,7 @@ export default function ScheduleEdit(props: ScheduleEditScreenProps) {
                 {routeReady && (
                     <NotificationSettingsCard
                         variant="flat"
+                        inlinePermission
                         routeReady={routeReady}
                         enabled={notificationEnabled}
                         alertMode={alertMode}

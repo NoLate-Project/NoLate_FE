@@ -1,4 +1,5 @@
 import React from "react";
+import { actions } from "../src/modules/theme/actions";
 import { Alert, Animated, BackHandler, Dimensions, Keyboard, PanResponder, Platform, StyleSheet } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
@@ -222,7 +223,7 @@ describe("ScheduleAddModal close flow", () => {
         expect(StyleSheet.flatten(allDaySwitch.props.style).transform).toEqual([{ scale: 0.88 }]);
         expect(allDaySwitch.props.hitSlop).toEqual({ top: 8, right: 6, bottom: 8, left: 6 });
         expect(memoStyle.minHeight).toBeGreaterThanOrEqual(44);
-        expect(saveStyle).toMatchObject({ height: 48, borderRadius: 14, backgroundColor: "#E9E9EE" });
+        expect(saveStyle).toMatchObject({ minHeight: 52, borderRadius: 14, backgroundColor: actions.light.disabled });
         expect(renderer!.root.findAllByProps({ testID: "schedule-add-handle" })).toHaveLength(0);
         expect(closeStyle).toMatchObject({
             width: 34,
@@ -236,7 +237,7 @@ describe("ScheduleAddModal close flow", () => {
         expect(backdropStyle.backgroundColor).toBe("rgba(0,0,0,0.30)");
     });
 
-    test("제목의 카테고리 chip 아래에 중복 selector 없이 같은 목록을 열고 닫는다", async () => {
+    test("제목 아래 카테고리 행에 중복 selector 없이 같은 목록을 열고 닫는다", async () => {
         await renderModal({ categories: [category, personalCategory] });
 
         const picker = renderer!.root.findByType(CategorySelectBox);
@@ -252,8 +253,8 @@ describe("ScheduleAddModal close flow", () => {
             accessibilityLabel: "카테고리 선택, 현재 업무",
         });
         expect(StyleSheet.flatten(categoryChip.props.style({ pressed: false }))).toMatchObject({
-            minHeight: 44,
-            paddingVertical: 5,
+            minHeight: 48,
+            paddingVertical: 7,
         });
         const categoryChevron = renderer!.root.findByProps({
             testID: "schedule-add-category-chevron",
@@ -268,7 +269,7 @@ describe("ScheduleAddModal close flow", () => {
         expect(picker.findAllByProps({
             accessibilityLabel: "카테고리 선택, 현재 업무",
         })).toHaveLength(0);
-        expect(categoryChevron.findByProps({ name: "chevron-down-outline" }).props.color).toBe("#246BFE");
+        expect(categoryChevron.findByProps({ name: "chevron-down-outline" }).props.color).toBe("#205DD1");
 
         await act(async () => categoryChip.props.onPress());
 
@@ -357,8 +358,8 @@ describe("ScheduleAddModal close flow", () => {
         await act(async () => titleInput.props.onChangeText("저녁 약속"));
         const enabledSaveButton = renderer!.root.findByProps({ testID: "schedule-add-save" });
         expect(StyleSheet.flatten(enabledSaveButton.props.style({ pressed: false })).backgroundColor)
-            .toBe("#246BFE");
-        expect(StyleSheet.flatten(enabledSaveButton.props.style({ pressed: true })).opacity).toBe(0.82);
+            .toBe(actions.primary);
+        expect(StyleSheet.flatten(enabledSaveButton.props.style({ pressed: true })).backgroundColor).toBe(actions.pressed);
     });
 
     test("모프 카드는 측정한 내용 높이에 맞춰 떠 있는 카드 크기를 정한다", async () => {
@@ -634,7 +635,7 @@ describe("ScheduleAddModal close flow", () => {
             .props.accessibilityState.expanded).toBe(true);
         expect(renderer!.root.findAllByProps({ children: "일정을 저장하면 새 이동 정보가 반영돼요." })).toHaveLength(0);
         await act(async () => {
-            renderer!.root.findByProps({ accessibilityLabel: "출발 알림" }).props.onValueChange(true);
+            renderer!.root.findByProps({ accessibilityLabel: "출발 알림 사용" }).props.onValueChange(true);
         });
         await act(async () => {
             renderer!.root.findByProps({ accessibilityLabel: "출발 알람 선택" }).props.onPress();

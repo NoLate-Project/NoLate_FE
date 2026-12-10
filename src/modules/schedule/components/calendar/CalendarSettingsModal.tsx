@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import React from "react";
 import {
     Modal,
@@ -156,10 +157,7 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
         marginBottom: 22,
     },
-    title: {
-        fontSize: 22,
-        fontWeight: "800",
-    },
+    title: typography.sheetTitle,
     closeButton: {
         width: 34,
         height: 34,

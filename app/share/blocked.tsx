@@ -1,3 +1,5 @@
+import { actions, actionFill, buttonStyles } from '../../src/modules/theme/actions';
+import { requestErrorMessage } from '../../src/ui/requestErrorMessage';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,11 +39,7 @@ const confirmationIn = SlideInDown.duration(200).reduceMotion(ReduceMotion.Syste
 const backdropIn = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const unblockNotice = '차단을 해제했어요.';
 
-function errorMessage(error: unknown) {
-  const message = error instanceof Error ? error.message : '차단 목록을 불러오지 못했습니다.';
-  if (/network|timeout/i.test(message)) return '네트워크 상태를 확인해 주세요.';
-  return message;
-}
+const errorMessage = requestErrorMessage;
 
 function blockedMemberLabel(member: BlockedSharingMember) {
   return member.name?.trim() || member.email?.trim() || `회원 #${member.memberId}`;
@@ -58,8 +56,8 @@ export default function BlockedSharingMembersScreen() {
   const { fontScale } = useWindowDimensions();
   const reduceMotion = useSystemReduceMotion();
   const largeText = fontScale > 1.35;
-  const accent = mode === 'dark' ? '#9FC5FF' : '#205CC6';
-  const actionInk = mode === 'dark' ? '#102344' : '#FFFFFF';
+  const accent = actions[mode].accent;
+  const actionInk = actions.onPrimary;
   const mountedRef = useRef(true);
   const requestId = useRef(0);
   const loaded = useRef(false);
@@ -206,10 +204,10 @@ export default function BlockedSharingMembersScreen() {
           onPress={goBack}
           style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Ionicons name="chevron-back-outline" size={24} color={colors.textPrimary} />
+          <Ionicons name="chevron-back-outline" size={22} color={colors.textPrimary} />
         </Pressable>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.textPrimary }]}>차단한 사용자</Text>
-        {!loading && (!error || members.length > 0) ? (
+        {!loading && members.length > 0 ? (
           <Text accessibilityLabel={`차단한 사용자 ${members.length}명`}
             style={[styles.count, { backgroundColor: colors.surface2, color: colors.textSecondary }]}>
             {members.length}명
@@ -227,7 +225,7 @@ export default function BlockedSharingMembersScreen() {
         ]}
       >
         <Text lineBreakStrategyIOS="hangul-word" style={[styles.description, { color: colors.textSecondary }]}>
-          차단한 사용자의 공유는 숨겨지고, 새 공유도 받지 않아요.
+          차단한 사람이 공유한 항목은 숨겨져요. 새 초대도 받지 않아요.
         </Text>
 
         {loading ? (
@@ -354,7 +352,7 @@ export default function BlockedSharingMembersScreen() {
                   </View>
                 </View>
                 <Text style={[styles.description, { color: colors.textSecondary }]}>
-                  이 사용자가 보낸 공유를 다시 받을 수 있어요.
+                  이 사용자와 공유하던 일정이 다시 보일 수 있어요. 새 공유와 초대도 받을 수 있어요.
                 </Text>
                 {!!unblockFailure && <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
                   style={[styles.description, { color: colors.textPrimary }]}>{unblockFailure}</Text>}
@@ -368,7 +366,7 @@ export default function BlockedSharingMembersScreen() {
                   ? '차단 해제 중'
                   : unblockFailure && !largeText ? '다시 시도' : '차단 해제 확인'}
                   accessibilityState={{ disabled: pending, busy: pending }} disabled={pending} onPress={applyUnblock}
-                  style={[styles.sheetButton, { backgroundColor: accent }]}>
+                  style={({ pressed }) => [styles.sheetButton, actionFill(pressed)]}>
                   <Text style={[styles.unblockText, { color: actionInk }]}>
                     {pending ? '해제 중' : unblockFailure ? '다시 시도' : '차단 해제'}
                   </Text>
@@ -388,7 +386,7 @@ const styles = StyleSheet.create({
   header: { minHeight: 60, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   sectionRule: { borderBottomWidth: StyleSheet.hairlineWidth },
   sectionTopRule: { borderTopWidth: StyleSheet.hairlineWidth },
-  headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerButton: buttonStyles.headerIcon,
   headerSpacer: { width: 44 },
   title: { ...typography.navigation, flex: 1, textAlign: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 10 },
@@ -420,7 +418,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.42)' },
   sheet: { maxHeight: '80%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 18, paddingHorizontal: 18, gap: 12 },
   confirmationContent: { gap: 12 },
-  sheetTitle: { fontSize: 21, fontWeight: '700' },
+  sheetTitle: typography.sheetTitle,
   confirmationMember: { borderRadius: 12, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 10 },
   sheetActions: { flexDirection: 'row', gap: 10 },
   sheetActionsLarge: { flexDirection: 'column' },

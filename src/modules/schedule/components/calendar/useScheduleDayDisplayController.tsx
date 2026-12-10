@@ -1,3 +1,4 @@
+import { sanitizeCalendarTransitionError } from '../../hooks/scheduleIndexControllerModel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -27,24 +28,6 @@ import {
   useScheduleDayNavigationActions,
 } from './useScheduleDayNavigationActions';
 import { useCalendarMinute } from './useCalendarMinute';
-
-function getCalendarErrorMessage(message?: string | null) {
-  if (!message) return null;
-
-  if (/403|forbidden|status code/i.test(message)) {
-    return '일정을 불러오지 못했습니다';
-  }
-
-  if (/network|timeout/i.test(message)) {
-    return '네트워크 상태를 확인한 뒤 다시 시도해 주세요';
-  }
-
-  return message;
-}
-
-function sanitizeCalendarTransitionError(error?: string | null) {
-  return getCalendarErrorMessage(error) ?? null;
-}
 
 type DayViewMode = 'singleDay' | 'multiDay';
 

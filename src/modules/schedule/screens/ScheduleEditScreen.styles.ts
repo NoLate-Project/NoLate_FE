@@ -1,3 +1,4 @@
+import { actions } from "../../theme/actions";
 import { typography } from "../../theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -15,13 +16,12 @@ const styles = StyleSheet.create({
     },
     errorTitle: { fontSize: 16, fontWeight: "700" },
     errorActions: { flexDirection: "row", gap: 16, marginTop: 16 },
-    errorActionText: { fontWeight: "800" },
+    errorActionText: { fontWeight: "700" },
     editBody: {
         flex: 1,
     },
     topHeader: {
         paddingHorizontal: 20,
-        borderBottomWidth: StyleSheet.hairlineWidth,
         zIndex: 2,
     },
     scrollContent: {
@@ -36,6 +36,16 @@ const styles = StyleSheet.create({
     formPageContent: {
         paddingTop: 16,
     },
+    panel: { paddingHorizontal: 20, borderRadius: 16 },
+    titleWithVenue: { minHeight: 52 },
+    titleTextWithVenue: { paddingTop: 16, paddingBottom: 3 },
+    venue: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, marginBottom: 3 },
+    venueText: { ...typography.body, flex: 1, minHeight: 44, padding: 0, paddingVertical: 8 },
+    departure: { paddingTop: 18, gap: 5 },
+    departureLabels: { flexDirection: "row", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
+    departureLabel: typography.control,
+    transport: typography.label,
+    departureTime: { fontSize: 28, lineHeight: 36, fontWeight: "700", letterSpacing: -0.55, fontVariant: ["tabular-nums"] },
     memoGroup: {
         paddingTop: 16,
         paddingBottom: 4,
@@ -74,10 +84,10 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    navigationSaveTextDark: { color: "#9FC8FF" },
+    navigationSaveTextDark: { color: actions.dark.accent },
     navigationSaveText: {
         ...typography.action,
-        color: "#185ACC",
+        color: actions.light.accent,
     },
     navigationSaveButtonLarge: {
         width: "auto",
@@ -112,7 +122,7 @@ const styles = StyleSheet.create({
         textAlignVertical: "top",
     },
     titleInputWrap: {
-        minHeight: 52,
+        minHeight: 65,
         borderBottomWidth: 0,
         backgroundColor: "transparent",
         flexDirection: "row",
@@ -120,10 +130,12 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     titleInput: {
-        ...typography.eventTitle,
+        ...typography.pageTitle,
+        letterSpacing: -0.5,
         flex: 1,
         minWidth: 0,
-        paddingVertical: 12,
+        maxHeight: 212,
+        paddingVertical: 14,
     },
     titleInputWrapLarge: {
         paddingHorizontal: 0,
@@ -137,7 +149,8 @@ const styles = StyleSheet.create({
         textAlignVertical: "top",
     },
     categoryInlineChip: {
-        maxWidth: 128,
+        flex: 1.05,
+        marginLeft: 12,
         minHeight: 44,
         paddingHorizontal: 0,
         paddingVertical: 5,
@@ -146,18 +159,23 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     categoryInlineDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
     },
     categoryInlineChipLarge: {
-        alignSelf: "flex-start",
-        minHeight: 44,
+        alignSelf: "stretch",
+        flex: 0,
+        marginLeft: 0,
+        minHeight: 48,
         maxWidth: "100%",
         paddingVertical: 7,
     },
+    assignmentLabel: { ...typography.label, marginRight: 2 },
+    stackedLabel: { marginRight: "auto" },
     categoryInlineText: {
-        ...typography.control,
+        ...typography.value,
+        fontSize: 16, letterSpacing: -0.3,
         flexShrink: 1,
     },
     categoryInlineChevron: {

@@ -9,6 +9,8 @@ import {
   getUnseenShareCounts,
 } from '../src/modules/share/shareInboxPresentation';
 
+import { calendarAccessLabel, formatScheduleTimeRange, ownerLabel, scheduleLocationLabel } from '../src/routeSupport/share/shareInboxModel';
+
 const NOW = new Date('2026-07-23T09:00:00+09:00');
 
 const baseSchedule: ScheduleItem = {
@@ -105,6 +107,62 @@ function createOutbox(): ShareOutbox {
 }
 
 describe('share inbox presentation', () => {
+  test('약속 장소는 이동 구간과 분리하고, 출발지만 남아 있으면 공개하지 않는다', () => {
+    const route = { ...baseSchedule, origin: { name: '우리 집' }, destination: { name: '서울역' } };
+    expect(scheduleLocationLabel({ ...route, locationName: '우리 집 → 서울역' })).toBe('서울역');
+    expect(scheduleLocationLabel({ ...route, locationName: '2층 회의실' })).toBe('2층 회의실');
+    expect(scheduleLocationLabel({ ...baseSchedule, locationName: '우리 집→서울역' })).toBe('서울역');
+    expect(scheduleLocationLabel({ ...route, destination: undefined, locationName: '우리 집' })).toBe('');
+  });
+
+  test('약속 시각에서 오전과 오후가 바뀔 때만 다시 표시하고 날짜 변경을 구분한다', () => {
+    const meeting = { ...baseSchedule, startAt: '2026-07-25T11:00:00', endAt: '2026-07-25T12:30:00' };
+    expect(formatScheduleTimeRange(meeting)).toBe('오전 11:00 – 오후 12:30');
+    expect(formatScheduleTimeRange({ ...meeting, hasEndTime: false })).toBe('오전 11:00');
+    expect(formatScheduleTimeRange({ ...meeting, allDay: true })).toBe('종일');
+    expect(formatScheduleTimeRange({ ...meeting, endAt: '2026-07-25T11:30:00' })).toBe('오전 11:00 – 11:30');
+    expect(formatScheduleTimeRange({ ...meeting, endAt: '2026-07-26T09:00:00' })).toBe('오전 11:00 – 7월 26일 오전 9:00');
+  });
+
+  test('공유자 이름을 우선 표시하고 이메일로도 검색할 수 있다', () => {
+    const inbox = createInbox();
+    inbox.receivedShares[0].ownerName = '지우';
+    const items = buildShareLibraryItems({ inbox, outbox: createOutbox(), schedules: [baseSchedule], now: NOW });
+    expect(ownerLabel(items[0])).toBe('지우');
+    expect(items[0].searchText).toContain('지우');
+    expect(items[0].searchText).toContain('owner@example.com');
+    expect(ownerLabel({ ...items[0], ownerName: '' })).toBe('owner@example.com');
+  });
+
+  test('이전 서버가 전송한 SNS 내부 주소는 이름, 이메일, 검색어에 남지 않는다', () => {
+    const inbox = createInbox();
+    const address = 'kakao_123@SOCIAL.local';
+    Object.assign(inbox.receivedShares[0], { ownerName: address, ownerEmail: address });
+    const [item] = buildShareLibraryItems({ inbox, outbox: createOutbox() });
+    expect(item.ownerName).toBeUndefined();
+    expect(item.ownerEmail).toBeUndefined();
+    expect(ownerLabel(item)).not.toContain('kakao_');
+    expect(item.searchText).not.toContain('social.local');
+  });
+
+  test('공유함은 실제 캘린더 역할을 우선하고 이전 서버에서는 캘린더 목록을 참고한다', () => {
+    const inbox = createInbox();
+    const calendar: ScheduleCalendar = {
+      id: 1, title: '프로젝트 일정', status: 'ACTIVE', color: '#16A085',
+      ownerMemberId: 12, myRole: 'CO_OWNER', memberCount: 3, routeReminderEnabled: true,
+      defaultContentMode: 'SCHEDULE_AND_TRAVEL',
+    };
+    const label = (calendars: ScheduleCalendar[]) => calendarAccessLabel(
+      buildShareLibraryItems({ inbox, outbox: createOutbox(), calendars })[1],
+    );
+    expect(label([])).toBe('편집 권한');
+    expect(label([calendar])).toBe('공동 소유자');
+    inbox.receivedShares[1].calendarRole = 'CO_OWNER';
+    expect(label([])).toBe('공동 소유자');
+    inbox.receivedShares[1].calendarRole = 'VIEWER';
+    expect(label([calendar])).toBe('보기 권한');
+  });
+
   test('일정과 캘린더 공유를 탭별 항목으로 만들고 미확인 수를 계산한다', () => {
     const items = buildShareLibraryItems({
       inbox: createInbox(),

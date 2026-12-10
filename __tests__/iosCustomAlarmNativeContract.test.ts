@@ -108,7 +108,7 @@ describe('iOS NoLate custom alarm native contract', () => {
     expect(identifiers).not.toContain('schedule_depart_now_action');
     expect(scheduler).toContain('title: "알람 열기"');
     expect(scheduler).toContain('title: "경로 보기"');
-    expect(scheduler).toContain('title: "지금 출발 완료"');
+    expect(scheduler).toContain('title: "출발 확인"');
     expect(scheduler.match(/options: \[\.foreground\]/g)?.length).toBe(6);
     expect(models).toContain(
       'legacyCategoryIdentifier = "schedule_depart_now"',
@@ -130,9 +130,9 @@ describe('iOS NoLate custom alarm native contract', () => {
     );
     const standardCategory = scheduler.slice(standardCategoryStart);
     expect(standardCategoryStart).toBeGreaterThanOrEqual(0);
-    expect(standardCategory).toContain('title: "출발 완료"');
+    expect(standardCategory).toContain('title: "출발 확인"');
     expect(standardCategory).not.toContain('title: "지금 출발 완료"');
-    expect(foregroundRouter).toContain('buttonTitle: "출발 완료"');
+    expect(foregroundRouter).toContain('buttonTitle: "출발 확인"');
 
     const categoryWriterStart = foregroundRouter.indexOf(
       'async function ensureDepartNowCategory',

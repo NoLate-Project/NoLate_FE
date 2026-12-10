@@ -1,3 +1,15 @@
+import { ApiResponseError } from "../../api/response";
+
+export class LoginStorageError extends Error {
+    constructor() {
+        super("이 기기에 로그인 상태를 저장하지 못했어요. 다시 로그인해 주세요.");
+    }
+}
+
+export function isSignupPolicyMismatch(error: unknown): boolean {
+    return error instanceof ApiResponseError && error.errorCode === "M006";
+}
+
 export type AuthErrorContext =
     | "login"
     | "signup"
@@ -19,6 +31,12 @@ export function getAuthErrorPresentation(
     context: AuthErrorContext,
     providerName?: string,
 ): AuthErrorPresentation {
+    if (error instanceof LoginStorageError) {
+        return { title: "로그인을 완료하지 못했어요", message: error.message };
+    }
+    if ((context === "signup" || context === "social-signup") && isSignupPolicyMismatch(error)) {
+        return { title: "약관이 바뀌었어요", message: "최신 약관을 확인하고 다시 동의해 주세요." };
+    }
     const text = getErrorSearchText(error);
 
     if (/network error|network request failed|econn|timed? ?out|timeout|offline|internet|네트워크|인터넷|연결.{0,8}(실패|없)/i.test(text)) {
@@ -29,6 +47,9 @@ export function getAuthErrorPresentation(
     }
 
     if (context === "login") {
+        if (!(error instanceof ApiResponseError && (error.errorCode === "A003" || error.errorCode === "M001"))) {
+            return { title: "로그인하지 못했어요", message: "지금은 로그인할 수 없어요. 잠시 후 다시 시도해 주세요." };
+        }
         return {
             title: "로그인을 확인해 주세요",
             message: "이메일 또는 비밀번호를 다시 확인해 주세요.",

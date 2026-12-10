@@ -1,3 +1,4 @@
+import { buttonStyles } from "../../../modules/theme/actions";
 import { StyleSheet, type TextStyle } from "react-native";
 
 /** 경로 선택 화면의 routeOptions 영역 정적 스타일입니다. */
@@ -58,7 +59,7 @@ const routeOptionsStyles = {
     },
     routeDropdownStepLine: {
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         lineHeight: 20,
         letterSpacing: 0,
     },
@@ -115,7 +116,7 @@ const routeOptionsStyles = {
     },
     routeCardSecondaryButtonText: {
         fontSize: 14,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     routeCardMapReturnHighlight: {
@@ -123,19 +124,14 @@ const routeOptionsStyles = {
         borderRadius: 13,
     },
     routeCardPrimaryButton: {
+        ...buttonStyles.compact,
         flex: 1.15,
-        minHeight: 44,
-        borderRadius: 14,
-        alignItems: "center",
-        justifyContent: "center",
         flexDirection: "row",
         gap: 5,
         paddingHorizontal: 10,
     },
     routeCardPrimaryButtonText: {
-        color: "#FFFFFF",
-        fontSize: 14,
-        fontWeight: "800",
+        ...buttonStyles.compactText,
         letterSpacing: 0,
     },
     routeCardActionExpanded: {
@@ -181,7 +177,7 @@ const routeOptionsStyles = {
     },
     routeOptionDuration: {
         fontSize: 32,
-        fontWeight: "800",
+        fontWeight: "700",
         fontVariant: ["tabular-nums"] satisfies TextStyle["fontVariant"],
         lineHeight: 37,
     },
@@ -224,7 +220,7 @@ const routeOptionsStyles = {
     },
     routeStepBadgeText: {
         fontSize: 10,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     routeProgressBlock: {
@@ -301,14 +297,14 @@ const routeOptionsStyles = {
     routeFlowLineText: {
         maxWidth: 62,
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
         letterSpacing: 0,
         lineHeight: 16,
     },
     routeFlowPointText: {
         maxWidth: "100%",
         fontSize: 10.75,
-        fontWeight: "800",
+        fontWeight: "700",
         lineHeight: 13.5,
         letterSpacing: 0,
         textAlign: "center",
@@ -342,7 +338,7 @@ const routeOptionsStyles = {
     },
     routeSelectionSecondaryButtonText: {
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     routeSelectionPrimaryButton: {
@@ -356,7 +352,7 @@ const routeOptionsStyles = {
     routeSelectionPrimaryButtonText: {
         color: "#FFFFFF",
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: 0,
     },
     routeProgressTrackLight: {
@@ -367,7 +363,7 @@ const routeOptionsStyles = {
     },
     routeProgressBadgeText: {
         fontSize: 9,
-        fontWeight: "900",
+        fontWeight: "700",
         lineHeight: 11,
         letterSpacing: 0,
     },
@@ -382,7 +378,7 @@ const routeOptionsStyles = {
         flex: 1,
         minWidth: 0,
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
         lineHeight: 17,
         letterSpacing: 0,
     },
@@ -398,12 +394,12 @@ const routeOptionsStyles = {
     },
     routeOptionFooterText: {
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     routeOptionFooterIcon: {
         marginTop: -1,
         fontSize: 20,
-        fontWeight: "900",
+        fontWeight: "700",
         lineHeight: 20,
     },
 } as const;

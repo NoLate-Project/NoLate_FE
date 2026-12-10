@@ -30,6 +30,7 @@ export type PushNavigationTarget =
     }
     | {
         kind: "shareInbox";
+        calendarId?: string;
     };
 
 /** Immediate native guidance notices link to the same session as its Live Activity. */
@@ -47,6 +48,13 @@ export function localGuidanceNoticeTarget(request: {
         && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(guidanceSession)) {
         return { scheduleId, guidanceSession };
     }
+}
+
+export function sharedCalendarRoute(id: string) {
+    return {
+        pathname: "/schedule/calendars",
+        params: { id, view: "calendar", from: "notifications" },
+    } as const;
 }
 
 export type ScheduleDetailRoute = {
@@ -126,6 +134,10 @@ export function getPushNavigationTargetFromNotificationData(
         const resourceId = type === "CALENDAR_SHARE_RECEIVED" ? data?.calendarId : data?.categoryId;
         if (typeof resourceId !== "string" || !/^[1-9]\d*$/.test(resourceId.trim())) {
             return undefined;
+        }
+        if (type === "CALENDAR_SHARE_RECEIVED") {
+            if (!Number.isSafeInteger(Number(resourceId))) return undefined;
+            return { kind: "shareInbox", calendarId: resourceId.trim() };
         }
         return { kind: "shareInbox" };
     }

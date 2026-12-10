@@ -334,7 +334,13 @@ export function resolveMonthGridAboveAgenda(
     const availableRows = metrics.viewportHeight - bottomClearance
         - MONTH_AGENDA_SHEET_HEADER_HEIGHT - MONTH_AGENDA_FIRST_ROW_HEIGHT
         - MONTH_AGENDA_GRID_GAP - metrics.fixedChromeHeight;
-    const dayHeight = Math.max(0, Math.min(metrics.defaultDayHeight, availableRows / metrics.weekCount));
+    // When two monthly titles still fit, use spare grid height to keep the first
+    // appointment above the current-time line. Never squeeze smaller six-week grids.
+    const twoTitleCell = 63;
+    const twoRowsAndClock = 4 + 82 + 64 + 28;
+    const roomForGrid = availableRows + MONTH_AGENDA_FIRST_ROW_HEIGHT - twoRowsAndClock;
+    const preferredCell = Math.max(twoTitleCell, roomForGrid / metrics.weekCount);
+    const dayHeight = Math.max(0, Math.min(metrics.defaultDayHeight, availableRows / metrics.weekCount, preferredCell));
     const calendarHeight = metrics.fixedChromeHeight + metrics.weekCount * dayHeight;
     return { calendarHeight, dayHeight, panelHeight: metrics.viewportHeight - calendarHeight };
 }

@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../../ui/requestErrorMessage";
 import type { ScheduleDepartureStatus } from "../../../api/schedule";
 import { formatScheduleFormDate } from "../scheduleFormDate";
 import type { ScheduleItem } from "../types";
@@ -36,7 +37,7 @@ export const isDateType = (type: PickerType | null): boolean => type === "startD
 /** 피커 종류에 따라 애니메이션 컨테이너의 목표 높이를 반환합니다. */
 export const pickerTargetH = (type: PickerType | null): number => type !== null && isDateType(type) ? DATE_H : TIME_H;
 /** 알 수 없는 API 오류를 일정 편집 화면의 기본 실패 문구로 변환합니다. */
-export const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : "요청 처리에 실패했습니다.";
+export const getErrorMessage = requestErrorMessage;
 /** 개인 이동 계획 저장에 필요한 위도와 경도가 모두 유한한 값인지 확인합니다. */
 export const hasCompletePersonalTravelPlanCoordinates = (place: { lat?: number; lng?: number } | undefined) =>
     Number.isFinite(place?.lat) && Number.isFinite(place?.lng);

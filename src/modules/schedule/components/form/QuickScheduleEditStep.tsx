@@ -1,15 +1,14 @@
+import { actionFill } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { type Dispatch, type SetStateAction } from "react";
-import { Platform, Pressable, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 
 import { formatRouteClock, formatRouteDuration, isOdsayTimetableRouteInfo, roundRouteArrivalMinute } from "../../routeInfo";
-import { MAP_CHECK_HINT, SCHEDULE_ALERT_MODE_PRESENTATION } from "../../scheduleAlertMode";
 import type { ScheduleAlertMode } from "../../types";
 import { getQuickSchedulePreviewRouteInfo, hasQuickScheduleLocationChanged, type QuickSchedulePreviewDraft as PreviewDraft, type QuickSchedulePreviewField as PreviewField } from "../../quickScheduleDraft";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
-import AlarmSoundSettings from "./AlarmSoundSettings";
+import NotificationSettingsCard from "./NotificationSettingsCard";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import {
   BLUE,
@@ -54,7 +53,6 @@ type QuickScheduleEditStepProps = {
   warningTextColor: string;
 };
 
-const notificationOptionsEntry = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 
 function formatNotificationRouteClock(value: string | undefined, scheduleDay: string) {
   const clock = formatRouteClock(value);
@@ -266,34 +264,16 @@ export function QuickScheduleEditStep({
           </View>
           )}
           <View style={[styles.notificationControlCard, { backgroundColor: inputBackground, borderColor: previewDividerColor }]}>
-            <View style={styles.notificationToggleRow}>
-              <Text lineBreakStrategyIOS="hangul-word" style={[styles.notificationToggleTitle, { color: colors.textPrimary }]}>출발 알림</Text>
-              <Switch accessibilityLabel="출발 알림 받기" accessibilityHint="지도 확인과 출발 알림을 켜거나 꺼요." value={notificationEnabled} onValueChange={enabled => setEditingValue(enabled ? String(previewDraft.notificationLeadMinutes ?? 60) : "none")} trackColor={{ false: colors.border, true: BLUE }} ios_backgroundColor={colors.border} thumbColor="#FFFFFF" />
-            </View>
-            {notificationEnabled ? (
-              <Animated.View entering={notificationOptionsEntry}>
-                  <View style={[styles.notificationModeSection, { borderTopColor: previewDividerColor }]}>
-                    <Text style={[styles.notificationLeadTitle, { color: colors.textPrimary }]}>알림 방식</Text>
-                    <View accessibilityRole="radiogroup" accessibilityLabel="출발 알림 방식" style={styles.notificationModeOptions}>
-                      {([{ value: "STANDARD", icon: "notifications-outline" }, { value: "ALARM", icon: "alarm-outline" }] as const).map(option => {
-                        const checked = editingAlertMode === option.value;
-                        const presentation = SCHEDULE_ALERT_MODE_PRESENTATION[option.value];
-                        return (
-                          <Pressable key={option.value} accessibilityRole="radio" accessibilityLabel={presentation.accessibilityLabel} accessibilityHint={presentation.description} accessibilityState={{ checked }} onPress={() => setEditingAlertMode(option.value)} style={({ pressed }) => [styles.notificationModeButton, { backgroundColor: checked ? selectedModeBackground : "transparent", borderColor: checked ? BLUE : previewDividerColor, opacity: pressed ? 0.72 : 1 }]}>
-                            <View style={[styles.notificationModeIcon, { backgroundColor: checked ? BLUE : previewDividerColor }]}><Ionicons accessible={false} name={option.icon} size={17} color={checked ? "#FFFFFF" : colors.textSecondary} /></View>
-                            <View style={styles.notificationModeCopy}><Text style={[styles.notificationModeText, { color: checked ? BLUE : colors.textPrimary }]}>{presentation.label}</Text></View>
-                            <Ionicons accessible={false} name={checked ? "checkmark-circle-outline" : "ellipse-outline"} size={20} color={checked ? BLUE : previewChevronColor} />
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    <Text style={[styles.notificationModeNoteText, { color: colors.textSecondary }]}>{MAP_CHECK_HINT}</Text>
-                    {(Platform.OS === "ios" || Platform.OS === "android") && (
-                      <AlarmSoundSettings available={editingAlertMode === "ALARM"} flat />
-                    )}
-                  </View>
-              </Animated.View>
-            ) : null}
+            <NotificationSettingsCard
+              routeReady
+              inlinePermission
+              initiallyExpanded
+              variant="flat"
+              enabled={notificationEnabled}
+              alertMode={editingAlertMode}
+              onEnabledChange={enabled => setEditingValue(enabled ? String(previewDraft.notificationLeadMinutes ?? 60) : "none")}
+              onAlertModeChange={setEditingAlertMode}
+            />
           </View>
         </ScrollView>
       )}
@@ -301,7 +281,7 @@ export function QuickScheduleEditStep({
         <Pressable
           onPress={onCancel}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.secondaryButton, styles.editSecondaryButton, isNotificationEdit && largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: previewDividerColor, opacity: pressed ? 0.72 : 1 }]}
+          style={({ pressed }) => [styles.secondaryButton, isNotificationEdit && largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: previewDividerColor, opacity: pressed ? 0.72 : 1 }]}
         >
           <Text style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>{notificationNeedsRoute ? "건너뛰기" : "취소"}</Text>
         </Pressable>
@@ -309,7 +289,7 @@ export function QuickScheduleEditStep({
           onPress={notificationNeedsRoute ? onOpenRoutePlanner : onConfirm}
           accessibilityRole="button"
           accessibilityLabel={notificationNeedsRoute ? "빠른 일정 출발지와 도착지 설정" : clearsRoute ? "장소만 적용" : "수정 확인"}
-          style={({ pressed }) => [styles.primaryButton, styles.editPrimaryButton, isNotificationEdit && largeText && styles.previewButtonLarge, { opacity: pressed ? 0.78 : 1 }]}
+          style={({ pressed }) => [styles.primaryButton, isNotificationEdit && largeText && styles.previewButtonLarge, actionFill(pressed)]}
         >
           <Text style={styles.primaryButtonText}>{notificationNeedsRoute ? "출발지와 도착지 설정" : clearsRoute ? "장소만 적용" : "적용"}</Text>
         </Pressable>

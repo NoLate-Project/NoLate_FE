@@ -36,7 +36,7 @@ export function createControlsStyles(options: ScheduleIndexStylesOptions) {
     },
         todayText: {
         fontSize: 15,
-        fontWeight: "800",
+        fontWeight: "700",
     },
         settingsGlass: {
         width: 48,

@@ -3,8 +3,8 @@ import Foundation
 
 @available(iOS 26.0, *)
 struct NoLateDepartNowAlarmIntent: LiveActivityIntent {
-  static var title: LocalizedStringResource = "지금 출발 완료"
-  static var description = IntentDescription("출발 완료 요청을 안전하게 저장합니다.")
+  static var title: LocalizedStringResource = "출발 확인"
+  static var description = IntentDescription("출발을 기록하고 출발 상태를 공유하는 일정의 참여자에게 알려요.")
   static var openAppWhenRun = true
   static var isDiscoverable = false
 
@@ -20,6 +20,7 @@ struct NoLateDepartNowAlarmIntent: LiveActivityIntent {
   }
 
   func perform() async throws -> some IntentResult {
+    try await requestConfirmation(dialog: "지금 출발을 기록할까요? 개인 일정이나 일정만 공유할 때는 나에게만 기록돼요. 출발 상태를 공유하는 일정이면 참여자에게도 알려요.")
     // The coordinator commits fire evidence and then the action journal before stopping/canceling
     // AlarmKit. Opening the app starts authenticated replay but carries no route target.
     _ = try await NoLateAlarmCoordinator.shared.performDepartureActionFromAlarmKit(

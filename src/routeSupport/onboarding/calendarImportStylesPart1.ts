@@ -1,8 +1,9 @@
+import { actions } from '../../modules/theme/actions';
 import { StyleSheet } from 'react-native';
 
 import type { AppColors } from '../../modules/theme/ThemeContext';
 
-const BRAND_BLUE = '#246BFE';
+const BRAND_BLUE = actions.primary;
 
 /** 캘린더 가져오기 화면의 정적 스타일 묶음을 생성합니다. */
 export function createCalendarImportStylesPart1(
@@ -208,7 +209,7 @@ export function createCalendarImportStylesPart1(
       gap: 2,
     },
     introExampleDepartureTime: {
-      color: isDark ? '#9ABEFF' : '#1959DB',
+      color: isDark ? actions.dark.accent : actions.light.accent,
       fontSize: 16,
       lineHeight: 21,
       fontWeight: '700',

@@ -1,3 +1,4 @@
+import { typography } from "../modules/theme/typography";
 import React from "react";
 import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTheme } from "../modules/theme/ThemeContext";
@@ -103,6 +104,6 @@ const styles = StyleSheet.create({
     stateCopy: { alignItems: "center", gap: 4 },
     startupContent: { paddingHorizontal: 16 },
     startupCopy: { position: "absolute", top: "100%", marginTop: textGaps.full, left: 16, right: 16 },
-    title: { fontSize: 17, fontWeight: "800", textAlign: "center" },
-    caption: { maxWidth: 280, fontSize: 14, fontWeight: "600", lineHeight: 20, textAlign: "center" },
+    title: { ...typography.heading, textAlign: "center" },
+    caption: { ...typography.label, maxWidth: 280, textAlign: "center" },
 });

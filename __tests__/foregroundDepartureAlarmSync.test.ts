@@ -1,3 +1,5 @@
+import { Alert } from "react-native";
+
 const mockHandleDepartureAlarmSyncData = jest.fn().mockResolvedValue(true);
 const mockMarkScheduleDeparted = jest.fn();
 const mockSnoozeScheduleDepartureReminder = jest.fn();
@@ -104,6 +106,7 @@ import { consumeDepartureGuidanceTap, departureGuidanceRoute } from "../src/modu
 const FUTURE_ETA_EVENT_EXPIRY = "2099-08-04T01:05:00.000Z";
 
 describe("foreground departure alarm sync routing", () => {
+    afterEach(() => jest.mocked(Alert.alert).mockRestore());
     it.each([
         ["M0", true, "expo.modules.notifications.actions.DEFAULT", true],
         ["M5", true, "expo.modules.notifications.actions.DEFAULT", true],
@@ -144,6 +147,7 @@ describe("foreground departure alarm sync routing", () => {
     });
     beforeEach(() => {
         jest.clearAllMocks();
+        jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
         mockMarkScheduleDeparted.mockResolvedValue({ id: "41" });
         mockSnoozeScheduleDepartureReminder.mockResolvedValue(undefined);
         mockRecoverDepartureAlarmsAfterMutation.mockResolvedValue(undefined);
@@ -901,6 +905,31 @@ describe("foreground departure alarm sync routing", () => {
         cleanup();
     });
 
+    it.each(["cancel", "account-change", "expired"])("does not journal on %s during confirmation", async reason => {
+        const data = {
+            type: "SCHEDULE_DEPARTURE_REMINDER", scheduleId: "41", recipientMemberId: "7",
+            actionEventKey: `key:${"3".repeat(64)}`, etaEventExpiresAt: FUTURE_ETA_EVENT_EXPIRY,
+        };
+        const response = { actionIdentifier: "schedule_depart_now_action",
+            notification: { request: { identifier: "confirm", content: { data } } } };
+        const clear = jest.fn();
+        setForegroundNotificationsModuleForTests({
+            addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+            getLastNotificationResponse: () => response, clearLastNotificationResponse: clear,
+            setNotificationCategoryAsync: jest.fn().mockResolvedValue(undefined),
+        } as never);
+        jest.mocked(Alert.alert).mockImplementationOnce((_title, _message, buttons) => {
+            if (reason === "account-change") mockGetAuthMember.mockResolvedValue({ id: 8 });
+            if (reason === "expired") data.etaEventExpiresAt = "2020-01-01T00:00:00.000Z";
+            buttons?.[reason === "cancel" ? 0 : 1]?.onPress?.();
+        });
+        const cleanup = await configurePushNavigation(jest.fn(), jest.fn());
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+        expect(mockEnqueueStandardDepartureAction).not.toHaveBeenCalled();
+        expect(clear).toHaveBeenCalledTimes(1);
+        cleanup();
+    });
+
     it("clears a native initial depart response only after fire commit and durable action enqueue", async () => {
         let resolveFire!: (recorded: boolean) => void;
         const fireCommit = new Promise<boolean>((resolve) => {
@@ -1557,7 +1586,7 @@ describe("foreground departure alarm sync routing", () => {
         const cleanup = await configurePushNavigation(jest.fn(), jest.fn());
         const actionEventKey = `key:${"a".repeat(64)}`;
 
-        mockExpoResponseHandler?.({
+        const response = {
             actionIdentifier: "schedule_depart_now_action",
             notification: {
                 request: {
@@ -1573,9 +1602,14 @@ describe("foreground departure alarm sync routing", () => {
                     },
                 },
             },
-        });
-        await Promise.resolve();
-        await Promise.resolve();
+        };
+        mockExpoResponseHandler?.(response);
+        mockExpoResponseHandler?.(response);
+        for (let i = 0; i < 10 && !mockEnqueueStandardDepartureAction.mock.calls.length; i++) {
+            await Promise.resolve();
+        }
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+        expect(mockEnqueueStandardDepartureAction).toHaveBeenCalledTimes(1);
 
         expect(mockEnqueueStandardDepartureAction).toHaveBeenCalledWith(expect.objectContaining({
             scheduleId: "41",

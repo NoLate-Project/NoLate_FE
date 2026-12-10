@@ -1,3 +1,4 @@
+import { requestErrorMessage } from '../../ui/requestErrorMessage';
 import { isFreshSavedBusPreview } from "../../modules/schedule/savedBusPreview";
 import { arrivalDeadline, routeArrivalLead } from "../../modules/schedule/arrivalLead";
 import { assertTicketService, getImportedTicket } from '../../modules/schedule/importedTicket';
@@ -423,7 +424,7 @@ export function useRouteSelectRouteController({
                 if (cancelled) return;
                 const code = error instanceof RouteSearchError ? error.code : undefined;
                 setNoProviderRoute(code === "NO_PROVIDER_ROUTE");
-                const message = error instanceof Error ? error.message : "경로 계산에 실패했습니다.";
+                const message = requestErrorMessage(error, "경로를 찾지 못했어요. 다시 시도해 주세요.");
                 setRouteFailure({ message, code });
             })
             .finally(() => {

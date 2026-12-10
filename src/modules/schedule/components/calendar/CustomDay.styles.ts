@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
         right: 2,
         fontSize: 8.5,
         lineHeight: 10,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: -0.25,
         textAlign: "center",
     },
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
         flexShrink: 0,
         fontSize: 7,
         lineHeight: 8,
-        fontWeight: "800",
+        fontWeight: "700",
         letterSpacing: -0.3,
     },
 });

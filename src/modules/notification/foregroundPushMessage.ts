@@ -155,7 +155,7 @@ async function ensureDepartNowCategory(
             [
                 {
                     identifier: SCHEDULE_DEPART_NOW_ACTION_IDENTIFIER,
-                    buttonTitle: "출발 완료",
+                    buttonTitle: "출발 확인",
                     options: { opensAppToForeground: true },
                 },
                 {

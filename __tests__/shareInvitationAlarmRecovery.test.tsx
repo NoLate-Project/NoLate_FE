@@ -29,6 +29,9 @@ jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock("../src/api/scheduleSharing", () => ({
+    previewShareInvitation: async () => ({
+        ownerName: "하늘", resourceType: "SCHEDULE", permission: "EDITOR", contentMode: "SCHEDULE_ONLY", recipientHint: "s***@example.test",
+    }),
     acceptShareInvitation: (...args: unknown[]) =>
         mockAcceptShareInvitation(...args),
     getShareInbox: () => mockGetShareInbox(),
@@ -100,7 +103,7 @@ describe("share invitation departure-alarm recovery", () => {
         await press("로그인 화면으로 돌아가기");
         expect(mockRouterReplace).toHaveBeenLastCalledWith("/auth/login");
 
-        await press("로그인하고 수락");
+        await press("로그인하고 확인하기");
         expect(mockRouterReplace).toHaveBeenLastCalledWith({
             pathname: "/auth/login",
             params: { shareToken: "abcdefghijklmnop" },
@@ -194,7 +197,8 @@ describe("share invitation departure-alarm recovery", () => {
         });
     });
 
-    it("opens the calendar membership returned by a calendar invitation", async () => {
+    it.each([["EDITOR", "편집 가능"], ["CO_OWNER", "공동 소유자"], ["OWNER", "소유자"]] as const)(
+        "opens calendar settings with the returned membership (%s)", async (role, roleLabel) => {
         mockAcceptShareInvitation.mockResolvedValue({
             calendarTitle: "  주간 회의  ",
             invitation: {
@@ -220,7 +224,7 @@ describe("share invitation departure-alarm recovery", () => {
                 id: 2,
                 calendarId: 73,
                 memberId: 8,
-                role: "EDITOR",
+                role,
                 status: "ACTIVE",
                 routeReminderEnabled: false,
             },
@@ -235,6 +239,7 @@ describe("share invitation departure-alarm recovery", () => {
                 .findByProps({ accessibilityLabel: "공유 초대 수락" })
                 .props.onPress();
         });
+        expect(renderer!.root.findAllByProps({ children: roleLabel }).length).toBeGreaterThan(0);
         expect(renderer!.root.findAllByProps({ accessibilityRole: "header", children: "주간 회의" }).length).toBeGreaterThan(0);
         expect(renderer!.root.findAllByProps({ accessibilityLabel: "공유함에서 보기" })).toHaveLength(0);
         expect(mockGetShareInbox).not.toHaveBeenCalled();
@@ -345,7 +350,7 @@ describe("share invitation departure-alarm recovery", () => {
         expect(mockRouterReplace).toHaveBeenCalledWith("/schedule/calendars");
     });
 
-    it("does not duplicate recovery while auto-accepting the same invitation", async () => {
+    it("shows a preview even with autoAccept and requires an explicit acceptance", async () => {
         const pendingRecovery = deferred<void>();
         mockSearchParams.autoAccept = "1";
         mockAcceptShareInvitation.mockResolvedValue({
@@ -379,6 +384,12 @@ describe("share invitation departure-alarm recovery", () => {
             await Promise.resolve();
         });
 
+        expect(mockAcceptShareInvitation).not.toHaveBeenCalled();
+        expect(JSON.stringify(renderer!.toJSON())).toContain("s***@example.test");
+        await act(async () => {
+            renderer!.root.findByProps({ accessibilityLabel: "공유 초대 수락" }).props.onPress();
+            await Promise.resolve();
+        });
         expect(mockAcceptShareInvitation).toHaveBeenCalledTimes(1);
         expect(mockRecoverDepartureAlarmsAfterMutation).toHaveBeenCalledTimes(1);
 

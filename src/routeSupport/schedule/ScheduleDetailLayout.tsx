@@ -78,8 +78,9 @@ export function ScheduleDetailLayout({
   const renderRouteCompanions = (
     onFirstRowLayout: (row: View) => void,
     onFailureLayout: (message: Text) => void,
+    compact = false,
   ) => (
-    <View style={styles.routeCompanionList}>
+    <View style={!compact && styles.routeCompanionList}>
       {companionIds.map((memberId, index) => {
         const departure = departureByMember.get(memberId);
         const plan = planByMember.get(memberId);
@@ -109,7 +110,7 @@ export function ScheduleDetailLayout({
             onLayout={index === 0 ? () => {
               if (firstCompanionRow.current) onFirstRowLayout(firstCompanionRow.current);
             } : undefined}
-            style={[styles.routeCompanionRow, { borderBottomColor: sheetBorder }]}
+            style={[styles.routeCompanionRow, { borderBottomColor: sheetBorder }, compact && styles.compactCompanionRow]}
           >
             <Pressable
               testID={`route-companion-${memberId}`}
@@ -125,19 +126,21 @@ export function ScheduleDetailLayout({
               } : undefined}
               style={({ pressed }) => [
                 styles.routeCompanionMain,
+                compact && styles.compactCompanionMain,
                 { opacity: pressed ? 0.62 : 1 },
               ]}
             >
-              <View style={[styles.travelPlanAvatar, { backgroundColor: topCardControlBg }]}>
+              {!compact && <View style={[styles.travelPlanAvatar, { backgroundColor: topCardControlBg }]}>
                 <Text allowFontScaling={false} style={[styles.routeCompanionInitial, { color: topCardAccentText }]}>
                   {departure?.avatarLabel ?? label.slice(0, 1)}
                 </Text>
-              </View>
-              <View style={styles.travelPlanCopy}>
-                <Text maxFontSizeMultiplier={2} style={[styles.routeCompanionName, { color: primaryText }]}>{label}</Text>
+              </View>}
+              <View style={[styles.travelPlanCopy, compact && styles.compactCompanionCopy]}>
+                <Text maxFontSizeMultiplier={2} style={[styles.routeCompanionName, compact && styles.compactCompanionName, { color: primaryText }]}>{label}</Text>
                 {status ? (
                   <Text maxFontSizeMultiplier={1.75} style={[
                     styles.routeCompanionMeta,
+                    compact && styles.compactCompanionStatus,
                     { color: departure?.departed ? (isDark ? '#86EFAC' : '#15803D') : secondaryText },
                   ]}>{status}</Text>
                 ) : null}
@@ -174,7 +177,7 @@ export function ScheduleDetailLayout({
                 accessibilityState={{ busy: sending, disabled: departureNudgePendingMemberId !== undefined }}
                 disabled={departureNudgePendingMemberId !== undefined}
                 onPress={() => confirmDepartureNudge(memberId, label)}
-                style={({ pressed }) => [styles.routeCompanionAction, { opacity: pressed ? 0.62 : 1 }]}
+                style={({ pressed }) => [styles.routeCompanionAction, compact && styles.compactCompanionBell, { opacity: pressed ? 0.62 : 1 }]}
               >
                 <Ionicons name="notifications-outline" size={19} color={topCardAccentText} />
               </Pressable>
@@ -186,7 +189,7 @@ export function ScheduleDetailLayout({
   );
 
   const renderTravelPlanRows = () => {
-    if (companionIds.length > 1) return renderRouteCompanions(() => undefined, message => AccessibilityInfo.sendAccessibilityEvent?.(message, 'focus'));
+    if (companionIds.length > 1) return renderRouteCompanions(() => undefined, message => AccessibilityInfo.sendAccessibilityEvent?.(message, 'focus'), true);
     if (travelPlanParticipants.length <= 1) return null;
 
     return (

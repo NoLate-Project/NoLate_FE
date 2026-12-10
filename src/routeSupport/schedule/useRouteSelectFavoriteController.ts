@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../../ui/requestErrorMessage";
 import {
   useCallback,
   useEffect,
@@ -237,7 +238,8 @@ export function useRouteSelectFavoriteController({
   }, [favoriteReloadVersion, favoritesFocused, loadFavoriteCategories]);
 
   const favoritePlaceTabs = useMemo(
-    () => buildFavoritePlaceTabs(favoritePlaces, favoriteCategories),
+    () => buildFavoritePlaceTabs(favoritePlaces, favoriteCategories)
+      .filter(tab => tab.kind !== "default-address" || tab.count > 0),
     [favoriteCategories, favoritePlaces],
   );
 
@@ -417,7 +419,7 @@ export function useRouteSelectFavoriteController({
     if (isReservedFavoritePlaceCategoryName(categoryName)) {
       Alert.alert(
         "카테고리 추가",
-        "기본 주소와 미분류는 기본 제공 카테고리 이름입니다.",
+        "이미 사용하는 이름이에요. 다른 카테고리 이름을 입력해 주세요.",
       );
       return;
     }
@@ -442,10 +444,7 @@ export function useRouteSelectFavoriteController({
       setNewCategoryName("");
       setNewCategoryColor(FAVORITE_CATEGORY_COLORS[0]);
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "카테고리를 추가하지 못했습니다.";
+      const message = requestErrorMessage(error);
       Alert.alert("카테고리 추가 실패", message);
     } finally {
       setCreatingFavoriteCategory(false);
@@ -473,7 +472,7 @@ export function useRouteSelectFavoriteController({
           const defaultOrigin = existing?.id
             ? await updateFavoritePlaceToApi(existing.id, { label, defaultOrigin: true })
             : await saveFavoriteDeparturePlace({ ...place, name: label }, { cacheBeforeSave: false });
-          if (!defaultOrigin) throw new Error("기본 주소를 저장하지 못했어요.");
+          if (!defaultOrigin) throw new Error("기본 출발지를 저장하지 못했어요.");
           favoriteMutationRevisionRef.current += 1;
           // Saving from a search row must leave the current search and route draft intact.
           originTouchedRef.current = true;
@@ -495,13 +494,13 @@ export function useRouteSelectFavoriteController({
         setFavoriteSheetPlace(undefined);
         setSaveFavoriteAsDefaultOrigin(false);
         const message = saveFavoriteAsDefaultOrigin
-          ? "기본 주소로 저장했어요"
+          ? "기본 출발지로 저장했어요"
           : existing ? "즐겨찾기를 수정했어요" : "즐겨찾기에 저장했어요";
         favoriteSaveAnnouncement.current = message;
         setFavoriteSaveNotice({ message });
       } catch {
         setFavoriteSaveError(saveFavoriteAsDefaultOrigin
-          ? "기본 주소를 저장하지 못했어요. 다시 시도해 주세요."
+          ? "기본 출발지를 저장하지 못했어요. 다시 시도해 주세요."
           : "저장하지 못했어요. 다시 시도해 주세요.");
       } finally {
         favoriteSaveInFlight.current = false;
@@ -645,10 +644,10 @@ export function useRouteSelectFavoriteController({
         setOriginUsesDefault(true);
         Alert.alert(
           "기본 출발지 설정",
-          `${getPlaceDisplayText(saved)} 장소를 기본 출발지로 설정했습니다.`,
+          `기본 출발지를 ‘${getPlaceDisplayText(saved)}’로 바꿨어요.`,
         );
       } catch {
-        Alert.alert("기본 출발지 설정 실패", "잠시 후 다시 시도해 주세요.");
+        Alert.alert("기본 출발지를 설정하지 못했어요", "잠시 후 다시 시도해 주세요.");
       } finally {
         setDefaultOriginSavingKey(current =>
           current === savingKey ? undefined : current,

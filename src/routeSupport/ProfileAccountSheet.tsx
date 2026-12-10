@@ -1,3 +1,5 @@
+import { typography } from "../modules/theme/typography";
+import { actions, actionFill, buttonStyles } from "../modules/theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
@@ -13,7 +15,7 @@ import {
     PROFILE_PASSWORD_RULE, type ProfileAccountAction, type ProfileAccountError, type ProfilePasswordField,
 } from "./useProfileScreen";
 
-const titles = { password: "비밀번호 변경", logout: "로그아웃할까요?", withdraw: "회원탈퇴" };
+const titles = { password: "비밀번호 변경", logout: "로그아웃할까요?", withdraw: "회원 탈퇴" };
 const fields = [
     { key: "currentPassword", label: "현재 비밀번호", autofill: "current-password" },
     { key: "newPassword", label: "새 비밀번호", autofill: "new-password" },
@@ -50,12 +52,14 @@ export default function ProfileAccountSheet({
     const neutral = dark ? colors.surface2 : "#F1F4F8";
     const errorColor = dark ? "#FF9C96" : "#B42318";
     const isWithdrawal = action === "withdraw";
+    const manageCalendars = isWithdrawal && !!error?.manageCalendars && !withdrawalCommitted;
     const canClose = !busy && !withdrawalCommitted;
     const visibleFields = action === "password" ? fields
-        : isWithdrawal && withdrawalNeedsPassword && !withdrawalCommitted ? fields.slice(0, 1) : [];
+        : isWithdrawal && withdrawalNeedsPassword && !withdrawalCommitted && !manageCalendars ? fields.slice(0, 1) : [];
     const disabled = busy || visibleFields.some(field => !passwords[field.key]);
     const confirmationLabel = action === "password" ? "변경하기"
         : action === "logout" ? "로그아웃"
+        : manageCalendars ? "캘린더 관리"
         : withdrawalCommitted ? "로그아웃 다시 시도"
         : withdrawalNeedsPassword ? "확인하고 탈퇴하기" : "탈퇴하기";
     const pendingLabel = action === "password" ? "변경 중…"
@@ -63,7 +67,7 @@ export default function ProfileAccountSheet({
     const actionLabel = busy ? pendingLabel : confirmationLabel;
     const summary = action === "logout"
         ? "이 기기에서 로그아웃합니다.\n다시 로그인하면 저장된 일정을 확인할 수 있어요."
-        : isWithdrawal && !withdrawalCommitted
+        : isWithdrawal && !withdrawalCommitted && !manageCalendars
             ? "NoLate 계정과 저장된 일정이 삭제됩니다.\n탈퇴를 되돌릴 수 없어요."
             : undefined;
 
@@ -187,11 +191,11 @@ export default function ProfileAccountSheet({
                         )}
                         <Pressable accessibilityRole="button" accessibilityLabel={actionLabel}
                             accessibilityState={{ disabled, busy }} disabled={disabled} onPress={onConfirm}
-                            style={({ pressed }) => [styles.button, styles.confirm, {
-                                backgroundColor: disabled && !busy ? neutral : isWithdrawal && !withdrawalCommitted ? "#B42318" : "#205BD0",
-                                opacity: pressed ? 0.75 : 1,
-                            }]}>
-                            <Text style={[styles.buttonText, { color: disabled && !busy ? colors.textSecondary : "#fff" }]}>{actionLabel}</Text>
+                            style={({ pressed }) => [styles.button, styles.confirm,
+                                actionFill(pressed, disabled && !busy, mode),
+                                (!disabled || busy) && isWithdrawal && !withdrawalCommitted && !manageCalendars && { backgroundColor: pressed ? "#901D14" : "#B42318" },
+                            ]}>
+                            <Text style={[styles.buttonText, { color: disabled && !busy ? actions[mode].onDisabled : actions.onPrimary }]}>{actionLabel}</Text>
                         </Pressable>
                     </View>
                 </Animated.View>
@@ -205,18 +209,18 @@ const styles = StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.36)" },
     sheet: { maxHeight: "94%", borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: "hidden" },
     header: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-    title: { flex: 1, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+    title: { ...typography.sheetTitle, flex: 1, letterSpacing: -0.5 },
     closeButton: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
     body: { flexGrow: 0, flexShrink: 1 },
     bodyContent: { padding: 16, gap: 12 },
     summary: { borderRadius: 12, padding: 12, fontSize: 14, fontWeight: "500" },
     field: { gap: 5 },
-    label: { fontSize: 14, fontWeight: "700" },
+    label: typography.control,
     input: { minHeight: 46, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 16 },
     helper: { fontSize: 13, fontWeight: "500" },
     actions: { flexDirection: "row", gap: 8, paddingTop: 10, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
-    button: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+    button: { minHeight: buttonStyles.primary.minHeight, paddingHorizontal: 10, paddingVertical: 10, borderRadius: buttonStyles.primary.borderRadius, alignItems: "center", justifyContent: "center" },
     cancel: { flex: 2 },
     confirm: { flex: 4 },
-    buttonText: { fontSize: 15, fontWeight: "800", textAlign: "center" },
+    buttonText: { ...typography.action, textAlign: "center" },
 });

@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import { getNotificationActionCategoryFromData } from "./pushNavigation";
 
 import {
@@ -444,10 +444,17 @@ export async function openExactAlarmSettings(): Promise<boolean> {
 }
 
 export async function openNotificationSettings(): Promise<boolean> {
+    if (Platform.OS === "android" && Number(Platform.Version) >= 26) {
+        const { applicationId } = require("expo-application") as typeof import("expo-application");
+        if (!applicationId) return false;
+        await Linking.sendIntent("android.settings.APP_NOTIFICATION_SETTINGS", [
+            { key: "android.provider.extra.APP_PACKAGE", value: applicationId },
+        ]);
+        return true;
+    }
     if (Platform.OS !== "ios") return false;
     // The iOS native implementation of this entry point already prefers
-    // UIApplication.openNotificationSettingsURLString. Keep that precise deep
-    // link behind a correctly named JS API while Android uses its app settings.
+    // UIApplication.openNotificationSettingsURLString on installed builds.
     return getNativeAlarmModule()?.openExactAlarmSettings() ?? false;
 }
 

@@ -1,0 +1,166 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NoLate 일정 상세와 공유 캘린더 · 2026. 12. 9.</title><style>
+*{box-sizing:border-box}html{color:#192336;background:#f1f3f7;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif}body{max-width:1290px;padding:30px 24px 54px;margin:0 auto}h1{font-size:27px;margin:4px 0}p{font-size:15px;line-height:1.55;color:#505e71;margin:6px 0 14px}nav{display:flex;flex-wrap:wrap;gap:0 17px}nav a:hover,nav a:active{color:#174999;text-decoration:underline}nav a{color:#205dd1;padding:13px 0;text-decoration:none;font-size:15px}a:focus-visible{outline:3px solid #205dd1;outline-offset:4px}section{padding-top:34px;margin:0 0 12px}h2{font-size:22px;letter-spacing:-.45px;margin:0 0 15px}article{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}figure{margin:0;min-width:0}figcaption{font-size:18px;font-weight:650;letter-spacing:-.35px;line-height:28px;margin-bottom:12px;text-align:center}figure a{display:block}img{width:100%;height:auto;display:block;outline:1px solid #181c2314}body.plate{padding:17px 24px 23px;max-width:none}.plate header,.plate section,.plate h2{display:none}.plate section:target{display:block;padding:0;margin:0}.plate img{outline:none} section.pair article{grid-template-columns:repeat(2,minmax(0,1fr));max-width:822px;margin-inline:auto}header p a{color:#205dd1} @media(max-width:760px){body:not(.plate) article,body:not(.plate) section.pair article{grid-template-columns:1fr;gap:24px}figcaption{text-align:left}body{padding:18px}h2{margin-bottom:20px}}
+.plate.focus #permission figure a{height:206px;overflow:hidden;border-radius:16px;background:white}.plate.focus #permission img{transform:translateY(-388px)}</style><body><header><h1>NoLate 일정 상세와 공유 캘린더</h1><p>시안은 비교를 위한 편집용 SVG입니다. 나머지는 iPhone 17 시뮬레이터에서 예시 데이터로 촬영했습니다.<br>2026년 12월 9일 · iOS 27.0 · 화면을 누르면 원본을 열 수 있습니다.<br>알림 권한의 최초 요청과 허용 상태는 테스트 응답으로 재현했습니다. 이 시뮬레이터에서는 알림 메뉴가 숨겨져 설정 홈까지만 열렸습니다.</p><p><a href="menu-selection.mp4">카테고리 변경과 캘린더 이동 영상 보기</a></p><nav><a href="#permission">출발 알림 권한</a><a href="#edit-flow">일정 수정과 글자 확대</a><a href="#edit-modes">경로와 알림 방식</a><a href="#reminder">경로 없는 일정의 알림</a><a href="#edit-simulator">시뮬레이터에서 설정 이동과 복귀</a><a href="#quick-menu">카테고리 바로 변경</a><a href="#quick-move">다른 캘린더로 이동</a><a href="#selected">경로와 참여자 · 라이트</a><a href="#screen-pair">일정 상세와 수정 · 라이트</a><a href="#selected-dark">경로와 참여자 · 다크</a><a href="#dark-pair">일정 상세와 수정 · 다크</a><a href="#menu-access">다크 모드와 큰 글자</a><a href="#assignment-results">이동 결과와 읽기 전용 화면</a><a href="#visible">시안 · 캘린더와 카테고리를 제목 아래에</a><a href="#visible-light">시안 · 라이트 모드의 공유 일정</a><a href="#participants-app">이전 앱 · 내 경로 설정과 참여자</a><a href="#scope-app">이전 앱 · 공유 범위별 참여자 표시</a><a href="#focus">길안내와 출발지 선택을 강조한 안</a><a href="#focus-light">밝은 화면에서 동작과 정보 순서 비교</a><a href="#split">제목과 날짜를 나눈 일정 상세</a><a href="#split-light">밝은 화면에서 제목과 날짜 분리</a><a href="#grouped">제목과 약속 시간을 한 카드에</a><a href="#grouped-light">밝은 화면에서 제목 카드 비교</a><a href="#proposal">이전 앱과 첫 배치 제안</a><a href="#proposal-light">밝은 화면의 이전 앱과 첫 배치 제안</a><a href="#members">멤버 명단</a><a href="#invite">멤버 초대</a><a href="#detail">이전 앱의 일정 상세</a><a href="#route">개인 경로 설정</a><a href="#members-light">멤버 관리와 권한</a><a href="#invite-light">초대와 링크 설정</a><a href="#detail-light">일정 상세와 참여자</a><a href="#access">글자 확대 점검</a></nav></header>
+<main>
+<section id="permission"><h2>출발 알림 권한</h2><article>
+<figure><figcaption>처음 요청할 때 · 테스트 응답</figcaption><a href="edit-request.png"><img src="edit-request.png" alt="권한을 요청한 적이 없어서 출발 알림 오른쪽에 알림 허용이 보인다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>이미 거절했을 때</figcaption><a href="selected-light-edit.png"><img src="selected-light-edit.png" alt="출발 알림 오른쪽의 설정에서 허용을 누르면 NoLate의 알림 설정을 요청한다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>허용한 뒤 · 테스트 응답</figcaption><a href="edit-granted.png"><img src="edit-granted.png" alt="출발 알림이 푸시 알림으로 저장된 일정에 켜진 스위치가 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="edit-flow"><h2>일정 수정과 글자 확대</h2><article>
+<figure><figcaption>카테고리 선택</figcaption><a href="edit-categories.png"><img src="edit-categories.png" alt="제목과 장소 아래에서 공연 준비와 정기 연습 중 하나를 고른다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>약속 시간 수정</figcaption><a href="edit-time.png"><img src="edit-time.png" alt="약속의 시작과 종료, 도착 여유가 둘째 카드에 펼쳐지고 예상 출발은 이동 카드에 남는다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>수정 중 글자 확대</figcaption><a href="edit-xl.png"><img src="edit-xl.png" alt="큰 글자에서는 캘린더와 카테고리가 각각 한 줄에 표시되고 날짜와 알림 설정 버튼을 읽을 수 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="edit-modes"><h2>경로와 알림 방식</h2><article>
+<figure><figcaption>경로 설정 전</figcaption><a href="edit-no-route.png"><img src="edit-no-route.png" alt="일정 알림은 약속 시각 아래에 있다. 경로에는 도착지와 출발지 선택이 표시된다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>권한 없이 선택 변경</figcaption><a href="edit-mode-denied.png"><img src="edit-mode-denied.png" alt="출발 알림을 펼치면 없음, 푸시 알림, 출발 알람을 선택할 수 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>권한 허용 후 · 테스트 응답</figcaption><a href="edit-mode-granted.png"><img src="edit-mode-granted.png" alt="스위치와 푸시 알림, 출발 알람 선택이 보인다. 지도 확인 안내는 선택 항목 아래에 표시된다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="reminder"><h2>경로 없는 일정의 알림</h2><article>
+<figure><figcaption>알림 설정 전</figcaption><a href="edit-no-route.png"><img src="edit-no-route.png" alt="경로가 없으면 약속 시간 아래에 일정 알림이 보인다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>받을 시간 선택</figcaption><a href="reminder-options.png"><img src="reminder-options.png" alt="알림을 받지 않거나 시작 시각부터 하루 전까지 선택할 수 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>권한 변경 없이 돌아온 뒤</figcaption><a href="reminder-settings.png"><img src="reminder-settings.png" alt="약속 5분 전으로 선택한 시각은 남고 오른쪽에서 설정을 열 수 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="edit-simulator"><h2>시뮬레이터에서 설정 이동과 복귀</h2><article>
+<figure><figcaption>설정에서 허용 누르기</figcaption><a href="selected-light-edit.png"><img src="selected-light-edit.png" alt="별도 경고 없이 출발 알림 옆에 설정 링크가 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>iOS 27 시뮬레이터의 설정 홈</figcaption><a href="edit-simulator-settings.png"><img src="edit-simulator-settings.png" alt="시뮬레이터가 알림 메뉴를 숨겨 NoLate 전용 알림 페이지까지 열리지 않았다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>권한 변경 없이 복귀</figcaption><a href="edit-return.png"><img src="edit-return.png" alt="돌아와도 일정과 알림 선택이 유지되고 설정에서 허용 버튼이 남는다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="quick-menu"><h2>카테고리 바로 변경</h2><article>
+<figure><figcaption>현재 선택 확인</figcaption><a href="selected-light-menu.png"><img src="selected-light-menu.png" alt="카테고리 아래 열린 메뉴의 공연 준비 왼쪽에 체크가 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>정기 연습 선택</figcaption><a href="selected-light-result.png"><img src="selected-light-result.png" alt="선택 직후 메뉴가 닫히고 첫 카드에 파란 점과 정기 연습이 표시된다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>변경 후 다시 열기</figcaption><a href="selected-light-updated.png"><img src="selected-light-updated.png" alt="메뉴를 다시 열면 정기 연습에 체크가 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="quick-move"><h2>다른 캘린더로 이동</h2><article>
+<figure><figcaption>캘린더 선택</figcaption><a href="selected-light-cals.png"><img src="selected-light-cals.png" alt="현재 팀 일정과 옮길 수 있는 캘린더가 색과 이름으로 구분된다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>옮길 카테고리 선택</figcaption><a href="selected-light-cats.png"><img src="selected-light-cats.png" alt="동아리 캘린더에서 사용할 수 있는 카테고리를 같은 메뉴에서 고른다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>공유 대상 확인</figcaption><a href="selected-light-confirm.png"><img src="selected-light-confirm.png" alt="동아리 멤버에게 열람 권한이 생긴다는 안내와 일정 옮기기 버튼이 나타난다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="selected"><h2>경로와 참여자 · 라이트</h2><article>
+<figure><figcaption>경로 설정 전</figcaption><a href="selected-light-pending.png"><img src="selected-light-pending.png" alt="공연 리허설 일정에 약속 시각과 출발지 선택 버튼이 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>경로 설정 후</figcaption><a href="selected-light-detail.png"><img src="selected-light-detail.png" alt="참여자 두 명이 접혀 있고 약속 시간 아래 예상 출발 시각과 길안내 앱 선택 버튼이 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>참여자 펼침</figcaption><a href="selected-light-expanded.png"><img src="selected-light-expanded.png" alt="제목 카드 안에 참여자별 출발 상태를 펼쳐도 이동 정보는 뒤에 남는다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="screen-pair" class="pair"><h2>일정 상세와 수정 · 라이트</h2><article>
+<figure><figcaption>일정 상세</figcaption><a href="selected-light-detail.png"><img src="selected-light-detail.png" alt="공연 리허설의 약속 시각과 예상 출발을 별개의 카드로 보여 준다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>일정 수정</figcaption><a href="selected-light-edit.png"><img src="selected-light-edit.png" alt="같은 리허설에서 분류와 시간, 경로, 알림을 편집한다. 기기 알림 설정을 요청할 수 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="selected-dark"><h2>경로와 참여자 · 다크</h2><article>
+<figure><figcaption>경로 설정 전</figcaption><a href="selected-dark-pending.png"><img src="selected-dark-pending.png" alt="공연 리허설 일정에 약속 시각과 출발지 선택 버튼이 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>경로 설정 후</figcaption><a href="selected-dark-detail.png"><img src="selected-dark-detail.png" alt="참여자 두 명이 접혀 있고 약속 시간 아래 예상 출발 시각과 길안내 앱 선택 버튼이 있다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>참여자 펼침</figcaption><a href="selected-dark-expanded.png"><img src="selected-dark-expanded.png" alt="제목 카드 안에 참여자별 출발 상태를 펼쳐도 이동 정보는 뒤에 남는다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="dark-pair" class="pair"><h2>일정 상세와 수정 · 다크</h2><article>
+<figure><figcaption>일정 상세</figcaption><a href="selected-dark-detail.png"><img src="selected-dark-detail.png" alt="공연 리허설의 약속 시각과 예상 출발을 별개의 카드로 보여 준다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>일정 수정</figcaption><a href="selected-dark-edit.png"><img src="selected-dark-edit.png" alt="같은 리허설에서 분류와 시간, 경로, 알림을 편집한다. 기기 알림 설정을 요청할 수 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="menu-access"><h2>다크 모드와 큰 글자</h2><article>
+<figure><figcaption>다크 모드</figcaption><a href="selected-dark-menu.png"><img src="selected-dark-menu.png" alt="어두운 배경에서 체크 표시와 색 점으로 카테고리를 구분한다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>글자 확대</figcaption><a href="selected-xl-detail.png"><img src="selected-xl-detail.png" alt="글자를 키우면 캘린더와 카테고리가 각 한 줄로 나뉜다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>글자 확대 후 선택</figcaption><a href="selected-xl-menu.png"><img src="selected-xl-menu.png" alt="확대한 메뉴에서도 현재 선택과 다른 항목을 구별할 수 있다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="assignment-results" class="pair"><h2>이동 결과와 읽기 전용 화면</h2><article>
+<figure><figcaption>캘린더 이동 후</figcaption><a href="selected-light-moved.png"><img src="selected-light-moved.png" alt="공연 리허설의 소속은 동아리, 카테고리는 공연으로 바뀌었다." width="402" height="874" loading="lazy"></a></figure>
+<figure><figcaption>일정만 직접 공유받은 경우</figcaption><a href="selected-readonly.png"><img src="selected-readonly.png" alt="작성자의 캘린더와 카테고리를 노출하지 않고 내 이동 시간과 장소를 확인한다." width="402" height="874" loading="lazy"></a></figure>
+</article></section>
+<section id="visible"><h2>시안 · 캘린더와 카테고리를 제목 아래에</h2><article>
+<figure><figcaption>시안 · 경로 설정 전</figcaption><a href="visible-dark-pending.svg"><img src="visible-dark-pending.svg" alt="내 경로를 정하기 전에도 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 경로 설정 후</figcaption><a href="visible-dark-travel.svg"><img src="visible-dark-travel.svg" alt="길안내 카드 위에 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 참여자 펼침</figcaption><a href="visible-dark-open.svg"><img src="visible-dark-open.svg" alt="참여자 이름과 각자의 출발 상태를 펼친 공유 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="visible-light"><h2>시안 · 라이트 모드의 공유 일정</h2><article>
+<figure><figcaption>시안 · 경로 설정 전</figcaption><a href="visible-light-pending.svg"><img src="visible-light-pending.svg" alt="내 경로를 정하기 전에도 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 경로 설정 후</figcaption><a href="visible-light-travel.svg"><img src="visible-light-travel.svg" alt="길안내 카드 위에 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 참여자 펼침</figcaption><a href="visible-light-open.svg"><img src="visible-light-open.svg" alt="참여자 이름과 각자의 출발 상태를 펼친 공유 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="participants-app"><h2>이전 앱 · 내 경로 설정과 참여자</h2><article>
+<figure><figcaption>앱 · 경로 설정 전</figcaption><a href="sim-shared-pending.png"><img src="sim-shared-pending.png" alt="내 경로를 정하기 전에도 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>앱 · 경로 설정 후</figcaption><a href="sim-shared-route.png"><img src="sim-shared-route.png" alt="길안내 카드 위에 참여자 2명이 보이는 공유 일정" width="402" height="874"></a></figure>
+<figure><figcaption>앱 · 참여자 펼침</figcaption><a href="sim-shared-expanded.png"><img src="sim-shared-expanded.png" alt="참여자 이름과 각자의 출발 상태를 펼친 공유 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="scope-app"><h2>이전 앱 · 공유 범위별 참여자 표시</h2><article>
+<figure><figcaption>앱 · 일정과 경로 공유</figcaption><a href="sim-shared-expanded.png"><img src="sim-shared-expanded.png" alt="내 경로와 참여자 명단을 함께 표시" width="402" height="874"></a></figure>
+<figure><figcaption>앱 · 일정만 공유</figcaption><a href="sim-schedule-only.png"><img src="sim-schedule-only.png" alt="이동 참여자 명단 없이 내 경로를 표시" width="402" height="874"></a></figure>
+<figure><figcaption>앱 · 개인 일정</figcaption><a href="dark-travel.png"><img src="dark-travel.png" alt="개인 일정의 경로와 예상 출발 시각" width="402" height="874"></a></figure>
+</article></section>
+<section id="focus"><h2>길안내와 출발지 선택을 강조한 안</h2><article>
+<figure><figcaption>이전 시안</figcaption><a href="split-dark-travel.svg"><img src="split-dark-travel.svg" alt="제목과 일시를 분리하고 아래쪽에 옅은 길찾기 행이 있는 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 있을 때</figcaption><a href="focus-dark-travel.svg"><img src="focus-dark-travel.svg" alt="예상 출발 시각과 길안내 앱 선택 버튼 아래에 메모가 있는 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 없을 때</figcaption><a href="focus-dark-meeting.svg"><img src="focus-dark-meeting.svg" alt="일정 알림과 내 출발지 선택이 분리된 회의 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="focus-light"><h2>밝은 화면에서 동작과 정보 순서 비교</h2><article>
+<figure><figcaption>이전 시안</figcaption><a href="split-light-travel.svg"><img src="split-light-travel.svg" alt="제목과 일시를 분리하고 아래쪽에 옅은 길찾기 행이 있는 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 있을 때</figcaption><a href="focus-light-travel.svg"><img src="focus-light-travel.svg" alt="예상 출발 시각과 길안내 앱 선택 버튼 아래에 메모가 있는 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 없을 때</figcaption><a href="focus-light-meeting.svg"><img src="focus-light-meeting.svg" alt="일정 알림과 내 출발지 선택이 분리된 회의 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="split"><h2>제목과 날짜를 나눈 일정 상세</h2><article>
+<figure><figcaption>이전 시안 · 한 카드</figcaption><a href="grouped-dark-travel.svg"><img src="grouped-dark-travel.svg" alt="공연 제목, 장소와 약속 시간이 한 카드에 있는 화면" width="402" height="874"></a></figure>
+<figure><figcaption>제목과 날짜 분리</figcaption><a href="split-dark-travel.svg"><img src="split-dark-travel.svg" alt="제목과 장소, 날짜와 시간, 예상 출발이 세 카드로 나뉜 공연 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 없는 일정</figcaption><a href="split-dark-meeting.svg"><img src="split-dark-meeting.svg" alt="약속 시간 아래에서 출발지를 선택할 수 있는 회의 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="split-light"><h2>밝은 화면에서 제목과 날짜 분리</h2><article>
+<figure><figcaption>이전 시안 · 한 카드</figcaption><a href="grouped-light-travel.svg"><img src="grouped-light-travel.svg" alt="공연 제목, 장소와 약속 시간이 한 카드에 있는 화면" width="402" height="874"></a></figure>
+<figure><figcaption>제목과 날짜 분리</figcaption><a href="split-light-travel.svg"><img src="split-light-travel.svg" alt="제목과 장소, 날짜와 시간, 예상 출발이 세 카드로 나뉜 공연 일정" width="402" height="874"></a></figure>
+<figure><figcaption>경로가 없는 일정</figcaption><a href="split-light-meeting.svg"><img src="split-light-meeting.svg" alt="약속 시간 아래에서 출발지를 선택할 수 있는 회의 일정" width="402" height="874"></a></figure>
+</article></section>
+<section id="grouped"><h2>제목과 약속 시간을 한 카드에</h2><article>
+<figure><figcaption>앞선 시안 · 제목을 카드 밖에</figcaption><a href="proposal-dark-travel.svg"><img src="proposal-dark-travel.svg" alt="제목과 약속 시간을 한 카드에 화면. 앞선 시안 · 제목을 카드 밖에. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>제목과 일시를 한 카드에</figcaption><a href="grouped-dark-travel.svg"><img src="grouped-dark-travel.svg" alt="제목과 약속 시간을 한 카드에 화면. 제목과 일시를 한 카드에. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>한 카드 · 경로가 없을 때</figcaption><a href="grouped-dark-meeting.svg"><img src="grouped-dark-meeting.svg" alt="제목과 약속 시간을 한 카드에 화면. 한 카드 · 경로가 없을 때. 편집용 제안" width="402" height="874"></a></figure>
+</article></section>
+<section id="grouped-light"><h2>밝은 화면에서 제목 카드 비교</h2><article>
+<figure><figcaption>앞선 시안 · 제목을 카드 밖에</figcaption><a href="proposal-light-travel.svg"><img src="proposal-light-travel.svg" alt="밝은 화면에서 제목 카드 비교 화면. 앞선 시안 · 제목을 카드 밖에. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>제목과 일시를 한 카드에</figcaption><a href="grouped-light-travel.svg"><img src="grouped-light-travel.svg" alt="밝은 화면에서 제목 카드 비교 화면. 제목과 일시를 한 카드에. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>한 카드 · 경로가 없을 때</figcaption><a href="grouped-light-meeting.svg"><img src="grouped-light-meeting.svg" alt="밝은 화면에서 제목 카드 비교 화면. 한 카드 · 경로가 없을 때. 편집용 제안" width="402" height="874"></a></figure>
+</article></section>
+<section id="proposal"><h2>이전 앱과 첫 배치 제안</h2><article>
+<figure><figcaption>현재 앱 · 이동 일정</figcaption><a href="native-dark-hall.png"><img src="native-dark-hall.png" alt="이전 앱과 첫 배치 제안 화면. 현재 앱 · 이동 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 이동 일정</figcaption><a href="proposal-dark-travel.svg"><img src="proposal-dark-travel.svg" alt="이전 앱과 첫 배치 제안 화면. 시안 · 이동 일정. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 경로 없는 일정</figcaption><a href="proposal-dark-meeting.svg"><img src="proposal-dark-meeting.svg" alt="이전 앱과 첫 배치 제안 화면. 시안 · 경로 없는 일정. 편집용 제안" width="402" height="874"></a></figure>
+</article></section>
+<section id="proposal-light"><h2>밝은 화면의 이전 앱과 첫 배치 제안</h2><article>
+<figure><figcaption>현재 앱 · 경로 없는 일정</figcaption><a href="light-detail.png"><img src="light-detail.png" alt="밝은 화면의 이전 앱과 첫 배치 제안 화면. 현재 앱 · 경로 없는 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 경로 없는 일정</figcaption><a href="proposal-light-meeting.svg"><img src="proposal-light-meeting.svg" alt="밝은 화면의 이전 앱과 첫 배치 제안 화면. 시안 · 경로 없는 일정. 편집용 제안" width="402" height="874"></a></figure>
+<figure><figcaption>시안 · 이동 일정</figcaption><a href="proposal-light-travel.svg"><img src="proposal-light-travel.svg" alt="밝은 화면의 이전 앱과 첫 배치 제안 화면. 시안 · 이동 일정. 편집용 제안" width="402" height="874"></a></figure>
+</article></section>
+<section id="members"><h2>멤버 명단</h2><article>
+<figure><figcaption>변경 전 · 멤버 12명</figcaption><a href="before.png"><img src="before.png" alt="멤버 명단 화면. 변경 전 · 멤버 12명. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>변경 후 · 접힌 명단</figcaption><a href="dark-closed.png"><img src="dark-closed.png" alt="멤버 명단 화면. 변경 후 · 접힌 명단. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>멤버를 누른 뒤</figcaption><a href="dark-expanded.png"><img src="dark-expanded.png" alt="멤버 명단 화면. 멤버를 누른 뒤. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="invite"><h2>멤버 초대</h2><article>
+<figure><figcaption>변경 전 · 권한 먼저</figcaption><a href="before-invite.png"><img src="before-invite.png" alt="멤버 초대 화면. 변경 전 · 권한 먼저. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>변경 후 · 받는 사람 먼저</figcaption><a href="dark-invite.png"><img src="dark-invite.png" alt="멤버 초대 화면. 변경 후 · 받는 사람 먼저. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>링크 초대</figcaption><a href="dark-link.png"><img src="dark-link.png" alt="멤버 초대 화면. 링크 초대. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="detail"><h2>이전 앱의 일정 상세</h2><article>
+<figure><figcaption>내 경로를 정하기 전</figcaption><a href="dark-detail.png"><img src="dark-detail.png" alt="이전 앱의 일정 상세 화면. 내 경로를 정하기 전. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>경로를 정한 일정</figcaption><a href="dark-travel.png"><img src="dark-travel.png" alt="이전 앱의 일정 상세 화면. 경로를 정한 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>참여자 펼침</figcaption><a href="dark-people.png"><img src="dark-people.png" alt="이전 앱의 일정 상세 화면. 참여자 펼침. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="route"><h2>개인 경로 설정</h2><article>
+<figure><figcaption>일정만 받은 사람 · 보기 전용</figcaption><a href="dark-private.png"><img src="dark-private.png" alt="개인 경로 설정 화면. 일정만 받은 사람 · 보기 전용. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>출발지 선택을 누른 뒤</figcaption><a href="dark-origin.png"><img src="dark-origin.png" alt="개인 경로 설정 화면. 출발지 선택을 누른 뒤. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>긴 제목의 일정</figcaption><a href="native-dark-long.png"><img src="native-dark-long.png" alt="개인 경로 설정 화면. 긴 제목의 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="members-light"><h2>멤버 관리와 권한</h2><article>
+<figure><figcaption>접힌 명단</figcaption><a href="light-closed.png"><img src="light-closed.png" alt="멤버 관리와 권한 화면. 접힌 명단. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>펼친 명단</figcaption><a href="light-expanded.png"><img src="light-expanded.png" alt="멤버 관리와 권한 화면. 펼친 명단. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>멤버 권한</figcaption><a href="light-role.png"><img src="light-role.png" alt="멤버 관리와 권한 화면. 멤버 권한. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="invite-light"><h2>초대와 링크 설정</h2><article>
+<figure><figcaption>편집자 권한</figcaption><a href="dark-role.png"><img src="dark-role.png" alt="초대와 링크 설정 화면. 편집자 권한. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>직접 초대</figcaption><a href="light-invite.png"><img src="light-invite.png" alt="초대와 링크 설정 화면. 직접 초대. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>링크 초대</figcaption><a href="light-link.png"><img src="light-link.png" alt="초대와 링크 설정 화면. 링크 초대. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="detail-light"><h2>일정 상세와 참여자</h2><article>
+<figure><figcaption>이동 일정</figcaption><a href="light-travel.png"><img src="light-travel.png" alt="일정 상세와 참여자 화면. 이동 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>참여자 펼침</figcaption><a href="light-people.png"><img src="light-people.png" alt="일정 상세와 참여자 화면. 참여자 펼침. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>보기 전용 일정</figcaption><a href="light-private.png"><img src="light-private.png" alt="일정 상세와 참여자 화면. 보기 전용 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section>
+<section id="access"><h2>글자 확대 점검</h2><article>
+<figure><figcaption>멤버와 초대</figcaption><a href="xl-closed.png"><img src="xl-closed.png" alt="글자 확대 점검 화면. 멤버와 초대. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>경로 없는 일정</figcaption><a href="xl-detail.png"><img src="xl-detail.png" alt="글자 확대 점검 화면. 경로 없는 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+<figure><figcaption>이동 일정</figcaption><a href="xl-travel.png"><img src="xl-travel.png" alt="글자 확대 점검 화면. 이동 일정. iPhone 17 시뮬레이터 캡처" width="402" height="874"></a></figure>
+</article></section></main><script>if(new URLSearchParams(location.search).has("plate"))document.body.classList.add("plate");if(new URLSearchParams(location.search).has("focus"))document.body.classList.add("focus")</script></body></html>

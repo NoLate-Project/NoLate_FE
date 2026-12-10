@@ -1,3 +1,4 @@
+import { actionFill } from "../../modules/theme/actions";
 import React from "react";
 import {
     AccessibilityInfo,
@@ -583,7 +584,7 @@ export function RouteSelectResultsScreen({
                                 onPress={retryRouteSearch}
                                 accessibilityRole="button"
                                 accessibilityLabel="경로 다시 검색"
-                                style={[styles.emptyRetryButton, { backgroundColor: routeUi.accentBlue }]}
+                                style={({ pressed }) => [styles.emptyRetryButton, actionFill(pressed)]}
                             >
                                 <Ionicons name="refresh-outline" size={15} color="#FFFFFF" />
                                 <Text style={styles.emptyRetryText}>다시 검색</Text>
@@ -930,13 +931,10 @@ export function RouteSelectResultsScreen({
                                                     busy: routeSubmitPending,
                                                     disabled: routeSubmitPending,
                                                 }}
-                                                style={[
+                                                style={({ pressed }) => [
                                                     styles.routeCardPrimaryButton,
                                                     largeRouteText && styles.routeCardActionExpanded,
-                                                    {
-                                                        backgroundColor: routeUi.accentBlue,
-                                                        opacity: routeSubmitPending ? 0.58 : 1,
-                                                    },
+                                                    actionFill(pressed),
                                                 ]}
                                             >
                                                 <Text lineBreakStrategyIOS="hangul-word" style={[styles.routeCardPrimaryButtonText, largeRouteText && styles.routeCardActionTextExpanded]}>{routeSubmitPending ? "저장 중" : appliesToSchedule ? "일정에 적용" : "이 경로로 저장"}</Text>

@@ -1,3 +1,4 @@
+import { actions, actionFill } from "../../modules/theme/actions";
 import React, { useEffect, useRef } from "react";
 import {
     AccessibilityInfo,
@@ -73,7 +74,7 @@ export function RouteSelectFavoriteSaveSheet({
     const visible = Boolean(favoriteSheetPlace);
     const entrance = useRef(new NativeAnimated.Value(0)).current;
     const title = useRef<Text>(null);
-    const saveLabel = saveFavoriteAsDefaultOrigin ? "기본 주소로 저장" : "장소 저장";
+    const saveLabel = saveFavoriteAsDefaultOrigin ? "기본 출발지로 저장" : "장소 저장";
     const disabled = !favoriteSheetLabel.trim() || busy;
     useEffect(() => {
         if (!visible || reduceFavoriteMotionEnabled) {
@@ -200,13 +201,13 @@ export function RouteSelectFavoriteSaveSheet({
                             }}
                             disabled={favoriteSheetSaving || creatingFavoriteCategory}
                             accessibilityRole="button"
-                            accessibilityLabel="기본 주소"
+                            accessibilityLabel="기본 출발지"
                             accessibilityHint="즐겨찾기에 저장하고 이후 경로 검색에 사용할 기본 출발지로 설정합니다"
                             accessibilityState={{ selected: saveFavoriteAsDefaultOrigin }}
                             style={[
                                 styles.favoriteCategoryChip,
                                 {
-                                    backgroundColor: saveFavoriteAsDefaultOrigin ? routeUi.accentBlue : routeUi.surface2,
+                                    backgroundColor: saveFavoriteAsDefaultOrigin ? actions.primary : routeUi.surface2,
                                     borderColor: saveFavoriteAsDefaultOrigin ? routeUi.accentBlue : routeUi.border,
                                 },
                             ]}
@@ -222,7 +223,7 @@ export function RouteSelectFavoriteSaveSheet({
                                     { color: saveFavoriteAsDefaultOrigin ? modeSelectedText : routeUi.textPrimary },
                                 ]}
                             >
-                                기본 주소
+                                기본 출발지
                             </Text>
                         </Pressable>
                         <Pressable
@@ -240,7 +241,7 @@ export function RouteSelectFavoriteSaveSheet({
                                 styles.favoriteCategoryChip,
                                 {
                                     backgroundColor: !saveFavoriteAsDefaultOrigin && !selectedFavoriteCategoryId
-                                        ? routeUi.accentBlue
+                                        ? actions.primary
                                         : routeUi.surface2,
                                     borderColor: !saveFavoriteAsDefaultOrigin && !selectedFavoriteCategoryId
                                         ? routeUi.accentBlue
@@ -328,7 +329,7 @@ export function RouteSelectFavoriteSaveSheet({
                         <Animated.View entering={defaultAddressNoticeEntry} style={[styles.favoriteDefaultAddressNotice, { backgroundColor: routeUi.surface2 }]}>
                             <Ionicons name="home-outline" size={18} color={routeUi.accentBlue} />
                             <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={2} style={[styles.favoriteDefaultAddressNoticeText, { color: routeUi.textPrimary }]}>
-                                {hasConfiguredDefaultOrigin ? "기존 기본 주소를 이 장소로 바꿔요. 다음 경로부터 적용돼요." : "다음 경로를 검색할 때 이 장소가 기본 출발지로 표시돼요."}
+                                {hasConfiguredDefaultOrigin ? "다음 경로부터 이곳을 기본 출발지로 사용해요." : "경로를 검색할 때 이곳을 출발지로 사용해요."}
                             </Text>
                         </Animated.View>
                     )}
@@ -423,15 +424,12 @@ export function RouteSelectFavoriteSaveSheet({
                         accessibilityRole="button"
                         accessibilityLabel={saveLabel}
                         accessibilityState={{ disabled, busy }}
-                        style={[
+                        style={({ pressed }) => [
                             styles.favoriteSaveButton,
-                            {
-                                backgroundColor: routeUi.accentBlue,
-                                opacity: disabled ? 0.58 : 1,
-                            },
+                            actionFill(pressed, disabled && !busy, controller.isDark ? "dark" : "light"),
                         ]}
                     >
-                        <Text maxFontSizeMultiplier={2} style={[styles.favoriteSaveButtonText, { color: modeSelectedText }]}>{favoriteSheetSaving ? "저장 중" : saveLabel}</Text>
+                        <Text maxFontSizeMultiplier={2} style={[styles.favoriteSaveButtonText, disabled && !busy && { color: actions[controller.isDark ? "dark" : "light"].onDisabled }]}>{favoriteSheetSaving ? "저장 중" : saveLabel}</Text>
                     </Pressable>
                 </NativeAnimated.View>
             </View>

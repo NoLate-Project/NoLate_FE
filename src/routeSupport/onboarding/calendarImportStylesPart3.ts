@@ -1,8 +1,9 @@
+import { actions, buttonStyles } from '../../modules/theme/actions';
 import { StyleSheet } from 'react-native';
 
 import type { AppColors } from '../../modules/theme/ThemeContext';
 
-const BRAND_BLUE = '#246BFE';
+const BRAND_BLUE = actions.primary;
 
 /** 캘린더 가져오기 화면의 정적 스타일 묶음을 생성합니다. */
 export function createCalendarImportStylesPart3(
@@ -18,7 +19,7 @@ export function createCalendarImportStylesPart3(
       fontWeight: "600",
     },
     categoryAssignmentDisclosureCount: {
-      color: BRAND_BLUE,
+      color: isDark ? actions.dark.accent : actions.light.accent,
       fontSize: 10,
       fontWeight: "600",
     },
@@ -67,7 +68,7 @@ export function createCalendarImportStylesPart3(
       fontWeight: "600",
     },
     categoryAssignmentSourceCountCustom: {
-      color: BRAND_BLUE,
+      color: isDark ? actions.dark.accent : actions.light.accent,
     },
     categoryAssignmentValue: {
       maxWidth: '48%',
@@ -415,24 +416,16 @@ export function createCalendarImportStylesPart3(
       justifyContent: 'center',
     },
     primaryButton: {
-      minHeight: 56,
-      borderRadius: 14,
+      ...buttonStyles.primary,
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
       gap: 8,
-      backgroundColor: BRAND_BLUE,
     },
-    primaryButtonText: {
-      color: '#FFFFFF',
-      fontSize: 15,
-      fontWeight: "600",
-    },
+    primaryButtonText: buttonStyles.primaryText,
     primaryButtonDisabled: {
-      backgroundColor: isDark ? '#272A31' : '#E4E7EC',
+      backgroundColor: isDark ? actions.dark.disabled : actions.light.disabled,
     },
     primaryButtonTextDisabled: {
-      color: colors.textSecondary,
+      color: isDark ? actions.dark.onDisabled : actions.light.onDisabled,
     },
     ghostButtonText: {
       color: colors.textSecondary,

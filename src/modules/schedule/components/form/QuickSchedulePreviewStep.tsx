@@ -1,3 +1,4 @@
+import { actionFill } from "../../../theme/actions";
 import { hasStartReminderRoute } from "../../startReminder/eligibility";
 import ScheduleStartReminderRow from "./ScheduleStartReminderRow";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,7 +25,7 @@ import { useScheduleFormGroup } from "./ScheduleFormGroup";
 import ScheduleTimeEditor from "./ScheduleTimeEditor";
 import { arrivalCaption } from "./useDraftArrivalLead";
 import CategoryPickerRow from "./CategorySelectBox";
-import ScheduleCalendarSelectBox from "./ScheduleCalendarSelectBox";
+import ScheduleCalendarSelectBox, { ScheduleCategoryField, stackScheduleFields } from "./ScheduleCalendarSelectBox";
 import type { ScheduleCalendar } from "../../../../api/scheduleCalendars";
 import { ScheduleRouteDraftNotice, type ScheduleRouteDraftChange } from "./ScheduleRouteDraftNotice";
 import { createQuickScheduleModalStyles } from "./QuickScheduleModal.styles";
@@ -151,7 +152,7 @@ export function QuickSchedulePreviewStep({
   const editHeading = useRef<Text>(null);
   const editButton = useRef<View>(null);
   const editModeChanged = useRef(false);
-  const { fontScale } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const largeText = fontScale > 1.35;
   const reduceMotion = useSystemReduceMotion();
   useEffect(() => {
@@ -188,13 +189,9 @@ export function QuickSchedulePreviewStep({
     );
   };
 
-  /** 알림 경로가 없을 때는 분석 배지보다 경로 설정 안내를 우선 표시한다. */
   const getPreviewBadge = (field: PreviewField) => {
-    if (field !== "notification" || canUseRouteNotification(previewDraft)) return previewDraft.badges[field];
-    if (previewDraft.location === "장소 미정") return undefined;
-    if (destinationChanged) return undefined;
-    const alertRequested = previewDraft.notificationLeadMinutes !== undefined || previewDraft.parsed?.notificationEnabled === true;
-    return largeText || alertRequested ? "장소 설정 필요" : undefined;
+    const badge = previewDraft.badges[field];
+    return field === "notification" && badge === "알림 미설정" ? undefined : badge;
   };
 
   /** 보조기기가 읽을 필드 값과 검토 배지를 하나의 문장으로 결합한다. */
@@ -233,7 +230,10 @@ export function QuickSchedulePreviewStep({
   const endAt = previewDraft.hasExplicitEndTime
     ? new Date(appointment.getTime() + previewDraft.durationMinutes * 60_000) : undefined;
   const origin = hasRoute ? displayQuickSchedulePlaceName(previewDraft.origin) : "";
-  const place = previewDraft.location === "장소 미정" ? "장소 추가" : getPreviewValue(previewDraft, "location");
+  const hasPlace = !!previewDraft.location?.trim() && previewDraft.location !== "장소 미정";
+  const place = hasPlace ? getPreviewValue(previewDraft, "location") : "장소 추가";
+  const showRouteAction = !hasRoute && !destinationChanged && !timeMissing && hasPlace;
+  const requestedAlert = previewDraft.notificationLeadMinutes !== undefined || previewDraft.parsed?.notificationEnabled === true;
   const updateLead = (minutes?: number) => {
     setPreviewDraft(current => {
       if (!current) return current;
@@ -241,6 +241,23 @@ export function QuickSchedulePreviewStep({
       return { ...current, ...changeScheduleArrivalLead(current.route, minutes, start, current.travelMinutes) };
     });
   };
+
+  const showCalendar = calendars && onCalendarChange && (calendars.length > 0 || calendarId != null);
+  const calendarTitle = calendarId == null ? (selectedCategory?.shared ? "공유받은 카테고리" : "개인 일정")
+    : calendars?.find(calendar => calendar.id === calendarId)?.title;
+  const stacked = !showCalendar || stackScheduleFields(windowWidth, fontScale, calendarTitle, selectedCategory?.title);
+  const categoryField = (
+    <ScheduleCategoryField
+      prefix="quick-schedule-preview"
+      title={selectedCategory?.title}
+      color={selectedCategory?.color}
+      stacked={stacked}
+      expanded={previewCategoryPickerOpen}
+      disabled={submitting || writableCategories.length === 0}
+      rotation={previewCategoryChevronRotation}
+      onPress={() => { setCalendarOpen(false); setPreviewCategoryPickerOpen(current => !current); }}
+    />
+  );
 
   return (
     <View style={styles.previewStep}>
@@ -303,40 +320,13 @@ export function QuickSchedulePreviewStep({
                 {fieldChevron}
               </View>
             </Pressable>
-            <Pressable
-              testID="quick-schedule-preview-category-trigger"
-              accessibilityRole="button"
-              accessibilityLabel={`카테고리 선택, 현재 ${selectedCategory?.title ?? "없음"}`}
-              accessibilityState={{ expanded: previewCategoryPickerOpen, disabled: submitting || writableCategories.length === 0 }}
-              disabled={submitting || writableCategories.length === 0}
-              hitSlop={{ top: 5, right: 4, bottom: 5, left: 4 }}
-              onPress={() => { setCalendarOpen(false); setPreviewCategoryPickerOpen(current => !current); }}
-              style={({ pressed }) => [styles.previewCategoryInlineChip, largeText && styles.previewCategoryInlineChipLarge, { opacity: pressed ? 0.68 : submitting ? 0.42 : 1 }]}
-            >
-              <View accessible={false} style={[styles.previewCategoryInlineDot, { backgroundColor: selectedCategory?.color ?? colors.textDisabled }]} />
-              <Text numberOfLines={largeText ? undefined : 1} lineBreakStrategyIOS="hangul-word" style={[styles.previewCategoryInlineText, largeText && styles.previewCategoryInlineTextLarge, { color: colors.textPrimary }]}>{largeText && selectedCategory ? `카테고리 · ${selectedCategory.title}` : selectedCategory?.title ?? "카테고리"}</Text>
-              <Animated.View testID="quick-schedule-preview-category-chevron" style={[styles.previewCategoryInlineChevron, { transform: [{ rotate: previewCategoryChevronRotation }] }]}>
-                <Ionicons accessible={false} name="chevron-down-outline" size={13} color={previewCategoryPickerOpen ? accent : muted} />
-              </Animated.View>
-            </Pressable>
           </View>
-          <Animated.View testID="quick-schedule-preview-category-picker-slot" style={{ marginBottom: previewCategoryPickerMarginBottom, paddingTop: previewCategoryPickerPaddingTop }}>
-            <CategoryPickerRow
-              categories={writableCategories}
-              value={selectedCategoryId}
-              expanded={previewCategoryPickerOpen}
-              hideTrigger
-              onExpandedChange={setPreviewCategoryPickerOpen}
-              onChange={nextCategoryId => {
-                setSelectedCategoryId(nextCategoryId);
-                setPreviewCategoryPickerOpen(false);
-              }}
-            />
-          </Animated.View>
-          {calendars && onCalendarChange && (calendars.length > 0 || calendarId != null) && (
+          <View style={divider} />
+          {showCalendar ? (
             <View pointerEvents={submitting ? "none" : "auto"}>
-              <View style={divider} />
               <ScheduleCalendarSelectBox
+                stacked={stacked}
+                categoryField={categoryField}
                 calendars={calendars}
                 value={calendarId ?? null}
                 directShare={calendarId == null && selectedCategory?.shared}
@@ -351,7 +341,20 @@ export function QuickSchedulePreviewStep({
                 저장할 카테고리가 없어요. 다른 캘린더를 선택해 주세요.
               </Text>}
             </View>
-          )}
+          ) : categoryField}
+          <Animated.View testID="quick-schedule-preview-category-picker-slot" style={{ marginBottom: previewCategoryPickerMarginBottom, paddingTop: previewCategoryPickerPaddingTop }}>
+            <CategoryPickerRow
+              categories={writableCategories}
+              value={selectedCategoryId}
+              expanded={previewCategoryPickerOpen}
+              hideTrigger
+              onExpandedChange={setPreviewCategoryPickerOpen}
+              onChange={nextCategoryId => {
+                setSelectedCategoryId(nextCategoryId);
+                setPreviewCategoryPickerOpen(false);
+              }}
+            />
+          </Animated.View>
         </View>
 
         <View
@@ -397,7 +400,7 @@ export function QuickSchedulePreviewStep({
 
         <View testID="quick-schedule-preview-place-group" style={group}>
           <Pressable
-            ref={focusField === "location" ? focusTarget : undefined}
+            ref={focusField === "location" || (focusField === "notification" && !hasRoute && !showRouteAction && !destinationChanged) ? focusTarget : undefined}
             onPress={() => onOpenEditField("location")}
             disabled={submitting}
             accessibilityRole="button"
@@ -428,6 +431,7 @@ export function QuickSchedulePreviewStep({
               </Text>
               <Pressable
                 accessibilityRole="button"
+                ref={focusField === "notification" ? focusTarget : undefined}
                 accessibilityLabel="이동 정보 설정"
                 disabled={submitting}
                 onPress={onOpenRoutePlanner}
@@ -441,26 +445,44 @@ export function QuickSchedulePreviewStep({
           {hasRoute && (
             <ScheduleRouteDraftNotice change={routeDraftChange} color={colors.textSecondary} />
           )}
-          <View style={divider} />
-          <Pressable
-            ref={focusField === "notification" ? focusTarget : undefined}
-            onPress={() => onOpenEditField("notification")}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityLabel="알림 수정"
-            accessibilityValue={{ text: getPreviewAccessibilityValue("notification") }}
-            accessibilityState={{ disabled: submitting }}
-            style={({ pressed }) => [styles.previewOptionalItem, largeText && styles.optionalStack, { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
-          >
-            <Text style={[styles.optionalLabel, { color: colors.textPrimary }]}>출발 알림</Text>
-            <View style={styles.previewOptionalValueRow}>
-              <Text numberOfLines={largeText ? undefined : 1} style={[styles.previewOptionalValue, { color: muted }]}>
-                {getPreviewValue(previewDraft, "notification")}
-              </Text>
-              {renderPreviewBadge("notification")}
-              {fieldChevron}
-            </View>
-          </Pressable>
+          {showRouteAction && <>
+            <View style={divider} />
+            <Pressable
+              ref={focusField === "notification" ? focusTarget : undefined}
+              accessibilityRole="button"
+              accessibilityLabel="경로 설정"
+              accessibilityHint="출발지와 도착지를 선택한 뒤 출발 알림을 설정할 수 있어요."
+              disabled={submitting}
+              onPress={onOpenRoutePlanner}
+              style={({ pressed }) => [styles.previewOptionalItem, { opacity: pressed ? 0.65 : submitting ? 0.42 : 1 }]}
+            >
+              <Text style={[styles.optionalLabel, { color: accent }]}>경로 설정</Text>
+              {requestedAlert && <Text style={[styles.previewOptionalValue, { color: muted }]}>출발 알림에 필요해요</Text>}
+              <Ionicons accessible={false} name="chevron-forward-outline" size={16} color={muted} />
+            </Pressable>
+          </>}
+          {hasRoute && <>
+            <View style={divider} />
+            <Pressable
+              ref={focusField === "notification" ? focusTarget : undefined}
+              onPress={() => onOpenEditField("notification")}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel="알림 수정"
+              accessibilityValue={{ text: getPreviewAccessibilityValue("notification") }}
+              accessibilityState={{ disabled: submitting }}
+              style={({ pressed }) => [styles.previewOptionalItem, largeText && styles.optionalStack, { opacity: pressed ? 0.82 : submitting ? 0.42 : 1 }]}
+            >
+              <Text style={[styles.optionalLabel, { color: colors.textPrimary }]}>출발 알림</Text>
+              <View style={styles.previewOptionalValueRow}>
+                <Text numberOfLines={largeText ? undefined : 1} style={[styles.previewOptionalValue, { color: muted }]}>
+                  {getPreviewValue(previewDraft, "notification")}
+                </Text>
+                {renderPreviewBadge("notification")}
+                {fieldChevron}
+              </View>
+            </Pressable>
+          </>}
         </View>
         <View testID="quick-schedule-preview-memo-group" style={group}>
           <Pressable
@@ -552,7 +574,7 @@ export function QuickSchedulePreviewStep({
           accessibilityRole="button"
           accessibilityLabel={selectingField ? "입력 내용 수정" : "일정 수정"}
           accessibilityState={{ disabled: submitting }}
-          style={({ pressed }) => [styles.secondaryButton, styles.previewSecondaryButton, styles.previewEditAction, largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: largeText ? previewDividerColor : "transparent", opacity: pressed ? 0.72 : submitting ? 0.42 : 1 }]}
+          style={({ pressed }) => [styles.secondaryButton, styles.previewEditAction, largeText && styles.previewButtonLarge, { backgroundColor: "transparent", borderColor: largeText ? previewDividerColor : "transparent", opacity: pressed ? 0.72 : submitting ? 0.42 : 1 }]}
         >
           {!selectingField && <Ionicons accessible={false} name="pencil-outline" size={16} color={colors.textSecondary} />}
           <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.secondaryButtonText, { color: colors.textPrimary }]}>{selectingField ? "입력 수정" : "일정 수정"}</Text>
@@ -564,9 +586,9 @@ export function QuickSchedulePreviewStep({
           accessibilityLabel={primaryActionLabel}
           accessibilityState={{ disabled: submitting, busy: submitting }}
           disabled={submitting}
-          style={({ pressed }) => [styles.primaryButton, styles.previewPrimaryButton, largeText && styles.previewButtonLarge, { opacity: pressed ? 0.78 : 1 }]}
+          style={({ pressed }) => [styles.primaryButton, largeText && styles.previewButtonLarge, actionFill(pressed)]}
         >
-          <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={[styles.primaryButtonText, styles.previewPrimaryButtonText]}>{primaryActionLabel}</Text>
+          <Text maxFontSizeMultiplier={largeText ? 2.35 : undefined} style={styles.primaryButtonText}>{primaryActionLabel}</Text>
         </Pressable>
       </View>
     </View>

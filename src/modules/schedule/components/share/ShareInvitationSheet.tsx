@@ -1,3 +1,4 @@
+import { actions, actionFill } from "../../../theme/actions";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -28,10 +29,11 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
     } = useShareInvitationSheet(props);
     const permissionOptions = getPermissionOptions(resourceType);
     const showHistory = !isSchedule || Boolean(loading || linkError || latestInvitation);
-    const selectedInk = isSchedule && !isDark ? "#205CC6" : highlight;
+    const selectedInk = highlight;
     const shareActionLabel = shareMode === "direct" ? "공유하기" : "링크 만들고 공유";
-    const actionFill = isDark ? "#AACBFF" : "#205CC6";
-    const actionInk = isDark ? "#102644" : "#FFFFFF";
+    const actionMode = isDark ? "dark" : "light";
+    const inactive = submitDisabled && !submitting;
+    const actionInk = inactive ? actions[actionMode].onDisabled : actions.onPrimary;
 
     const [panel, setPanel] = React.useState<"permission" | "scope" | "link" | null>(null);
     const muted = isDark ? "#AEAEB2" : "#595961";
@@ -277,7 +279,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                             <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
                                 {title}
                             </Text>
-                            {!!subtitle && (resourceType !== "calendar" || !props.onCalendarContentModeChange) && (
+                            {!!subtitle && resourceType !== "calendar" && (
                                 <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
                                     {subtitle}
                                 </Text>
@@ -349,7 +351,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         style={styles.contentScroll}
                         contentContainerStyle={[styles.content, isSchedule && styles.scheduleContent]}
                     >
-                        {isSchedule && shareMode === "direct" && (
+                        {shareMode === "direct" && (
                             <Animated.View style={modeContentAnimatedStyle}>{recipient}</Animated.View>
                         )}
                         {isSchedule ? (
@@ -377,16 +379,13 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         ) : <>
                             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>권한</Text>
                             {permissionChoices}
-                            {resourceType === "calendar" && props.onCalendarContentModeChange && <>
-                                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>캘린더 전체 공유 범위</Text>
-                                {scopeChoices}
-                                <Text accessibilityLiveRegion="polite" style={[styles.helperText, { color: muted }]}>
+                            {resourceType === "calendar" && (
+                                <Text style={[styles.helperText, { color: muted }]}>
                                     {contentMode === "SCHEDULE_ONLY"
-                                        ? "각자 경로와 출발 알림을 설정해요. 내 경로는 나만 볼 수 있어요."
-                                        : "소유자, 공동 소유자, 편집자가 기존 멤버의 경로도 볼 수 있어요."}
+                                        ? "일정만 공유해요. 각자 설정한 경로는 본인만 볼 수 있어요."
+                                        : "일정과 경로를 공유해요. 소유자, 공동 소유자와 편집자는 멤버의 경로를 볼 수 있어요."}
                                 </Text>
-                            </>}
-                            {shareMode === "direct" && <Animated.View style={modeContentAnimatedStyle}>{recipient}</Animated.View>}
+                            )}
                         </>}
                         {shareMode === "link" && (showHistory || !!generatedLink) && (
                             <Animated.View style={[styles.modeContent, modeContentAnimatedStyle]}>
@@ -485,10 +484,7 @@ export default function ShareInvitationSheet(props: ShareInvitationSheetProps) {
                         onPress={shareMode === "direct" ? createDirectShare : createInvitation}
                         style={({ pressed }) => [
                             styles.primaryButton,
-                            {
-                                backgroundColor: actionFill,
-                                opacity: submitDisabled ? 0.45 : pressed ? 0.78 : 1,
-                            },
+                            actionFill(pressed, inactive, actionMode),
                         ]}
                     >
                         <Ionicons

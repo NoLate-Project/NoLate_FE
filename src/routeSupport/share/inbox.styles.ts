@@ -1,3 +1,4 @@
+import { buttonStyles } from '../../modules/theme/actions';
 import { typography } from "../../modules/theme/typography";
 import { StyleSheet } from "react-native";
 
@@ -16,101 +17,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerGlassButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  headerButton: {
-    width: 46,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerButton: buttonStyles.headerIcon,
   headerTitle: { ...typography.navigation, position: "absolute", left: 108, right: 108, textAlign: "center" },
-  tabSurface: {
-    minHeight: 50,
-    marginTop: 8,
-    marginHorizontal: 16,
-    borderRadius: 25,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  tabSurfaceStandard: {
-    borderWidth: 0,
-    borderRadius: 14,
-  },
-  tabBar: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-  },
-  tabBarStandard: { padding: 3 },
-  tabButton: {
-    flex: 1,
-    minHeight: 44,
-    paddingVertical: 5,
-    borderRadius: 21,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabButtonStandard: { borderRadius: 11 },
-  tabLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  tabLabel: {
-    ...typography.control,
-    flexShrink: 1,
-  },
-  tabCount: {
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabCountText: {
-    fontSize: 10,
-    lineHeight: 14,
-    fontWeight: '900',
-    letterSpacing: 0,
-  },
   content: {
-    paddingTop: 18,
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
   },
-  contentBelowSearch: { paddingTop: 0 },
+  fillEmpty: { flexGrow: 1, justifyContent: 'center' },
   searchTools: {
+    marginHorizontal: 16,
+    marginTop: 12,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  pinnedSearchTools: { marginTop: 18, marginBottom: 8, marginHorizontal: 18 },
   searchField: {
     flex: 1,
     minWidth: 0,
     minHeight: 48,
     paddingHorizontal: 14,
-    borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
   },
-  searchFieldStandard: { borderWidth: 0, borderRadius: 12 },
   searchInput: {
     ...typography.body,
     flex: 1,
@@ -118,23 +52,8 @@ const styles = StyleSheet.create({
     minHeight: 46,
     paddingVertical: 9,
   },
-  filterSurface: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  filterIconButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterButtonStandard: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
-  },
+  cancelSearch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  cancelText: typography.value,
   filterCount: {
     position: 'absolute',
     top: 2,
@@ -160,7 +79,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   listToolbarLarge: { alignItems: "flex-start", flexDirection: "column", gap: 8, paddingVertical: 8 },
-  resultLabel: typography.caption,
   calendarManageAction: {
     minHeight: 44,
     paddingVertical: 6,
@@ -170,13 +88,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   calendarManageActionText: typography.control,
-  groupStack: {
-    gap: 28,
-  },
-  listGroup: {
-    gap: 12,
-  },
-  groupTitle: typography.heading,
+  groupStack: { gap: 22, paddingTop: 18 },
+  listGroup: { gap: 10 },
+  groupTitle: { ...typography.control, paddingHorizontal: 4 },
+  rowGroup: { borderRadius: 20, overflow: 'hidden' },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth },
   calendarShareOpenButton: {
     paddingVertical: 15,
   },
@@ -192,7 +108,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   shareCardTitle: {
-    ...typography.listTitle,
+    ...typography.heading,
     flexShrink: 1,
   },
   unreadDot: {
@@ -202,32 +118,37 @@ const styles = StyleSheet.create({
   },
   shareListRow: {
     flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 14,
+    borderRadius: 12,
   },
   shareListOpenButton: {
     flex: 1,
     minWidth: 0,
-    paddingVertical: 12,
-    gap: 4,
+    paddingVertical: 16,
   },
   shareListDetails: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 11,
   },
+  dateColumn: { width: 42, alignItems: 'center', justifyContent: 'center' },
+  dateMonth: typography.smallControl,
+  dateNumber: { ...typography.pageTitle, fontVariant: ['tabular-nums'] },
+  weekday: typography.caption,
+  calendarIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarDot: { position: 'absolute', bottom: 5, right: 5, width: 9, height: 9, borderRadius: 5 },
   shareListRail: {
     width: 3,
+    marginVertical: 3,
     borderRadius: 2,
   },
-  shareListRelation: {
-    ...typography.caption,
-    marginTop: 2,
-  },
-  scheduleTimeRange: {
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '700',
-    letterSpacing: 0,
-  },
+  shareListRelation: { ...typography.label, marginTop: 4 },
+  scheduleTimeRange: { ...typography.control, marginTop: 5, fontVariant: ['tabular-nums'] },
   scheduleCardBottomLine: {
     minWidth: 0,
     minHeight: 18,
@@ -243,48 +164,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  scheduleCardLocationText: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-    letterSpacing: 0,
-  },
+  scheduleCardLocationText: { ...typography.label, flex: 1, minWidth: 0 },
   scheduleCardStatus: {
-    flexShrink: 0,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  scheduleCardStatusText: {
-    flexShrink: 1,
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
+  scheduleCardStatusText: { ...typography.smallControl, flexShrink: 1 },
   cardDetailLine: {
     minWidth: 0,
-    marginTop: 6,
+    marginTop: 10,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    alignItems: 'flex-start',
+    gap: 6,
   },
-  cardDetailText: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '600',
-    letterSpacing: 0,
-  },
+  nextTitle: typography.smallControl,
+  cardDetailText: { ...typography.caption, marginTop: 2, fontVariant: ['tabular-nums'] },
   shareCardAction: {
-    width: 48,
+    width: 44,
+    marginRight: -8,
     alignItems: 'flex-end',
     justifyContent: 'flex-start',
     paddingTop: 5,
-    paddingRight: 4,
   },
   moreButton: {
     width: 44,
@@ -358,7 +260,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentOptionText: typography.control,
+  filterOptions: { flexShrink: 1 },
+  stackedSegments: { flexDirection: 'column' },
+  stackedOption: { flex: 0, paddingVertical: 7, paddingHorizontal: 12 },
+  segmentOptionText: { ...typography.control, textAlign: 'center' },
   sortOption: {
     minHeight: 56,
     flexDirection: 'row',
@@ -382,15 +287,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   applyButton: {
-    minHeight: 52,
+    ...buttonStyles.primary,
+    paddingVertical: 10,
     marginTop: 20,
-    borderRadius: 14,
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: 7,
   },
-  applyButtonText: { ...typography.action, color: '#FFFFFF' },
+  applyButtonText: buttonStyles.primaryText,
   manageHeader: {
     minHeight: 68,
     paddingHorizontal: 20,
@@ -411,9 +314,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   manageTitle: {
-    fontSize: 17,
-    lineHeight: 22,
-    fontWeight: '900',
+    ...typography.heading,
     letterSpacing: 0,
   },
   manageMeta: {
@@ -453,9 +354,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   manageActionTitle: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontWeight: '900',
+    ...typography.value,
     letterSpacing: 0,
   },
   manageActionDescription: {
@@ -483,9 +382,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   manageSectionTitle: {
-    fontSize: 14,
-    lineHeight: 19,
-    fontWeight: '900',
+    ...typography.control,
     letterSpacing: 0,
   },
   manageSectionCount: {
@@ -521,7 +418,7 @@ const styles = StyleSheet.create({
   memberAvatarText: {
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '900',
+    fontWeight: '600',
     letterSpacing: 0,
   },
   memberCopy: {
@@ -529,9 +426,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   memberName: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '800',
+    ...typography.control,
     letterSpacing: 0,
   },
   memberPermission: {
@@ -587,9 +482,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0,
   },
   inlineRetryText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '900',
+    ...typography.smallControl,
     letterSpacing: 0,
   },
   emptyState: {
@@ -613,9 +506,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   standardEmptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
   },
   emptyTitle: {
     ...typography.heading,
@@ -656,14 +549,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stateText: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: '700',
-    letterSpacing: 0,
+    ...typography.control,
     textAlign: 'center',
   },
   stateRetryButton: {
-    height: 38,
+    minHeight: 44,
+    paddingVertical: 6,
     marginTop: 4,
     paddingHorizontal: 15,
     borderWidth: 1,
@@ -672,9 +563,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stateRetryText: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '900',
+    ...typography.smallControl,
     letterSpacing: 0,
   },
 });

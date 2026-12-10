@@ -1,3 +1,5 @@
+import { typography } from "../../../modules/theme/typography";
+import { buttonStyles } from "../../../modules/theme/actions";
 import { StyleSheet } from "react-native";
 
 /** 경로 선택 화면의 favorites 영역 정적 스타일입니다. */
@@ -12,7 +14,7 @@ const favoritesStyles = {
     },
     searchModeSectionTitle: {
         fontSize: 14,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     searchModeSectionHeaderStacked: {
         flexDirection: "column",
@@ -20,7 +22,7 @@ const favoritesStyles = {
     },
     searchModeEditText: {
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     favoriteManageButton: {
         minHeight: 44,
@@ -55,7 +57,7 @@ const favoritesStyles = {
     },
     favoriteFilterChipText: {
         fontSize: 12,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     favoriteFilterIndicator: {
         position: "absolute",
@@ -89,7 +91,7 @@ const favoritesStyles = {
     },
     defaultOriginBadgeText: {
         fontSize: 10,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     favoriteMetaRow: {
         marginTop: 3,
@@ -141,11 +143,7 @@ const favoritesStyles = {
         justifyContent: "center",
         gap: 5,
     },
-    favoriteRetryText: {
-        fontSize: 12,
-        fontWeight: "800",
-        lineHeight: 16,
-    },
+    favoriteRetryText: typography.smallControl,
     searchModeResultRow: {
         minHeight: 64,
         flexDirection: "row",
@@ -221,7 +219,7 @@ const favoritesStyles = {
     placeSearchRetry: { minHeight: 44, alignSelf: "flex-start", borderRadius: 12 },
     recentPlaceTitle: {
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     recentPlaceAddress: {
         marginTop: 3,
@@ -289,16 +287,10 @@ const favoritesStyles = {
         justifyContent: "space-between",
         gap: 12,
     },
-    favoriteSheetTitle: {
-        fontSize: 17,
-        fontWeight: "900",
-        lineHeight: 22,
-    },
+    favoriteSheetTitle: typography.sheetTitle,
     favoriteSheetSubtitle: {
+        ...typography.caption,
         marginTop: 2,
-        fontSize: 12,
-        fontWeight: "700",
-        lineHeight: 16,
     },
     favoriteSheetCloseButton: {
         width: 44,
@@ -324,7 +316,7 @@ const favoritesStyles = {
     },
     favoritePlaceName: {
         fontSize: 14,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     favoritePlaceAddress: {
         marginTop: 3,
@@ -348,7 +340,7 @@ const favoritesStyles = {
     },
     favoriteSectionLabel: {
         fontSize: 13,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     favoriteCategoryWrap: {
         flexDirection: "row",
@@ -367,9 +359,8 @@ const favoritesStyles = {
         paddingHorizontal: 12,
     },
     favoriteCategoryChipText: {
+        ...typography.smallControl,
         maxWidth: 180,
-        fontSize: 12,
-        fontWeight: "900",
     },
     favoriteCategorySwatch: {
         width: 9,
@@ -410,7 +401,7 @@ const favoritesStyles = {
         borderRadius: 12,
         paddingHorizontal: 12,
         fontSize: 13,
-        fontWeight: "800",
+        fontWeight: "700",
     },
     favoriteColorRow: {
         flexDirection: "row",
@@ -438,15 +429,12 @@ const favoritesStyles = {
     },
     favoriteCreateCategoryText: {
         fontSize: 12,
-        fontWeight: "900",
+        fontWeight: "700",
     },
     favoriteSaveButton: {
-        minHeight: 48,
+        ...buttonStyles.primary,
         paddingVertical: 10,
         paddingHorizontal: 14,
-        borderRadius: 14,
-        alignItems: "center",
-        justifyContent: "center",
     },
     favoriteDefaultAddressNotice: {
         flexDirection: "row",
@@ -460,11 +448,7 @@ const favoritesStyles = {
         fontSize: 13,
         fontWeight: "600",
     },
-    favoriteSaveButtonText: {
-        fontSize: 14,
-        fontWeight: "900",
-        textAlign: "center",
-    },
+    favoriteSaveButtonText: buttonStyles.primaryText,
     favoriteSaveNotice: {
         position: "absolute",
         left: 20,

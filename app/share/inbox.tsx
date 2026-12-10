@@ -1,3 +1,5 @@
+import { publicAccountText } from "../../src/modules/auth/accountDisplay";
+import { actions } from '../../src/modules/theme/actions';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsFocused } from '@react-navigation/native';
 import { ScheduleBannerAd } from '../../src/modules/advertising/ScheduleBannerAd';
@@ -51,8 +53,6 @@ import {
   type ScreenTransitionTask,
 } from '../../src/modules/performance/runAfterScreenTransition';
 import ShareInvitationSheet from '../../src/modules/schedule/components/share/ShareInvitationSheet';
-import type { ScheduleShareContentMode } from '../../src/modules/schedule/types';
-import { updateCalendarContentModeWithAlarmRecovery } from '../../src/modules/share/calendarContentModeAlarmRecovery';
 import { createLatestAsyncRequestGuard } from '../../src/modules/share/latestAsyncRequest';
 import {
   markShareInboxSeen,
@@ -81,7 +81,6 @@ import InboxDestinationTransition from '../../src/routeSupport/share/InboxDestin
 import ShareInboxLibraryView from '../../src/routeSupport/share/ShareInboxLibraryView';
 import { ManageShareSheet } from '../../src/routeSupport/share/ShareInboxManage';
 import {
-  BRAND_BLUE,
   contentModeLabel,
   DEFAULT_FILTER,
   getErrorMessage,
@@ -134,7 +133,7 @@ function ShareInboxScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ tab?: string; from?: string; focusScheduleId?: string }>();
   const { colors, mode } = useTheme();
-  const accent = mode === 'dark' ? '#8BB7FF' : BRAND_BLUE;
+  const accent = actions[mode].accent;
   const searchInputRef = useRef<TextInput>(null);
   const resourceRows = useRef(new Map<string, View>());
   const openedResource = useRef<{ key: string; tab: ShareLibraryTab } | 'calendar-manager' | null>(null);
@@ -392,7 +391,7 @@ function ShareInboxScreen() {
       if (revokingInvitationRef.current) return;
       Alert.alert(
         '공유 링크 비활성화',
-        '이 링크를 비활성화하면 새로 수락할 수 없어요.',
+        '이 링크로는 더 이상 초대를 수락할 수 없어요.',
         [
           { text: '취소', style: 'cancel' },
           {
@@ -455,7 +454,7 @@ function ShareInboxScreen() {
     (item: ShareLibraryItem, share: ScheduleShare) => {
       if (revokingShareRef.current || updatingShareRef.current) return;
       const target =
-        share.targetEmail?.trim() || `NoLate ID #${share.targetMemberId}`;
+        publicAccountText(share.targetEmail) || `NoLate ID #${share.targetMemberId}`;
 
       Alert.alert(
         '공유 해제',
@@ -657,7 +656,7 @@ function ShareInboxScreen() {
         return;
       Alert.alert(
         '신고 또는 차단',
-        `${ownerLabel(item)} 사용자의 공유에 대해 어떤 조치를 할까요?`,
+        `${ownerLabel(item)}님이 공유한 항목이에요.`,
         [
           { text: '취소', style: 'cancel' },
           {
@@ -696,36 +695,11 @@ function ShareInboxScreen() {
     }, 260);
   }, []);
 
-  const updateComposerCalendarMode = useCallback(
-    async (nextMode: ScheduleShareContentMode) => {
-      if (!composerItem || composerItem.resourceType !== 'CALENDAR') return;
-      await updateCalendarContentModeWithAlarmRecovery(
-        composerItem.resourceId,
-        composerItem.contentMode,
-        nextMode,
-      );
-      setComposerItem(current =>
-        current
-          ? {
-              ...current,
-              contentMode: nextMode,
-            }
-          : current,
-      );
-    },
-    [composerItem],
-  );
-
   const hasModal =
     filterSheetOpen ||
     Boolean(managedItem) ||
     Boolean(composerItem) ||
     Boolean(reportItem);
-  const resultCount =
-    selectedFilter.query.trim() || activeFilterCount > 0
-      ? visibleItems.length
-      : tabTotal;
-
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar
@@ -744,7 +718,8 @@ function ShareInboxScreen() {
         selectedTab={selectedTab}
         selectedFilter={selectedFilter}
         activeFilterCount={activeFilterCount}
-        resultCount={resultCount}
+        tabTotal={tabTotal}
+        groupColor={mode === 'dark' ? colors.surface : colors.surface2}
         loading={loading}
         error={error}
         hasData={Boolean(data)}
@@ -854,11 +829,6 @@ function ShareInboxScreen() {
             : undefined
         }
         initialContentMode={composerItem?.contentMode ?? 'SCHEDULE_ONLY'}
-        onCalendarContentModeChange={
-          composerItem?.resourceType === 'CALENDAR'
-            ? updateComposerCalendarMode
-            : undefined
-        }
         onClose={() => {
           setComposerItem(null);
           loadShares('refresh').catch(() => undefined);

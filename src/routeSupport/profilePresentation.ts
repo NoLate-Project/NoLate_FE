@@ -1,3 +1,9 @@
+export { publicAccountText as profileEmail } from "../modules/auth/accountDisplay";
+
+export function usesAccountPassword(loginType?: string) {
+    return loginType === "COMMON";
+}
+
 /** 로그인 공급자 코드를 계정 카드에 표시할 친숙한 이름으로 변환합니다. */
 export function formatLoginType(loginType?: string) {
     switch (loginType) {
@@ -6,7 +12,7 @@ export function formatLoginType(loginType?: string) {
         case "APPLE": return "Apple";
         case "GOOGLE": return "Google";
         case "COMMON": return "이메일";
-        default: return "확인 중";
+        default: return "";
     }
 }
 

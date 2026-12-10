@@ -109,7 +109,7 @@ private struct ShareCalendar: Decodable {
 }
 
 // The share extension runs outside React Native. Match the app's type roles and respect Dynamic Type.
-private enum ShareTypography {
+enum ShareTypography {
   static func font(_ style: UIFont.TextStyle, _ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
     UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: weight))
   }
@@ -138,8 +138,8 @@ private final class DestinationRow: UIButton {
     value.font = ShareTypography.value
     value.textColor = ShareTicketColors.text
     value.textAlignment = .right
-    value.numberOfLines = 1
-    value.lineBreakMode = .byTruncatingTail
+    value.numberOfLines = 0
+    value.lineBreakStrategy = .hangulWordPriority
     for label in [field, value] { label.adjustsFontForContentSizeCategory = true }
     dot.layer.cornerRadius = 4.5
     let arrow = UIImageView(image: ShareViewController.outlineIcon(62006, size: 16))
@@ -282,7 +282,7 @@ private enum ShareAPIError: LocalizedError {
     case .loginRequired:
       return "NoLate 앱에서 먼저 로그인해 주세요."
     case .invalidResponse:
-      return "서버 응답을 확인할 수 없습니다."
+      return "응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
     case .server(let message):
       return message
     }
@@ -388,12 +388,12 @@ private final class ShareAPIClient {
     guard (200..<300).contains(http.statusCode) else {
       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
       let message = object?["errorMessage"] as? String ?? object?["message"] as? String
-      throw ShareAPIError.server(message ?? "요청에 실패했습니다. (\(http.statusCode))")
+      throw ShareAPIError.server(message ?? "잠시 후 다시 시도해 주세요.")
     }
 
     let envelope = try JSONDecoder().decode(APIEnvelope<Value>.self, from: data)
     guard envelope.success, let value = envelope.data else {
-      throw ShareAPIError.server(envelope.errorMessage ?? "서버 요청을 처리하지 못했습니다.")
+      throw ShareAPIError.server(envelope.errorMessage ?? "잠시 후 다시 시도해 주세요.")
     }
     return value
   }
@@ -509,6 +509,76 @@ enum ShareTicketColors {
   fileprivate static func color(_ value: UInt32) -> UIColor {
     UIColor(red: CGFloat((value >> 16) & 255) / 255, green: CGFloat((value >> 8) & 255) / 255,
             blue: CGFloat(value & 255) / 255, alpha: 1)
+  }
+}
+
+/// A date suggested by the parser is never committed without reviewing the draft.
+@MainActor
+private final class SharedScheduleReview {
+  let title = UITextField()
+  let place = UITextField()
+  let start = UIDatePicker()
+  let end = UIDatePicker()
+  let hasEnd: Bool
+  let needsDate: Bool
+  let error = UILabel()
+  private var pickedStart = false
+  var requiresStartConfirmation: Bool { needsDate && !pickedStart }
+
+  init(title: String, place: String?, date: Date?, endDate: Date?) {
+    hasEnd = endDate != nil
+    needsDate = date == nil
+    self.title.text = title
+    self.place.text = place
+    for (field, name) in [(self.title, "일정 제목"), (self.place, "장소")] {
+      field.font = ShareTypography.value
+      field.adjustsFontForContentSizeCategory = true
+      field.textColor = ShareTicketColors.text
+      field.placeholder = name
+      field.accessibilityLabel = name
+      field.clearButtonMode = .whileEditing
+      field.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+      field.returnKeyType = .done
+      field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
+    }
+    self.title.font = ShareTypography.font(.headline, 18, .bold)
+    for (picker, name) in [(start, "시작"), (end, "종료")] {
+      picker.datePickerMode = .dateAndTime
+      picker.preferredDatePickerStyle = .compact
+      picker.locale = Locale(identifier: "ko_KR")
+      picker.timeZone = TimeZone(identifier: "Asia/Seoul")
+      picker.tintColor = ShareTicketColors.accent
+      picker.accessibilityLabel = name + " 날짜와 시간"
+      picker.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+      picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+    // Round to the displayed minute so a new schedule never inherits hidden seconds.
+    start.date = date ?? Date(timeIntervalSince1970: ceil(Date().timeIntervalSince1970 / 3600) * 3600)
+    if let endDate { end.date = endDate }
+    start.addAction(UIAction { [weak self] _ in
+      self?.pickedStart = true
+      self?.error.isHidden = true
+    }, for: .valueChanged)
+    error.isHidden = true
+    error.textColor = ShareTicketColors.error
+    error.font = ShareTypography.label
+    error.numberOfLines = 0
+    error.adjustsFontForContentSizeCategory = true
+  }
+
+  func validate() -> Bool {
+    let text = title.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if text.isEmpty || text.count > 120 {
+      error.text = "일정 제목을 1~120자로 입력해 주세요."
+      title.becomeFirstResponder()
+    } else if hasEnd && end.date <= start.date {
+      error.text = "종료 시각을 시작 시각보다 늦게 설정해 주세요."
+    } else {
+      return true
+    }
+    error.isHidden = false
+    UIAccessibility.post(notification: .announcement, argument: error.text)
+    return false
   }
 }
 
@@ -635,10 +705,10 @@ final class ShareViewController: UIViewController {
 
     var primaryConfiguration = UIButton.Configuration.filled()
     primaryConfiguration.title = "NoLate 열기"
-    primaryConfiguration.baseBackgroundColor = standard ? ShareTicketColors.action : Self.brandColor
+    primaryConfiguration.baseBackgroundColor = ShareTicketColors.action
     primaryConfiguration.baseForegroundColor = .white
-    primaryConfiguration.cornerStyle = standard ? .fixed : .large
-    if standard { primaryConfiguration.background.cornerRadius = 12 }
+    primaryConfiguration.cornerStyle = .fixed
+    primaryConfiguration.background.cornerRadius = 14
     primaryConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 15, leading: 24, bottom: 15, trailing: 24)
     primaryConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
       var attributes = attributes
@@ -769,7 +839,7 @@ final class ShareViewController: UIViewController {
         return
       }
       try Task.checkCancellation()
-      guard !sharedText.isEmpty else { throw ShareAPIError.server("공유된 텍스트가 없습니다.") }
+      guard !sharedText.isEmpty else { throw ShareAPIError.server("공유할 일정 내용을 선택한 뒤 다시 시도해 주세요.") }
 
       let referenceDateFormatter = DateFormatter()
       referenceDateFormatter.calendar = Calendar(identifier: .gregorian)
@@ -777,39 +847,43 @@ final class ShareViewController: UIViewController {
       referenceDateFormatter.timeZone = TimeZone(identifier: "Asia/Seoul")
       referenceDateFormatter.dateFormat = "yyyy-MM-dd"
 
-      async let parsedValue: ParseResult = api.post("api/schedules/parse", json: [
-        "text": sharedText,
-        "inputType": "SHARE_TEXT",
-        "referenceDate": referenceDateFormatter.string(from: Date()),
-        "defaultDurationMinutes": 60,
-      ])
       async let destinations = loadDestinations()
-      let (parsed, picker) = try await (parsedValue, destinations)
+      let parsed: ParseResult?
+      do {
+        parsed = try await api.post("api/schedules/parse", json: [
+          "text": sharedText,
+          "inputType": "SHARE_TEXT",
+          "referenceDate": referenceDateFormatter.string(from: Date()),
+          "defaultDurationMinutes": 60,
+        ]) as ParseResult
+      } catch ShareAPIError.server {
+        // Let the user enter the original text manually when analysis is unavailable.
+        // Authentication, cancellation and transport failures keep their own handling.
+        parsed = nil
+      }
+      let picker = try await destinations
       try Task.checkCancellation()
-      // 오전·오후 추정이나 상충하는 날짜·시각은 앱에서 확인한 뒤 저장해야 한다.
-      guard parsed.needsReview != true else {
-        throw ShareAPIError.server("일정의 날짜·시간·장소를 확인해야 해요. 앱에서 공유 내용을 확인한 뒤 일정을 추가해 주세요.")
-      }
       let formatter = ISO8601DateFormatter()
-      guard let startAt = parseAPIDate(parsed.startAt) else {
-        throw ShareAPIError.server("날짜와 시간을 확인하지 못했어요. 앱에서 내용을 확인해 일정을 추가해 주세요.")
-      }
-      let explicitEndAt = parsed.hasExplicitEndTime == true
-        ? parseAPIDate(parsed.endAt).flatMap { $0 > startAt ? $0 : nil }
+      let suggestedStart = parseAPIDate(parsed?.startAt)
+      let suggestedEnd = parsed?.hasExplicitEndTime == true ? parseAPIDate(parsed?.endAt) : nil
+      let fallback = sharedText.split(whereSeparator: \.isNewline).first.map(String.init)
+      let title = String((normalizedText(parsed?.title) ?? fallback ?? "공유한 일정").prefix(120))
+      let place = normalizedText(parsed?.destination?.name) ?? normalizedText(parsed?.destination?.address)
+      let reviewNeeded = parsed?.needsReview == true || suggestedStart == nil ||
+        (parsed?.hasExplicitEndTime == true && (suggestedEnd ?? .distantPast) <= (suggestedStart ?? .distantPast))
+      let review = reviewNeeded
+        ? SharedScheduleReview(title: title, place: place, date: suggestedStart, endDate: suggestedEnd)
         : nil
-      let fallbackTitle = sharedText.split(whereSeparator: \.isNewline).first.map(String.init)
-      let title = parsed.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-      let preferredTitle: String
-      if let title, !title.isEmpty {
-        preferredTitle = title
-      } else {
-        preferredTitle = fallbackTitle ?? "공유한 일정"
-      }
-      let scheduleTitle = String(preferredTitle.prefix(120))
-      let destination = parsed.destination.flatMap { placeJSON($0) }
-
-      let category = try await confirmDestination(picker, title: scheduleTitle, date: startAt, end: explicitEndAt,
-          place: normalizedText(parsed.destination?.name) ?? normalizedText(parsed.destination?.address), notes: sharedText)
+      let category = try await confirmDestination(picker, title: title, date: suggestedStart ?? Date(),
+          end: suggestedEnd, place: place, notes: sharedText, review: review)
+      guard let startAt = review?.start.date ?? suggestedStart else { throw ShareAPIError.invalidResponse }
+      let explicitEndAt = review?.hasEnd == true ? review?.end.date : suggestedEnd
+      let scheduleTitle = normalizedText(review?.title.text) ?? title
+      let locationName = review == nil ? place : normalizedText(review?.place.text)
+      // Never retain the original coordinates when the user corrects the destination.
+      let destination = locationName == place
+        ? parsed?.destination.flatMap { placeJSON($0) }
+        : locationName.map { ["name": $0] as [String: Any] }
       let payload = compactJSON([
         "calendarId": category.calendarId,
         "title": scheduleTitle,
@@ -818,7 +892,7 @@ final class ShareViewController: UIViewController {
         "hasEndTime": explicitEndAt != nil,
         "allDay": false,
         "destination": destination,
-        "locationName": normalizedText(parsed.destination?.name) ?? normalizedText(parsed.destination?.address),
+        "locationName": locationName,
         "category": ["id": category.id, "title": category.title, "color": category.color],
         "notes": sharedText,
         "notificationEnabled": false,
@@ -835,7 +909,19 @@ final class ShareViewController: UIViewController {
       showFailure(title: "로그인이 필요해요", message: "NoLate에서 로그인한 뒤 원래 앱에서 다시 공유해 주세요.", canOpenApp: true)
     } catch {
       if Task.isCancelled { return }
-      showFailure(title: "일정을 저장하지 못했어요", message: error.localizedDescription)
+      let message: String
+      if let validation = error as? TrainTicketDraft.ValidationError, let detail = validation.errorDescription {
+        message = detail
+      } else if let apiError = error as? ShareAPIError, let detail = apiError.errorDescription,
+         detail.range(of: "[가-힣]", options: .regularExpression) != nil,
+         detail.range(of: #"status code|https?://|HTTP\s*\d{3}|Exception|\bSQL\b"#, options: [.regularExpression, .caseInsensitive]) == nil {
+        message = detail
+      } else if error is URLError {
+        message = "네트워크 상태를 확인한 뒤 다시 시도해 주세요."
+      } else {
+        message = "잠시 후 다시 시도해 주세요."
+      }
+      showFailure(title: "일정을 저장하지 못했어요", message: message)
     }
   }
 
@@ -935,7 +1021,8 @@ final class ShareViewController: UIViewController {
   }
 
   private func confirmDestination(_ picker: ShareDestinationPicker, title: String, date: Date,
-                                  end: Date? = nil, place: String? = nil, notes: String? = nil) async throws -> ScheduleCategory {
+                                  end: Date? = nil, place: String? = nil, notes: String? = nil,
+                                  review: SharedScheduleReview? = nil) async throws -> ScheduleCategory {
     try Task.checkCancellation()
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "ko_KR")
@@ -977,7 +1064,7 @@ final class ShareViewController: UIViewController {
       line.spacing = 10
       return line
     }
-    let heading = label("일정 미리보기", ShareTypography.navigation)
+    let heading = label(review == nil ? "일정 미리보기" : "일정 확인", ShareTypography.navigation)
     heading.accessibilityTraits = .header
     heading.textAlignment = .center
     let scroll = UIScrollView()
@@ -992,27 +1079,57 @@ final class ShareViewController: UIViewController {
     when.spacing = 4
     func addDate(_ value: Date, prefix: String = "", until: Date? = nil) {
       let day = prefix + formatted(value, "yyyy년 M월 d일 (E)")
-      let time = formatted(value, "a h:mm") + (until.map { " – " + formatted($0, "a h:mm") } ?? "")
+      let time = formatted(value, "a h:mm") + (until.map {
+        let samePeriod = formatted(value, "a") == formatted($0, "a")
+        return " – " + formatted($0, samePeriod ? "h:mm" : "a h:mm")
+      } ?? "")
       when.addArrangedSubview(label(day, ShareTypography.label, ink: ShareTicketColors.detail))
       let clock = label(time, ShareTypography.font(.headline, 18, .bold))
       when.addArrangedSubview(clock)
       when.setCustomSpacing(12, after: clock)
     }
-    if let end, !formatter.calendar.isDate(date, inSameDayAs: end) {
+    if let review {
+      scroll.keyboardDismissMode = .interactive
+      let hint = review.needsDate ? "날짜와 시간을 직접 선택해 주세요." : "시작 시각과 장소를 확인해 주세요."
+      when.addArrangedSubview(label(hint, ShareTypography.value))
+      when.addArrangedSubview(review.start)
+      if review.hasEnd {
+        when.addArrangedSubview(label("종료", ShareTypography.label, ink: ShareTicketColors.detail))
+        when.addArrangedSubview(review.end)
+      }
+      when.addArrangedSubview(review.error)
+    } else if let end, !formatter.calendar.isDate(date, inSameDayAs: end) {
       addDate(date, prefix: "시작 · ")
       addDate(end, prefix: "종료 · ")
     } else {
       addDate(date, until: end)
     }
-    let summary = group([name, detail(when, icon: 61910)], spacing: 16)
-    if let place = normalizedText(place) {
+    let summary = group([], spacing: review == nil ? 10 : 4)
+    if let review {
+      summary.addArrangedSubview(review.title)
+      summary.addArrangedSubview(detail(review.place, icon: 62405))
+    } else {
+      summary.addArrangedSubview(name)
+    }
+    if review == nil, let place = normalizedText(place) {
       summary.addArrangedSubview(detail(label(place, ShareTypography.value), icon: 62405))
     }
-    content.addArrangedSubview(summary)
-    picker.backgroundColor = ShareTicketColors.previewCard
-    picker.layer.cornerRadius = 14
-    content.addArrangedSubview(picker)
-    if let notes = normalizedText(notes), notes != title {
+    let divider = UIView()
+    divider.backgroundColor = ShareTicketColors.separator
+    divider.heightAnchor.constraint(equalToConstant: 1 / max(traitCollection.displayScale, 1)).isActive = true
+    if let last = summary.arrangedSubviews.last { summary.setCustomSpacing(14, after: last) }
+    summary.addArrangedSubview(divider)
+    summary.backgroundColor = .clear
+    summary.directionalLayoutMargins.bottom = 0
+    picker.backgroundColor = .clear
+    let identity = UIStackView(arrangedSubviews: [summary, picker])
+    identity.axis = .vertical
+    identity.backgroundColor = ShareTicketColors.previewCard
+    identity.layer.cornerRadius = 14
+    identity.layer.cornerCurve = .continuous
+    content.addArrangedSubview(identity)
+    content.addArrangedSubview(group([review == nil ? detail(when, icon: 61910) : when]))
+    if let notes = normalizedText(notes), review != nil || notes != title {
       let memoHeading = label("메모", ShareTypography.label, ink: ShareTicketColors.detail)
       memoHeading.accessibilityTraits = .header
       let memo = label(notes, ShareTypography.body)
@@ -1028,6 +1145,29 @@ final class ShareViewController: UIViewController {
     save.configuration?.background.cornerRadius = 14
     save.addAction(UIAction { [weak self, weak save] _ in
       guard let self, let pending = self.destinationContinuation else { return }
+      if let review, !review.validate() {
+        self.view.layoutIfNeeded()
+        scroll.scrollRectToVisible(review.error.convert(review.error.bounds, to: scroll).insetBy(dx: 0, dy: -16), animated: !UIAccessibility.isReduceMotionEnabled)
+        return
+      }
+      self.view.endEditing(true)
+      if let review, review.requiresStartConfirmation {
+        // The suggested hour can be correct even if the picker did not emit a change.
+        let confirmation = UIAlertController(
+          title: "이 시각에 일정을 저장할까요?",
+          message: formatted(review.start.date, "yyyy년 M월 d일 (E) a h:mm"),
+          preferredStyle: .alert
+        )
+        confirmation.addAction(UIAlertAction(title: "다시 선택", style: .cancel))
+        confirmation.addAction(UIAlertAction(title: "일정 저장", style: .default) { [weak self, weak save] _ in
+          guard let self, let current = self.destinationContinuation else { return }
+          self.destinationContinuation = nil
+          save?.isEnabled = false
+          current.resume(returning: picker.selected)
+        })
+        self.present(confirmation, animated: true)
+        return
+      }
       self.destinationContinuation = nil
       save?.isEnabled = false
       pending.resume(returning: picker.selected)
@@ -1058,7 +1198,7 @@ final class ShareViewController: UIViewController {
       save.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 12),
       save.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
       save.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
-      save.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -14),
+      save.bottomAnchor.constraint(equalTo: review == nil ? safe.bottomAnchor : view.keyboardLayoutGuide.topAnchor, constant: -14),
       save.heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
     ])
     view.layoutIfNeeded()

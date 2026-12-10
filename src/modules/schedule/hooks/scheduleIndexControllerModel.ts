@@ -1,3 +1,4 @@
+import { requestErrorMessage } from '../../../ui/requestErrorMessage';
 import { startOfDay } from '../../../../lib/util/data';
 import { getMonthRange } from '../calendarRange';
 import { shiftCalendarMonth } from '../calendarNavigation';
@@ -33,38 +34,12 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** API 또는 런타임 오류를 일정 화면에 노출할 수 있는 사용자 메시지로 변환한다. */
 export function getScheduleIndexErrorMessage(error: unknown) {
-  const message =
-    error instanceof Error ? error.message : '요청 처리에 실패했습니다.';
-
-  if (/403|forbidden/i.test(message)) {
-    return '일정을 불러오지 못했습니다';
-  }
-
-  if (/network|timeout/i.test(message)) {
-    return '네트워크 상태를 확인한 뒤 다시 시도해 주세요';
-  }
-
-  return message;
+  return requestErrorMessage(error, '일정을 불러오지 못했어요.');
 }
 
-/** 달력 전환 표면에 표시할 서버 오류 문구에서 기술적인 상태 표현을 정리한다. */
-function getCalendarErrorMessage(message?: string | null) {
-  if (!message) return null;
-
-  if (/403|forbidden|status code/i.test(message)) {
-    return '일정을 불러오지 못했습니다';
-  }
-
-  if (/network|timeout/i.test(message)) {
-    return '네트워크 상태를 확인한 뒤 다시 시도해 주세요';
-  }
-
-  return message;
-}
-
-/** 달력 일정 패널이 받을 오류 값을 사용자 메시지 또는 null로 정규화한다. */
+/** 월간·일간·목록에서 같은 오류를 같은 문구로 표시한다. */
 export function sanitizeCalendarTransitionError(error?: string | null) {
-  return getCalendarErrorMessage(error) ?? null;
+  return error ? getScheduleIndexErrorMessage(new Error(error)) : null;
 }
 
 /** Date를 로컬 시간 기준 YYYY-MM-DD 문자열로 직렬화한다. */

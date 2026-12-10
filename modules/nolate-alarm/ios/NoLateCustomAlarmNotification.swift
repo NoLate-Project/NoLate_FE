@@ -229,7 +229,7 @@ actor NoLateCustomAlarmNotificationScheduler {
         UNNotificationAction(
           identifier:
             NoLateCustomAlarmNotificationContract.confirmDepartureActionIdentifier,
-          title: "지금 출발 완료",
+          title: "출발 확인",
           options: [.foreground]
         )
       ],
@@ -250,7 +250,7 @@ actor NoLateCustomAlarmNotificationScheduler {
         UNNotificationAction(
           identifier:
             NoLateCustomAlarmNotificationContract.previewDepartureActionIdentifier,
-          title: "지금 출발 완료",
+          title: "알람 미리보기",
           options: [.foreground]
         )
       ],
@@ -266,7 +266,7 @@ actor NoLateCustomAlarmNotificationScheduler {
         UNNotificationAction(
           identifier:
             NoLateCustomAlarmNotificationContract.legacyDepartureActionIdentifier,
-          title: "출발 완료",
+          title: "출발 확인",
           options: [.foreground]
         ),
         UNNotificationAction(

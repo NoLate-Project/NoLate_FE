@@ -222,7 +222,7 @@ export async function configureForegroundPush(): Promise<() => void> {
 
 export async function configurePushNavigation(
     openSchedule: (scheduleId: string, guidanceSession?: string, departureAlarmTap?: string) => void,
-    openShareInbox: () => void,
+    openShareInbox: (calendarId?: string) => void,
     onActionFailure?: (failure: PushActionFailure) => void,
     openCustomAlarm?: (
         target: NoLateCustomAlarmNavigationTarget,
@@ -233,6 +233,7 @@ export async function configurePushNavigation(
     const messaging = getMessaging();
     let lastOpenedMessageId: string | undefined;
     let lastDepartNowActionKey: string | undefined;
+    let pendingDeparture: { key: string; result: Promise<string | null> } | undefined;
     let lastSnoozeActionKey: string | undefined;
     const actionFailureGate = createPushActionFailureGate(
         onActionFailure,
@@ -442,7 +443,8 @@ export async function configurePushNavigation(
         }
 
         logPushDevelopment("info", "[push] opening share inbox from notification");
-        openShareInbox();
+        if (target.calendarId) openShareInbox(target.calendarId);
+        else openShareInbox();
     };
 
     const markDepartedFromData = async (
@@ -474,12 +476,17 @@ export async function configurePushNavigation(
             : typeof data?.logicalEventKey === "string"
                 ? data.logicalEventKey
                 : undefined;
-        // iOS는 앱 활성화 직후 마지막 응답을 다시 읽을 수 있다. Only a successfully
-        // persisted canonical key advances this process-local optimization.
-        if (candidateActionKey && candidateActionKey === lastDepartNowActionKey) return true;
+        // iOS may deliver the listener and foreground replay for the same interaction.
+        // A second reminder must never borrow consent for another account or schedule.
+        const key = JSON.stringify([data?.recipientMemberId, scheduleId, candidateActionKey]);
+        if (candidateActionKey && key === lastDepartNowActionKey) return true;
+        if (pendingDeparture && pendingDeparture.key !== key) return false;
 
         try {
-            lastDepartNowActionKey = await queueDepartureFromNotificationAction(scheduleId, data);
+            pendingDeparture ??= { key, result: queueDepartureFromNotificationAction(scheduleId, data) };
+            const queued = await pendingDeparture.result;
+            if (queued === null) return true;
+            lastDepartNowActionKey = key;
             logPushDevelopment("info", "[push] departure action durably queued", scheduleId);
             return true;
         } catch (error) {
@@ -490,6 +497,8 @@ export async function configurePushNavigation(
                 message: "출발 상태를 변경하지 못했어요. 네트워크를 확인한 뒤 일정 화면에서 다시 시도해 주세요.",
             });
             return !isRetryableNotificationInteractionError(error);
+        } finally {
+            if (pendingDeparture?.key === key) pendingDeparture = undefined;
         }
     };
 
@@ -602,7 +611,7 @@ export async function configurePushNavigation(
                     return (await openCustomAlarmOnce(customAlarmTarget, "departureTap")) !== "deferred";
                 }
                 // Both custom-alarm actions enter NoLate's confirmation UI. In particular, the
-                // button titled "지금 출발 완료" must never reuse the direct mutation branch below.
+                // custom confirmation must never enter the standard departure journal below.
                 const outcome = await openCustomAlarmOnce(customAlarmTarget, "interaction");
                 return outcome !== "deferred";
             }
@@ -691,8 +700,21 @@ export async function configurePushNavigation(
     } catch (error) {
         logPushDevelopment("warn", "[custom-alarm] received listener setup failed", error);
     }
+    // A confirmation can stay open while another response arrives. Only clear the
+    // departing response itself, including an explicit cancellation.
+    const clearHandledDeparture = (response: NotificationResponse) => {
+        const latest = Notifications?.getLastNotificationResponse?.();
+        if (latest?.actionIdentifier === response.actionIdentifier &&
+            latest.notification.request.identifier === response.notification.request.identifier) {
+            Notifications?.clearLastNotificationResponse?.();
+        }
+    };
     const expoSubscription = Notifications?.addNotificationResponseReceivedListener((response) => {
-        handleNotificationResponse(response).catch(() => undefined);
+        handleNotificationResponse(response).then(handled => {
+            if (handled && response.actionIdentifier === SCHEDULE_DEPART_NOW_ACTION_IDENTIFIER) {
+                clearHandledDeparture(response);
+            }
+        }).catch(() => undefined);
     });
     let localCustomAlarmResponseSubscription: ReturnType<
         CustomAlarmNotificationsEmitter["addNotificationResponseReceivedListener"]
@@ -722,7 +744,7 @@ export async function configurePushNavigation(
             // durable depart/snooze work must settle before the last response is acknowledged.
             handleNotificationResponse(response)
                 .then((shouldClear) => {
-                    if (shouldClear) Notifications.clearLastNotificationResponse();
+                    if (shouldClear) clearHandledDeparture(response);
                 })
                 .catch(() => undefined);
         })
@@ -774,10 +796,10 @@ export async function configurePushNavigation(
     if (shouldPrioritizeInitialResponse) {
         // On an iOS cold start RNFirebase can expose the same notification as a default open while
         // Expo retains the actual action identifier. The explicit action is the stronger signal;
-        // processing Firebase first would silently turn "출발 완료" into navigation only.
+        // processing Firebase first would silently turn "출발 확인" into navigation only.
         const shouldClear = await handleNotificationResponse(initialResponse)
             .catch(() => false);
-        if (shouldClear) Notifications?.clearLastNotificationResponse();
+        if (shouldClear) clearHandledDeparture(initialResponse);
     } else if (initialMessage) {
         acknowledgePushInteraction(
             initialMessage.data,
@@ -788,7 +810,7 @@ export async function configurePushNavigation(
     } else if (initialResponse) {
         const shouldClear = await handleNotificationResponse(initialResponse)
                 .catch(() => false);
-        if (shouldClear) Notifications?.clearLastNotificationResponse();
+        if (shouldClear) clearHandledDeparture(initialResponse);
     }
     if (CustomAlarmNotifications && CustomAlarmNotifications !== Notifications) {
         try {

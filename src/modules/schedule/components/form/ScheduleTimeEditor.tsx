@@ -1,3 +1,4 @@
+import { typography } from "../../../theme/typography";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Switch, Text, View } from "react-native";
@@ -5,6 +6,7 @@ import { Keyboard, Pressable, StyleSheet, Switch, Text, View } from "react-nativ
 import { useTheme } from "../../../theme/ThemeContext";
 import { formatRouteClock, formatRouteDuration } from "../../routeInfo";
 import { formatScheduleFormDate, scheduleSummaryDay, scheduleSummaryHours } from "../../scheduleFormDate";
+import { formatDateRange, formatTimeRange } from "../../plainScheduleDetailPresentation";
 import ArrivalLeadControl from "../ArrivalLeadControl";
 import { getNotificationRouteTiming } from "./notificationSettingsPalette";
 import { FORM_ACCENT, hhmmText, type PickerType } from "./scheduleAddModalModel";
@@ -51,7 +53,7 @@ type Props = {
     timeMissing?: boolean;
 };
 
-function departureText(appointment: Date, lead: number, travel?: EditorTravel) {
+export function departureText(appointment: Date, lead: number, travel?: EditorTravel) {
     if (!travel) return;
     const { savedAlarmEstimate, routeInfo, routePlannedArrivalAt, travelMinutes } = travel;
     const target = new Date(appointment.getTime() - lead * 60_000);
@@ -89,11 +91,13 @@ export default function ScheduleTimeEditor({
     const source = !isDefault ? (preference || travel?.arrivalLeadOverridden ? "이 일정만" : "")
         : preference.source === "category" ? "카테고리 기본" : "앱 기본";
     const leadLabel = arrivalLead ? formatRouteDuration(arrivalLead) : "없음";
-    const departure = !allDay && !timeMissing ? departureText(appointment, arrivalLead, travel) : undefined;
+    const editing = options?.variant === "edit";
+    // On the edit screen the route card owns the departure estimate, even while the time picker is open.
+    const departure = !editing && !allDay && !timeMissing ? departureText(appointment, arrivalLead, travel) : undefined;
     const date = scheduleSummaryDay(appointment);
-    const dateRange = multipleDays ? date + " – " + scheduleSummaryDay(endAt) : date;
+    const dateRange = editing ? formatDateRange(appointment, endAt, "long") : multipleDays ? date + " – " + scheduleSummaryDay(endAt) : date;
     const hours = scheduleSummaryHours(appointment, endAt);
-    const summary = timeMissing ? "시간 선택" : allDay ? "종일" : departure
+    const summary = timeMissing ? "시간 선택" : allDay ? "종일" : editing ? formatTimeRange(appointment, endAt) : departure
         ? departure + " 출발, " + hhmmText(appointment) + " 시작"
         : [hours.start, hours.end].filter(Boolean).join(" – ");
     const ink = { color: colors.textPrimary };
@@ -164,10 +168,12 @@ export default function ScheduleTimeEditor({
             accessibilityState={{ expanded: false, disabled }}
             accessibilityValue={{ text: dateRange + ", " + summary }}
             onPress={toggleOpen} disabled={disabled}
-            style={({ pressed }) => [s.summary, pressed && s.pressed]}
+            style={({ pressed }) => [s.summary, editing && s.editSummary, pressed && s.pressed]}
         >
             <View style={s.between}>
-                <Text style={[s.date, ink]}>{dateRange}</Text>
+                <Text lineBreakStrategyIOS="hangul-word" style={editing
+                    ? [s.editDate, { color: mode === "dark" ? muted : "#565D69" }]
+                    : [s.date, ink]}>{dateRange}</Text>
                 {dateBadge}
                 <Ionicons name="chevron-down-outline" size={19} color={muted} accessible={false} />
             </View>
@@ -176,7 +182,7 @@ export default function ScheduleTimeEditor({
                     <Text style={[s.clock, blue]}>{departure}<Text style={s.role}> 출발</Text></Text>
                     <Ionicons name="arrow-forward-outline" size={16} color={muted} accessible={false} />
                     <Text style={[s.clock, ink]}>{hhmmText(appointment)}<Text style={s.role}> 시작</Text></Text>
-                </> : <Text style={[s.clock, ink]}>{summary}</Text>}
+                </> : <Text style={[editing ? s.editRange : s.clock, ink]}>{summary}</Text>}
                 {timeBadge}
             </View>
         </Pressable>
@@ -282,6 +288,9 @@ export default function ScheduleTimeEditor({
 
 const s = StyleSheet.create({
     summary: { paddingVertical: 16, gap: 10 },
+    editSummary: { paddingVertical: 15, gap: 4, borderRadius: 12 },
+    editDate: { ...typography.control, flexShrink: 1 },
+    editRange: { ...typography.sheetTitle, fontVariant: ["tabular-nums"], letterSpacing: -0.35, flexShrink: 1 },
     between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 },
     date: { fontSize: 16, fontWeight: "600", flexShrink: 1 },
     times: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },
@@ -293,10 +302,10 @@ const s = StyleSheet.create({
     right: { marginRight: -12 },
     pressed: { opacity: 0.54 },
     row: { minHeight: 46, alignContent: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
-    label: { fontSize: 15, fontWeight: "500" },
-    value: { fontSize: 15, fontWeight: "600" },
+    label: typography.body,
+    value: typography.value,
     values: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", flexShrink: 1, justifyContent: "flex-end" },
-    source: { fontSize: 13, fontWeight: "500" },
+    source: typography.caption,
     restore: { minHeight: 44, alignItems: "center", justifyContent: "flex-end", gap: 4, flexDirection: "row" },
     toggle: { alignSelf: "center", transform: [{ scale: 0.88 }] },
     switches: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },

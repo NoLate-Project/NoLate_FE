@@ -1,3 +1,4 @@
+import { requestErrorMessage } from "../ui/requestErrorMessage";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Alert, Clipboard } from "react-native";
@@ -31,19 +32,25 @@ import { runWithDepartureAlarmWithdrawalGuard } from "../modules/notification/de
 import { runAfterScreenTransition } from "../modules/performance/runAfterScreenTransition";
 import { useImmediateNavigationTransition } from "../modules/performance/ImmediateNavigationTransition";
 import { useTheme } from "../modules/theme/ThemeContext";
-import { formatLoginType } from "./profilePresentation";
+import { formatLoginType, usesAccountPassword } from "./profilePresentation";
 
 /** API 오류를 프로필 화면의 알림과 오류 카드에서 공통으로 사용할 문구로 변환합니다. */
-const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : "요청 처리에 실패했습니다.";
+const getErrorMessage = requestErrorMessage;
 const PASSWORD_PATTERN = /^(?=.*[a-zA-Z])(?=.*\d)(?=.*[!@#$%^&*])[a-zA-Z\d!@#$%^&*]{8,16}$/;
 
 export type ProfileAccountAction = "password" | "logout" | "withdraw";
 export type ProfilePasswordField = "currentPassword" | "newPassword" | "confirmPassword";
-export type ProfileAccountError = { field?: ProfilePasswordField; message: string };
+export type ProfileAccountError = { field?: ProfilePasswordField; message: string; manageCalendars?: boolean };
 
 export const PROFILE_PASSWORD_RULE = "영문, 숫자, 특수문자 !@#$%^&*를 포함해 8~16자로 입력해 주세요.";
 
 function getAccountActionError(error: unknown, checksPassword = false): ProfileAccountError {
+    if (error instanceof ApiResponseError && error.errorCode === "M010") {
+        return {
+            manageCalendars: true,
+            message: "소유한 공유 캘린더가 있어요. 소유권을 넘기거나 캘린더를 보관한 뒤 탈퇴해 주세요.",
+        };
+    }
     if (checksPassword && error instanceof ApiResponseError && error.errorCode === "A003") {
         return { field: "currentPassword", message: "현재 비밀번호를 다시 확인해 주세요." };
     }
@@ -89,13 +96,10 @@ export function useProfileScreen(visible: boolean) {
     const displayAccountName = profileName || rawDisplayName || "이름 정보 없음";
     const isNaverAccount = account?.loginType === "NAVER";
     const isKakaoAccount = account?.loginType === "KAKAO";
-    const displayEmail = account?.email || (isNaverAccount ? "네이버에서 이메일 제공에 동의하지 않음" : "이메일 정보 없음");
+    const usesPassword = usesAccountPassword(account?.loginType);
     const displayLoginType = formatLoginType(account?.loginType);
     const displayMemberId = profile?.memberId ?? account?.id;
-    const profileSummary = displayMemberId
-        ? `NoLate ID #${displayMemberId} · ${displayLoginType}`
-        : displayLoginType;
-    const avatarInitial = displayAccountName.trim().slice(0, 1) || "N";
+    const avatarInitial = Array.from(displayAccountName.trim())[0] || "N";
     const canSaveName = Boolean(profile?.memberId && draftName.trim() && draftName.trim() !== displayAccountName);
 
     useEffect(() => {
@@ -260,9 +264,10 @@ export function useProfileScreen(visible: boolean) {
     }, []);
 
     const openAccountAction = useCallback((action: ProfileAccountAction) => {
+        if (action === "password" && !usesPassword) return;
         setPasswordChanged(false);
         setAccountAction(action);
-    }, []);
+    }, [usesPassword]);
 
     const closeAccountAction = useCallback(() => {
         if (savingPasswordRef.current || signingOutRef.current || withdrawingRef.current || withdrawalCommittedRef.current) return;
@@ -293,17 +298,16 @@ export function useProfileScreen(visible: boolean) {
         }
     }, [clearAccountAction, isKakaoAccount, isNaverAccount, signOut]);
 
-    const withdrawalNeedsPassword = account?.loginType === "COMMON";
     const confirmWithdrawal = useCallback(async () => {
         if (withdrawingRef.current || !account?.loginType ||
-            (withdrawalNeedsPassword && !passwords.currentPassword && !withdrawalCommittedRef.current)) return;
+            (usesPassword && !passwords.currentPassword && !withdrawalCommittedRef.current)) return;
         withdrawingRef.current = true;
         setWithdrawing(true);
         setAccountActionError(undefined);
         try {
             if (!withdrawalCommittedRef.current) {
                 await runWithDepartureAlarmWithdrawalGuard(() => withdrawMember(
-                    withdrawalNeedsPassword ? { password: passwords.currentPassword } : undefined,
+                    usesPassword ? { password: passwords.currentPassword } : undefined,
                 ));
                 withdrawalCommittedRef.current = true;
                 setPasswords({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -315,16 +319,16 @@ export function useProfileScreen(visible: boolean) {
         } catch (error) {
             setAccountActionError(withdrawalCommittedRef.current
                 ? { message: "탈퇴가 완료됐어요. 기기에서 로그아웃을 다시 시도해 주세요." }
-                : getAccountActionError(error, withdrawalNeedsPassword));
+                : getAccountActionError(error, usesPassword));
         } finally {
             withdrawingRef.current = false;
             setWithdrawing(false);
         }
-    }, [account?.loginType, clearAccountAction, isKakaoAccount, isNaverAccount, passwords.currentPassword, signOut, withdrawalNeedsPassword]);
+    }, [account?.loginType, clearAccountAction, isKakaoAccount, isNaverAccount, passwords.currentPassword, signOut, usesPassword]);
 
     const savePasswordChange = useCallback(async () => {
         const { currentPassword, newPassword, confirmPassword } = passwords;
-        if (savingPasswordRef.current || !currentPassword || !newPassword || !confirmPassword) return;
+        if (!usesPassword || savingPasswordRef.current || !currentPassword || !newPassword || !confirmPassword) return;
         if (!PASSWORD_PATTERN.test(newPassword)) {
             setAccountActionError({ field: "newPassword", message: PROFILE_PASSWORD_RULE });
             return;
@@ -350,7 +354,7 @@ export function useProfileScreen(visible: boolean) {
             savingPasswordRef.current = false;
             setSavingPassword(false);
         }
-    }, [clearAccountAction, passwords]);
+    }, [clearAccountAction, passwords, usesPassword]);
 
     /** 이전 탐색 기록이 있으면 뒤로 이동하고, 없으면 일정 루트로 안전하게 대체 이동합니다. */
     const goBackToSchedule = useCallback(() => {
@@ -363,6 +367,13 @@ export function useProfileScreen(visible: boolean) {
                 }
                 router.replace("/schedule");
             },
+        );
+    }, [router, runWithTransitionShell]);
+
+    const openSharedCalendars = useCallback(() => {
+        runWithTransitionShell(
+            { route: "/schedule/calendars", title: "공유 캘린더 관리", returnToCurrentScene: true },
+            () => router.push("/schedule/calendars"),
         );
     }, [router, runWithTransitionShell]);
 
@@ -428,7 +439,7 @@ export function useProfileScreen(visible: boolean) {
         passwords,
         passwordChanged,
         savingPassword,
-        withdrawalNeedsPassword,
+        usesPassword,
         withdrawalCommitted: withdrawalCommittedRef.current,
         openAccountAction,
         closeAccountAction,
@@ -436,10 +447,8 @@ export function useProfileScreen(visible: boolean) {
         hasOpenModal,
         displayAccountName,
         isNaverAccount,
-        displayEmail,
         displayLoginType,
         displayMemberId,
-        profileSummary,
         avatarInitial,
         loadProfile,
         openProfileEditor,
@@ -450,6 +459,7 @@ export function useProfileScreen(visible: boolean) {
         savePasswordChange,
         goBackToSchedule,
         openCalendarOnboarding,
+        openSharedCalendars,
         openPlacesSettings,
         defaultOriginName,
         openPrivacyPolicy,

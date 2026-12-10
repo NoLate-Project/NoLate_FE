@@ -75,12 +75,9 @@ describe("product tour", () => {
                 expect(renderer!.root.findAllByProps({
                     accessibilityLabel: "사용법 건너뛰고 NoLate 시작하기",
                 })).toHaveLength(0);
-                const route = renderer!.root.findByProps({
-                    accessibilityLabel: "도보 5분, 4호선 20분, 환승 3분, 2호선 6분, 도보 2분",
-                });
-                const widths = route.findAllByType(Animated.View)
-                    .map(node => StyleSheet.flatten(node.props.style).flex);
-                expect(widths).toEqual([5, 20, 3, 6, 2]);
+                expect(renderer!.root.findByProps({ accessibilityLabel: "오전 11시 24분" })).toBeDefined();
+                expect(renderer!.root.findByProps({ accessibilityLabel: "길안내 앱 선택 버튼 예시" })).toBeDefined();
+                expect(JSON.stringify(renderer!.toJSON())).not.toContain("지도 아래");
             }
             await act(async () => {
                 renderer!.root.findByProps({ accessibilityLabel: label }).props.onPress();
@@ -92,7 +89,7 @@ describe("product tour", () => {
         expect(mockDismissTo).toHaveBeenCalledWith("/schedule");
     });
 
-    test("동작 줄이기에서는 이동 구간을 완성된 비율로 바로 보여준다", async () => {
+    test("동작 줄이기에서는 출발 시각을 움직임 없이 바로 보여준다", async () => {
         const reduceMotion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
         try {
             await act(async () => {
@@ -102,12 +99,8 @@ describe("product tour", () => {
             await act(async () => {
                 renderer!.root.findByProps({ accessibilityLabel: "출발 준비 보기" }).props.onPress();
             });
-            const route = renderer!.root.findByProps({
-                accessibilityLabel: "도보 5분, 4호선 20분, 환승 3분, 2호선 6분, 도보 2분",
-            });
-            const segments = route.findAllByType(Animated.View).map(node => StyleSheet.flatten(node.props.style));
-            expect(segments.map(style => style.flex)).toEqual([5, 20, 3, 6, 2]);
-            expect(segments.every(style => style.opacity === undefined && style.transform === undefined)).toBe(true);
+            const clock = renderer!.root.findByProps({ testID: "tour-departure-clock" });
+            expect(StyleSheet.flatten(clock.props.style)?.transform).toBeUndefined();
             expect(renderer!.root.findAllByProps({ accessibilityLabel: "예시 다시 보기" })).toHaveLength(0);
         } finally {
             reduceMotion.mockRestore();

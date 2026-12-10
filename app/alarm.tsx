@@ -30,7 +30,11 @@ export default function NoLateCustomAlarmRoute() {
         () => parseNoLateCustomAlarmPresentation(params),
         [params],
     );
-    const [scheduleTitle, setScheduleTitle] = useState<{ instanceKey: string; title: string }>();
+    const [detail, setDetail] = useState<{
+        instanceKey: string;
+        title: string;
+        departureAudience?: "personal" | "participants";
+    }>();
     const { canOpenRoute, instanceKey, isPreview, recipientMemberId, scheduleId } = presentation;
 
     useScreenContentReadyPerformance("alarm.content_ready", "/alarm", true);
@@ -39,20 +43,26 @@ export default function NoLateCustomAlarmRoute() {
         if (!canOpenRoute || !scheduleId) return;
 
         let cancelled = false;
-        const loadTitle = async () => {
+        const loadDetail = async () => {
             if (!isPreview && (await getAuthMember())?.id !== recipientMemberId) return;
             if (cancelled) return;
             const schedule = await getSchedule(scheduleId);
             if (schedule.id !== scheduleId) return;
             if (!isPreview && (await getAuthMember())?.id !== recipientMemberId) return;
-            return schedule.title.trim();
+            const privateRoute = schedule.shareContentMode === "SCHEDULE_ONLY" ||
+                schedule.travelCollaborationEnabled === false;
+            const participants = schedule.departureParticipants;
+            const departureAudience = privateRoute ? "personal"
+                : !participants?.some(member => member.memberId === recipientMemberId) ? undefined
+                : participants.some(member => member.memberId !== recipientMemberId) ? "participants" : "personal";
+            return { instanceKey, title: schedule.title.trim(), departureAudience } as const;
         };
-        const titleRequest = isPreview
-            ? measurePerformanceInteraction("alarm.preview_schedule_load", "/alarm", loadTitle, "NETWORK")
-            : loadTitle();
-        titleRequest
-            .then(title => {
-                if (!cancelled && title) setScheduleTitle({ instanceKey, title });
+        const detailRequest = isPreview
+            ? measurePerformanceInteraction("alarm.preview_schedule_load", "/alarm", loadDetail, "NETWORK")
+            : loadDetail();
+        detailRequest
+            .then(result => {
+                if (!cancelled && result) setDetail(result);
             })
             .catch(() => undefined);
 
@@ -62,10 +72,10 @@ export default function NoLateCustomAlarmRoute() {
     }, [canOpenRoute, instanceKey, isPreview, recipientMemberId, scheduleId]);
 
     const visiblePresentation = useMemo(
-        () => scheduleTitle?.instanceKey === instanceKey
-            ? { ...presentation, title: scheduleTitle.title }
+        () => detail?.instanceKey === instanceKey
+            ? { ...presentation, title: detail.title || presentation.title, departureAudience: detail.departureAudience }
             : presentation,
-        [instanceKey, presentation, scheduleTitle],
+        [instanceKey, presentation, detail],
     );
 
     const close = useCallback(() => {

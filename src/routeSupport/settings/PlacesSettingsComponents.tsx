@@ -1,3 +1,5 @@
+import BrandedLoader from '../../ui/BrandedLoader';
+import { actions, actionFill } from '../../modules/theme/actions';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
 import {
@@ -197,7 +199,7 @@ export function SheetHeader({
   back = false,
 }: {
   title: string;
-  caption: string;
+  caption?: string;
   colors: ReturnType<typeof useTheme>['colors'];
   disabled?: boolean;
   onClose: () => void;
@@ -217,7 +219,7 @@ export function SheetHeader({
         },
       ]}
     >
-      <Ionicons name={back ? 'chevron-back-outline' : 'close'} size={21} color={colors.textPrimary} />
+      <Ionicons name={back ? 'chevron-back-outline' : 'close-outline'} size={21} color={colors.textPrimary} />
     </Pressable>
   );
   return (
@@ -227,9 +229,9 @@ export function SheetHeader({
         <Text accessibilityRole="header" maxFontSizeMultiplier={2} style={[styles.sheetTitle, { color: colors.textPrimary }]}>
           {title}
         </Text>
-        <Text maxFontSizeMultiplier={1.8} lineBreakStrategyIOS="hangul-word" style={[styles.sheetCaption, { color: colors.textSecondary }]}>
+        {caption ? <Text maxFontSizeMultiplier={1.8} lineBreakStrategyIOS="hangul-word" style={[styles.sheetCaption, { color: colors.textSecondary }]}>
           {caption}
-        </Text>
+        </Text> : null}
       </View>
       {back ? null : closeButton}
     </View>
@@ -276,8 +278,11 @@ export function SearchSheet({
 }) {
   const lastResult = useRef<number | null>(null);
   const resultButtons = useRef(new Map<number, View>());
-  const searchIconColor = dark ? '#AAB2BE' : colors.textSecondary;
-  const resultRuleColor = dark ? '#343943' : colors.border;
+  const actionMode = dark ? 'dark' : 'light';
+  const searchIconColor = colors.textSecondary;
+  const resultRuleColor = colors.border;
+  const hasSavedPlaces = mode === 'default' && favorites.length > 0;
+  const canSearch = query.trim().length >= 2 && !searching && !disabled;
   useEffect(() => {
     const index = lastResult.current;
     if (!active || index === null) return;
@@ -288,7 +293,7 @@ export function SearchSheet({
     return () => cancelAnimationFrame(frame);
   }, [active]);
 
-  const savedPlaces = mode === 'default' && favorites.length > 0 ? (
+  const savedPlaces = hasSavedPlaces && !query.trim() ? (
     <View style={styles.sheetSection}>
       <Text
         style={[
@@ -305,7 +310,7 @@ export function SearchSheet({
             key={favorite.id ?? favorite.name}
             accessibilityRole="button"
             accessibilityLabel={`${favorite.name ?? '장소'}${
-              selected ? ', 현재 기본주소' : ', 기본주소로 선택'
+              selected ? ', 현재 기본 출발지' : ', 기본 출발지로 선택'
             }`}
             accessibilityState={{
               selected,
@@ -317,7 +322,7 @@ export function SearchSheet({
               styles.sheetPlaceRow,
               {
                 backgroundColor: colors.surface,
-                borderColor: selected ? '#2563EB' : colors.border,
+                borderColor: selected ? actions[actionMode].accent : colors.border,
                 opacity: pressed ? 0.6 : 1,
               },
             ]}
@@ -325,30 +330,26 @@ export function SearchSheet({
             <Ionicons
               name={selected ? 'home-outline' : 'star-outline'}
               size={20}
-              color="#2563EB"
+              color={actions[actionMode].accent}
             />
             <View style={styles.flexText}>
               <Text
-                numberOfLines={1}
+                numberOfLines={standardLayout ? 1 : undefined}
                 style={[styles.cardTitle, { color: colors.textPrimary }]}
               >
                 {favorite.name}
               </Text>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.cardCaption,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                {favorite.address}
-              </Text>
+              {favorite.address && favorite.address !== favorite.name ? (
+                <Text numberOfLines={standardLayout ? 2 : undefined} style={[styles.cardCaption, { color: colors.textSecondary }]}>
+                  {favorite.address}
+                </Text>
+              ) : null}
             </View>
             {selected ? (
-              <Text style={styles.selectedText}>현재 설정</Text>
+              <Text style={[styles.selectedText, { color: actions[actionMode].accent }]}>현재 설정</Text>
             ) : (
               <Ionicons
-                name="chevron-forward"
+                name="chevron-forward-outline"
                 size={18}
                 color={colors.textSecondary}
               />
@@ -362,42 +363,31 @@ export function SearchSheet({
   return (
     <>
       <SheetHeader
-        title={mode === 'default' ? '기본주소 선택' : '즐겨찾기 추가'}
-        caption={
-          mode === 'default'
-            ? '저장한 장소를 고르거나 새 주소를 검색하세요'
-            : '장소명이나 주소로 검색하세요'
-        }
-        back={standardLayout}
+        title={mode === 'default' ? '기본 출발지 선택' : '즐겨찾기 추가'}
         colors={colors}
         disabled={disabled}
         onClose={onClose}
       />
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.sheetContent}
       >
-        {!standardLayout ? savedPlaces : null}
-
         <View style={styles.sheetSection}>
-          <Text
-            style={[styles.sheetSectionTitle, { color: colors.textSecondary }]}
-          >
-            {standardLayout ? '장소 검색' : '새 장소 검색'}
-          </Text>
           <View
             style={[
               styles.searchBar,
               standardLayout && styles.searchCompactBar,
               {
-                backgroundColor: dark ? '#111216' : colors.inputBackground,
-                borderColor: dark ? '#2B2E35' : colors.inputBorder,
+                backgroundColor: colors.inputBackground,
+                borderColor: colors.inputBorder,
               },
             ]}
           >
-            <Ionicons accessible={false} name="search-outline" size={standardLayout ? 18 : 20} color={searchIconColor} />
             <TextInput
-              autoFocus
+              autoFocus={!hasSavedPlaces}
+              clearButtonMode="while-editing"
               accessibilityLabel="장소명 또는 주소 검색"
               value={query}
               editable={!searching && !disabled}
@@ -405,39 +395,40 @@ export function SearchSheet({
                 lastResult.current = null;
                 onChangeQuery(text);
               }}
-              onSubmitEditing={onSearch}
+              onSubmitEditing={canSearch ? onSearch : undefined}
+              submitBehavior={canSearch ? "blurAndSubmit" : "submit"}
               returnKeyType="search"
-              placeholder={standardLayout ? '장소명 또는 주소' : '장소명 또는 주소를 입력하세요'}
+              placeholder="장소명 또는 주소 검색"
               placeholderTextColor={colors.inputPlaceholder}
               style={[styles.searchInput, { color: colors.textPrimary }]}
             />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="장소 검색"
-              accessibilityState={{ busy: searching, disabled: searching || disabled }}
-              disabled={searching || disabled}
+              accessibilityState={{ busy: searching, disabled: !canSearch }}
+              disabled={!canSearch}
               onPress={onSearch}
               style={({ pressed }) => [
                 styles.searchButton,
-                standardLayout && styles.searchCompactButton,
-                dark && styles.searchDarkButton,
-                { opacity: pressed || searching || disabled ? 0.55 : 1 },
+                actionFill(pressed, !canSearch, actionMode),
               ]}
             >
-              <Ionicons name="arrow-forward-outline" size={19} color={dark ? '#111216' : '#FFFFFF'} />
+              {searching ? <BrandedLoader size="inline" accessibilityLabel="장소 검색 중" /> : (
+                <Ionicons name="search-outline" size={21} color={!canSearch ? actions[actionMode].onDisabled : actions.onPrimary} />
+              )}
             </Pressable>
           </View>
-          {(results.length > 0 || (standardLayout && searchCompleted)) ? (
-            <View style={!standardLayout && styles.sheetSection}>
-              {standardLayout && searchCompleted ? (
-                <Text
-                  accessibilityRole="header"
-                  accessibilityLiveRegion="polite"
-                  style={[styles.searchResultCount, { color: searchIconColor }]}
-                >
-                  {results.length ? `검색 결과 ${results.length}곳` : '검색 결과가 없어요'}
-                </Text>
-              ) : null}
+          {disabled ? (
+            <View style={styles.savingOrigin} accessibilityLiveRegion="polite">
+              <BrandedLoader size="inline" accessibilityLabel="기본 출발지 저장 중" />
+              <Text style={[styles.searchGuideText, { color: colors.textSecondary }]}>기본 출발지를 저장하고 있어요</Text>
+            </View>
+          ) : null}
+          {searchCompleted ? (
+            <View>
+              <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.searchResultCount, { color: searchIconColor }]}>
+                {results.length ? `검색 결과 ${results.length}곳` : '검색 결과가 없어요. 다른 장소명이나 주소로 검색해 보세요.'}
+              </Text>
               {results.map((result, index) => (
                 <Pressable
                   key={`${result.provider ?? 'place'}-${
@@ -467,7 +458,7 @@ export function SearchSheet({
                     style={[
                       styles.searchResultIcon,
                       standardLayout && styles.searchCompactIcon,
-                      { backgroundColor: dark ? '#22252B' : colors.surface2 },
+                      { backgroundColor: colors.surface2 },
                     ]}
                   >
                     <Ionicons
@@ -493,31 +484,19 @@ export function SearchSheet({
                     </Text>
                   </View>
                   {!standardLayout ? (
-                    <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                    <Ionicons name="chevron-forward-outline" size={18} color={colors.textSecondary} />
                   ) : null}
                 </Pressable>
               ))}
             </View>
           ) : null}
-          {standardLayout ? savedPlaces : null}
-          {!searching && results.length === 0 && (!standardLayout || !searchCompleted) ? (
-            <View style={styles.searchGuide}>
-              <Ionicons
-                name="map-outline"
-                size={28}
-                color={colors.textDisabled}
-              />
-              <Text
-                style={[
-                  styles.searchGuideText,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                예: 서울역, 강남대로 396
-              </Text>
-            </View>
+          {!searching && !searchCompleted && query.trim().length === 1 ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.searchGuideText, { color: colors.textSecondary }]}>
+              두 글자 이상 입력해 주세요.
+            </Text>
           ) : null}
         </View>
+        {savedPlaces}
       </ScrollView>
     </>
   );
@@ -547,6 +526,7 @@ export function PlaceEditor({
   onClose: () => void;
   onAddCategory?: () => void;
 }) {
+  const { mode: actionMode } = useTheme();
   const placeName = sheet.placeName ?? sheet.place.name ?? sheet.place.address ?? '선택한 장소';
   const address = sheet.place.address !== placeName ? sheet.place.address : undefined;
   return (
@@ -571,7 +551,7 @@ export function PlaceEditor({
             backgroundColor: colors.inputBackground,
             borderColor: colors.inputBorder,
           }]}>
-            <Ionicons accessible={false} name="location-outline" size={20} color="#2563EB" />
+            <Ionicons accessible={false} name="location-outline" size={20} color={actions[actionMode].accent} />
             <View style={styles.flexText}>
               <Text lineBreakStrategyIOS="hangul-word" style={[styles.cardTitle, { color: colors.textPrimary }]}>
                 {placeName}
@@ -614,7 +594,7 @@ export function PlaceEditor({
           <ChoiceChip
             label="미분류"
             selected={!sheet.categoryId}
-            color={onAddCategory ? '#2563EB' : '#64748B'}
+            color={onAddCategory ? actions[actionMode].accent : colors.textSecondary}
             textColor={colors.textPrimary}
             disabled={disabled}
             onPress={() => onChange({ categoryId: undefined })}
@@ -662,11 +642,11 @@ export function PlaceEditor({
           onPress={onSave}
           style={({ pressed }) => [
             styles.editorSaveButton,
-            { opacity: pressed || disabled ? 0.6 : 1 },
+            actionFill(pressed, disabled, actionMode),
           ]}
         >
-          <Ionicons name="checkmark-outline" size={20} color="#FFFFFF" />
-          <Text maxFontSizeMultiplier={1.8} style={styles.editorSaveText}>저장</Text>
+          <Ionicons name="checkmark-outline" size={20} color={disabled ? actions[actionMode].onDisabled : actions.onPrimary} />
+          <Text maxFontSizeMultiplier={1.8} style={[styles.editorSaveText, disabled && { color: actions[actionMode].onDisabled }]}>저장</Text>
         </Pressable>
       </ScrollView>
     </>
@@ -695,6 +675,7 @@ export function CategoryEditor({
   onSave: () => void;
   onClose: () => void;
 }) {
+  const { mode: actionMode } = useTheme();
   return (
     <>
       <SheetHeader
@@ -788,11 +769,11 @@ export function CategoryEditor({
           onPress={onSave}
           style={({ pressed }) => [
             styles.editorSaveButton,
-            { opacity: pressed || disabled ? 0.6 : 1 },
+            actionFill(pressed, disabled, actionMode),
           ]}
         >
-          <Ionicons name={standardCreate ? 'checkmark-outline' : 'checkmark'} size={20} color="#FFFFFF" />
-          <Text style={styles.editorSaveText}>{standardCreate ? '카테고리 만들기' : '저장'}</Text>
+          <Ionicons name="checkmark-outline" size={20} color={disabled ? actions[actionMode].onDisabled : actions.onPrimary} />
+          <Text style={[styles.editorSaveText, disabled && { color: actions[actionMode].onDisabled }]}>{standardCreate ? '카테고리 만들기' : '저장'}</Text>
         </Pressable>
       </ScrollView>
     </>

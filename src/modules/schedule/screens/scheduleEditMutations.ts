@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { Alert } from "react-native";
 
+import { ApiResponseError } from "../../../api/response";
 import { deleteSchedule, getSchedule, updateSchedule } from "../../../api/schedule";
 import { upsertMyScheduleTravelPlan } from "../../../api/scheduleTravelPlans";
 import { recoverDepartureAlarmsAfterMutation } from "../../notification/departureAlarmMutationRecovery";
@@ -19,6 +20,7 @@ import { getErrorMessage, hasCompletePersonalTravelPlanCoordinates } from "./sch
 
 type ScheduleEditMutationContext = {
     title: string;
+    venue?: string;
     category?: ScheduleCategory;
     mutationPending: boolean;
     mutationPendingRef: MutableRefObject<boolean>;
@@ -89,7 +91,7 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
             lat: destinationLat,
             lng: destinationLng,
         });
-        const locationName = buildScheduleFormLocationName(nextOrigin, nextDestination);
+        const locationName = context.venue?.trim() || buildScheduleFormLocationName(nextOrigin, nextDestination);
         const nextStartAt = normalizedRange.startAt.toISOString();
         let commonUpdateSucceeded = false;
         try {
@@ -181,7 +183,11 @@ export function createScheduleEditMutations(context: ScheduleEditMutationContext
             context.onSaved?.(item, savedItem);
             closeEditScreen();
         } catch (error) {
-            Alert.alert("일정 수정 실패", getErrorMessage(error));
+            // Older servers used the duplicate-account code for every database conflict.
+            const message = error instanceof ApiResponseError && error.status === 409 && error.errorCode === "M009"
+                ? "저장된 일정 정보와 충돌했어요. 일정을 다시 열어 확인해 주세요."
+                : getErrorMessage(error);
+            Alert.alert("일정 수정 실패", message);
         } finally {
             if (commonUpdateSucceeded) {
                 await recoverDepartureAlarmsAfterMutation();

@@ -1,6 +1,7 @@
 import React from "react";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 
+import { getSignupConsentPolicy, SIGNUP_CONSENT_POLICY_FALLBACK } from "../src/api/legal";
 import SignupAgreementPanel from "../src/modules/auth/components/SignupAgreementPanel";
 import { ThemeProvider } from "../src/modules/theme/ThemeContext";
 
@@ -76,5 +77,35 @@ describe("SignupAgreementPanel submitting interactions", () => {
             node.props.accessibilityState?.disabled === true
         ));
         expect(policyLinks.length).toBeGreaterThanOrEqual(3);
+    });
+
+    test("서버가 거절한 버전은 재사용하지 않고 최신 버전을 불러온 뒤 동의를 다시 받는다", async () => {
+        const onConfirm = jest.fn();
+        const rejected = { termsVersion: "test", privacyCollectionVersion: "test",
+            termsAgreed: true, privacyCollectionAgreed: true };
+        const screen = (changed: boolean) => (
+            <ThemeProvider>
+                <SignupAgreementPanel submitting={false} rejectedPolicy={changed ? rejected : undefined}
+                    onConfirm={onConfirm} onOpenTerms={jest.fn()} onOpenPrivacyCollection={jest.fn()} onOpenPrivacyPolicy={jest.fn()} />
+            </ThemeProvider>
+        );
+        await act(async () => { renderer = TestRenderer.create(screen(false)); });
+        const row = (accessibilityLabel: string) => renderer!.root.findByProps({ accessibilityLabel }).props;
+        const selectAll = "필수 항목 모두 동의";
+        const submit = "동의하고 가입하기";
+        await act(async () => row(selectAll).onPress());
+        expect(row(submit).disabled).toBe(false);
+        await act(async () => { renderer!.update(screen(true)); });
+        expect(row(selectAll).accessibilityState).toMatchObject({ disabled: true, checked: false });
+        expect(row(submit).disabled).toBe(true);
+        jest.mocked(getSignupConsentPolicy).mockResolvedValueOnce({
+            ...SIGNUP_CONSENT_POLICY_FALLBACK,
+            terms: { ...SIGNUP_CONSENT_POLICY_FALLBACK.terms, version: "latest" },
+        });
+        await act(async () => row("최신 가입 약관 다시 확인").onPress());
+        expect(row(submit).disabled).toBe(true);
+        await act(async () => row(selectAll).onPress());
+        await act(async () => row(submit).onPress());
+        expect(onConfirm).toHaveBeenCalledWith({ ...rejected, termsVersion: "latest" });
     });
 });
